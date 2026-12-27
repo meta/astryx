@@ -10,8 +10,9 @@
  *   ShadCN's own scratch directories stay inside each consumer, which is
  *   removed afterwards.
  * @input A generated preview or hidden production registry under
- *   apps/docsite/public/shadcn, and `--mode typescript|javascript` to verify
- *   one consumer mode (both by default; CI runs each in its own leg).
+ *   apps/docsite/public/shadcn, and `--mode typescript|javascript` or
+ *   `--mode=typescript|javascript` to verify one consumer mode (both by
+ *   default; CI runs each in its own leg).
  * @output A clean-consumer proof for every canonical item and alias route.
  * @position Required CI contract for the public ShadCN compatibility surface.
  */
@@ -59,11 +60,50 @@ const USE_PUBLISHED_PACKAGES =
 const MAX_COMMAND_OUTPUT = 16 * 1024 * 1024;
 const COPIED_KINDS = new Set(['showcase', 'example', 'block', 'page']);
 const MODES = {typescript: [true], javascript: [false], all: [true, false]};
+const SAFE_CHILD_ENV_KEYS = new Set([
+  'PATH',
+  'HOME',
+  'USER',
+  'LOGNAME',
+  'SHELL',
+  'LANG',
+  'LC_ALL',
+  'TERM',
+  'USERPROFILE',
+  'APPDATA',
+  'LOCALAPPDATA',
+  'SYSTEMROOT',
+  'SYSTEMDRIVE',
+  'COMSPEC',
+  'PATHEXT',
+  'PROGRAMFILES',
+  'PROGRAMFILES(X86)',
+  'PROGRAMDATA',
+  'PNPM_HOME',
+  'COREPACK_HOME',
+  'XDG_CACHE_HOME',
+  'XDG_CONFIG_HOME',
+  'XDG_DATA_HOME',
+  'NPM_CONFIG_REGISTRY',
+  'NODE_EXTRA_CA_CERTS',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'NO_PROXY',
+]);
 
-/** The consumer modes to verify, as `tsx` flags: `--mode <name>`, or both. */
+/** The consumer modes to verify, as `tsx` flags: `--mode <name>` or `--mode=<name>`, or both. */
 export function selectedModes(argv) {
-  const index = argv.indexOf('--mode');
-  const name = index === -1 ? 'all' : argv[index + 1];
+  const given = argv.flatMap((arg, i) =>
+    arg === '--mode'
+      ? [argv[i + 1]]
+      : arg.startsWith('--mode=')
+        ? [arg.slice('--mode='.length)]
+        : [],
+  );
+  if (given.length > 1) {
+    fail('give --mode once');
+  }
+  const name = given.length === 0 ? 'all' : given[0];
   if (!Object.hasOwn(MODES, name ?? '')) {
     fail(`unknown --mode ${String(name)}; use typescript, javascript or all`);
   }
@@ -101,6 +141,24 @@ function packageName(spec) {
   }
   const version = spec.indexOf('@');
   return version === -1 ? spec : spec.slice(0, version);
+}
+
+function childProcessEnv(scratch) {
+  const env = {
+    CI: 'true',
+    TMPDIR: scratch,
+    TMP: scratch,
+    TEMP: scratch,
+  };
+  for (const [key, value] of Object.entries(process.env)) {
+    if (
+      typeof value === 'string' &&
+      SAFE_CHILD_ENV_KEYS.has(key.toUpperCase())
+    ) {
+      env[key] = value;
+    }
+  }
+  return env;
 }
 
 function localPackageDirs() {
@@ -297,7 +355,14 @@ function loadCatalog() {
     // Search results and `@namespace/<name>` resolve `<name>.json` in the
     // registry root, and an alias keeps the old name it stood for; each must
     // serve the canonical item's exact bytes.
-    const organized = [registryPath, ...(item.astryx?.aliases ?? [])];
+    const rawAliases = item.astryx?.aliases ?? [];
+    if (
+      !Array.isArray(rawAliases) ||
+      rawAliases.some(a => typeof a !== 'string')
+    ) {
+      fail(`${name} has invalid astryx.aliases`);
+    }
+    const organized = [registryPath, ...rawAliases];
     for (const nameRoute of organized.map(registryNameForPath)) {
       const nameFile = resolveInside(
         REGISTRY_DIR,
@@ -380,12 +445,6 @@ function writeConsumer(project, items, packageDirs, {tsx}) {
       2,
     )}\n`,
   );
-  // Every dependency is pinned by generated registry data. The consumer is
-  // ephemeral, and local Astryx packages need their checked-in install hooks.
-  fs.writeFileSync(
-    path.join(project, 'pnpm-workspace.yaml'),
-    'packages: []\ndangerouslyAllowAllBuilds: true\n',
-  );
   fs.writeFileSync(
     path.join(project, 'tsconfig.json'),
     `${JSON.stringify(
@@ -462,8 +521,43 @@ function writeConsumer(project, items, packageDirs, {tsx}) {
       `${item.name} temporary item`,
     );
     fs.writeFileSync(itemPath, JSON.stringify(installItem));
-    itemPaths.push(itemPath);
+    itemPaths.push(path.relative(project, itemPath));
   }
+
+  // Every dependency is pinned by generated registry data. The consumer is
+  // ephemeral, and only local Astryx packages may run install hooks.
+  // pnpm 11 matches file: dependencies by <name>@file:<path relative to consumer>.
+  const allowBuilds = {};
+  if (packageDirs) {
+    const realProject = fs.realpathSync(project);
+    for (const [name, directory] of [...packageDirs.entries()].sort((a, b) =>
+      a[0].localeCompare(b[0]),
+    )) {
+      if (!name.startsWith('@astryxdesign/')) continue;
+      const relDir = path
+        .relative(realProject, directory)
+        .split(path.sep)
+        .join('/');
+      allowBuilds[`${name}@file:${relDir}`] = true;
+    }
+  } else {
+    for (const name of [...dependencyNames].sort()) {
+      if (name.startsWith('@astryxdesign/')) {
+        allowBuilds[name] = true;
+      }
+    }
+  }
+  const workspaceLines = ['packages: []'];
+  if (Object.keys(allowBuilds).length > 0) {
+    workspaceLines.push('allowBuilds:');
+    for (const [selector, allowed] of Object.entries(allowBuilds)) {
+      workspaceLines.push(`  ${JSON.stringify(selector)}: ${allowed}`);
+    }
+  }
+  fs.writeFileSync(
+    path.join(project, 'pnpm-workspace.yaml'),
+    `${workspaceLines.join('\n')}\n`,
+  );
 
   return {dependencyNames, itemPaths};
 }
@@ -477,12 +571,12 @@ function runShadcn(project, itemPaths) {
   const scratch = path.join(project, '.tmp');
   fs.mkdirSync(scratch, {recursive: true});
   const result = spawnSync(
-    SHADCN_BIN,
-    ['add', ...itemPaths, '--yes', '--overwrite', '--silent'],
+    process.execPath,
+    [SHADCN_BIN, 'add', ...itemPaths, '--yes', '--overwrite', '--silent'],
     {
       cwd: project,
       encoding: 'utf8',
-      env: {...process.env, CI: 'true', TMPDIR: scratch},
+      env: childProcessEnv(scratch),
       maxBuffer: MAX_COMMAND_OUTPUT,
       timeout: 10 * 60_000,
     },
@@ -697,7 +791,8 @@ async function main() {
 // Run as a script; a test imports selectedModes without running it.
 if (
   process.argv[1] &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   main().catch(error => {
     console.error(error);

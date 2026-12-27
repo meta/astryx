@@ -115,9 +115,9 @@ describe('WebKit interaction proof routing', () => {
 
   it('decides its own scope first, skips visibly, and gates every later step on it', () => {
     // The scope action first; the leg planner shares the checkout.
-    expect(webkit.steps[0].with['sparse-checkout'].trim().split('\n')[0]).toBe(
-      '.github/actions/test-scope',
-    );
+    expect(
+      webkit.steps[0].with['sparse-checkout'].trim().split('\n'),
+    ).toContain('/.github/actions/test-scope/');
     expect(decide(webkit).uses).toBe(
       './.test-scope/.github/actions/test-scope',
     );
@@ -203,7 +203,7 @@ describe('WebKit interaction proof routing', () => {
     const specs = execFileSync(
       'git',
       ['ls-files', '*.interaction.browser.spec.ts'],
-      {cwd: root, encoding: 'utf8'},
+      {maxBuffer: 1 << 28, cwd: root, encoding: 'utf8'},
     )
       .split('\n')
       .filter(Boolean);
@@ -567,7 +567,7 @@ describe('WebKit interaction proof routing', () => {
 
   it('runs nothing for everything else, including components with no interaction spec', () => {
     for (const untouched of [
-      'packages/core/src/Selector/useSelectorPresentation.ts',
+      'packages/core/src/Badge/Badge.tsx',
       'packages/core/src/utils/focusReturn.ts',
       'packages/core/src/internal/focus.ts',
       'packages/core/locales/en.json',

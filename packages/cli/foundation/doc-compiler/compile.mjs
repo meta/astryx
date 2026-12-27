@@ -37,6 +37,11 @@ import {
   withSectionKeys,
   withSourceTitle,
 } from '../discovery/docs-section-key.mjs';
+import {
+  docImageProblems,
+  isImageItem,
+  itemText,
+} from '../discovery/doc-images.mjs';
 import {diagnostic as rawDiagnostic} from './diagnostics.mjs';
 import {scrubPaths} from './source.mjs';
 import {overlayAuthoredDoc} from './overlays.mjs';
@@ -92,6 +97,8 @@ export const ROOT_KINDS = Object.freeze({
  * One authored file, as discovery loaded it.
  * @typedef {object} AuthoredFile
  * @property {string} file the file's name, for messages only
+ * @property {boolean} [cli] the file is a doc the CLI ships, so it may hold
+ *   images
  * @property {any} [doc] the parsed doc, when it loaded
  * @property {unknown} [error] why it did not load or parse
  * @property {any} [overlay] the language overlay's export, when one applies
@@ -154,7 +161,10 @@ function markProvider(doc, provider) {
   return {
     ...doc,
     sections: doc.sections.map((/** @type {any} */ section) =>
-      withSourceTitle({...section, [SECTION_PROVIDER]: provider}, sourceTitle(section)),
+      withSourceTitle(
+        {...section, [SECTION_PROVIDER]: provider},
+        sourceTitle(section),
+      ),
     ),
   };
 }
@@ -315,12 +325,24 @@ function readAuthoredFile(file, {placement = false} = {}) {
   if (!('sections' in parsed)) {
     throw new Error(`${file.file} is not a reference document.`);
   }
-  const problems = problemsInTopic(parsed, {placement});
+  const cli = file.cli === true;
+  const problems = problemsInTopic(parsed, {placement, cli});
   if (problems.length > 0) {
     throw new Error(`${file.file} is invalid: ${problems.join('; ')}`);
   }
   if ('overlayError' in file) throw file.overlayError;
-  return file.overlay ? applyOverlay(parsed, file.overlay) : parsed;
+  if (!file.overlay) return parsed;
+  const localized = applyOverlay(parsed, file.overlay, {cli});
+  // A translation can change an image's text, so each image is checked again
+  // as that language's read shows it.
+  const translated = cli ? overlayImageProblems(parsed, file.overlay) : [];
+  if (cli) translated.push(...docImageProblems(localized));
+  if (translated.length > 0) {
+    throw new Error(
+      `${file.file}'s translation is invalid: ${translated.join('; ')}`,
+    );
+  }
+  return localized;
 }
 
 /**
@@ -332,9 +354,10 @@ function readAuthoredFile(file, {placement = false} = {}) {
  * content.
  * @param {any} docs
  * @param {any} translation
+ * @param {{cli?: boolean}} [options] `cli`: the doc is one the CLI ships
  * @returns {any}
  */
-function applyOverlay(docs, translation) {
+function applyOverlay(docs, translation, {cli = false} = {}) {
   /** @type {Map<string, any>} */
   const bySection = new Map();
   for (const ts of translation.sections ?? []) {
@@ -355,8 +378,22 @@ function applyOverlay(docs, translation) {
             if (!tb) return block;
             if (tb.type === 'prose' && block.type === 'prose')
               return {...block, text: tb.text};
-            if (tb.type === 'list' && block.type === 'list')
-              return {...block, items: tb.items};
+            if (tb.type === 'list' && block.type === 'list') {
+              return cli || (block.items ?? []).some(isImageItem)
+                ? {...block, items: translatedItems(block.items, tb.items)}
+                : {...block, items: withoutTranslatedImages(tb.items)};
+            }
+            if (tb.type === 'image' && block.type === 'image') {
+              return {
+                ...block,
+                ...(typeof tb.alt === 'string' && block.decorative !== true
+                  ? {alt: tb.alt}
+                  : {}),
+                ...(typeof tb.caption === 'string'
+                  ? {caption: tb.caption}
+                  : {}),
+              };
+            }
             return block;
           },
         ),
@@ -364,6 +401,119 @@ function applyOverlay(docs, translation) {
       return withSourceTitle(localized, section.title);
     }),
   };
+}
+
+/**
+ * An integration translation's items over a list with no image, with any
+ * image a translated entry writes left out: a picture comes only from the
+ * base doc, so such an entry reads as its text. Every other entry is kept as
+ * written.
+ * @param {unknown} items
+ * @returns {unknown}
+ */
+function withoutTranslatedImages(items) {
+  if (!Array.isArray(items)) return items;
+  return items.map(entry => (isImageItem(entry) ? itemText(entry) : entry));
+}
+
+/**
+ * A translation's items by index, over a list whose items may carry images or
+ * any list of a doc the CLI ships: a string replaces an item's text,
+ * `{text, alt?}` also replaces its image's `alt`, and an index the
+ * translation leaves out, sets to `null` or leaves blank keeps the base item.
+ * The image's file and `decorative` always come from the base.
+ * @param {any[]} base
+ * @param {unknown} translated
+ * @returns {any[]}
+ */
+function translatedItems(base, translated) {
+  const entries = Array.isArray(translated) ? translated : [];
+  return base.map((item, i) => {
+    const entry = entries[i];
+    if (entry == null) return item;
+    const given =
+      typeof entry === 'string' ? entry : /** @type {any} */ (entry).text;
+    const text =
+      typeof given === 'string' && given.trim() !== '' ? given : itemText(item);
+    if (!isImageItem(item)) return text;
+    const alt = /** @type {any} */ (entry).alt;
+    return {
+      ...item,
+      text,
+      image:
+        typeof alt === 'string' && item.image?.decorative !== true
+          ? {...item.image, alt}
+          : item.image,
+    };
+  });
+}
+
+/**
+ * What a translation of a doc the CLI ships says that it may not: an `alt`
+ * for a decorative image or for an item that carries no image, or, over a
+ * list with no item image, entries that do not match its items one for one.
+ * @param {any} doc the base doc
+ * @param {any} translation
+ * @returns {string[]}
+ */
+function overlayImageProblems(doc, translation) {
+  /** @type {string[]} */
+  const problems = [];
+  for (const ts of translation?.sections ?? []) {
+    const section = doc.sections.find(
+      (/** @type {any} */ candidate) => candidate.title === ts?.section,
+    );
+    if (!section) continue;
+    (ts.content ?? []).forEach(
+      (/** @type {any} */ tb, /** @type {number} */ bi) => {
+        const block = section.content[bi];
+        const at = `section "${ts.section}" content[${bi}]`;
+        if (tb?.type === 'image' && block?.type === 'image') {
+          if (tb.alt !== undefined && block.decorative === true) {
+            problems.push(
+              `${at}.alt: the image is decorative, so it has no alt to translate`,
+            );
+          }
+        }
+        if (
+          tb?.type === 'list' &&
+          block?.type === 'list' &&
+          Array.isArray(tb.items)
+        ) {
+          // Over a list with an item image, an item the entry leaves out keeps
+          // the base item; any other list takes one entry per item.
+          const count = (block.items ?? []).length;
+          const withImage = (block.items ?? []).some(isImageItem);
+          if (!withImage && tb.items.length !== count) {
+            problems.push(
+              `${at}.items: the translation has ${tb.items.length} items and the list has ${count}; give one entry per item, null to keep an item`,
+            );
+          }
+          tb.items.forEach(
+            (/** @type {any} */ entry, /** @type {number} */ i) => {
+              if (
+                entry == null ||
+                typeof entry !== 'object' ||
+                entry.alt === undefined
+              )
+                return;
+              const item = block.items?.[i];
+              if (!isImageItem(item)) {
+                problems.push(
+                  `${at}.items[${i}].alt: the item carries no image`,
+                );
+              } else if (item.image?.decorative === true) {
+                problems.push(
+                  `${at}.items[${i}].alt: the item's image is decorative, so it has no alt to translate`,
+                );
+              }
+            },
+          );
+        }
+      },
+    );
+  }
+  return problems;
 }
 
 /**
@@ -390,7 +540,7 @@ function applyOverlay(docs, translation) {
  * The parser that checks a root's docs. Templates and themes have their own;
  * every other root dispatches on the stamped type.
  * @param {string} root
- * @returns {(input: unknown, label?: string) => any}
+ * @returns {(input: unknown, label?: string, options?: {cli?: boolean}) => any}
  */
 export function parserFor(root) {
   if (root === 'themes') return parseTheme;
@@ -500,7 +650,9 @@ export function lowerDoc(input, {check = true, node: wantNode = true} = {}) {
     input.root === 'themes' || input.root === 'icon-definitions';
   if (check || staticRoot) {
     try {
-      const parsed = parserFor(input.root)(file.doc, input.label ?? file.file);
+      const parsed = parserFor(input.root)(file.doc, input.label ?? file.file, {
+        cli: file.cli === true,
+      });
       if (input.useParsed || staticRoot) view = parsed;
     } catch (error) {
       result.failed = true;

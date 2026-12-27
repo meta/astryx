@@ -183,7 +183,6 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     configRef.current = config;
   });
 
-  // Build lookup sets for fast checks
   const activeSet = useMemo(
     () => new Set(activeColumnKeys),
     [activeColumnKeys],
@@ -193,8 +192,6 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     () => new Set(columns.filter(c => c.isAlwaysVisible).map(c => c.key)),
     [columns],
   );
-
-  // --- Column operations ---
 
   const toggleColumn = useCallback((key: TColumnKey) => {
     const cfg = configRef.current;
@@ -243,7 +240,6 @@ export function useTableColumnSettingsState<TColumnKey extends string = string>(
     const avSet = new Set(
       cfg.columns.filter(c => c.isAlwaysVisible).map(c => c.key),
     );
-    // Ensure always-visible columns remain in the set
     const valueSet = new Set(value);
     for (const key of avSet) {
       valueSet.add(key);

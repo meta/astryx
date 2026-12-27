@@ -107,6 +107,13 @@ These checks cover normal-sized text in each named component state; every pairin
 clears the 4.5:1 normal-text threshold. The same visible status icon and text
 label identify semantic states independently of color.
 
+`architecture:theme-application` INV8 gap: Butter's coloured Cards set primary,
+secondary and accent text for their pastel fill but no icon role, so their
+secondary and accent icons take colours chosen for another surface. On the blue
+Card's `#dbe1ff` in dark mode they read at 1.77:1 and 1.10:1 today, on the page
+and inside a dark media surface; under INV8 a dark media surface gives them its
+white, at 1.29:1.
+
 ## Build and artifact contract
 
 The package and CLI template carry identical palette requests, generated

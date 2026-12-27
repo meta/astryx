@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$isCodeNode, type CodeNode} from '@lexical/code';
 import {$getRoot, $isTextNode} from 'lexical';
 import {parseMarkdownAst} from '@astryxdesign/core/Markdown/parser';
@@ -51,7 +51,7 @@ function editAndExport(
   markdown: string,
   edit: (code: CodeNode) => void,
 ): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;

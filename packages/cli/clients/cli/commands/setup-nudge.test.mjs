@@ -43,7 +43,11 @@ let tmp;
 /** The per-user folder that records when the reminder last printed. */
 let stateHome;
 beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-setup-nudge-'));
+  // Real, as the CLI started in it sees its folder (on macOS the temp folder
+  // is under a link).
+  tmp = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-setup-nudge-')),
+  );
   stateHome = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-setup-state-'));
   // Every platform's per-user folder lands under stateHome: macOS reads only
   // the home folder, Linux XDG_CONFIG_HOME, Windows APPDATA.

@@ -21,6 +21,7 @@ import {useEffect, useRef, useState} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {BaseProps} from '../BaseProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
 import type {Locale} from '../i18n/types';
 import {useLocale} from '../i18n/useLocale';
 import {Text} from '../Text';
@@ -261,6 +262,13 @@ export function Timer({
       xstyle={xstyle}
       {...timerProps}>
       <time
+        // An elapsed reading is formatted for the locale, so it takes the
+        // locale's direction and keeps its order on a page of either
+        // direction. A clock reading does not read the locale and follows
+        // the page.
+        dir={
+          resolvedFormat === 'elapsed' ? getLocaleDirection(locale) : undefined
+        }
         {...rest}
         ref={mergedRef}
         dateTime="PT0S"

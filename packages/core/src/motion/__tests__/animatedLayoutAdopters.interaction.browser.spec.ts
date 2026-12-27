@@ -686,6 +686,91 @@ test.describe('component:Collapsible FR10 and component:TreeList FR9 (spec:AST-1
     }
   });
 
+  test('in a single-open CollapsibleGroup, the opening item keeps its block-end edge on the next item at any time inside its first frame interval, not only on the frames a 60 Hz display draws (FR9)', async ({
+    page,
+  }) => {
+    // A frame can come at any time: a 120 Hz display draws one 8.3 ms in, and
+    // a loaded page draws late. Each case holds every animation of the open
+    // at one time inside the first 16.7 ms and reads the rendered boxes.
+    const rows: {at: number; shown: number; gap: number}[] = [];
+    for (const at of [2, 4, 6, 8, 10, 12, 14]) {
+      await openStory(page);
+      rows.push(
+        await page.evaluate(async heldAt => {
+          const frame = async () =>
+            new Promise<void>(resolve => {
+              requestAnimationFrame(() => resolve());
+            });
+          const trigger = (name: string) =>
+            [...document.querySelectorAll('button')].find(
+              button => button.textContent?.trim() === name,
+            ) as HTMLButtonElement;
+          trigger('Return policy').click();
+          for (let i = 0; i < 90; i++) {
+            await frame();
+          }
+          const opening = trigger('Gift options');
+          opening.click();
+          let animations: Animation[] = [];
+          for (let i = 0; i < 5 && animations.length === 0; i++) {
+            await frame();
+            animations = document.getAnimations();
+          }
+          for (const animation of animations) {
+            animation.pause();
+            animation.currentTime = heldAt;
+          }
+          await frame();
+          const content = document.getElementById(
+            opening.getAttribute('aria-controls') ?? '',
+          ) as HTMLElement;
+          let next: HTMLElement = trigger('Delivery windows');
+          while (next.parentElement?.contains(opening) !== true) {
+            next = next.parentElement as HTMLElement;
+          }
+          const region = content.getBoundingClientRect();
+          const inner = (
+            content.firstElementChild as HTMLElement
+          ).getBoundingClientRect();
+          const bottom = Math.min(inner.bottom, region.bottom);
+          return {
+            at: heldAt,
+            shown: Math.max(0, bottom - region.top),
+            gap: next.getBoundingClientRect().top - bottom,
+          };
+        }, at),
+      );
+    }
+    await openStory(page);
+    // At rest: the gap from the open content's bottom to the next item.
+    const restGap = await page.evaluate(async () => {
+      const trigger = (name: string) =>
+        [...document.querySelectorAll('button')].find(
+          button => button.textContent?.trim() === name,
+        ) as HTMLButtonElement;
+      const opening = trigger('Gift options');
+      opening.click();
+      await new Promise(resolve => setTimeout(resolve, 1200));
+      const content = document.getElementById(
+        opening.getAttribute('aria-controls') ?? '',
+      ) as HTMLElement;
+      let next: HTMLElement = trigger('Delivery windows');
+      while (next.parentElement?.contains(opening) !== true) {
+        next = next.parentElement as HTMLElement;
+      }
+      return (
+        next.getBoundingClientRect().top -
+        (content.firstElementChild as HTMLElement).getBoundingClientRect()
+          .bottom
+      );
+    });
+    for (const row of rows.filter(r => r.shown > 0.5)) {
+      expect(row.gap, JSON.stringify({...row, restGap})).toBeGreaterThan(
+        restGap - 1.5,
+      );
+    }
+  });
+
   test('a TreeList row glides the rows after it as it expands and collapses, and the collapsing group exits inert until it unmounts', async ({
     page,
   }) => {

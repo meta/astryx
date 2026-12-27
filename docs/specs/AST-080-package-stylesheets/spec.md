@@ -34,7 +34,8 @@ affects_consumer_docs: [styling-overview, getting-started, migration-setup]
     "packages/build/scripts/turbopack-speed.mjs",
     "packages/build/__fixtures__/next-app.mjs",
     "packages/build/__fixtures__/next-turbopack/src/app/globals.css",
-    "packages/build/__fixtures__/next-turbopack/src/app/page.tsx"
+    "packages/build/__fixtures__/next-turbopack/src/app/page.tsx",
+    "packages/core/src/gestures/touchActionRule.ts"
   ]
 }
 ```

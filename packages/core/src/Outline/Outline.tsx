@@ -25,6 +25,7 @@
 
 import {useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {cutText} from '../utils/textDirection';
 import {
   colorVars,
   durationVars,
@@ -183,9 +184,7 @@ const styles = stylex.create({
     // Under reduced motion the indicator does not travel on any pointer.
     transitionDuration: {
       default: durationVars['--duration-fast-min'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionTimingFunction: easeVars['--ease-standard'],
   },
@@ -225,9 +224,7 @@ const styles = stylex.create({
     // pointer.
     transitionDuration: {
       default: durationVars['--duration-fast'],
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': '0s',
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        '0s',
+      '@media (prefers-reduced-motion: reduce)': '0s',
     },
     transitionProperty: 'background-color, color',
     transitionTimingFunction: easeVars['--ease-standard'],
@@ -489,7 +486,7 @@ export function Outline({
                     isActive && styles.activeAnchor,
                   ),
                 )}>
-                <span {...stylex.props(styles.label)}>{item.label}</span>
+                {cutText(item.label, styles.label)}
               </LinkComponent>
             </li>
           );

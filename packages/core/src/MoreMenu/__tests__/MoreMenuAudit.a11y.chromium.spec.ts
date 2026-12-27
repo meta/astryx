@@ -12,14 +12,19 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+
+const AXE_OPTIONS: CheckAxeOptions = {
+  include: '#storybook-root',
+  mustPass: {rule: 'button-name', message: 'axe did not check names'},
+};
 
 const OUTPUT = path.resolve('more-menu-audit-evidence');
 
@@ -91,10 +96,9 @@ async function pageSensors(page: Page) {
 }
 
 /**
- * Every trigger with this accessible name: markup, ARIA, the element its
- * `aria-controls` names, box, cursor, and the contrast of its icon against
- * the backdrop it paints on. Colors are normalized through a canvas so any
- * CSS color syntax reads as sRGB.
+ * Every trigger with this accessible name: markup, ARIA, box, cursor, and the
+ * contrast of its icon against the backdrop it paints on. Colors are
+ * normalized through a canvas so any CSS color syntax reads as sRGB.
  */
 async function triggers(page: Page, name: string) {
   return page.evaluate(label => {
@@ -148,7 +152,6 @@ async function triggers(page: Page, name: string) {
       .map(button => {
         const rect = button.getBoundingClientRect();
         const controls = button.getAttribute('aria-controls');
-        const controlled = controls ? document.getElementById(controls) : null;
         const icon = button.querySelector('svg');
         let contrast = null;
         if (icon != null) {
@@ -177,9 +180,6 @@ async function triggers(page: Page, name: string) {
           buttonTarget: button.classList.contains('astryx-button'),
           moreMenuOnTrigger: button.classList.contains('astryx-more-menu'),
           controls,
-          controlledRole: controlled?.getAttribute('role') ?? null,
-          controlledTarget:
-            controlled?.classList.contains('astryx-more-menu') ?? false,
           cursor: getComputedStyle(button).cursor,
           box: {
             left: Math.round(rect.left * 10) / 10,
@@ -218,9 +218,10 @@ function checkTrigger(
     trigger.expanded === 'false',
     `${label} aria-expanded ${trigger.expanded}`,
   );
+  // A closed trigger names no popup; `openMenu` reads the open reference.
   check(
-    trigger.controlledRole === 'menu' && trigger.controlledTarget,
-    `${label} aria-controls names role ${trigger.controlledRole} (more-menu ${trigger.controlledTarget})`,
+    trigger.controls == null,
+    `${label} closed trigger names ${trigger.controls} in aria-controls`,
   );
   check(
     trigger.variant === expected.variant,
@@ -240,28 +241,6 @@ function checkTrigger(
     trigger.contrast != null && trigger.contrast.ratio >= MIN_ICON_CONTRAST,
     `${label} icon contrast ${trigger.contrast?.ratio} below ${MIN_ICON_CONTRAST}`,
   );
-}
-
-/** Axe on the story root, WCAG 2.2 A and AA rules. */
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(node => `${violation.id}: ${node.failureSummary}`),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.includes('button-name'), 'axe did not check names');
 }
 
 /** Chromium's accessibility-tree node for the named button. */
@@ -447,8 +426,7 @@ for (const mode of ['light', 'dark'] as const) {
             size: 'md',
           });
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {list, axe: result});
         await driveMenu(page, check, frame, 'More options', direction);
       },
@@ -501,8 +479,7 @@ for (const mode of ['light', 'dark'] as const) {
           }
           observed[expected.label] = list;
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {observed, axe: result});
       },
     });

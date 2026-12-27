@@ -22,7 +22,10 @@ import {
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {Code} from '@astryxdesign/core/CodeBlock';
 import {Markdown} from '@astryxdesign/core/Markdown';
-import type {MarkdownComponents} from '@astryxdesign/core/Markdown';
+import type {
+  MarkdownComponents,
+  MarkdownInlinePlugin,
+} from '@astryxdesign/core/Markdown';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Text} from '@astryxdesign/core/Text';
@@ -82,6 +85,8 @@ const MARKDOWN_COMPONENTS: MarkdownComponents = {
 
 interface MarkdownTextProps {
   children: string;
+  /** Core Markdown's inline plugins, such as docsSwatchPlugins. */
+  inlinePlugins?: MarkdownInlinePlugin[];
   type?: TextProps['type'];
   color?: TextProps['color'];
   weight?: TextProps['weight'];
@@ -94,6 +99,7 @@ export function MarkdownText({
   color,
   weight,
   style,
+  inlinePlugins,
 }: MarkdownTextProps) {
   const paragraphs = splitMarkdownParagraphs(children);
 
@@ -110,7 +116,10 @@ export function MarkdownText({
         weight={weight}
         display="block"
         style={style}>
-        <Markdown display="inline" components={MARKDOWN_COMPONENTS}>
+        <Markdown
+          display="inline"
+          components={MARKDOWN_COMPONENTS}
+          inlinePlugins={inlinePlugins}>
           {paragraphs[0]}
         </Markdown>
       </Text>
@@ -127,7 +136,10 @@ export function MarkdownText({
           color={color}
           weight={weight}
           display="block">
-          <Markdown display="inline" components={MARKDOWN_COMPONENTS}>
+          <Markdown
+            display="inline"
+            components={MARKDOWN_COMPONENTS}
+            inlinePlugins={inlinePlugins}>
             {paragraph}
           </Markdown>
         </Text>

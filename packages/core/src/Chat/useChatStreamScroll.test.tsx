@@ -8,6 +8,24 @@ import {
   type UseChatStreamScrollOptions,
   type UseChatStreamScrollReturn,
 } from './useChatStreamScroll';
+import {defineTheme} from '../theme/defineTheme';
+import {Theme} from '../theme/Theme';
+import type * as ThemeMotion from '../theme/themeMotion';
+
+// No public theme can set reducedMotion yet, so a theme whose motion has
+// tempo 0.76 resolves to 'always' through this mock.
+vi.mock('../theme/themeMotion', async importOriginal => {
+  const actual = await importOriginal<typeof ThemeMotion>();
+  return {
+    ...actual,
+    resolveMotionKnobs: (config?: {tempo?: number}) => {
+      const resolved = actual.resolveMotionKnobs(config);
+      return config?.tempo === 0.76
+        ? {...resolved, reducedMotion: 'always' as const}
+        : resolved;
+    },
+  };
+});
 
 // ---------------------------------------------------------------------------
 // Test infrastructure
@@ -146,6 +164,41 @@ describe('useChatStreamScroll — initial positioning', () => {
     expect(el.scrollTop).toBe(600);
   });
 
+  it('leaves a reader who scrolled away from the positioned first fill where they are when the mount frame runs', () => {
+    const {api, el} = renderHook();
+    // The layout's ResizeObserver positions the first fill before the
+    // mount's animation frame runs.
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    act(() => api.current!.scrollIfLocked());
+    expect(el.scrollTop).toBe(600);
+
+    // The reader scrolls to the top before that frame.
+    el.scrollTop = 0;
+    act(() => {
+      el.dispatchEvent(new Event('scroll'));
+    });
+    expect(api.current!.isLocked).toBe(false);
+
+    flushRaf();
+    expect(el.scrollTop).toBe(0);
+    expect(api.current!.isScrolledUp).toBe(true);
+  });
+
+  it('reaches the bottom of content that grew while it was off when it is enabled again, still following', () => {
+    const {api, el, rerender} = renderHook();
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    flushRaf();
+    expect(el.scrollTop).toBe(600);
+
+    rerender(<Harness options={{enabled: false}} api={api} />);
+    setGeometry(el, {scrollHeight: 1600, clientHeight: 400});
+    rerender(<Harness options={{enabled: true}} api={api} />);
+    expect(api.current!.isLocked).toBe(true);
+
+    flushRaf();
+    expect(el.scrollTop).toBe(1200);
+  });
+
   it('default: starts locked', () => {
     const {api} = renderHook();
     expect(api.current!.isLocked).toBe(true);
@@ -191,6 +244,25 @@ describe("useChatStreamScroll — scrollToBottom({behavior: 'instant'})", () => 
 });
 
 describe('useChatStreamScroll — prefers-reduced-motion', () => {
+  it("under a theme with reducedMotion: 'always', streaming growth jumps with the setting off", () => {
+    const still = defineTheme({name: 'ChatStill', motion: {tempo: 0.76}});
+    const api: {current: UseChatStreamScrollReturn | null} = {current: null};
+    const el = render(
+      <Theme theme={still}>
+        <Harness api={api} />
+      </Theme>,
+    ).getByTestId('scroller');
+    setGeometry(el, {scrollHeight: 1000, clientHeight: 400});
+    flushRaf(); // consume the mount jump
+    expect(el.scrollTop).toBe(600);
+
+    setGeometry(el, {scrollHeight: 1400, clientHeight: 400});
+    rafQueue = [];
+    act(() => api.current!.scrollIfLocked());
+    expect(el.scrollTop).toBe(1000);
+    expect(rafQueue).toHaveLength(0);
+  });
+
   it('streaming growth jumps synchronously instead of springing', () => {
     stubReducedMotion();
     const {api, el} = renderHook();

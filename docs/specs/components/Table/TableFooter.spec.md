@@ -13,6 +13,7 @@ review_triggers: [public-api, behavior, theming, accessibility]
 verified_by:
   [
     packages/core/src/Table/Table.test.tsx,
+    packages/core/src/Table/TableFooter.test.tsx,
     packages/core/src/theme/themingTargets.test.ts,
     scripts/check-knowledge.mjs,
   ]
@@ -29,15 +30,15 @@ system_specs: []
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------- |
-| Public contract         | `children`, root `BaseProps`, and a `ref`.                                                   |
-| Behavior                | Renders the table's footer section as a native `tfoot` carrying the `table-footer` target.   |
-| End-user impact         | Assistive technology reads the footer section as part of the table's structure.              |
-| Builder impact          | None; the record describes shipped behavior.                                                 |
-| Compatibility/readiness | Released behavior recorded as current; no API, default, or output changes.                   |
-| Review checks           | Reject a non-`tfoot` element, a lost target, or caller props or `ref` that miss the element. |
-| Governing rules         | `architecture:public-component-api` INV5–INV8; `architecture:component-theming-surface`.     |
+| Area                    | Contract                                                                                                                                           |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `children`, root `BaseProps`, and a `ref`.                                                                                                         |
+| Behavior                | Renders the table's footer section as a native `tfoot` carrying the `table-footer` target.                                                         |
+| End-user impact         | Assistive technology reads the footer section as part of the table's structure.                                                                    |
+| Builder impact          | None; the record describes shipped behavior.                                                                                                       |
+| Compatibility/readiness | Released behavior recorded as current; no API or default changes. Inside a Table with `isScrollable`, the section sticks (`component:Table` FR38). |
+| Review checks           | Reject a non-`tfoot` element, a lost target, or caller props or `ref` that miss the element.                                                       |
+| Governing rules         | `architecture:public-component-api` INV5–INV8; `architecture:component-theming-surface`.                                                           |
 
 This table is a review projection; the body below is authoritative.
 
@@ -51,8 +52,8 @@ Consumer syntax and examples belong in `TableFooter.doc.mjs`.
 ## Compatibility and migration
 
 - Released default preserved: `yes`
-- Compatibility class: records shipped behavior; no public prop, default, DOM,
-  target, or styling output changes.
+- Compatibility class: records shipped behavior; no public prop, default, DOM
+  or target changes. Styling output changes only inside a Table with `isScrollable` (`component:Table` FR38).
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -79,10 +80,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                          | Basis                                                                   |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| FR1 | TableFooter renders one `tfoot` carrying the `table-footer` target and holding its children, and adds no styles of its own.                                        | Current source and tests                                                |
-| FR2 | `ref` reaches the `tfoot`; supported DOM, data, ARIA, and event props reach it after the component's attributes; `xstyle`, `className`, and `style` compose on it. | Current source and tests; `architecture:public-component-api` INV5–INV8 |
+| ID  | Invariant                                                                                                                                                                                                                                                      | Basis                                                                   |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| FR1 | TableFooter renders one `tfoot` carrying the `table-footer` target and holding its children, and adds no styles of its own, except that inside a Table with `isScrollable` it sticks, with its opaque surface and top divider, as `component:Table` FR38 says. | Current source and tests                                                |
+| FR2 | `ref` reaches the `tfoot`; supported DOM, data, ARIA, and event props reach it after the component's attributes; `xstyle`, `className`, and `style` compose on it.                                                                                             | Current source and tests; `architecture:public-component-api` INV5–INV8 |
 
 ### Allowed variation
 
@@ -128,11 +129,11 @@ anatomy of its own, so no anatomy-theming block is declared here.
 
 ## Verification map
 
-| Contract  | Verification                                                            | Representative states  | Mutation or failure expectation                                                                                                                                                                                                | Audit section                |
-| --------- | ----------------------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| FR1, AR1  | `Table.test.tsx` section rest-forwarding test; `themingTargets.test.ts` | Inside a plain `table` | A missing `tfoot` fails. Gap: no test renders TableFooter inside a Table, asserts its `table-footer` class, or asserts that it adds no role or styles. `themingTargets.test.ts` catches only a renamed or undocumented target. | `audit:TableFooter/anatomy`  |
-| FR2, ORD1 | `Table.test.tsx` section rest-forwarding test                           | `data-testid`, `id`    | A dropped `data-testid` or `id` fails. Gap: no test covers `ref`, event props, `className`, `style`, or `xstyle`.                                                                                                              | `audit:TableFooter/api`      |
-| PR1       | Source review                                                           | Every state            | Gap: no automated check fails if TableFooter adds state or a listener.                                                                                                                                                         | `audit:TableFooter/behavior` |
+| Contract  | Verification                                                                                                        | Representative states                                                                  | Mutation or failure expectation                                                                                                                                                                                                                                                                          | Audit section                |
+| --------- | ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| FR1, AR1  | `Table.test.tsx` section rest-forwarding test; `TableFooter.test.tsx` role and class test; `themingTargets.test.ts` | Inside a children-mode Table                                                           | A missing `tfoot` fails. `Table.test.tsx` renders TableFooter inside a Table, and a footer that loses the `table-footer` class fails it. A role, an inline style, or a class other than the target fails `TableFooter.test.tsx`. `themingTargets.test.ts` catches only a renamed or undocumented target. | `audit:TableFooter/anatomy`  |
+| FR2, ORD1 | `Table.test.tsx` section rest-forwarding test; `TableFooter.test.tsx` ref, prop and styling tests                   | `data-testid`, `id`, `ref`, ARIA, data and event props, `className`, `style`, `xstyle` | A dropped `data-testid`, `id`, `ref`, ARIA, data or event prop fails, and so does a `className`, `style` or `xstyle` that replaces the target or misses the `tfoot`.                                                                                                                                     | `audit:TableFooter/api`      |
+| PR1       | Source review                                                                                                       | Every state                                                                            | Gap: no automated check fails if TableFooter adds state or a listener.                                                                                                                                                                                                                                   | `audit:TableFooter/behavior` |
 
 ## Decision log
 

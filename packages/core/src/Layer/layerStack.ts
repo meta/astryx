@@ -82,6 +82,7 @@
  */
 
 import {isImeKeyEvent} from '../utils/ime';
+import {isModalDialog} from '../utils/nodeType';
 import {sharedState} from '../utils/sharedRealm';
 
 /**
@@ -302,6 +303,29 @@ function topPresentEntry(doc: Document | null): DocumentEntry | null {
 export function isTopmostLayer(token: object): boolean {
   const entry = stack.entries.find(candidate => candidate.token === token);
   return entry != null && topPresentEntry(entry.ownerDocument) === entry;
+}
+
+/**
+ * The container of the top-most present modal layer of `doc`: a `<dialog>` the
+ * browser shows as modal (`:modal`), which makes the page behind it inert. Null
+ * when none is open there. `useHotkeys` reads it so page shortcuts stand down
+ * only under a modal layer, never under an anchored menu or popover.
+ */
+export function topModalLayerContainer(doc: Document | null): Element | null {
+  let top: DocumentEntry | null = null;
+  for (const entry of stack.entries) {
+    const container = entry.getContainer?.() ?? null;
+    if (
+      entry.ownerDocument === doc &&
+      container != null &&
+      isModalDialog(container) &&
+      isPresentEntry(entry) &&
+      (top == null || compareEntries(entry, top) > 0)
+    ) {
+      top = entry;
+    }
+  }
+  return top?.getContainer?.() ?? null;
 }
 
 /** The global document, or null where there is no DOM. */

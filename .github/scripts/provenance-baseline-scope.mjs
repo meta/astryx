@@ -29,7 +29,7 @@ export const RULE_FILES = [
   'internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs',
   'internal/eslint-plugin-astryx/rule-baseline.mjs',
   'internal/eslint-plugin-astryx/index.js',
-  'eslint.config.js',
+  'eslint.config.mjs',
 ];
 
 /**
@@ -48,7 +48,11 @@ export function canSkipBaselineCheck(changed, baseline) {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   const args = process.argv.slice(2);
   const flag = args.indexOf('--baseline');
   const baselinePath =

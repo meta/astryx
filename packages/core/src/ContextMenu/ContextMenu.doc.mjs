@@ -78,11 +78,7 @@ export const docs = {
       },
     ],
     derived: [
-      {
-        property: 'borderRadius',
-        vars: ['--_dropdown-menu-radius'],
-        corners: true,
-      },
+      {property: 'borderRadius', vars: ['--_dropdown-menu-radius']},
       {property: 'padding', vars: ['--_dropdown-menu-padding']},
     ],
   },
@@ -100,18 +96,19 @@ export const docs = {
       name: 'items',
       type: 'ContextMenuOption[]',
       description:
-        'Data-driven menu entries. Pass exactly one of `items` or `menuContent`. Each entry is one of: an action item `{label, onClick?, icon?, isDisabled?, variant?, items?}` (nested `items` open a flyout in popover presentation and drill into a new view in bottom-sheet presentation; variant `"destructive"` renders it in the error color), a divider `{type: "divider"}`, or a section `{type: "section", title?, items: [...action items]}`.',
+        'Data-driven menu entries. Pass exactly one of `items` or `menuContent`. Each entry is one of: an action item `{label, id?, onClick?, icon?, description?, endContent?, isDisabled?, variant?, hasCloseOnSelect?, href?, target?, rel?, items?}` (nested `items` open a flyout in popover presentation and drill into a new view in bottom-sheet presentation; variant `"destructive"` renders it in the error color; `href` renders the row as a link; set a stable `id` when the array can reorder, filter, or grow, so a row keeps keyboard focus), a divider `{type: "divider"}`, or a section `{type: "section", id?, title?, items: [...action items]}`. The item fields mean the same as the ContextMenuItem props.',
     },
     {
       name: 'menuContent',
       type: 'ReactNode',
       description:
-        'Custom JSX menu content for compound mode. Pass exactly one of `menuContent` or `items`.',
+        'Custom JSX menu content for compound mode: ContextMenuItem, ContextMenuDivider, ContextMenuGroup, ContextMenuSubMenu, and the selectable ContextMenuCheckboxItem, ContextMenuRadioGroup and ContextMenuRadioItem, all exported from `@astryxdesign/core/ContextMenu`. They are the DropdownMenu parts under ContextMenu names and take the same props (see DropdownMenuDivider, DropdownMenuGroup, DropdownMenuSubMenu, DropdownMenuCheckboxItem, DropdownMenuRadioGroup and DropdownMenuRadioItem). Pass exactly one of `menuContent` or `items`.',
     },
     {
       name: 'menuWidth',
       type: 'number | string',
-      description: 'Custom menu width.',
+      description:
+        'Minimum menu width. A number is pixels. The menu grows to fit wider rows.',
       default: "'160px'",
     },
     {

@@ -82,19 +82,24 @@ describe('ShadCN JavaScript source variants', () => {
     );
     expect(manifest.dependencies).toMatchObject({
       '@babel/core': '7.29.7',
-      '@babel/parser': '7.29.8',
+      '@babel/parser': '7.29.17',
       '@babel/plugin-transform-typescript': '7.29.7',
-      '@babel/types': '7.29.8',
+      '@babel/types': '7.29.17',
       'ast-types': '0.16.3',
       recast: '0.23.21',
     });
     const workspace = readFileSync('pnpm-workspace.yaml', 'utf8');
     expect(workspace).toContain("'shadcn@4.19.0>@babel/core': 7.29.7");
-    expect(workspace).toContain("'shadcn@4.19.0>@babel/parser': 7.29.8");
+    expect(workspace).toContain("'shadcn@4.19.0>@babel/parser': 7.29.17");
     expect(workspace).toContain(
       "'shadcn@4.19.0>@babel/plugin-transform-typescript': 7.29.7",
     );
     expect(workspace).toContain("'shadcn@4.19.0>recast': 0.23.21");
+    // The workspace overrides hold every package on the CLI's parser and types.
+    for (const name of ['@babel/parser', '@babel/types'])
+      expect(workspace).toContain(
+        `  '${name}': ${manifest.dependencies[name]}\n`,
+      );
   });
 
   it('emits a narrow declaration for precompiled JavaScript', () => {

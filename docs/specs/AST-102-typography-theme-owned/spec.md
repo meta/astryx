@@ -126,8 +126,8 @@ the person's device.
 - Defects under FR3 and FR4:
   - Safari on iPhone follows Dynamic Type in every theme, recorded in the iOS
     simulator at the current implementation. Safari on iPad and other iOS
-    browsers are unverified, and macOS Safari at its default text size is a
-    recorded follow-up verification.
+    browsers are unverified, and so is macOS Safari at its default text
+    size.
   - Controls hold fixed heights, such as 40 px elements, `component:Badge`
     FR1's block size and `component:Token` FR1's element size, so a larger
     label can overflow; those records treat their sizes as minimums under FR4.

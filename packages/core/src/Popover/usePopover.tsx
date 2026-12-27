@@ -8,7 +8,7 @@
  *   outside watches (outsidePanClaim)
  * @output Exports the public usePopover hook with derived focus, guarded opening
  *   and an optional anchor apart from the trigger.
- *   For Popover.tsx (internal), exports usePopoverInternal and
+ *   For Astryx's own packages (internal), exports usePopoverInternal and
  *   FALLBACK_CLOSE_SELECTOR.
  * @position Higher-level layer utility; used by DatePicker, Combobox, etc.
  *
@@ -17,6 +17,8 @@
  *
  * SYNC: When modified, update:
  * - /packages/core/src/Popover/index.ts
+ * - The controls that read the press factor this hook writes: Button,
+ *   Selector, MultiSelector and ComplexSelector
  */
 
 import React, {
@@ -27,8 +29,13 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {useLayerInternal, type ContextRenderProps} from '../Layer/useLayer';
+import {
+  useLayerInternal,
+  type ContextRenderProps,
+  type LayerPostAdjust,
+} from '../Layer/useLayer';
 import {watchOutsidePans, watchOutsidePresses} from '../Layer/outsidePanClaim';
+import type {TouchOutsideHold} from '../Layer/inputHold';
 import {currentInputTarget} from '../Layer/gestureCounter';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {resolvePopoverAnchor} from './popoverAnchor';
@@ -36,6 +43,7 @@ import {useAnnounce} from '../hooks/useAnnounce';
 import {containsAlongFlatTree, deepActiveElement} from '../utils/flatTree';
 import {useFocusTrapInternal} from '../hooks/useFocusTrap';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isElement, isHTMLElement} from '../utils/nodeType';
 import {focusableWithin, takesFocusAsIs} from '../utils/focusReturn';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
@@ -52,11 +60,13 @@ import {
   isDisabledWithin,
   preferTabStops,
 } from '../hooks/focusableSelector';
-import {rtlStyles} from '../utils';
+import {rtlStyles} from '../utils/rtlStyles';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
+import {surfaceEdgeStyles} from './surfaceEdge.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {isFocusDetached} from '../utils/isFocusDetached';
+import {sharedWeakMap} from '../utils/sharedRealm';
 import {themeProps} from '../utils/themeProps';
 import {paddingStyles} from '../Layout/paddingStyles.stylex';
 import type {SpacingStep} from '../utils/types';
@@ -108,28 +118,71 @@ function focusFirstContentControl(container: HTMLElement): boolean {
   return false;
 }
 
+/** The surface's focus ring with its forced-colors edge, then `styles`. */
+function surfaceEdgeProps(...styles: unknown[]) {
+  return stylex.props(
+    surfaceEdgeStyles.edgeWithFocusRing,
+    ...(styles as never[]),
+  );
+}
+
+/**
+ * The factor a control scales by on a press. Button falls back to its own
+ * scale. It sets the factor to `initial` on itself, so a value on a control
+ * around it does not reach it.
+ */
+const PRESS_SCALE_PROPERTY = '--_astryx-press-scale';
+
+const anchorHolds = sharedWeakMap<HTMLElement, number>(
+  'popover/use-popover/anchor-holds',
+  1,
+);
+
+/**
+ * Chromium and WebKit place an anchored layer from its anchor's box after
+ * transforms. A press that scales the anchor then moves the layer. Until the
+ * release runs, a press does not scale the control that is the anchor or
+ * holds it. More than one popover can hold the same control.
+ */
+function holdAnchorAtRest(anchor: Element): () => void {
+  const control = anchor.closest<HTMLElement>('[data-astryx-pressable]');
+  if (control == null) {
+    return () => {};
+  }
+  const count = anchorHolds.get(control) ?? 0;
+  anchorHolds.set(control, count + 1);
+  if (count === 0) {
+    control.style.setProperty(PRESS_SCALE_PROPERTY, '1');
+  }
+  let isHeld = true;
+  return () => {
+    if (!isHeld) {
+      return;
+    }
+    isHeld = false;
+    const left = (anchorHolds.get(control) ?? 1) - 1;
+    if (left > 0) {
+      anchorHolds.set(control, left);
+      return;
+    }
+    anchorHolds.delete(control);
+    control.style.removeProperty(PRESS_SCALE_PROPERTY);
+  };
+}
+
 const styles = stylex.create({
-  // Default popover surface — background, radius, shadow.
-  // Applied automatically unless hasSurface is false.
+  // Default popover surface. Applied automatically unless hasSurface is false.
   // Consumers that need a raw positioned layer should use useLayer instead.
   surface: {
     backgroundColor: colorVars['--color-background-popover'],
+    // The browser gives `[popover]` `CanvasText`, which follows the color
+    // scheme and not the theme.
+    color: colorVars['--color-text-primary'],
     '--_popover-radius': radiusVars['--radius-container'],
     borderRadius: 'var(--_popover-radius)',
     boxShadow: shadowVars['--shadow-low'],
-    // Forced colors removes box-shadow, which is this surface's only edge.
-    borderWidth: {
-      default: null,
-      '@media (forced-colors: active)': '1px',
-    },
-    borderStyle: {
-      default: null,
-      '@media (forced-colors: active)': 'solid',
-    },
-    borderColor: {
-      default: null,
-      '@media (forced-colors: active)': 'CanvasText',
-    },
+    // Its forced-colors edge comes with the focus ring
+    // (surfaceEdgeStyles.edgeWithFocusRing).
   },
   // An open popover whose separate anchor resolves to nothing shows no
   // surface until it does: an unanchored layer would sit at the page origin.
@@ -185,6 +238,8 @@ export interface UsePopoverOptions {
    * External ref to use as the popover anchor. When provided, the popover
    * sits on this element instead of the trigger. The trigger keeps its toggle
    * and ARIA attributes; the anchor gets neither, and it is never a trigger.
+   * While the popover is open, a press does not scale a Button or a selector
+   * trigger that is the anchor or holds it, so the popover does not move.
    *
    * Any element with a CSS box works (an HTML element or an `<svg>` element;
    * a shape inside an `<svg>` warns in development). The ref is read when the
@@ -326,8 +381,8 @@ export interface UsePopoverOptions {
   tabBehavior?: 'contain' | 'pageOrder';
 
   /**
-   * Whether to apply the default popover surface (background, border-radius,
-   * box-shadow) to the content wrapper.
+   * Whether to apply the default popover surface (background, text color,
+   * border-radius, box-shadow) to the content wrapper.
    *
    * Set to false when the popover content provides its own surface styling
    * (e.g., mega menus with custom layouts). If you find yourself opting out,
@@ -482,12 +537,37 @@ export interface InternalPopoverOptions extends UsePopoverOptions {
    */
   ownsOutsidePan?: boolean;
   /**
+   * For a menu: `holdMenuTouchOutside`. While the popover is shown, a
+   * finger's or a pen's tap outside it closes it at its lift, and no control
+   * beneath it that acts on a click gets the tap. A pan still scrolls the
+   * page. Read when the popover shows.
+   */
+  touchOutsideHold?: TouchOutsideHold;
+  /**
    * The component writes the entrance's side itself, after the commit that
    * moves the popover (`useLayerInternal`'s `writesEntranceSide`).
    */
   writesEntranceSide?: boolean;
-  /** Called after a scroll stop places the popover afresh (`useLayerInternal`'s `onPlacedAfresh`). */
-  onPlacedAfresh?: () => void;
+  /** `useLayerInternal`'s `postAdjust`: lines an inner element up with the anchor. */
+  postAdjust?: LayerPostAdjust;
+  /** `useLayerInternal`'s `onAdjusted`: a scroll stop placed the layer again. */
+  onAdjusted?: () => void;
+  /**
+   * Attributes for the surface element, for a component whose surface is
+   * its own root. They carry a role, a name that the content gives, and the
+   * component's host attributes. `className` and `style` here are dropped.
+   * Pass them as the options of those names.
+   */
+  surfaceProps?: React.HTMLAttributes<HTMLDivElement>;
+  /** The component's own ref to the surface element. */
+  surfaceRef?: React.Ref<HTMLDivElement>;
+  /**
+   * Chooses the element that a `'pageOrder'` popover follows in the focus
+   * order, each time the popover shows. `own` is this hook's choice: the
+   * trigger, or an anchor that takes focus. Null: the popover follows no
+   * element and keeps its DOM place.
+   */
+  getInvoker?: (own: HTMLElement | null) => HTMLElement | null;
 }
 
 /**
@@ -532,14 +612,15 @@ export interface InternalPopoverOptions extends UsePopoverOptions {
  */
 function usePopoverImplementation(
   options: InternalPopoverOptions = {},
-): UsePopoverReturn {
+): UsePopoverInternalReturn {
   const {
     anchorRef,
     onShow,
     onHide,
     onCloseStart,
     writesEntranceSide,
-    onPlacedAfresh,
+    postAdjust,
+    onAdjusted,
     xstyle,
     className,
     style,
@@ -559,7 +640,11 @@ function usePopoverImplementation(
     restoreFocusTo,
     getOpener,
     ownsOutsidePan = false,
+    touchOutsideHold,
     onOpenPendingChange,
+    surfaceProps: hostSurfaceProps,
+    surfaceRef,
+    getInvoker: chooseInvoker,
   } = options;
 
   // A popover that Tab passes through is never modal.
@@ -597,13 +682,24 @@ function usePopoverImplementation(
   // release's click when the layer holds the show for a press's release.
   // Either way the focus lands within the event that opened the popover.
   const focusOnShowRef = useRef<(() => void) | null>(null);
+  // The outside hold needs the content and the layer's hide, which exist
+  // after the layer, so the show reads it through a ref.
+  const holdTouchOutsideRef = useRef<() => void>(() => {});
+  const releaseTouchOutsideRef = useRef<(() => void) | null>(null);
   const handleLayerShow = useCallback(() => {
     hasShownRef.current = true;
     onShow?.();
+    holdTouchOutsideRef.current();
     const focusOnShow = focusOnShowRef.current;
     focusOnShowRef.current = null;
     focusOnShow?.();
   }, [onShow]);
+  const onHideRef = useCommittedRef(onHide);
+  const handleLayerHide = useCallback(() => {
+    releaseTouchOutsideRef.current?.();
+    releaseTouchOutsideRef.current = null;
+    onHideRef.current?.();
+  }, [onHideRef]);
 
   // Filled in once the content ref exists; runs when the surface hides because
   // its anchor is missing.
@@ -650,14 +746,22 @@ function usePopoverImplementation(
   // trigger it follows an anchor that takes focus. Otherwise it keeps its DOM
   // place. A trigger that wraps its control passes the control: browsers
   // place the popover before a control inside the invoker.
+  const chooseInvokerRef = useCommittedRef(chooseInvoker);
   const getInvoker = useCallback((): HTMLElement | null => {
     const trigger = triggerElementRef.current;
-    if (trigger != null) {
-      return focusableWithin(trigger) ?? trigger;
-    }
-    const anchor = boundAnchorRef.current;
-    return isHTMLElement(anchor) && anchor.tabIndex >= 0 ? anchor : null;
-  }, []);
+    // Read from the caller's ref, not from the last bind. A layer element
+    // that mounts again while open shows before this commit binds the anchor.
+    const option = anchorOptionRef.current;
+    const anchorElement = option == null ? null : resolvePopoverAnchor(option);
+    const own =
+      trigger != null
+        ? (focusableWithin(trigger) ?? trigger)
+        : isHTMLElement(anchorElement) && anchorElement.tabIndex >= 0
+          ? anchorElement
+          : null;
+    const choose = chooseInvokerRef.current;
+    return choose == null ? own : choose(own);
+  }, [anchorOptionRef, chooseInvokerRef]);
   const announcesOpenRef = useRef(false);
   const layer = useLayerInternal({
     mode: 'context',
@@ -666,7 +770,7 @@ function usePopoverImplementation(
     // popover, and a watch closes it for a press outside.
     lightDismiss: hasLightDismiss && !passesTab,
     onShow: handleLayerShow,
-    onHide,
+    onHide: handleLayerHide,
     onCloseStart: handleCloseStart,
     watchesOutside: passesTab
       ? watchPresses
@@ -674,7 +778,8 @@ function usePopoverImplementation(
         ? watchOutsidePans
         : undefined,
     writesEntranceSide,
-    onPlacedAfresh,
+    postAdjust,
+    onAdjusted,
     onOpenPendingChange,
     waitsForAnchor: anchorRef != null,
     getInvoker: passesTab ? getInvoker : undefined,
@@ -792,6 +897,37 @@ function usePopoverImplementation(
     }
   }, [layer.isOpen, hasAutoFocus, focusInitialTarget, contentRef]);
 
+  const touchOutsideHoldRef = useCommittedRef(touchOutsideHold);
+  const hideLayer = layer.hide;
+  const holdTouchOutside = useCallback(() => {
+    releaseTouchOutsideRef.current?.();
+    releaseTouchOutsideRef.current = null;
+    const hold = touchOutsideHoldRef.current;
+    const layerElement = contentRef.current?.closest('[popover]');
+    if (hold != null && layerElement != null) {
+      releaseTouchOutsideRef.current = hold(
+        layerElement,
+        triggerElementRef.current,
+        hideLayer,
+      );
+    }
+  }, [touchOutsideHoldRef, contentRef, hideLayer]);
+  useCommittedRefInto(holdTouchOutsideRef, holdTouchOutside);
+  // Effect: synchronizes the touch-outside hold on the document with this
+  // hook's life, releasing it when the popover unmounts while shown. Not a
+  // callback, ref callback or CSS because the layer reports no hide at
+  // unmount, and the hook's one ref callback inside the layer, the surface's
+  // merged ref, runs again whenever a caller's `surfaceRef` changes identity.
+  // Its cleanup would then release a live hold, and nothing would take it
+  // again while the popover stays shown.
+  useEffect(
+    () => () => {
+      releaseTouchOutsideRef.current?.();
+      releaseTouchOutsideRef.current = null;
+    },
+    [],
+  );
+
   // Combined ref for trigger element (layer anchor + our ref). It is keyed on
   // the layer's own ref, not the whole layer: the layer object changes with
   // every new onShow or onHide, and a trigger ref that changed with it made
@@ -846,26 +982,39 @@ function usePopoverImplementation(
     }
   }, [anchorOptionRef, layerRef]);
 
+  const anchorHoldRef = useRef<{
+    anchor: Element;
+    release: () => void;
+  } | null>(null);
+  const isLayerOpen = layer.isOpen;
   // Syncs the layer's CSS anchor with the element the caller's `anchorRef`
-  // holds. The ref changes with no event here, so this reads it after every
-  // commit.
+  // holds. While the popover is open, it also holds that element's control
+  // at rest. The ref changes with no event here, so this reads it after
+  // every commit.
   useIsomorphicLayoutEffect(() => {
     if (anchorRef != null) {
       bindAnchor();
-      return;
-    }
-    if (boundAnchorRef.current !== undefined) {
+    } else if (boundAnchorRef.current !== undefined) {
       // The caller dropped its anchor: the trigger anchors again.
       boundAnchorRef.current = undefined;
       setIsAnchorMissing(false);
       layerRef(triggerElementRef.current);
     }
+    const anchor = isLayerOpen ? (boundAnchorRef.current ?? null) : null;
+    const hold = anchorHoldRef.current;
+    if ((hold?.anchor ?? null) !== anchor) {
+      hold?.release();
+      anchorHoldRef.current =
+        anchor == null ? null : {anchor, release: holdAnchorAtRest(anchor)};
+    }
   });
   // React detaches a trigger's ref when the popover unmounts. The anchor is
-  // the caller's element, so this hook takes its anchor name off. Effects
-  // that run again bind the anchor again.
+  // the caller's element, so this hook takes its anchor name and its hold
+  // off. Effects that run again bind and hold the anchor again.
   useIsomorphicLayoutEffect(
     () => () => {
+      anchorHoldRef.current?.release();
+      anchorHoldRef.current = null;
       if (boundAnchorRef.current !== undefined) {
         layerRef(null);
         boundAnchorRef.current = undefined;
@@ -963,6 +1112,7 @@ function usePopoverImplementation(
   );
 
   const isDialogShown = role === 'dialog' && layer.isOpen;
+  const surfaceRefs = useMergedRefs(contentRef, surfaceRef);
   // Wrapped render function that includes surface styles and optional hidden close button
   const render = useCallback(
     (children: ReactNode, props?: ContextRenderProps): ReactNode => {
@@ -978,16 +1128,17 @@ function usePopoverImplementation(
       return layer.render(
         <LayerDepthProvider>
           <div
-            ref={contentRef}
+            ref={surfaceRefs}
             // A closed surface stays mounted but hidden. It carries no dialog
             // role or name, so selectors find no hidden dialog.
             role={isDialogShown ? 'dialog' : undefined}
             aria-modal={isDialogShown && isModal ? true : undefined}
             aria-label={isDialogShown ? dialogLabel : undefined}
             tabIndex={role === 'dialog' ? -1 : undefined}
+            {...hostSurfaceProps}
             {...mergeProps(
               {...surfaceProps, className: surfaceClassName},
-              focusOutlineProps.focusVisible(
+              (hasSurface ? surfaceEdgeProps : focusOutlineProps.focusVisible)(
                 styles.contentWrapper,
                 hasSurface && styles.surface,
                 padding != null && paddingStyles[padding],
@@ -1028,7 +1179,8 @@ function usePopoverImplementation(
       className,
       style,
       closeButtonLabel,
-      contentRef,
+      surfaceRefs,
+      hostSurfaceProps,
       dialogLabel,
       isDialogShown,
       role,
@@ -1049,7 +1201,19 @@ function usePopoverImplementation(
     id: layer.id,
     render,
     triggerProps,
+    isFocusInScope,
   };
+}
+
+/**
+ * @internal What a Core composition reads beyond the public return.
+ */
+export interface UsePopoverInternalReturn extends UsePopoverReturn {
+  /**
+   * Whether focus is in the popover's Escape scope: inside `surface`, or on
+   * or inside its anchor or trigger.
+   */
+  isFocusInScope: (surface: Element | null) => boolean;
 }
 
 export function usePopover<
@@ -1062,7 +1226,9 @@ export function usePopover<
     isModal?: [TabBehavior] extends ['pageOrder'] ? false : boolean;
   },
 ): UsePopoverReturn {
-  return usePopoverImplementation(options ?? {});
+  const {isFocusInScope: _isFocusInScope, ...popover} =
+    usePopoverImplementation(options ?? {});
+  return popover;
 }
 
 /**
@@ -1070,6 +1236,6 @@ export function usePopover<
  */
 export function usePopoverInternal(
   options: InternalPopoverOptions = {},
-): UsePopoverReturn {
+): UsePopoverInternalReturn {
   return usePopoverImplementation(options);
 }

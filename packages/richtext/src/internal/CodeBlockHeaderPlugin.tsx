@@ -5,16 +5,16 @@
 /**
  * @file CodeBlockHeaderPlugin.tsx
  * @input Uses @lexical/react (composer context), @lexical/code (CodeNode),
- *   lexical, core IconButton, Icon, useClipboard, useTranslator and
- *   observeResize, which watches the editor root and each header and only
- *   schedules the measure frame.
+ *   lexical, core IconButton, Icon, useClipboard, useTranslator, the shared
+ *   reposition scheduler (editorReposition), and observeResize, which watches
+ *   each header and only schedules the measure frame.
  * @output Exports CodeBlockHeaderPlugin, which draws core CodeBlock's header
  *   over every fenced code block: the language label and a copy button, or
  *   just the copy button in the corner when the block names no language.
  * @position Rendered by RichTextEditor and RichTextView inside the positioned
  *   element that holds the content editable. The headers are siblings of the
  *   editable text, never inside it, so they are not part of the document and
- *   cannot be edited (spec:AST-061 FR8, DEC-4). The code block's theme class
+ *   cannot be edited. The code block's theme class
  *   reserves the header's drawn height, which this plugin writes on the block,
  *   so the code sits where core Markdown's does.
  */
@@ -37,6 +37,7 @@ import {
   typeScaleVars,
   typographyVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import {registerEditorReposition} from '../editorReposition';
 
 /** Where one code block's header goes, in the container's coordinates. */
 interface HeaderPlacement {
@@ -272,7 +273,8 @@ function oneLineWidth(
 
 /**
  * Draws a header over each top-level code block and keeps it there as the
- * document, the editor's size, or the window changes.
+ * document, the editor's size, or the window changes (spec:AST-061 FR8,
+ * DEC-4).
  */
 export function CodeBlockHeaderPlugin({
   codeLanguages,
@@ -314,10 +316,10 @@ export function CodeBlockHeaderPlugin({
     [editor],
   );
 
+  // Syncs the placements with the editor's layout through the shared
+  // reposition scheduler.
   useEffect(() => {
-    let frame = 0;
     const measure = () => {
-      frame = 0;
       const root = editor.getRootElement();
       const container = root?.parentElement;
       if (root == null || container == null) {
@@ -385,28 +387,11 @@ export function CodeBlockHeaderPlugin({
         samePlacements(current, next) ? current : next,
       );
     };
-    const schedule = () => {
-      if (frame === 0) {
-        frame = requestAnimationFrame(measure);
-      }
-    };
-    scheduleRef.current = schedule;
-    let unobserveRoot: (() => void) | null = null;
-    const unregisterRoot = editor.registerRootListener(root => {
-      unobserveRoot?.();
-      unobserveRoot = root == null ? null : observeResize(root, schedule);
-      schedule();
-    });
-    const unregisterUpdate = editor.registerUpdateListener(schedule);
-    window.addEventListener('resize', schedule);
-    schedule();
+    const reposition = registerEditorReposition(editor, measure);
+    scheduleRef.current = reposition.schedule;
     return () => {
-      cancelAnimationFrame(frame);
-      unobserveRoot?.();
       scheduleRef.current = null;
-      unregisterRoot();
-      unregisterUpdate();
-      window.removeEventListener('resize', schedule);
+      reposition.unregister();
     };
   }, [editor]);
 
@@ -418,7 +403,7 @@ export function CodeBlockHeaderPlugin({
           placement={placement}
           registerHeader={registerHeader}
           // A fence matched in `codeLanguages` shows the value's name, as
-          // Markdown does (spec:AST-061).
+          // Markdown does.
           label={
             placement.language == null
               ? undefined

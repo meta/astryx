@@ -46,6 +46,16 @@ async function targetsWithDocs() {
 }
 
 describe('swizzle proof samples', () => {
+  it('hold no Lab entry, because the proof copies no Lab component', () => {
+    expect(COMPONENT_PACKAGES).not.toContain('lab');
+    const keys = [
+      ...Object.keys(samples),
+      ...Object.keys(needsNoSample),
+      ...Object.keys(notRendered),
+    ];
+    expect(keys.filter(key => key.startsWith('lab__'))).toEqual([]);
+  });
+
   it('give every target with a required prop a sample, a default or a mark', async () => {
     const unsampled = (await targetsWithDocs())
       .map(t => missingSample(t, t.doc, {samples, needsNoSample, notRendered}))
@@ -89,15 +99,39 @@ describe('swizzle proof samples', () => {
     ).toBeNull();
   });
 
-  it('render lab__ChatVirtualizer with rows', () => {
-    expect(samples.lab__ChatVirtualizer).toBeTypeOf('function');
-    expect(needsNoSample.lab__ChatVirtualizer).toBeUndefined();
+  it("read a hook doc's required arguments, which it lists as params", async () => {
+    const doc = {
+      name: 'useExample',
+      params: [
+        {name: 'data', required: true},
+        {name: 'loadingLabel', required: true},
+        {name: 'resetKey'},
+      ],
+    };
+    expect(
+      missingSample({key: 'lab__useExample'}, doc, {samples: {}}),
+    ).toContain('required prop(s) data, loadingLabel');
+    expect(
+      missingSample({key: 'lab__useExample'}, doc, {
+        samples: {lab__useExample: () => null},
+      }),
+    ).toBeNull();
+    // A real hook doc: without its sample, its required config and that
+    // config's seven required fields are named.
+    const target = {
+      name: 'useTableTreeDataSource',
+      pkg: '@astryxdesign/lab',
+      key: 'lab__useTableTreeDataSource',
+    };
+    const real = await docOf(workspacePackages(), target);
+    expect(missingSample(target, real, {samples: {}})).toContain(
+      'required prop(s) config, config.data, config.idKey, config.isItemExpandable, config.loadChildren, config.loadingLabel, config.errorLabel, config.retryLabel',
+    );
   });
 
   it('keep a mark only for a target that has no sample', () => {
     expect(Object.keys(needsNoSample).filter(key => samples[key])).toEqual([]);
-    // Every target with a required prop renders with it, but one whose
-    // sample cannot reach its copy's own subcomponent.
-    expect(Object.keys(needsNoSample)).toEqual(['lab__TabBarMoreList']);
+    // Every target with a required prop renders with it.
+    expect(Object.keys(needsNoSample)).toEqual([]);
   });
 });

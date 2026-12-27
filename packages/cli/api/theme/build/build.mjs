@@ -13,7 +13,9 @@
  * - A CSS file with token overrides and component styles
  * - A CSS declaration module for strict side-effect imports
  * - A JS module that re-exports the built theme (+ icon registry); function
- *   icon entries stay functions for `Icon`, beside a node view of the registry
+ *   icon entries stay functions for `Icon`, beside a node view of the registry,
+ *   and a separate `themeVariants` export of the theme's custom prop values so
+ *   `astryx component` can annotate them
  * - A .d.ts (plus an optional .variants.d.ts for custom prop values and the
  *   theme's icon variant names)
  *
@@ -32,7 +34,7 @@
  * Every output a build writes, explicit or beside the theme file, stays inside
  * `cwd` (`ERR_PATH_TRAVERSAL` otherwise). Check mode writes nothing, so it
  * compares outputs outside `cwd` read-only; only a relative `out` path that
- * escapes `cwd` is refused there too.
+ * escapes `cwd`, or whose location cannot be checked, is refused there too.
  *
  * The installed `@astryxdesign/core` is an independently versioned optional
  * peer, so it can be older than the CLI. A theme that uses only baseline
@@ -86,6 +88,8 @@ import {
   findInstalledPackage,
   findProjectCoreDir,
   findPackageRoot,
+  shownDir,
+  climbsOut,
 } from '../../../foundation/fs/paths.mjs';
 import {isGlobalCopy} from '../../../foundation/release/choose.mjs';
 import {isInReleaseCache} from '../../../foundation/release/cache.mjs';
@@ -117,6 +121,10 @@ import {
   formatBatchFontLoadingHelp,
   formatFontLoadingHelp,
 } from './font-warning.mjs';
+import {
+  nextFontFix,
+  rootLayoutImportsNextFont,
+} from '../../../foundation/fonts/next-font.mjs';
 import {interceptCore, withVirtualModules} from './core-interception.mjs';
 import {irregularFileKind} from '../../../foundation/fs/regular-file.mjs';
 import {extendsOf, moduleBindings, themeObjectOf} from './theme-object.mjs';
@@ -168,7 +176,6 @@ import {resolveIconImports} from './icon-imports.mjs';
 import {selfContainedImports} from './self-contained.mjs';
 import {importSpecifier} from './import-specifier.mjs';
 import {THEME_BUILD_MARKER} from '../../../foundation/config/theme-build-header.mjs';
-import {generatedMark} from '../../theme-edit/_marks.mjs';
 
 // Import shared theme processing from core. `astryx theme build` MUST produce the
 // exact same CSS as the `<Theme>` runtime, so it has exactly one generation
@@ -445,8 +452,7 @@ function realOrSelf(file) {
 /**
  * `target` spelled through real directories: the deepest ancestor that exists
  * is resolved through its symlinks, and the missing rest is appended as given.
- * The build groups and locates its outputs by it, and the theme editor's
- * compile guard reads paths through it too, so both read a path the same way.
+ * The build groups and locates its outputs by it.
  * @param {string} target absolute path
  * @returns {string}
  */
@@ -712,8 +718,8 @@ function resolveToolVersions(cwd) {
 }
 
 /**
- * The command a stale check names, in the words of the group that ran it
- * (`experimental theme compile`); the generated headers keep `theme build`.
+ * The command a stale check names, in the words of the command that ran it;
+ * the generated headers keep `theme build`.
  * @param {string} command
  * @param {{group: string, build: string}} [words]
  */
@@ -897,14 +903,13 @@ export const BUILT_BY_LINE =
 export const CLI_VERSION_LINE = /^( \* CLI: @astryxdesign\/cli@)(\S+)(\s*)$/u;
 
 /**
- * `lines` with the command in a built module's built-by line as
- * `<command>`, when exactly one line is a built-by line; otherwise unchanged,
- * so a second or a malformed line stays significant.
+ * `lines` with the command in each of a built module's built-by lines as
+ * `<command>`. A theme module has one built-by line and a family module one
+ * per member.
  * @param {string[]} lines
  * @returns {string[]}
  */
 export function withBuiltByCommandPlaceholder(lines) {
-  if (lines.filter(line => BUILT_BY_LINE.test(line)).length !== 1) return lines;
   return lines.map(line => line.replace(BUILT_BY_LINE, '$1<command>$3$4'));
 }
 
@@ -943,8 +948,8 @@ export function withCliReleasePlaceholder(lines) {
  * Normalize generated file content for staleness comparison: without the
  * header's `Command:` line ({@link withoutBuildCommandLine}), with the release
  * that the header's one `CLI:` line names as `<version>`
- * ({@link withCliReleasePlaceholder}), and with the command in a built
- * module's one {@link BUILT_BY_LINE} as `<command>`. Which release
+ * ({@link withCliReleasePlaceholder}), and with the command in each of a
+ * built module's {@link BUILT_BY_LINE}s (one per theme) as `<command>`. Which release
  * answers, and the command that starts it, depend on how the CLI was started
  * (a global install, a tool that runs it, or the project's own copy) and
  * change with each update, so the same outputs built another way are not
@@ -1051,8 +1056,10 @@ function confineOutput(dest, root, remedy, shown = dest) {
     });
   } catch (err) {
     if (!(err instanceof PathSafetyError)) throw err;
+    // A path the guard could not read (a symlink loop, a folder it cannot
+    // enter, a name too long) is not outside; its own message says why.
     throw new AstryxError(
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
+      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL && !err.unresolvableSymlink
         ? `Output path "${shown}" is outside the working directory (${root}). ${remedy}`
         : err.message,
       undefined,
@@ -1066,18 +1073,16 @@ function confineOutputs(writes, root, remedy) {
   for (const write of writes) confineOutput(write.dest, root, remedy);
 }
 
-/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` */
+/** @param {string} dest absolute output path @param {string} root @returns {boolean} whether a build at `root` refuses to write `dest` as outside root */
 export function refusedOutput(dest, root) {
   try {
-    confineOutput(dest, root, '');
+    assertWithin(dest, root, {allowAbsolute: true, label: 'output path'});
     return false;
   } catch (err) {
-    if (
-      err instanceof AstryxError &&
-      err.code === ERROR_CODES.ERR_PATH_TRAVERSAL
-    )
-      return true;
-    throw err;
+    if (!(err instanceof PathSafetyError)) throw err;
+    // Unresolvable paths inside root should not trigger "outside" check remedies.
+    if (err.unresolvableSymlink) return false;
+    return true;
   }
 }
 
@@ -1175,79 +1180,30 @@ function isDirectorySync(file) {
 }
 
 /**
- * The marks a file's leading comment carries (see `generatedMark`): a theme
- * build's output, or a file the theme editor writes, with the command it
- * names. The one reader build and doctor share.
+ * The first words of the mark on a file the theme editor of an earlier CLI
+ * wrote: its settings module, or a file of a theme's app copy.
+ */
+const EDITOR_MARKS = [
+  'Generated by `astryx experimental theme editor',
+  'Written by `astryx experimental theme editor',
+];
+
+/**
+ * Who generated a file, from its leading comment: `build` for a theme
+ * build's output, `editor` for a file the theme editor of an earlier CLI
+ * wrote. Null for a file without such a mark, such as a theme source of
+ * one's own. The one reader build and doctor share.
  * @param {string} source the start of the file
- * @param {string} [file] its path, for a mark that names no exact command
+ * @returns {{kind: 'build' | 'editor'} | null}
  */
-export function fileMark(source, file) {
-  return generatedMark(source, GENERATED_MARKER, file);
-}
-
-/**
- * The command a file's leading comment says writes it, when another CLI
- * command generates it (the theme editor's settings module or app copy):
- * the exact command its mark names. Null for a theme build's own output and
- * a file without a mark, such as a theme source of one's own.
- * @param {string} file
- * @returns {string | null}
- */
-export function generatedFileCommand(file) {
-  const mark = fileMark(fileHead(file), file);
-  return mark?.kind === 'editor' ? mark.command : null;
-}
-
-/**
- * The command that writes a missing `file`: a file beside it carries
- * another command's mark, and a file there names `file` (a build output's
- * header names its source), so it is one that command writes. Null for any
- * other name, such as a typo.
- * @param {string} file
- * @returns {string | null}
- */
-function missingGeneratedCommand(file) {
-  const dir = path.dirname(file);
-  const base = path.basename(file);
-  let names;
-  try {
-    names = fs.readdirSync(dir).sort();
-  } catch {
-    return null;
-  }
-  /** @type {string | null} */
-  let by = null;
-  let named = false;
-  for (const n of names) {
-    const f = path.join(dir, n);
-    try {
-      if (!fs.statSync(f).isFile()) continue;
-    } catch {
-      continue;
-    }
-    by ??= generatedFileCommand(f);
-    if (!named)
-      try {
-        named = fs.readFileSync(f, 'utf8').slice(0, 4000).includes(base);
-      } catch {
-        // A file that does not read names nothing.
-      }
-    if (by && named) return by;
-  }
-  return null;
-}
-
-/**
- * The command that writes `file`: from its own mark, or, when it is
- * missing, from the files beside it (see `missingGeneratedCommand`); null
- * otherwise.
- * @param {string} file
- * @returns {string | null}
- */
-export function generatedSourceCommand(file) {
-  return fs.existsSync(file)
-    ? generatedFileCommand(file)
-    : missingGeneratedCommand(file);
+export function fileMark(source) {
+  const leading =
+    /^\s*(?:\/\*[\s\S]*?\*\/|(?:\/\/[^\n]*(?:\n|$)\s*)+)/.exec(source)?.[0] ??
+    '';
+  if (leading.includes(GENERATED_MARKER)) return {kind: 'build'};
+  return EDITOR_MARKS.some(mark => leading.includes(mark))
+    ? {kind: 'editor'}
+    : null;
 }
 
 /** @param {string} file @returns {string} the start of a file, or '' when it cannot be read (no regular file is opened) */
@@ -1483,36 +1439,27 @@ function assertThemeSourceFile(filePath, cwd, mode = {}) {
  * output must stay inside, for a scratch build; `commandWords` names the
  * command in the rebuild hint; `prepareFamily`, `familyLoader`, and
  * `familyInterception` make the build a family member's plan.
- * `colorModes` is the one color mode a calling command knows the theme has
- * (the theme editor, from its settings), written into the built module.
- * `ownsOutputs` says the caller made the folder the outputs go into and owns
- * every file there named like one (the theme editor's theme folder), so a
- * damaged or half-written output is replaced, never refused.
- * `warnings` takes each warning message of the build, in check mode too,
- * where the receipt carries none (the theme editor, recording a source as
- * built without building it, keeps the warnings that build gives).
- * @typedef {{warnings?: string[], ownsOutputs?: boolean, prepareFamily?: boolean, familyLoader?: any, familyInterception?: any, writeRoot?: string, claimedOutputs?: Map<string, string>, deferredWrites?: Array<Array<{dest: string, content: string}>>, commandWords?: {group: string, build: string}, colorModes?: ['light'] | ['dark'] | null, fontHelp?: FontHelp | null, loadedFonts?: ((family: string) => boolean) | null, install?: string | null}} ThemeBuildHandOff
+ * @typedef {{prepareFamily?: boolean, familyLoader?: any, familyInterception?: any, writeRoot?: string, claimedOutputs?: Map<string, string>, deferredWrites?: Array<Array<{dest: string, content: string}>>, commandWords?: {group: string, build: string}, loadedFonts?: ((family: string) => boolean) | null}} ThemeBuildHandOff
  */
 
 /**
- * How a caller that loads a theme's fonts itself (the editor's app copy)
- * says to load a family: the notice per family and the recipe in place of
- * the generic one.
+ * How to load a family the theme names and the app does not load, in place
+ * of the generic help: the notice per family and the recipe (the next/font
+ * fix, in an app whose root layout imports next/font).
  * @typedef {{notice: (family: string) => string, recipe: (families: string[]) => string}} FontHelp
  */
 
 /**
- * Who takes the theme editor warnings (an editor folder, an editor-made
- * theme) instead of the logger: the watcher's child build hands each to its
- * parent, which prints it once per session. Set
- * only by the CLI (not part of the public API), and never by an option of
- * themeBuild.
+ * Who takes the warning about a folder the theme editor made instead of the
+ * logger: the watcher's child build hands it to its parent, which prints it
+ * once per session. Set only by the CLI (not part of the public API), and
+ * never by an option of themeBuild.
  * @type {((warning: string) => void) | null}
  */
 let editorFolderListener = null;
 
 /**
- * Hand the theme editor warnings of the builds in this process to
+ * Hand the editor-folder warnings of the builds in this process to
  * `listener` instead of the logger. CLI-internal: the watch child's
  * hand-off to its parent.
  * @param {((warning: string) => void) | null} listener
@@ -1580,8 +1527,8 @@ export function buildInputProblem(file, options, cwd) {
  *   for a family (with `shape.familyKey`)
  * @param {BuildMode} mode
  * @param {string} cwd
- * @param {{group: string, build: string}} [words] the command's own words
- *   (`experimental theme compile`), else `theme build`
+ * @param {{group: string, build: string}} [words] the command's own words,
+ *   else `theme build`
  * @param {SuggestionShape} [shape]
  * @returns {string}
  */
@@ -1621,24 +1568,22 @@ export function buildSuggestion(source, mode, cwd, words, shape = {}) {
 /**
  * Refuse a build that would replace a file it does not own. A build never
  * writes over its input, two of its own outputs at one path, or an output
- * another theme in the same run already wrote. With `refuseUnmarked` (every
- * build but one whose caller owns the output folder), it also replaces only
- * outputs of a release of the build (isBuildOutput) and empty files, never
- * another file such as the user's own stylesheet, `package.json` or app
- * source.
+ * another theme in the same run already wrote. It also replaces only outputs
+ * of a release of the build (isBuildOutput) and empty files, never another
+ * file such as the user's own stylesheet, `package.json` or app source.
  * @param {Array<{dest: string}>} writes
  * @param {string} filePath the theme source
  * @param {string} cwd
- * @param {{claimed?: Map<string, string>, rerun?: (out: string | null) => string, refuseUnmarked?: boolean, warnUnmarked?: boolean, acceptLegacy?: boolean, elsewhere?: string, onEditorFolder?: (warning: string) => void, onWarning?: (message: string) => void}} [options]
+ * @param {{claimed?: Map<string, string>, rerun?: (out: string | null) => string, warnUnmarked?: boolean, acceptLegacy?: boolean, elsewhere?: string, onEditorFolder?: (warning: string) => void, onWarning?: (message: string) => void}} [options]
  *   `claimed`: outputs written earlier in this run, by the source that wrote
  *   them; `rerun`: this build's command with another --out, or without one;
  *   `acceptLegacy`: an output of the CLI before it was named Astryx counts
  *   as the build's own (the default paths, where the build always replaced
- *   them); `warnUnmarked` (with `refuseUnmarked`): a header-less file is replaced
- *   with a warning naming it, as a family build has always replaced one;
- *   `elsewhere`: the option that moves the outputs; `onEditorFolder`: takes
- *   the editor-folder warning instead of the logger (a watcher prints it
- *   once); `onWarning`: each warning's message too, for the result
+ *   them); `warnUnmarked`: a header-less file is replaced with a warning
+ *   naming it, as a family build has always replaced one; `elsewhere`: the
+ *   option that moves the outputs; `onEditorFolder`: takes the editor-folder
+ *   warning instead of the logger (a watcher prints it once); `onWarning`:
+ *   each warning's message too, for the result
  */
 function assertOutputsReplaceable(
   writes,
@@ -1647,7 +1592,6 @@ function assertOutputsReplaceable(
   {
     claimed,
     rerun,
-    refuseUnmarked = false,
     warnUnmarked = false,
     acceptLegacy = false,
     elsewhere = '--out',
@@ -1672,7 +1616,7 @@ function assertOutputsReplaceable(
   // its own. A source inside the folder builds there as always; one outside
   // it writes there too, with a warning.
   let editorFolder = false;
-  if (refuseUnmarked && writes.length) {
+  if (writes.length) {
     const dir = path.resolve(path.dirname(writes[0].dest));
     const record = editorThemeRecord(dir);
     const fromDir = path.relative(dir, path.resolve(filePath));
@@ -1734,9 +1678,7 @@ function assertOutputsReplaceable(
         ERROR_CODES.ERR_INVALID_ARGUMENT,
       );
     }
-    const otherSource = refuseUnmarked
-      ? builtFromOtherSource(write.dest, owner, cwd)
-      : null;
+    const otherSource = builtFromOtherSource(write.dest, owner, cwd);
     if (otherSource && !OUT_REFUSES_OTHER_SOURCE) {
       // One warning per build: every output of that source goes together.
       // It is printed after every output passes, so it names a replacement
@@ -1755,7 +1697,7 @@ function assertOutputsReplaceable(
     // A family build keeps its released rule: a file without the current
     // mark is replaced with a warning naming it.
     const ours = isBuildOutput(write.dest, {legacy: acceptLegacy});
-    if (refuseUnmarked && stat.size > 0 && !ours) {
+    if (stat.size > 0 && !ours) {
       if (warnUnmarked) {
         unmarkedReplaced.push(rel(write.dest));
         continue;
@@ -2143,7 +2085,7 @@ function hasAdaptationIntent(themeDef) {
 /**
  * The default viewport-width tier start points, in CSS px. A theme whose
  * effective map is exactly this asked for nothing.
- * SYNC: packages/core/src/theme/themeAdaptations.ts (DEFAULT_WIDTH_BREAKPOINTS)
+ * SYNC: packages/core/src/theme/breakpoints.ts (DEFAULT_WIDTH_BREAKPOINTS)
  */
 const DEFAULT_WIDTH_BREAKPOINTS = Object.freeze({
   sm: 640,
@@ -2331,7 +2273,7 @@ function adaptationComponentEntries(themeDef) {
  *   augmentation point (Button `size`), or a domain the docs cannot enumerate.
  *   Root emits no augmentation and accepts it as pass-through.
  *
- * SYNC: packages/cli/api/theme/build/build.mjs (generateVariantDeclarationsAsync,
+ * SYNC: packages/cli/api/theme/build/build.mjs (collectCustomVariants,
  * validateAdaptationEnrollment)
  *
  * @typedef {'builtin' | 'enrollment' | 'unresolved'} ComponentValueClass
@@ -2445,36 +2387,29 @@ async function validateAdaptationEnrollment(themeDef) {
 }
 
 /**
- * Generate TypeScript declaration content with module augmentation for custom
- * component prop values found in the theme's `components` keys. Reads known
- * values from doc files to filter out base prop values.
+ * Collect enrolled custom component values across root, onDark, and onLight
+ * using the same classification as adaptation validation. Resolve each entry
+ * to the public interface that its generated declaration augments.
  *
- * Interface naming convention: PascalCase(component) + PascalCase(prop) + Map
- *   banner + status → BannerStatusMap
- *   button + variant → ButtonVariantMap
+ * This is the single source of truth for "what custom variants does this
+ * theme add": `generateVariantDeclarations` renders the entries as the
+ * `.variants.d.ts` module augmentations, and `collectRuntimeVariants` shapes
+ * them into the built module's `themeVariants` export — so the type surface
+ * and what the CLI reports can never disagree.
  *
- * An augmentation is only emitted when `@astryxdesign/core/<Component>` actually
- * exports a matching interface. Props backed by closed literal-union types
- * (e.g. Button `size`, Heading `type`/`level`) have no augmentation point, so
- * generating a `declare module` block for them would be dead code — those are
- * skipped.
+ * A value only qualifies when `@astryxdesign/core/<Component>` actually
+ * exports a matching augmentable interface. Props backed by closed
+ * literal-union types (e.g. Button `size`, Heading `level`) have no
+ * augmentation point — a custom value there never type-checks, so it is
+ * neither declared nor advertised.
  *
- * A theme that lists `iconVariants` also augments `IconVariantMap` in
- * `@astryxdesign/core/Icon` with those names, when the installed core declares
- * it, so `<Icon variant>` accepts them (spec:AST-087 FR3).
- *
- * @param {{components?: Record<string, Record<string, Record<string, unknown>>>, iconVariants?: readonly string[]}} themeDef - Theme definition (resolved by defineTheme)
- * @returns {Promise<string|null>} TypeScript declaration content, or null if no augmentations needed
+ * @param {{components?: Record<string, Record<string, Record<string, unknown>>>}} themeDef - Theme definition (resolved by defineTheme)
+ * @returns {Promise<Array<{component: string, prop: string, values: string[], modulePath: string, interfaceName: string}>>}
  */
-async function generateVariantDeclarationsAsync(themeDef) {
+async function collectCustomVariants(themeDef) {
   const componentLayers = getThemeComponentLayers(themeDef);
-  const iconVariantNames =
-    Array.isArray(themeDef.iconVariants) &&
-    componentHasAugmentableInterface('Icon', 'IconVariantMap')
-      ? [...new Set(themeDef.iconVariants)]
-      : [];
-  if (componentLayers.length === 0 && iconVariantNames.length === 0) {
-    return null;
+  if (componentLayers.length === 0) {
+    return [];
   }
 
   // Collect enrollment-dependent values: { component: { prop: [value, ...] } }
@@ -2505,13 +2440,8 @@ async function generateVariantDeclarationsAsync(themeDef) {
     }
   }
 
-  // Check if we found any custom values
-  const hasCustom = Object.values(customValues).some(props =>
-    Object.values(props).some(values => values.size > 0),
-  );
-  if (!hasCustom && iconVariantNames.length === 0) return null;
-
-  const sections = ['// Generated by astryx theme build', 'export {};', ''];
+  /** @type {Array<{component: string, prop: string, values: string[], modulePath: string, interfaceName: string}>} */
+  const entries = [];
 
   for (const [component, props] of Object.entries(customValues)) {
     for (const [prop, values] of Object.entries(props)) {
@@ -2527,18 +2457,64 @@ async function generateVariantDeclarationsAsync(themeDef) {
       // rather than widening the component's prop union.
       if (!target) continue;
 
-      const modulePath = `@astryxdesign/core/${target.moduleName}`;
-      const {interfaceName} = target;
-
-      sections.push(`declare module '${modulePath}' {`);
-      sections.push(`  interface ${interfaceName} {`);
-      for (const v of values) {
-        sections.push(`    '${v}': true;`);
-      }
-      sections.push('  }');
-      sections.push('}');
-      sections.push('');
+      entries.push({
+        component,
+        prop,
+        values: [...values],
+        modulePath: `@astryxdesign/core/${target.moduleName}`,
+        interfaceName: target.interfaceName,
+      });
     }
+  }
+
+  return entries;
+}
+
+/**
+ * The icon variant names a theme lists in `iconVariants`, when the installed
+ * core declares `IconVariantMap` to augment (spec:AST-087 FR3).
+ *
+ * @param {{iconVariants?: readonly string[]}} themeDef
+ * @returns {string[]}
+ */
+function augmentableIconVariantNames(themeDef) {
+  return Array.isArray(themeDef.iconVariants) &&
+    componentHasAugmentableInterface('Icon', 'IconVariantMap')
+    ? [...new Set(themeDef.iconVariants)]
+    : [];
+}
+
+/**
+ * Generate TypeScript declaration content with module augmentation for the
+ * custom prop values collected by `collectCustomVariants`, and for the
+ * theme's icon variant names, which augment `IconVariantMap` in
+ * `@astryxdesign/core/Icon` so `<Icon variant>` accepts them.
+ *
+ * Interface naming convention: PascalCase(component) + PascalCase(prop) + Map
+ *   banner + status → BannerStatusMap
+ *   button + variant → ButtonVariantMap
+ *
+ * @param {Awaited<ReturnType<typeof collectCustomVariants>>} entries
+ * @param {readonly string[]} iconVariantNames - From `augmentableIconVariantNames`
+ * @returns {string|null} TypeScript declaration content, or null if no augmentations needed
+ */
+function generateVariantDeclarations(entries, iconVariantNames) {
+  // With no custom value that has an augmentation point and no icon variant,
+  // there's nothing to declare — return null so no `.variants.d.ts` is
+  // written.
+  if (entries.length === 0 && iconVariantNames.length === 0) return null;
+
+  const sections = ['// Generated by astryx theme build', 'export {};', ''];
+
+  for (const entry of entries) {
+    sections.push(`declare module '${entry.modulePath}' {`);
+    sections.push(`  interface ${entry.interfaceName} {`);
+    for (const v of entry.values) {
+      sections.push(`    '${v}': true;`);
+    }
+    sections.push('  }');
+    sections.push('}');
+    sections.push('');
   }
 
   if (iconVariantNames.length > 0) {
@@ -2552,14 +2528,29 @@ async function generateVariantDeclarationsAsync(themeDef) {
     sections.push('');
   }
 
-  // If every custom value targeted a non-augmentable prop, there's nothing to
-  // emit beyond the header — return null so no `.variants.d.ts` is written.
-  const hasEmittedAugmentation = sections.some(line =>
-    line.startsWith('declare module'),
-  );
-  if (!hasEmittedAugmentation) return null;
-
   return sections.join('\n');
+}
+
+/**
+ * Shape collected custom variants for the CLI's theme resolver:
+ * `{ [componentKey]: { [prop]: value[] } }`. The prop axis is kept so a
+ * component with two extensible props (Banner `container` and `status`) says
+ * which prop accepts which value. `resolveTheme()`
+ * (api/component/_theme.mjs) reads this as the module's `themeVariants`
+ * export, a component read returns it as `data.theme.values`, and
+ * component-format.mjs renders each value as a starred `prop:value`. A theme that adds no custom variants gets an empty
+ * object, so every single-theme built module carries the export.
+ *
+ * @param {Awaited<ReturnType<typeof collectCustomVariants>>} entries
+ * @returns {Record<string, Record<string, string[]>>}
+ */
+function collectRuntimeVariants(entries) {
+  /** @type {Record<string, Record<string, string[]>>} */
+  const variants = {};
+  for (const {component, prop, values} of entries) {
+    (variants[component] ??= {})[prop] = [...values];
+  }
+  return variants;
 }
 
 /**
@@ -2672,29 +2663,82 @@ function hasNamedExport(/** @type {string} */ file, /** @type {string} */ name, 
   return esm ? unknown ? null : false : null;
 }
 // prettier-ignore
-async function validateRegistryGraphs(/** @type {Array<{specifier: string, exportName: string}>} */ registries, /** @type {string} */ aggregatePath) {
-  /** @type {Array<{specifier: string, parent: string, commonJs: boolean, imports: string[], root?: {exportName: string}}>} */ const pending = registries.map(root => ({specifier: root.specifier, parent: aggregatePath, commonJs: false, imports: [root.exportName], root}));
-  /** @type {Array<{file: string, exportName: string}>} */ const runtimeChecks = []; const seen = new Set();
+async function validateRegistryGraphs(/** @type {Array<{specifier: string, exportName: string, compiledCopy?: string}>} */ registries, /** @type {string} */ aggregatePath) {
+  // A registry the build compiles is checked by importing its compiled copy
+  // with Node, as the family module imports it; that import also loads every
+  // module the copy imports, so the walk below its source only reads them.
+  /** @type {Array<{specifier: string, parent: string, commonJs: boolean, imports: string[], root?: {exportName: string, compiledCopy?: string}, compiled?: boolean}>} */ const pending = registries.map(root => ({specifier: root.specifier, parent: aggregatePath, commonJs: false, imports: [root.exportName], root, compiled: root.compiledCopy != null}));
+  /** @type {Array<{file: string, exportName: string, load?: string}>} */ const runtimeChecks = []; const seen = new Set();
   while (pending.length > 0) {
-    const current = pending.pop(); if (!current) break; const {specifier, parent, commonJs, imports, root} = current;
+    const current = pending.pop(); if (!current) break; const {specifier, parent, commonJs, imports, root, compiled} = current;
     if (/\.css(?:$|[?#])/i.test(specifier)) throw registryGraphError(`Theme family registry graph imports CSS: ${specifier}`);
     const file = resolveRegistryModule(specifier, parent, commonJs); if (!file) continue;
     if (/\.css$/i.test(file)) throw registryGraphError(`Theme family registry graph imports CSS: ${file}`);
     const external = file.split(path.sep).includes('node_modules');
-    for (const name of imports) if (external) runtimeChecks.push({file, exportName: name}); else { const named = hasNamedExport(file, name); if (named === false) throw registryGraphError(`Family registry ${file} does not export "${name}".`); if (named === null) runtimeChecks.push({file, exportName: name}); }
-    if (root) runtimeChecks.push({file, exportName: root.exportName});
+    if (!compiled) for (const name of imports) if (external) runtimeChecks.push({file, exportName: name}); else { const named = hasNamedExport(file, name); if (named === false) throw registryGraphError(`Family registry ${file} does not export "${name}".`); if (named === null) runtimeChecks.push({file, exportName: name}); }
+    else if (!external) for (const name of imports) if (hasNamedExport(file, name) === false) throw registryGraphError(`Family registry ${file} does not export "${name}".`);
+    if (root) runtimeChecks.push({file, exportName: root.exportName, load: root.compiledCopy});
     if (seen.has(file)) continue; seen.add(file);
-    if (/\.[cm]?[jt]sx?$/i.test(file)) for (const edge of moduleDependencies(fs.readFileSync(file, 'utf8'), file)) pending.push({...edge, parent: file});
+    if (/\.[cm]?[jt]sx?$/i.test(file)) for (const edge of moduleDependencies(fs.readFileSync(file, 'utf8'), file)) pending.push({...edge, parent: file, compiled});
   }
   for (const [index, root] of runtimeChecks.entries()) {
-    let exports; try { exports = await import(`${pathToFileURL(root.file).href}?astryx-family-check=${Date.now()}-${index}`); }
+    let exports; try { exports = await import(`${pathToFileURL(root.load ?? root.file).href}?astryx-family-check=${Date.now()}-${index}`); }
     catch (error) { throw registryGraphError(`Cannot import family registry ${root.file}: ${error instanceof Error ? error.message : String(error)}`); }
     if (!(root.exportName in exports)) throw registryGraphError(`Family registry ${root.file} does not export "${root.exportName}".`);
   }
 }
 /**
+ * Check a family's registries before anything is written. The modules the
+ * build compiles are written to a folder beside the modules folder, at its
+ * depth, so each relative import in them resolves as it will from the modules
+ * folder, and each compiled registry is imported from there with Node, as
+ * the family module will import it. The folder is always removed.
+ * @param {Array<{specifier: string, exportName: string, compiledCopy?: string}>} registries
+ * @param {string} aggregatePath
+ * With `--check` nothing is written: a compiled registry whose committed
+ * copy matches this build's is imported from that copy, and one whose copy is
+ * stale or missing is left to the comparison of the outputs, which reports it.
+ * @param {{outDir: string, modulesDir: string, writes: Array<{dest: string, content: string}>, check?: boolean}} compiled
+ */
+async function checkFamilyRegistries(registries, aggregatePath, {outDir, modulesDir, writes, check}) {
+  // A compiled copy this build does not write (a file of yours holds its
+  // path) is not what the family module imports, so that registry is checked
+  // from its source, as before.
+  const written = new Set(writes.map(write => write.dest));
+  registries = registries.map(({compiledCopy, ...registry}) => (compiledCopy && written.has(compiledCopy) ? {...registry, compiledCopy} : registry));
+  if (check) {
+    // The committed copies are imported only when every module this build
+    // compiles matches its committed copy: a copy imports the others.
+    const current = writes.every(write => path.relative(modulesDir, write.dest).startsWith('..') || (fs.existsSync(write.dest) && normalizeThemeBuildForCompare(fs.readFileSync(write.dest, 'utf8')) === normalizeThemeBuildForCompare(write.content)));
+    return validateRegistryGraphs(current ? registries : registries.filter(registry => !registry.compiledCopy), aggregatePath);
+  }
+  if (!registries.some(registry => registry.compiledCopy)) return validateRegistryGraphs(registries, aggregatePath);
+  const checkDir = fs.mkdtempSync(path.join(outDir, `.${path.basename(modulesDir)}-check-`));
+  /** @param {string} file */
+  const inCheck = file => path.join(checkDir, path.relative(modulesDir, file));
+  try {
+    for (const write of writes) {
+      if (path.relative(modulesDir, write.dest).startsWith('..')) continue;
+      fs.mkdirSync(path.dirname(inCheck(write.dest)), {recursive: true});
+      fs.writeFileSync(inCheck(write.dest), write.content);
+    }
+    await validateRegistryGraphs(
+      registries.map(registry =>
+        registry.compiledCopy ? {...registry, compiledCopy: inCheck(registry.compiledCopy)} : registry,
+      ),
+      aggregatePath,
+    );
+  } catch (error) {
+    if (error instanceof Error) error.message = error.message.split(checkDir).join(modulesDir);
+    throw error;
+  } finally {
+    fs.rmSync(checkDir, {recursive: true, force: true});
+  }
+}
+/**
  * Resolve inherited source with exactly the loader's extension precedence.
- * This reads module locations only; icon discovery never executes a second load.
+ * This reads module locations only. Icon discovery loads a package base only to
+ * check whether it has icons.
  * @param {string} specifier
  * @param {string} fromFile
  * @returns {string}
@@ -3287,6 +3331,20 @@ export async function loadThemeInput(file, {cwd = process.cwd(), name} = {}) {
         }
       : null;
   }
+}
+
+/**
+ * The page-level `color-scheme` rule a theme writes in `@layer reset`: both
+ * modes for a theme with two, its one mode on a page whose main theme it is,
+ * and none for a theme with no light-dark() values and no one-mode export.
+ * @param {string} name
+ * @param {['light'] | ['dark'] | null} colorModes
+ * @param {boolean} usesLightDark
+ */
+export function rootColorScheme(name, colorModes, usesLightDark) {
+  if (colorModes)
+    return `:root[data-astryx-theme=${JSON.stringify(name)}] { color-scheme: ${colorModes[0]}; }`;
+  return usesLightDark ? ':root { color-scheme: light dark; }' : '';
 }
 
 /**
@@ -4142,6 +4200,17 @@ function importStatement({importPath, importedName, localName}, specifier) {
  * carries only tokens makes its children silently lose every component
  * override it had.
  *
+ * When `moduleOptions.variants` is given, the module also exports the theme's
+ * custom prop values as `themeVariants` (`{ [componentKey]: { [prop]:
+ * value[] } }`, same data the `.variants.d.ts` augments the types with, and
+ * an empty object when the theme adds none). It is a stable public export,
+ * so a single-theme build always passes it. A family module holds several
+ * themes and passes none, because one module cannot export the name twice. `resolveTheme()` hands it to `astryx component`,
+ * which stars each theme-added value in the theming targets table. It is a
+ * sibling export, not a theme field: data with no normalized-theme effect
+ * stays outside `DefinedTheme`
+ * (docs/architecture/theme-authoring-contract.md).
+ *
  * The icon registry is imported rather than inlined because it holds React
  * elements, which cannot be serialized. `resolveIconImports` reads actual
  * imports from the selected theme's source, where extensionless `./icons` uses
@@ -4164,7 +4233,7 @@ function importStatement({importPath, importedName, localName}, specifier) {
  * @param {any} themeDef
  * @param {import('./icon-imports.mjs').IconImports | null} iconInfo
  * @param {string} [iconsSpecifier] - Overrides the selected registry specifier.
- * @param {{themeBinding?: string, iconsExpression?: string, indicatorsExpression?: string, artifactBaseName?: string, cssFileName?: string, exportIcons?: boolean, componentIconInfo?: {imports: import('./icon-imports.mjs').IconImports['imports'], expression: string, mergeName?: string} | null}} [moduleOptions]
+ * @param {{themeBinding?: string, iconsExpression?: string, indicatorsExpression?: string, artifactBaseName?: string, cssFileName?: string, exportIcons?: boolean, componentIconInfo?: {imports: import('./icon-imports.mjs').IconImports['imports'], expression: string, mergeName?: string} | null, variants?: Record<string, Record<string, string[]>> | null}} [moduleOptions]
  * @returns {string}
  */
 function generateBuiltModule(
@@ -4322,6 +4391,14 @@ function generateBuiltModule(
           .join('\n')},\n  __componentIcons: ${componentIconValuesName},\n`
       : serializeField('componentIcons', componentIconValues, true));
 
+  // A public export beside the theme object (see the function doc above).
+  const variantsExport = moduleOptions.variants
+    ? `
+/** Custom component prop values this theme adds, by theme key and prop. A public export, not theme data. */
+export const themeVariants = ${JSON.stringify(moduleOptions.variants, null, 2)};
+`
+    : '';
+
   return `${iconImport}${componentIconPrelude}${iconDeclaration}${iconNodesDeclaration}/**
  * ${themeDef.name} theme — built by \`astryx theme build\`
  * Import the CSS file alongside this module:
@@ -4335,7 +4412,7 @@ export const ${themeBinding} = {
   tokens: ${tokensStr},
 ${inheritableFields}${iconsField}${indicatorsField}
 };
-${iconReExport}`;
+${variantsExport}${iconReExport}`;
 }
 
 /**
@@ -4343,7 +4420,7 @@ ${iconReExport}`;
  * @param {any} themeDef
  * @param {{exportName: string} | null} iconInfo - The re-exported registry, if any.
  * @param {string | null} variantsFileName
- * @param {{themeBinding?: string, includeIconExport?: boolean, includeThemeImport?: boolean}} [typeOptions]
+ * @param {{themeBinding?: string, includeIconExport?: boolean, includeThemeImport?: boolean, includeVariantsExport?: boolean}} [typeOptions]
  * @returns {string}
  */
 function generateBuiltTypes(
@@ -4372,7 +4449,10 @@ export declare const ${iconInfo.exportName}: IconRegistry;
     (typeOptions.includeThemeImport ?? true)
       ? `import type { DefinedTheme } from '@astryxdesign/core/theme';\n`
       : '';
-  return `${variantsRef}${themeImport}${iconType}export declare const ${themeBinding}: ${builtThemeType(themeDef)};\n`;
+  const variantsType = typeOptions.includeVariantsExport
+    ? `export declare const themeVariants: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>>;\n`
+    : '';
+  return `${variantsRef}${themeImport}${iconType}export declare const ${themeBinding}: ${builtThemeType(themeDef)};\n${variantsType}`;
 }
 
 /**
@@ -4786,8 +4866,7 @@ function validateHeadingTypeAugmentationSupport(themeDef) {
 /**
  * The refusal of an option given an empty or blank value, which names
  * nothing: what to give instead, and the command without it; null for any
- * other value. Stable `theme build` refuses a blank --out with it; the
- * editor's compile refuses an empty or blank --out and --icons-specifier.
+ * other value. `theme build` refuses a blank --out with it.
  * @param {string} flag
  * @param {unknown} value
  * @param {string} instead
@@ -4844,7 +4923,7 @@ async function themeBuildInternal(
 ) {
   // A blank --out names no file: the build would write files named by the
   // spaces alone. An empty one writes beside the source, as a build without
-  // --out does (the editor's compile refuses both, before it builds).
+  // --out does.
   if (options.out !== '') {
     const blank = blankOptionProblem(
       '--out',
@@ -4872,31 +4951,6 @@ async function themeBuildInternal(
   {
     const problem = buildInputProblem(file, options, cwd);
     if (problem) throw problem;
-  }
-
-  // A theme the theme editor made is built from its settings by the editor;
-  // a plain build reads its settings module as last written (released CLIs
-  // built it, so it still does, and says so).
-  {
-    const dir = path.dirname(filePath);
-    const slug = path.basename(dir);
-    if (
-      (!handOff.commandWords || handOff.commandWords.group === 'theme') &&
-      path.basename(filePath) === `${slug}.theme.ts` &&
-      editorThemeRecord(dir)
-    )
-      (editorFolderListener ?? (w => logger.warn(w)))(
-        `Warning: ${path.relative(cwd, filePath)} is a theme the theme editor made (${slug}.settings.json is beside it). This build reads ${slug}.settings.ts as last written; to build it from its settings, run ${formatCliCommand(`experimental theme editor show ${shellWord(slug)}`, cwd)}.${
-          // The app imports the theme's app copy, which only the editor's
-          // own build writes (and its --check checks): this one neither
-          // writes it nor ${options.check ? 'checks' : 'updates'} it.
-          fs.existsSync(
-            path.join(path.dirname(dir), '..', 'src', 'themes', slug),
-          )
-            ? ` It ${options.check ? 'does not check' : 'does not write'} the app copy in src/themes/${slug}/, which the app imports; ${formatCliCommand(`experimental theme compile ${shellWord(path.relative(cwd, filePath).split(path.sep).join('/'))}${options.check ? ' --check' : ''}`, cwd)} ${options.check ? 'checks the build and the copy' : 'builds it and writes the copy'}.`
-            : ''
-        }`,
-      );
   }
 
   assertThemeSourceFile(filePath, cwd, options);
@@ -4976,7 +5030,7 @@ async function themeBuildInternal(
     unbuiltStylesheets = loaded.unbuiltStylesheets ?? [];
     importedStylesheets = loaded.importedStylesheets ?? [];
     loadDegradation = loaded.degraded;
-    colorModes = handOff.colorModes ?? loaded.colorModes ?? null;
+    colorModes = loaded.colorModes ?? null;
     // Every value of the theme is read here, where a getter or Proxy of the
     // module's that throws is a failed load naming the file and the field,
     // never a failure of a check that reads it later.
@@ -4989,13 +5043,19 @@ async function themeBuildInternal(
     // folder, others from the file's own), never with Node's require stack.
     // Only an unresolved relative import is about the link; any other
     // failure (a package not installed) keeps its own remedy.
+    // Paths named from the folder a shell reads them from: on macOS and
+    // Linux the real working folder, as the real file is, so a folder given
+    // through a link still names the file from where it is.
+    const namedFromCwd = shownDir(cwd);
     let link = null;
     try {
       if (
         fs.lstatSync(filePath).isSymbolicLink() &&
         /Cannot find (?:module|package) '\.\.?\//.test(err.message)
       )
-        link = fs.realpathSync(filePath);
+        link =
+          path.relative(namedFromCwd, fs.realpathSync(filePath)) ||
+          fs.realpathSync(filePath);
     } catch {
       link = null;
     }
@@ -5005,7 +5065,7 @@ async function themeBuildInternal(
       .join(shown);
     throw new AstryxError(
       link
-        ? `${shown} is a link to ${path.relative(cwd, link) || link}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: ${message}`
+        ? `${shown} is a link to ${link}, and it could not be loaded (a relative import may be read from the link's folder or from the file's own, depending on the loader); build the file itself: ${message}`
         : message,
       link
         ? [
@@ -5013,20 +5073,19 @@ async function themeBuildInternal(
               // The file itself, with its outputs kept inside the working
               // folder (beside the link) when the file is outside it.
               name: buildSuggestion(
-                path.relative(cwd, link) || link,
+                link,
                 {
                   ...options,
                   // The caller's --out, else beside the link when the file
                   // is outside the working folder.
                   out:
                     options.out ??
-                    (path.relative(cwd, link).startsWith('..') ||
-                    path.isAbsolute(path.relative(cwd, link))
+                    (climbsOut(link) || path.isAbsolute(link)
                       ? path
                           .relative(
-                            cwd,
+                            namedFromCwd,
                             path.join(
-                              path.dirname(filePath),
+                              shownDir(path.dirname(filePath)),
                               `${path.basename(filePath).replace(/\.[^.]+$/, '')}.css`,
                             ),
                           )
@@ -5143,6 +5202,7 @@ async function themeBuildInternal(
         ? themeSource
         : fs.readFileSync(file, 'utf8'),
     resolveModule: resolveThemeModule,
+    loadModule: loadBuiltThemeModule,
     reservedNames: [...reservedNames(functionEntries), ...componentIconNames],
     functionEntries,
     rawInput: 'extends' in themeDef,
@@ -5323,7 +5383,7 @@ async function themeBuildInternal(
   // A typography value Core builds into something no browser uses (a font
   // stack in one family, a quoted name with a space, a role weight with no
   // type scale), or of a type the field does not take (a weight as a
-  // number): warned at its line, as the editor refuses it. Only what
+  // number): warned at its line. Only what
   // this file writes: a theme it extends is judged in its own file. A build
   // that loads the project's own Core captures no input: the values the
   // source writes are read from it.
@@ -5358,7 +5418,7 @@ async function themeBuildInternal(
   });
 
   // A radius scale missing a field builds every scaled corner as NaNpx:
-  // warned at its line, as the editor refuses it.
+  // warned at its line.
   const radiusInput =
     interception?.inputOf(themeDef)?.radius ??
     // A plain-object theme is its own input.
@@ -5708,8 +5768,7 @@ async function themeBuildInternal(
         at => {
           for (const [layer, {lineOf}] of writtenIn.entries())
             for (const keys of declarationPaths(at, blocks))
-              if (lineOf(keys) != null)
-                return {path: keys, layer};
+              if (lineOf(keys) != null) return {path: keys, layer};
           return null;
         },
         {
@@ -5722,9 +5781,7 @@ async function themeBuildInternal(
     )) {
       // At its line in the theme's file, or in the local theme it extends
       // that writes it (a family member's included).
-      const writer = writtenIn.find(
-        w => w.lineOf(entry.path) != null,
-      );
+      const writer = writtenIn.find(w => w.lineOf(entry.path) != null);
       const line = writer?.lineOf(entry.path) ?? null;
       const file =
         writer && writer.file !== filePath
@@ -5807,15 +5864,24 @@ async function themeBuildInternal(
       ],
       bigIntAsText,
     );
-    // A theme follows the page's scheme: it pins the scheme only where the
-    // page or the Theme provider forces a mode (`data-theme` on html).
-    // Following the reader's device is the page's own choice, made by
-    // reset.css or the app's own `color-scheme` on html, never by a theme.
-    const colorSchemeDecl =
+    // A theme pins the scheme where the page or the Theme provider forces a
+    // mode (`data-theme` on html).
+    const usesLightDark =
       themeOwnValues.includes('light-dark(') ||
-      adaptationCss.component.includes('light-dark(')
-        ? '  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }\n\n'
-        : '';
+      adaptationCss.component.includes('light-dark(');
+    const colorSchemeDecl = usesLightDark
+      ? '  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }\n\n'
+      : '';
+    // A theme also sets the page's scheme to the modes it supports, below any
+    // scheme the app sets: without one, a bundler that lowers light-dark()
+    // leaves every themed surface transparent. A one-mode theme sets it only
+    // on a page whose main theme (named on html) it is.
+    const rootScheme = rootColorScheme(
+      themeDef.name,
+      colorModes,
+      usesLightDark,
+    );
+    if (rootScheme) cssParts.push(`@layer reset {\n  ${rootScheme}\n}`);
     if (colorSchemeDecl || componentScope) {
       cssParts.push(
         `@layer astryx-theme {\n${colorSchemeDecl}${componentScope}\n}`,
@@ -5874,6 +5940,7 @@ async function themeBuildInternal(
       adaptationProse: adaptationCss.prose,
       onMedia: onMediaCss,
       colorScheme: colorSchemeDecl.trimEnd(),
+      rootScheme,
     };
     css = cssParts.join('\n\n') + '\n';
   }
@@ -5987,7 +6054,7 @@ async function themeBuildInternal(
     }
     // A build keeps the explicit output inside the write root, relative or
     // absolute. Check mode writes nothing, so it refuses only a relative path
-    // that escapes cwd.
+    // that escapes cwd or whose location cannot be checked.
     if (!options.check || !path.isAbsolute(options.out)) {
       confineOutput(outPath, writeRoot, OUT_REMEDY, options.out);
     }
@@ -6051,10 +6118,16 @@ async function themeBuildInternal(
   const dtsPath = path.join(outDir, `${baseName}.d.ts`);
 
   // Type augmentation .d.ts if theme has custom prop values. Computed
-  // before the main .d.ts so the latter can reference it (see below).
+  // before the main .d.ts so the latter can reference it (see below). The
+  // same collected entries feed the built module's `themeVariants` export,
+  // so the type surface and the CLI's report share one source of truth.
   const augmentationSource = resolvedTheme || themeDef;
-  const variantDecl =
-    await generateVariantDeclarationsAsync(augmentationSource);
+  const customVariants = await collectCustomVariants(augmentationSource);
+  const variantDecl = generateVariantDeclarations(
+    customVariants,
+    augmentableIconVariantNames(augmentationSource),
+  );
+  const runtimeVariants = collectRuntimeVariants(customVariants);
   const variantsFileName = variantDecl ? `${baseName}.variants.d.ts` : null;
   const variantDtsPath =
     variantDecl && variantsFileName
@@ -6107,6 +6180,7 @@ async function themeBuildInternal(
         options.iconsSpecifier,
         {
           componentIconInfo: local?.componentIconInfo ?? componentIconInfo,
+          variants: runtimeVariants,
           // The module's usage comment names the stylesheet this build
           // writes beside it, whatever --out names it.
           cssFileName: path.basename(outPath),
@@ -6154,7 +6228,9 @@ async function themeBuildInternal(
     }
   const dtsContent =
     generatedHeader(headerSource, 'ts', buildCommand, versions) +
-    generateBuiltTypes(resolvedTheme || themeDef, iconInfo, variantsFileName) +
+    generateBuiltTypes(resolvedTheme || themeDef, iconInfo, variantsFileName, {
+      includeVariantsExport: true,
+    }) +
     (colorModes
       ? `export declare const colorModes: readonly [${JSON.stringify(colorModes[0])}];\n`
       : '');
@@ -6236,12 +6312,10 @@ async function themeBuildInternal(
         cwd,
       );
     // Beside the source or at a path --out names, only build outputs are
-    // replaced: a file of the user's own of the same name is kept. A caller
-    // that owns the output folder (the theme editor) repairs it instead.
+    // replaced: a file of the user's own of the same name is kept.
     assertOutputsReplaceable(writes, filePath, cwd, {
       claimed: handOff.claimedOutputs,
       rerun,
-      refuseUnmarked: !handOff.ownsOutputs,
       // At the default paths the build always replaced what was there, so an
       // output of the CLI before it was named Astryx is still its own; a path
       // --out names keeps its released rule (the current mark only).
@@ -6283,7 +6357,6 @@ async function themeBuildInternal(
         );
     }
     warnMissingDeclarations(writes, cwd);
-    handOff.warnings?.push(...warningMessages);
     return /** @type {import('../theme.type.mjs').ThemeBuildCheckResponse} */ ({
       type: 'theme.build.check',
       data: {
@@ -6349,16 +6422,26 @@ async function themeBuildInternal(
   // named only inside one needs the same notice as one named at the root.
   // The result names the recipe's command bare, as every machine-read
   // command is; the printed note starts it the way this project runs the CLI.
+  // A next/font app loads each family under a name of its own, so its fix is
+  // the font's CSS variable, not a <link> or @font-face. Its printed notes
+  // name each family alone; the recipe printed after them carries the fix
+  // once. The --json notices keep the fix in each one.
+  const nextFont =
+    unloadedFonts.length > 0 ? rootLayoutImportsNextFont(cwd) : false;
+  const recipeTopic = nextFont ? 'docs font-setup' : 'docs typography';
   /** @param {string} family @param {string} recipe */
   const fontNotice = (family, recipe) =>
-    handOff.fontHelp?.notice(family) ??
-    `Font "${family}" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: ${recipe})`;
+    nextFont
+      ? `Font "${family}" is named by this theme but not loaded. ${nextFontFix(recipe)}`
+      : `Font "${family}" is named by this theme but not loaded; add a <link> or @font-face in your app (recipe: ${recipe})`;
   /** @type {string[]} */
   const fontNotices = [];
   for (const family of unloadedFonts) {
-    noticeMessages.push(fontNotice(family, 'astryx docs typography'));
+    noticeMessages.push(fontNotice(family, `astryx ${recipeTopic}`));
     fontNotices.push(
-      fontNotice(family, formatCliCommand('docs typography', cwd)),
+      nextFont
+        ? `Font "${family}" is named by this theme but not loaded.`
+        : fontNotice(family, formatCliCommand(recipeTopic, cwd)),
     );
   }
 
@@ -6370,8 +6453,14 @@ async function themeBuildInternal(
     cssImport,
     unloadedFonts,
     fontNotices,
-    fontHelp: handOff.fontHelp ?? null,
-    install: handOff.install ?? null,
+    fontHelp: nextFont
+      ? {
+          notice: family =>
+            fontNotice(family, formatCliCommand(recipeTopic, cwd)),
+          recipe: () => `${nextFontFix(formatCliCommand(recipeTopic, cwd))}.`,
+        }
+      : null,
+    nextFont,
   };
   // A batch or compact report prints this once for the whole run instead.
   if (report.trailers) report.trailers.push(trailer);
@@ -6410,10 +6499,10 @@ async function themeBuildInternal(
  * @property {string} cssImport Import specifier of the built CSS.
  * @property {string[]} unloadedFonts Font families the theme names but does not load.
  * @property {string[]} fontNotices One notice per unloaded font family, as printed.
- * @property {FontHelp | null} [fontHelp] How the caller loads fonts, when it does.
- * @property {string | null} [install] How the app takes the theme, when the
- *   caller wires it another way than importing these outputs (the editor's
- *   app copy).
+ * @property {FontHelp | null} [fontHelp] The next/font recipe, when the app's
+ *   root layout imports next/font.
+ * @property {boolean} [nextFont] Whether the app's root layout imports
+ *   next/font, directly or through a `geist/font` entry.
  */
 
 /**
@@ -6421,9 +6510,7 @@ async function themeBuildInternal(
  * @param {ThemeBuildTrailer} trailer
  */
 function printBuildTrailer(trailer) {
-  if (trailer.install) logger.log(`\n${trailer.install}\n`);
-  else
-    logger.log(`
+  logger.log(`
 Install in your app (paths are relative to a file in src/; adjust if yours lives elsewhere):
 
   import { Theme } from '@astryxdesign/core/theme';
@@ -6464,13 +6551,8 @@ Or with a <link> tag:
  */
 export function printBatchTrailer(trailers) {
   if (trailers.length === 0) return;
-  // A theme the caller wires another way says how, once each.
-  for (const trailer of trailers)
-    if (trailer.install) logger.log(`\n${trailer.install}\n`);
-  const imported = trailers.filter(trailer => !trailer.install);
-  const [first] = imported;
-  if (first)
-    logger.log(`
+  const [first] = trailers;
+  logger.log(`
 Install in your app (paths are relative to a file in src/; adjust if yours lives elsewhere):
 
   import { Theme } from '@astryxdesign/core/theme';
@@ -6491,17 +6573,22 @@ Or with a <link> tag:
     <App />
   </Theme>
 `);
-  if (imported.length > 1) {
+  if (trailers.length > 1) {
     logger.log('Each built theme imports the same way:');
-    for (const trailer of imported) {
+    for (const trailer of trailers) {
       logger.log(
         `  import { ${trailer.exportName} } from '${trailer.jsImport}'; import '${trailer.cssImport}';`,
       );
     }
   }
   const fonts = groupUnloadedFonts(trailers);
-  // One caller's recipe serves the batch only when every theme takes it.
-  const help = trailers.every(t => t.fontHelp) ? trailers[0].fontHelp : null;
+  // The next/font recipe serves the batch only when every theme that leaves
+  // a font unloaded takes it.
+  const fontTrailers = trailers.filter(t => t.unloadedFonts.length > 0);
+  const help =
+    fontTrailers.length > 0 && fontTrailers.every(t => t.fontHelp)
+      ? fontTrailers[0].fontHelp
+      : null;
   if (fonts.length > 0)
     logger.log(formatBatchFontLoadingHelp(fonts, help?.recipe));
 }
@@ -6524,8 +6611,13 @@ export function printCompactTrailer(trailers, {hint = false} = {}) {
           : `"${family}"`,
       )
       .join(', ');
+    const nextFont = trailers
+      .filter(trailer => trailer.unloadedFonts.length > 0)
+      .every(trailer => trailer.nextFont);
     logger.log(
-      `[note] Fonts named but not loaded: ${named}. Load them in your app (recipe: ${formatCliCommand('docs typography')}).`,
+      nextFont
+        ? `[note] Fonts named but not loaded: ${named}. ${nextFontFix(formatCliCommand('docs font-setup'))}.`
+        : `[note] Fonts named but not loaded: ${named}. Load them in your app (recipe: ${formatCliCommand('docs typography')}).`,
     );
   }
   if (hint) {
@@ -6627,7 +6719,7 @@ function allocateFamilyBindings(members) {
  * function, so its static values are written as JSON alone.
  * @param {any} member
  * @param {any} parent - The member's parent in the family, if any.
- * @param {{themeBinding: string | undefined, parentBinding: string | null | undefined, outDir: string, registryImports: Array<{specifier: string, exportName: string}>, expression: (own: string | null, inherited: string | null) => string | undefined, compileLocal?: (importPath: string, filePath: string) => {specifier: string, sourceFile: string} | null}} context
+ * @param {{themeBinding: string | undefined, parentBinding: string | null | undefined, outDir: string, registryImports: Array<{specifier: string, exportName: string, compiledCopy?: string}>, expression: (own: string | null, inherited: string | null) => string | undefined, compileLocal?: (importPath: string, filePath: string) => {specifier: string, sourceFile: string} | null}} context
  * @returns {{imports: Array<{importPath: string, importedName: string, localName: string}>, expression: string, mergeName?: string} | null}
  */
 function familyComponentIcons(member, parent, context) {
@@ -6658,6 +6750,9 @@ function familyComponentIcons(member, parent, context) {
     context.registryImports.push({
       specifier: input.validate ?? importPath,
       exportName: info.exportName,
+      ...(input.validate != null && input.specifier
+        ? {compiledCopy: path.resolve(context.outDir, input.specifier)}
+        : {}),
     });
   } else {
     // Without an import, a member's own slots are the ones that differ from
@@ -6926,7 +7021,7 @@ async function buildFamily(
   const buildCommand = `astryx theme build --family ${headerSources.join(' ')} --family-key ${baseName}`;
   const bindings = allocateFamilyBindings(members);
   const css = generateFamilyCSS(members);
-  /** @type {Array<{specifier: string, exportName: string}>} */
+  /** @type {Array<{specifier: string, exportName: string, compiledCopy?: string}>} */
   const registryImports = [];
   // Each member's local TypeScript or JSX registry module is compiled under
   // the family's output folder, all in one plan, so two members' modules of
@@ -7029,7 +7124,7 @@ async function buildFamily(
       // prettier-ignore
       const indicator = familyRegistryInput(member.indicatorInfo, member.filePath, outDir, undefined, compileLocal);
       // prettier-ignore
-      for (const registry of [icon, indicator]) if (registry.info) registryImports.push({specifier: registry.validate ?? registry.specifier ?? registry.info.importPath, exportName: registry.info.exportName});
+      for (const registry of [icon, indicator]) if (registry.info) registryImports.push({specifier: registry.validate ?? registry.specifier ?? registry.info.importPath, exportName: registry.info.exportName, ...(registry.validate != null && registry.specifier ? {compiledCopy: path.resolve(outDir, registry.specifier)} : {})});
       const ownIcons = icon.info ? `${themeBinding}Icons` : null;
       // A parent with function entries keeps them in `__icons`; its `icons`
       // is the node view.
@@ -7077,7 +7172,15 @@ async function buildFamily(
       );
     })
     .join('\n');
-  await validateRegistryGraphs(registryImports, jsPath);
+  /** @param {boolean} check */
+  const checkRegistries = check =>
+    checkFamilyRegistries(registryImports, jsPath, {
+      outDir,
+      modulesDir: modulesFolder(outDir, baseName),
+      writes: [...localWrites.values()],
+      check,
+    });
+  if (options.check) await checkRegistries(true);
   const declarations = members
     .map((member, index) =>
       generateBuiltTypes(member.theme, member.iconInfo, null, {
@@ -7135,11 +7238,12 @@ async function buildFamily(
     // naming it.
     assertOutputsReplaceable(writes, root.filePath, cwd, {
       elsewhere: '--family-key',
-      refuseUnmarked: true,
       warnUnmarked: true,
       // The result's warnings carry what text prints.
       onWarning: message => outputWarnings.push(message),
     });
+    // After the output checks refuse a build, before anything is written.
+    await checkRegistries(false);
   }
   // Each member's settings that do not show as written, at the member's
   // file when the member's own source writes them.
@@ -7253,21 +7357,34 @@ Or load the same stylesheet natively:
   const unloadedFonts = [
     ...new Set(members.flatMap(member => member.unloadedFonts)),
   ];
+  const nextFont =
+    unloadedFonts.length > 0 ? rootLayoutImportsNextFont(cwd) : false;
+  const recipeTopic = nextFont ? 'docs font-setup' : 'docs typography';
   /** @param {string} family @param {string} recipe */
   const familyNotice = (family, recipe) =>
-    `Font "${family}" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: ${recipe})`;
+    nextFont
+      ? `Font "${family}" is named by this theme family but not loaded. ${nextFontFix(recipe)}`
+      : `Font "${family}" is named by this theme family but not loaded; add a <link> or @font-face in your app (recipe: ${recipe})`;
   // The result names the command bare; the printed note as this project
   // runs the CLI.
   const notices = [
     ...familySettingNotices,
     ...unloadedFonts.map(family =>
-      familyNotice(family, 'astryx docs typography'),
+      familyNotice(family, `astryx ${recipeTopic}`),
     ),
   ];
+  // In a next/font app each note names the family alone, and the fix prints
+  // once after them.
   for (const family of unloadedFonts)
     logger.log(
-      `  note: ${familyNotice(family, formatCliCommand('docs typography', cwd))}`,
+      `  note: ${
+        nextFont
+          ? `Font "${family}" is named by this theme family but not loaded.`
+          : familyNotice(family, formatCliCommand(recipeTopic, cwd))
+      }`,
     );
+  if (nextFont && unloadedFonts.length > 0)
+    logger.log(`  note: ${nextFontFix(formatCliCommand(recipeTopic, cwd))}.`);
   return {
     type: 'theme.build',
     data: {

@@ -50,6 +50,7 @@
 // two copies of this module on one page share one stack. A copy on another
 // version keeps its own stack. Each document is its own stack.
 
+import {isRendered} from '../hooks/focusableSelector';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {focusForLastInput, returnFocusForLastInput} from '../utils/focusReturn';
 import {isModalDialog} from '../utils/nodeType';
@@ -1087,7 +1088,9 @@ export function showSheetHostNonModal(
  * disabled, not inert, and rendered. This is where an engine whose
  * `show()` skips programmatically focusable containers lands.
  */
-function firstSequentiallyFocusable(root: HTMLElement): HTMLElement | null {
+export function firstSequentiallyFocusable(
+  root: HTMLElement,
+): HTMLElement | null {
   const candidates = root.querySelectorAll<HTMLElement>(
     'a[href], area[href], button, input, select, textarea, iframe, summary, [contenteditable]:not([contenteditable="false"]), [tabindex]',
   );
@@ -1099,9 +1102,7 @@ function firstSequentiallyFocusable(root: HTMLElement): HTMLElement | null {
       (candidate as HTMLButtonElement).disabled === true ||
       candidate.closest('[inert]') != null ||
       candidate.getAttribute('type') === 'hidden' ||
-      candidate.hidden ||
-      (typeof candidate.checkVisibility === 'function' &&
-        !candidate.checkVisibility())
+      !isRendered(candidate)
     ) {
       continue;
     }
@@ -1877,8 +1878,7 @@ function focusFirstEligibleAutofocus(panel: HTMLElement): boolean {
     if (
       candidate.closest('dialog') !== dialog ||
       candidate.closest('[inert]') != null ||
-      (typeof candidate.checkVisibility === 'function' &&
-        !candidate.checkVisibility())
+      !isRendered(candidate)
     ) {
       continue;
     }

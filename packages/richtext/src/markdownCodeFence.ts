@@ -7,7 +7,7 @@
  *   code blocks opened with backticks and with tildes.
  * @position Part of DEFAULT_TRANSFORMERS (markdownTable.ts): BACKTICK_CODE
  *   stands in for Lexical's CODE, and TILDE_CODE reads the `~~~` fences CODE
- *   does not (CommonMark 0.31 §4.5, spec:AST-061 FR5). Both read the opening
+ *   does not (CommonMark 0.31 §4.5). Both read the opening
  *   line as core Markdown does: the rest of the line after the fence is the
  *   info string, never code; the language is its first word, after any
  *   spaces (so `~~~ c++` reads `c++`), as core and CommonMark read it. A
@@ -16,7 +16,7 @@
  *   document, and its code is exactly the lines between, blank lines
  *   included, each less as much indentation as the opening fence has (up to
  *   three spaces), as core reads it. Each keeps its fence and info
- *   string (spec:AST-062): an edited block exports them as written, with its
+ *   string: an edited block exports them as written, with its
  *   language first when that was changed, and its fence lengthened when its
  *   code holds a run of the fence's character that long.
  *   A one-line backtick block (```` ```code``` ````) stays Lexical's.
@@ -178,6 +178,7 @@ const exportFencedCode: ElementTransformer['export'] = node => {
   return `${fence}${written}${text === '' ? '' : `\n${text}`}\n${fence}`;
 };
 
+// Defined by spec:AST-061 FR5.
 export const BACKTICK_CODE: MultilineElementTransformer = {
   ...CODE,
   handleImportAfterStartMatch: args => {

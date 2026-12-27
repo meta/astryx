@@ -122,6 +122,16 @@ async function lengthenEntrance(page: Page) {
   });
 }
 
+/**
+ * Makes a finger's grow last 2 s, so a tap lands inside it. The grow reads
+ * the theme's entrance duration on the surface, the layer's child.
+ */
+async function lengthenGrow(page: Page) {
+  await page.addStyleTag({
+    content: '[popover] > * { --duration-medium-min: 2000ms !important; }',
+  });
+}
+
 /** How many entrance animations run on the menu's layer or its surface now. */
 const runningEntrances = async (layer: Locator) =>
   layer.evaluate(
@@ -131,16 +141,34 @@ const runningEntrances = async (layer: Locator) =>
         .filter(animation => animation.playState === 'running').length,
   );
 
-/** Ends the layer's entrance at once, as if its time had run out. */
-async function finishEntrance(page: Page, layer: Locator) {
-  await layer.evaluate(element => {
-    for (const node of [element, element.firstElementChild]) {
-      for (const animation of node?.getAnimations() ?? []) {
-        animation.finish();
-      }
+/**
+ * Waits, a frame at a time, until the menu's entrance runs. A finger's grow
+ * starts a frame after the open.
+ */
+async function untilEntering(page: Page, layer: Locator) {
+  for (let frame = 0; frame < 120; frame++) {
+    if ((await runningEntrances(layer)) > 0) {
+      return;
     }
-  });
-  await frames(page, 2);
+    await frames(page, 1);
+  }
+  throw new Error('no entrance ran on the menu');
+}
+
+/**
+ * Waits, a frame at a time, until no entrance runs on the menu for two
+ * frames. A finger's grow keeps its last value a while after its curve. Its
+ * hold ends as the grow lets that value go, not when it looks still.
+ */
+async function untilEntered(page: Page, layer: Locator) {
+  let stillFrames = 0;
+  for (let frame = 0; frame < 600 && stillFrames < 2; frame++) {
+    await frames(page, 1);
+    stillFrames = (await runningEntrances(layer)) === 0 ? stillFrames + 1 : 0;
+  }
+  if (stillFrames < 2) {
+    throw new Error('the menu is still entering');
+  }
 }
 
 test('a tap that lands while the menu enters is ignored: it finishes, stays open and keeps focus; once it is in, a tap outside dismisses it (spec:AST-094 FR35)', async ({
@@ -149,6 +177,7 @@ test('a tap that lands while the menu enters is ignored: it finishes, stays open
   await openStory(page, storybook(), 'core-dropdownmenu--default');
   await installClickLog(page);
   await lengthenEntrance(page);
+  await lengthenGrow(page);
   const driver = await touchDriver(page);
   const trigger = page.getByRole('button', {name: 'Actions'});
   const box = await boxOf(trigger);
@@ -160,7 +189,7 @@ test('a tap that lands while the menu enters is ignored: it finishes, stays open
   const layer = menuLayer(page);
   // The menu is on screen and still entering.
   await expect(page.getByRole('menuitem', {name: 'Edit'})).toBeVisible();
-  expect(await runningEntrances(layer)).toBeGreaterThan(0);
+  await untilEntering(page, layer);
   await frames(page, 2);
   const focused = await activeDescription(page);
   const viewport = page.viewportSize() ?? {width: 402, height: 714};
@@ -178,8 +207,9 @@ test('a tap that lands while the menu enters is ignored: it finishes, stays open
   ).toEqual([]);
   expect(await activeDescription(page)).toBe(focused);
 
-  // Once it is in, a tap outside is the browser's light dismiss again.
-  await finishEntrance(page, layer);
+  // Once it is in, a tap outside is the browser's light dismiss again. The
+  // grow's hold ends with its curve, not when a script finishes it early.
+  await untilEntered(page, layer);
   await driver.tap(outside);
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
@@ -310,6 +340,212 @@ test('after a finger opens the menu, a mouse that moves onto another row while t
   await page.mouse.up();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   expect(await readPicked(page)).toEqual(['Duplicate']);
+});
+
+/**
+ * Holds the page's timer callbacks that come due until `releaseLateTimers`,
+ * as a busy main thread leaves them, while frames keep running. Install it
+ * before the story loads, so the page's own timers go through it.
+ */
+async function installLateTimers(page: Page) {
+  await page.addInitScript(() => {
+    const realTimeout = window.setTimeout.bind(window);
+    const queue: (() => void)[] = [];
+    const late = {isHolding: false, queue};
+    (window as unknown as {__lateTimers: typeof late}).__lateTimers = late;
+    window.setTimeout = ((
+      handler: TimerHandler,
+      ms?: number,
+      ...args: unknown[]
+    ) =>
+      realTimeout(() => {
+        const run = () => {
+          if (typeof handler === 'function') {
+            handler(...args);
+          }
+        };
+        if (late.isHolding) {
+          queue.push(run);
+        } else {
+          run();
+        }
+      }, ms)) as typeof window.setTimeout;
+  });
+}
+
+const holdLateTimers = async (page: Page) =>
+  page.evaluate(() => {
+    (
+      window as unknown as {__lateTimers: {isHolding: boolean}}
+    ).__lateTimers.isHolding = true;
+  });
+
+const releaseLateTimers = async (page: Page) =>
+  page.evaluate(() => {
+    const late = (
+      window as unknown as {
+        __lateTimers: {isHolding: boolean; queue: (() => void)[]};
+      }
+    ).__lateTimers;
+    late.isHolding = false;
+    for (const run of late.queue.splice(0)) {
+      run();
+    }
+  });
+
+/**
+ * Waits until the menu's surface draws the same box for three frames in a
+ * row: the entrance is at rest on screen, whatever its timers do.
+ */
+async function untilDrawnAtRest(page: Page, layer: Locator) {
+  const surface = layer.locator('> *').first();
+  let last = '';
+  let still = 0;
+  for (let frame = 0; frame < 600 && still < 3; frame++) {
+    await frames(page, 1);
+    const box = await boxOf(surface);
+    const now = [box.x, box.y, box.width, box.height]
+      .map(value => value.toFixed(1))
+      .join(',');
+    still = now === last ? still + 1 : 0;
+    last = now;
+  }
+  if (still < 3) {
+    throw new Error('the menu never came to rest');
+  }
+}
+
+test("once the menu is drawn at rest, a tap outside dismisses it while the page's timers run late: the hold ends with the frame that draws the entrance's end (spec:AST-094 FR35)", async ({
+  page,
+}) => {
+  await installLateTimers(page);
+  await openStory(page, storybook(), 'core-dropdownmenu--default');
+  const driver = await touchDriver(page);
+  const trigger = page.getByRole('button', {name: 'Actions'});
+  const box = await boxOf(trigger);
+  await driver.tap({
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+  });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const layer = menuLayer(page);
+  await untilEntering(page, layer);
+  // From inside the entrance, no timer callback runs until the end of the
+  // test, as on a main thread busy with other work.
+  await holdLateTimers(page);
+  await untilDrawnAtRest(page, layer);
+  const viewport = page.viewportSize() ?? {width: 402, height: 714};
+  await driver.tap({x: 20, y: viewport.height - 20});
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false', {
+    timeout: 2000,
+  });
+  await releaseLateTimers(page);
+});
+
+test("once the menu is drawn at rest, a tap outside dismisses it while the page's timers run late, though an animation in the menu never starts (spec:AST-094 FR35)", async ({
+  page,
+}) => {
+  await installLateTimers(page);
+  await openStory(page, storybook(), 'core-dropdownmenu--default');
+  test.skip(
+    !(await page.evaluate(() => 'ScrollTimeline' in window)),
+    'this engine has no scroll-driven animations',
+  );
+  // As the menu opens, its content gains an animation on a scroll timeline
+  // whose source cannot scroll: it waits to start for good.
+  await page.evaluate(() => {
+    document.addEventListener(
+      'beforetoggle',
+      event => {
+        const layer = event.target;
+        if (
+          !(layer instanceof HTMLElement) ||
+          !layer.matches('[popover]') ||
+          event.newState !== 'open'
+        ) {
+          return;
+        }
+        const content = document.createElement('span');
+        layer.append(content);
+        const {ScrollTimeline} = window as unknown as {
+          ScrollTimeline: new (init: {source: Element}) => AnimationTimeline;
+        };
+        new Animation(
+          new KeyframeEffect(content, [{opacity: 1}, {opacity: 1}], {
+            duration: 1000,
+          }),
+          new ScrollTimeline({source: content}),
+        ).play();
+      },
+      {capture: true, once: true},
+    );
+  });
+  const driver = await touchDriver(page);
+  const trigger = page.getByRole('button', {name: 'Actions'});
+  const box = await boxOf(trigger);
+  await driver.tap({
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+  });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const layer = menuLayer(page);
+  await untilEntering(page, layer);
+  await holdLateTimers(page);
+  await untilDrawnAtRest(page, layer);
+  const viewport = page.viewportSize() ?? {width: 402, height: 714};
+  await driver.tap({x: 20, y: viewport.height - 20});
+  await expect(trigger).toHaveAttribute('aria-expanded', 'false', {
+    timeout: 2000,
+  });
+  await releaseLateTimers(page);
+});
+
+test("once the menu is drawn at rest, a pan outside scrolls the page while the page's timers run late (spec:AST-094 FR35)", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    browserName !== 'chromium',
+    'a scripted touch scrolls the page only through Chromium\u2019s input pipeline',
+  );
+  await installLateTimers(page);
+  await openStory(page, storybook(), 'core-dropdownmenu--default');
+  // A page taller than the screen, so a pan can scroll it.
+  await page.evaluate(() => {
+    const tall = document.createElement('div');
+    Object.assign(tall.style, {
+      position: 'absolute',
+      top: '0',
+      left: '0',
+      width: '1px',
+      height: '4000px',
+    });
+    document.body.append(tall);
+  });
+  const driver = await touchDriver(page);
+  const trigger = page.getByRole('button', {name: 'Actions'});
+  const box = await boxOf(trigger);
+  await driver.tap({
+    x: Math.round(box.x + box.width / 2),
+    y: Math.round(box.y + box.height / 2),
+  });
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  const layer = menuLayer(page);
+  await untilEntering(page, layer);
+  await holdLateTimers(page);
+  await untilDrawnAtRest(page, layer);
+  const viewport = page.viewportSize() ?? {width: 402, height: 714};
+  const start = {x: 20, y: viewport.height - 40};
+  const finger = await driver.press(start);
+  for (let step = 1; step <= 10; step++) {
+    await finger.move({x: start.x, y: start.y - 20 * step});
+    await frames(page, 1);
+  }
+  await finger.lift();
+  await expect
+    .poll(async () => page.evaluate(() => window.scrollY), {timeout: 2000})
+    .toBeGreaterThan(0);
+  await releaseLateTimers(page);
 });
 
 test.describe('under a desktop mouse', () => {

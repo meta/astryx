@@ -34,15 +34,23 @@ export const docs = {
       name: 'options.hasZoom',
       type: 'boolean',
       description:
-        'Enable zoom on double-click, or Enter/Space/+/- via keyboard (images only). When zoomed, drag or use arrow keys to pan.',
+        'Enable zoom (images only): pinch (or ctrl-wheel), or double-tap or double-click to zoom in at that point and back; Enter/Space/+/- zoom 2× about the centre and back, and 0 returns to the fitted size. When zoomed, drag or scroll a trackpad to pan, or use arrow keys; on a phone or a tablet, the pan has momentum.',
       default: 'false',
       required: false,
     },
     {
       name: 'options.hasAutoPlay',
       type: 'boolean',
-      description: 'Whether video should autoplay when the lightbox opens.',
+      description:
+        'Automatically start video playback when a video media item is shown, on open or when the gallery pages to it.',
       default: 'false',
+      required: false,
+    },
+    {
+      name: 'options.*',
+      type: 'LightboxProps',
+      description:
+        'Any other Lightbox prop (for example xstyle, className, style, ref, aria-*) is forwarded to the Lightbox element. The hook owns isOpen, onOpenChange, index, defaultIndex and onIndexChange.',
       required: false,
     },
   ],
@@ -128,8 +136,9 @@ export const docsDense = {
     'options.media':
       'media to display (single item or array for gallery mode).',
     'options.hasZoom':
-      'enable zoom on double-click or Enter/Space/+/- (images only).',
-    'options.hasAutoPlay': 'whether video should autoplay when opened.',
+      'enable zoom (pinch or ctrl-wheel, double-tap or double-click, Enter/Space, or +/-; 0 resets) and pan (drag, trackpad scroll, or arrow keys) for images.',
+    'options.hasAutoPlay': 'autoplay a video item when shown (on open or when paged to).',
+    'options.*': 'other Lightbox props (xstyle, className, style, ref, aria-*) forwarded to the element.',
   },
   returnDescriptions: {
     open: 'open the lightbox, optionally at a specific gallery index.',

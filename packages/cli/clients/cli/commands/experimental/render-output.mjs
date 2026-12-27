@@ -99,6 +99,13 @@ export function printRendered(d, run) {
       ...(d.notCarried?.length ? {notCarried: fileList(d.notCarried)} : {}),
       stylesheets: d.stylesheets.join(', ') || 'none',
       scriptModules: d.scriptModules,
+      // Which esbuild built the script, and why, on one line: esbuild-wasm
+      // builds about twice as slowly, so a slow export says so here. The
+      // label is the JSON's own leaf, `esbuild.build`: a text record key is
+      // always a key of the JSON's data.
+      ...(d.esbuild
+        ? {build: `${[d.esbuild.build, d.esbuild.version].filter(Boolean).join(' ')} (${d.esbuild.reason})`}
+        : {}),
     }),
     // Each image not fetched prints its own `url` and `reason`, as the
     // JSON's `remoteImages.failed` lists them, for the first ten; the JSON
@@ -130,6 +137,15 @@ export function printRendered(d, run) {
         ? `Share this one file: ${shownAt(d.output, d.bytes)}. Nothing else needs to go with it.`
         : `${shownAt(d.output, d.bytes)} loads ${d.checks.outside.length} reference${d.checks.outside.length === 1 ? '' : 's'} from outside the file when it opens (outside, above), so it does not stand alone.`,
     ),
+    ...(d.pictures
+      ? [
+          section('Pictures'),
+          'skipped' in d.pictures
+            ? record({skipped: d.pictures.skipped})
+            : record({phone: d.pictures.phone, phoneDark: d.pictures.phoneDark, desktop: d.pictures.desktop}),
+          ...('skipped' in d.pictures ? [] : [text('These pictures are to check how the file looks, not to send.')]),
+        ]
+      : []),
     text(
       `Give it back: ${run} experimental import ${shellArg(d.output)}${restoreHere(d)}`,
     ),

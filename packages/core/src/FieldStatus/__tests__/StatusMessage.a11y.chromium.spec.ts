@@ -110,6 +110,13 @@ async function bindSubject(
   }, BOUND_SUBJECT_ATTRIBUTE);
 }
 
+// Matches an element whose whole text is `text`, so another label that
+// contains it does not count.
+function exactText(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^$|()[\]{}\\]/g, '\\$&');
+  return new RegExp(`^${escaped}$`);
+}
+
 async function mountState(
   page: Page,
   state: CoreStatusMessageBindingState,
@@ -120,11 +127,15 @@ async function mountState(
   await bindSubject(page, state);
   await subjectFor(page).waitFor({state: 'attached'});
   await expect(subjectFor(page)).toHaveCount(1);
-  if ('focusSelector' in state) {
-    await expect(page.locator(state.focusSelector)).toHaveAttribute(
-      'aria-describedby',
-      /\S+/,
-    );
+  if ('focusLabel' in state) {
+    // The mark Tooltip loads lazily. Its hidden text copy shows that the
+    // trigger has replaced the Suspense fallback.
+    await expect(
+      page
+        .locator('[hidden]')
+        .filter({hasText: exactText(state.focusLabel)})
+        .first(),
+    ).toBeAttached();
   }
 }
 
@@ -211,8 +222,10 @@ for (const state of CORE_STATUS_MESSAGE_BINDING_STATES) {
     }
     recorded.set(state.id, result);
     const report = summarize(STATUS_MESSAGE_PATTERN, [result]);
-    // eslint-disable-next-line no-console -- the report is this run's artifact
-    console.log(formatReport(report));
+    await test.info().attach('status-message-a11y-report.txt', {
+      body: formatReport(report),
+      contentType: 'text/plain',
+    });
     expect(formatFailures(blockingResults([result]))).toBe('');
     expect(report.unrunLayers).toEqual([]);
     expect(report.counts.unexpectedPass).toBe(0);

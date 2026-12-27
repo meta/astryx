@@ -34,6 +34,7 @@ import {isTrackedByGroup} from '../privateAttributes/pressGroupItem.stylex';
 import {AlertDialog} from './AlertDialog';
 import {useImperativeAlertDialog} from './useImperativeAlertDialog';
 import {getFocusableElements} from '../hooks/useFocusTrap';
+import {COMPACT_QUERY} from '../utils/touchPresentation';
 
 // The gesture host reads `(pointer: coarse)` once per document and keeps that
 // query for the document's life: it gets this live one (see beforeAll), whose
@@ -75,10 +76,7 @@ function stubAlertDialogMedia({
     'matchMedia',
     vi.fn((query: string) => {
       let matches = false;
-      if (
-        query.includes('max-width: 640px') ||
-        query.includes('width < 768px')
-      ) {
+      if (query.includes('width < 768px')) {
         matches = smallScreen;
       } else if (query.includes('pointer: coarse')) {
         matches = coarsePointer;
@@ -253,9 +251,11 @@ describe('AlertDialog', () => {
       });
       render(<AlertDialog {...defaultProps} />);
 
-      expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 640px)');
-      // The layout reads the width alone. The pointer query only turns the
-      // touch layer on, never the order or the stacking.
+      // The layout reads the compact window alone, under every pointer. The
+      // pointer query only turns the touch layer on, never the order or the
+      // row.
+      expect(window.matchMedia).toHaveBeenCalledWith(COMPACT_QUERY);
+      expect(window.matchMedia).not.toHaveBeenCalledWith('(max-width: 640px)');
       expect(window.matchMedia).not.toHaveBeenCalledWith('(hover: none)');
       const dialog = screen.getByRole('alertdialog');
       const buttons = within(dialog).getAllByRole('button');
@@ -301,74 +301,56 @@ describe('AlertDialog', () => {
       }
     });
 
-    it('stacks long destructive action labels above cancel on a narrow fine-pointer screen', () => {
-      stubAlertDialogMedia({
-        smallScreen: true,
-        coarsePointer: false,
-        noHover: false,
-      });
-      render(
-        <AlertDialog
-          {...defaultProps}
-          cancelLabel={longCancelLabel}
-          actionLabel={longActionLabel}
-        />,
-      );
+    it.each([
+      {pointer: 'a finger', coarsePointer: true, width: '320px'},
+      {pointer: 'a mouse', coarsePointer: false, width: '400px'},
+    ])(
+      'on a compact window under $pointer, wraps a reversed row: the action first in the DOM, Cancel leading on screen and keeping focus',
+      ({coarsePointer, width}) => {
+        stubAlertDialogMedia({
+          smallScreen: true,
+          coarsePointer,
+          noHover: coarsePointer,
+        });
+        render(
+          <AlertDialog
+            {...defaultProps}
+            cancelLabel="Keep this workspace"
+            actionLabel="Permanently delete workspace"
+          />,
+        );
 
-      expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 640px)');
-      // The layout reads the width alone. The pointer query only turns the
-      // touch layer on, never the order or the stacking.
-      expect(window.matchMedia).not.toHaveBeenCalledWith('(hover: none)');
-      const dialog = screen.getByRole('alertdialog');
-      const buttons = within(dialog).getAllByRole('button');
-      const footerStack = buttons[0].parentElement!;
-      expect(dialog.getAttribute('style')).toContain('--x-width: 400px');
-      expect(buttons.map(button => button.textContent)).toEqual([
-        longActionLabel,
-        longCancelLabel,
-      ]);
-      expect(getComputedStyle(footerStack).flexDirection).toBe('column');
-      for (const button of buttons) {
-        const computed = getComputedStyle(button);
-        expect(computed.whiteSpace).toBe('nowrap');
-        expect(computed.width).toBe('100%');
-        expect(computed.maxWidth).toBe('100%');
-      }
-    });
+        const dialog = screen.getByRole('alertdialog');
+        const buttons = within(dialog).getAllByRole('button');
+        // Under a finger the alert takes iOS's width; a mouse keeps 400px.
+        expect(dialog.getAttribute('style')).toContain(`--x-width: ${width}`);
+        // The action leads the DOM, so a wrapped row puts it above Cancel.
+        expect(buttons.map(button => button.textContent)).toEqual([
+          'Permanently delete workspace',
+          'Keep this workspace',
+        ]);
+        expect(buttons[1].hasAttribute('data-autofocus')).toBe(true);
+        // CSS decides row or stack: the row reverses and wraps, and each
+        // action takes half of it, or its label's width up to the whole row.
+        const row = buttons[0].parentElement as HTMLElement;
+        expect(getComputedStyle(row).flexDirection).toBe('row-reverse');
+        expect(getComputedStyle(row).flexWrap).toBe('wrap');
+        // Where supported, tab and reading order follow the screen.
+        const rules = [...document.styleSheets]
+          .flatMap(sheet => [...sheet.cssRules])
+          .map(rule => rule.cssText)
+          .join('\n');
+        expect(rules).toMatch(/reading-flow:\s*flex-visual/);
+        for (const button of buttons) {
+          expect(getComputedStyle(button).whiteSpace).toBe('nowrap');
+          expect(getComputedStyle(button).flexBasis).toContain('/ 2');
+          expect(getComputedStyle(button).maxWidth).toBe('100%');
+          expect(getComputedStyle(button).width).not.toBe('100%');
+        }
+      },
+    );
 
-    it('uses the same stacked layout on a mobile touch screen', () => {
-      stubAlertDialogMedia({
-        smallScreen: true,
-        coarsePointer: true,
-        noHover: true,
-      });
-      render(
-        <AlertDialog
-          {...defaultProps}
-          cancelLabel="Keep this workspace"
-          actionLabel="Permanently delete workspace"
-        />,
-      );
-
-      expect(window.matchMedia).toHaveBeenCalledWith('(max-width: 640px)');
-      // The layout reads the width alone. The pointer query only turns the
-      // touch layer on, never the order or the stacking.
-      expect(window.matchMedia).not.toHaveBeenCalledWith('(hover: none)');
-      const dialog = screen.getByRole('alertdialog');
-      const buttons = within(dialog).getAllByRole('button');
-      // On a phone the alert takes iOS's width; the layout stays the same.
-      expect(dialog.getAttribute('style')).toContain('--x-width: 320px');
-      expect(buttons.map(button => button.textContent)).toEqual([
-        'Permanently delete workspace',
-        'Keep this workspace',
-      ]);
-      expect(getComputedStyle(buttons[0]).whiteSpace).toBe('nowrap');
-      expect(getComputedStyle(buttons[0]).width).toBe('100%');
-      expect(getComputedStyle(buttons[1]).whiteSpace).toBe('nowrap');
-      expect(getComputedStyle(buttons[1]).width).toBe('100%');
-    });
-
-    it('keeps narrow visual, DOM, and tab order aligned while autofocus stays on cancel', async () => {
+    it('keeps compact visual, DOM, and tab order aligned while autofocus stays on cancel', async () => {
       const user = userEvent.setup();
       stubAlertDialogMedia({
         smallScreen: true,
@@ -529,23 +511,24 @@ describe('AlertDialog', () => {
  * cover AlertDialog's wiring of it.
  */
 describe('AlertDialog action tracking', () => {
-  let touchClock = 10_000;
   let touchId = 500;
 
+  // Stamp each event on the page clock, as a browser does. jsdom stamps an
+  // event with whole milliseconds of `Date.now()`, which can date a touch
+  // that comes just after the entrance hold inside that hold.
   function touch(
     type: 'touchstart' | 'touchmove' | 'touchend',
     target: Element,
     point: {x: number; y: number},
     id: number,
   ): void {
-    touchClock += 16;
     const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.defineProperty(event, 'timeStamp', {value: performance.now()});
     const entry = {identifier: id, clientX: point.x, clientY: point.y, target};
     Object.defineProperty(event, 'changedTouches', {value: [entry]});
     Object.defineProperty(event, 'touches', {
       value: type === 'touchend' ? [] : [entry],
     });
-    Object.defineProperty(event, 'timeStamp', {value: touchClock});
     target.dispatchEvent(event);
   }
 
@@ -560,7 +543,6 @@ describe('AlertDialog action tracking', () => {
     point: {x: number; y: number},
     pointerType: 'mouse' | 'pen' = 'mouse',
   ): void {
-    touchClock += 16;
     const event = new PointerEvent(type, {
       bubbles: true,
       cancelable: true,
@@ -572,7 +554,6 @@ describe('AlertDialog action tracking', () => {
       clientX: point.x,
       clientY: point.y,
     });
-    Object.defineProperty(event, 'timeStamp', {value: touchClock});
     target.dispatchEvent(event);
   }
 
@@ -734,6 +715,20 @@ describe('AlertDialog action tracking', () => {
     }
   });
 
+  it("runs the action for a finger's or a pen's tap on its band just past its box (spec:AST-094 FR42)", async () => {
+    const {onAction, action} = renderOpen();
+    await completePresentation();
+    // 3 px above the action's box: inside its 44 px target, clear of Cancel.
+    const onBand = {x: 60, y: 97};
+    const id = touchId++;
+    touch('touchstart', action, onBand, id);
+    touch('touchend', action, onBand, id);
+    expect(onAction).toHaveBeenCalledTimes(1);
+    mouse('pointerdown', action, onBand, 'pen');
+    mouse('pointerup', action, onBand, 'pen');
+    expect(onAction).toHaveBeenCalledTimes(2);
+  });
+
   it('tracks only the actions: a press that lands on the title, the message or the backdrop and slides onto an action runs nothing', () => {
     const {onOpenChange, onAction, cancel} = renderOpen();
     const dialog = screen.getByRole('alertdialog');
@@ -755,23 +750,24 @@ describe('AlertDialog action tracking', () => {
 });
 
 describe('AlertDialog touch motion', () => {
-  let touchClock = 20_000;
   let touchId = 900;
 
+  // Stamp each event on the page clock, as a browser does. jsdom stamps an
+  // event with whole milliseconds of `Date.now()`, which can date a touch
+  // that comes just after the entrance hold inside that hold.
   function touch(
     type: 'touchstart' | 'touchend',
     target: Element,
     point: {x: number; y: number},
     id: number,
   ): void {
-    touchClock += 16;
     const event = new Event(type, {bubbles: true, cancelable: true});
+    Object.defineProperty(event, 'timeStamp', {value: performance.now()});
     const entry = {identifier: id, clientX: point.x, clientY: point.y, target};
     Object.defineProperty(event, 'changedTouches', {value: [entry]});
     Object.defineProperty(event, 'touches', {
       value: type === 'touchend' ? [] : [entry],
     });
-    Object.defineProperty(event, 'timeStamp', {value: touchClock});
     target.dispatchEvent(event);
   }
 

@@ -1,0 +1,193 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+// The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export default {
+  type: "component",
+  name: "AppShell",
+  displayName: "App Shell",
+  import: "@astryxdesign/react-native",
+  group: "AppShell",
+  category: "Layout",
+  keywords: [
+    "appshell",
+    "layout",
+    "scaffold",
+    "sidebar",
+    "sidenav",
+    "topnav",
+    "header",
+    "navigation",
+    "dashboard",
+    "shell",
+    "page",
+    "frame",
+  ],
+  usage: {
+    description: "The application frame: banner, top nav, side nav and main content.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- mobileNav's configuration object is the component's own type (the portable contract keeps the content form): isOpen/onOpenChange and content work; hasToggle, breakpoint and defaultIsMobile are accepted and have no effect.\n- The mobile breakpoint is a fixed 768 dp: core resolves md through the Theme’s widthBreakpoints, which the React Native tokens do not carry.\n- Below the breakpoint the generated drawer opens through AppShellContext, which MobileNavToggle reads (the default example puts one in its top nav), or through mobileNav’s isOpen.\n- No skip link and no banner/navigation/main landmarks: React Native has no landmark roles; screen-reader users move by headings and elements.\n- height='auto' keeps the banner and top nav sticky together and lets the side nav scroll with the page (core keeps each nav sticky on its own).",
+    bestPractices: [
+      {
+        guidance: false,
+        description: "Wrap the children in a second main content frame. AppShell already provides the content area.",
+      },
+    ],
+  },
+  props: [
+    {
+      name: "children",
+      type: "React.ReactNode",
+      description: "children.",
+    },
+    {
+      name: "contentPadding",
+      type: "0 | 0.5 | 1 | 1.5 | 2 | 3 | 4 | 5 | 6 | 8 | 10",
+      description: "contentPadding.",
+      default: "0",
+    },
+    {
+      name: "topNav",
+      type: "React.ReactNode",
+      description: "topNav.",
+    },
+    {
+      name: "sideNav",
+      type: "React.ReactNode",
+      description: "sideNav.",
+    },
+    {
+      name: "mobileNav",
+      type: "false | AppShellMobileNavConfig | React.ReactNode",
+      description: "Mobile navigation: false disables the drawer, a node replaces it, and a config object controls it: isOpen with onOpenChange makes the drawer controlled (onOpenChange hears every change: a toggle, the scrim, Android back, a destination chosen), and content replaces the generated drawer. hasToggle, breakpoint and defaultIsMobile are accepted and have no effect here: no toggle is placed automatically, and the mobile width is a fixed 768 dp.",
+    },
+    {
+      name: "banner",
+      type: "React.ReactNode",
+      description: "banner.",
+    },
+    {
+      name: "height",
+      type: "'fill' | 'auto'",
+      description: "height.",
+      default: "'fill'",
+    },
+    {
+      name: "variant",
+      type: "'wash' | 'surface' | 'section' | 'elevated'",
+      description: "variant.",
+      default: "'elevated'",
+    },
+  ],
+  examples: [
+    {
+      label: "Top nav, side nav and content",
+      code: `
+import {AppShell, HStack, Heading, MobileNavToggle, StackItem, Text, TopNav, TopNavHeading, VStack} from '@astryxdesign/react-native';
+
+<AppShell
+  topNav={
+    <TopNav
+      heading={
+        <HStack gap={2} vAlign="center">
+          <MobileNavToggle />
+          <StackItem size="static">
+            <TopNavHeading heading="Acme" />
+          </StackItem>
+        </HStack>
+      }
+    />
+  }
+  sideNav={
+    <VStack padding={3} gap={2}>
+      <Text type="label" weight="semibold" color="primary">
+        Dashboard
+      </Text>
+      <Text type="label" weight="normal" color="secondary">
+        Settings
+      </Text>
+      <Text type="label" weight="normal" color="secondary">
+        Help
+      </Text>
+    </VStack>
+  }
+  variant="surface"
+  contentPadding={4}
+  height="auto"
+>
+  <VStack gap={3}>
+    <Heading level={2}>Dashboard</Heading>
+    <Text color="secondary">
+      Welcome back. Here is an overview of your workspace.
+    </Text>
+  </VStack>
+</AppShell>
+`,
+    },
+    {
+      label: "Side nav kept inline (mobile drawer disabled)",
+      code: `
+import {AppShell, Heading, Text, VStack} from '@astryxdesign/react-native';
+
+<AppShell
+  sideNav={
+    <VStack padding={3} gap={2}>
+      <Text type="label" weight="semibold" color="primary">
+        Home
+      </Text>
+      <Text type="label" weight="normal" color="secondary">
+        Files
+      </Text>
+      <Text type="label" weight="normal" color="secondary">
+        Help
+      </Text>
+    </VStack>
+  }
+  mobileNav={false}
+  variant="section"
+  contentPadding={4}
+  height="auto"
+>
+  <VStack gap={2}>
+    <Heading level={3}>Home</Heading>
+    <Text color="secondary">3 files changed.</Text>
+  </VStack>
+</AppShell>
+`,
+    },
+    {
+      label: "System banner above the top nav",
+      code: `
+import {AppShell, Banner, HStack, Heading, Text, VStack} from '@astryxdesign/react-native';
+
+<AppShell
+  banner={
+    <Banner
+      status="info"
+      title="Scheduled maintenance tonight"
+      container="section"
+    />
+  }
+  topNav={
+    <HStack
+      paddingInline={4}
+      paddingBlock={3}
+      vAlign="center"
+    >
+      <Heading level={4}>My App</Heading>
+    </HStack>
+  }
+  contentPadding={4}
+  variant="surface"
+  height="auto"
+>
+  <VStack gap={3}>
+    <Heading level={2}>Dashboard</Heading>
+    <Text color="secondary">
+      Welcome back. Here is an overview of your workspace.
+    </Text>
+  </VStack>
+</AppShell>
+`,
+    },
+  ],
+};

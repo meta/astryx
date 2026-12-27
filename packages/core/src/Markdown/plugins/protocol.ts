@@ -366,8 +366,8 @@ export interface MarkdownPluginCapabilities {
  * Whether `plugin` declares syntax and whether it declares a transform, and
  * nothing else about it: the entry stays opaque. Throws, as every consumer of
  * an entry does, when `plugin` did not come from a compatible
- * `createMarkdownPlugin()`. Surfaces that adopt only some capabilities, as
- * the RichText surfaces do, read them here (spec:AST-064 FR4, DEC-6).
+ * `createMarkdownPlugin()`. Surfaces that adopt only some capabilities, as the
+ * RichText surfaces do, read them here.
  */
 export function getMarkdownPluginCapabilities(
   plugin: MarkdownPluginEntry,

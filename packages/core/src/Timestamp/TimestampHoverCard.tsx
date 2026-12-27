@@ -4,8 +4,9 @@
 
 /**
  * @file TimestampHoverCard.tsx
- * @input Uses React, useHoverCard, a stable time ref, IconButton, the theme's
- *   `timestamp-copy` icon slot, formatted lines
+ * @input Uses React, useHoverCard, a stable trigger ref and whether a tap
+ *   focused it, IconButton, the theme's `timestamp-copy` icon slot, formatted
+ *   lines
  * @output Default-exports the lazily-loaded copyable hover card for Timestamp
  * @position Split out of Timestamp so the overlay (HoverCard) and the copy
  *   affordance's Icon/IconButton load only when a card is actually shown — the
@@ -31,6 +32,7 @@ import {useCallback, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useHoverCard} from '../HoverCard/useHoverCard';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
+import {ButtonTooltipInNameContext} from '../Button/Button';
 import {IconButton} from '../IconButton/IconButton';
 import {ComponentIcon} from '../Icon/ComponentIcon';
 import {useClipboardCopy} from '../hooks/useClipboard';
@@ -157,37 +159,39 @@ function CopyButton({value}: {value: string}) {
   }, [copy, value]);
 
   return (
-    <IconButton
-      variant="ghost"
-      size="sm"
-      icon={
-        <ComponentIcon
-          slot="timestamp-copy"
-          state={{copied: copied && !copyFailed}}
-          fallback={{
-            icon: copyFailed ? 'close' : copied ? 'check' : 'copy',
-            size: 'sm',
-          }}
-          color="inherit"
-        />
-      }
-      // The tooltip stays short. At rest the name carries the full value for
-      // assistive technology.
-      tooltip={
-        copyFailed
-          ? copyFailedLabel
-          : t(copied ? '@astryx.timestamp.copied' : '@astryx.timestamp.copy')
-      }
-      label={
-        copyFailed
-          ? copyFailedLabel
-          : copied
-            ? t('@astryx.timestamp.copied')
-            : t('@astryx.timestamp.copyValue', {value})
-      }
-      onClick={handleCopy}
-      {...themeProps('timestamp-copy-button')}
-    />
+    <ButtonTooltipInNameContext value>
+      <IconButton
+        variant="ghost"
+        size="sm"
+        icon={
+          <ComponentIcon
+            slot="timestamp-copy"
+            state={{copied: copied && !copyFailed}}
+            fallback={{
+              icon: copyFailed ? 'close' : copied ? 'check' : 'copy',
+              size: 'sm',
+            }}
+            color="inherit"
+          />
+        }
+        // The tooltip stays short. At rest the name carries the full value for
+        // assistive technology.
+        tooltip={
+          copyFailed
+            ? copyFailedLabel
+            : t(copied ? '@astryx.timestamp.copied' : '@astryx.timestamp.copy')
+        }
+        label={
+          copyFailed
+            ? copyFailedLabel
+            : copied
+              ? t('@astryx.timestamp.copied')
+              : t('@astryx.timestamp.copyValue', {value})
+        }
+        onClick={handleCopy}
+        {...themeProps('timestamp-copy-button')}
+      />
+    </ButtonTooltipInNameContext>
   );
 }
 
@@ -222,7 +226,14 @@ function EntryRow({
         <VisuallyHidden as="dt">{line.zoneName}</VisuallyHidden>
       )}
       <dd {...stylex.props(styles.value, hasActionColumn && styles.valueCells)}>
-        {hasActionColumn ? <span>{line.value}</span> : line.value}
+        {hasActionColumn ? (
+          // The outer span is the grid cell and keeps the page's alignment.
+          <span>
+            <span dir={line.dir}>{line.value}</span>
+          </span>
+        ) : (
+          <span dir={line.dir}>{line.value}</span>
+        )}
         {hasActionColumn && (
           <span {...stylex.props(styles.action)}>
             {line.isCopyable && <CopyButton value={line.value} />}
@@ -241,13 +252,21 @@ export interface TimestampHoverCardProps {
   getLines: () => ReadonlyArray<TimestampTooltipLine>;
   /** Accessible name for the card. */
   label: string;
-  /** Persistent anchor, rendered outside the lazy boundary. */
-  triggerRef: RefObject<HTMLTimeElement | null>;
+  /**
+   * Persistent anchor, rendered outside the lazy boundary: the time, or the
+   * link around it.
+   */
+  triggerRef: RefObject<HTMLElement | null>;
   /**
    * Reports the open card's id when it shows, and null when it hides, so the
-   * time can name it through `aria-controls`.
+   * trigger can name it through `aria-controls`.
    */
   onCardOpenChange: (cardId: string | null) => void;
+  /**
+   * True while the link has the focus of a tap. A tap on a link follows it
+   * and opens no card, also when the card loads after the tap.
+   */
+  isLinkTapRef: RefObject<boolean>;
 }
 
 function gridTemplateFor(
@@ -309,14 +328,14 @@ function CardLines({
  * trailing action column carrying that row's copy button, so buttons align
  * down one column. With a single default line this is a one-row card carrying
  * the full absolute time, copyable. Opens on hover and on keyboard focus (the
- * anchor's tab stop), with a dashed-underline affordance signalling it is
- * interactive.
+ * anchor's tab stop).
  */
 export default function TimestampHoverCard({
   getLines,
   label,
   triggerRef,
   onCardOpenChange,
+  isLinkTapRef,
 }: TimestampHoverCardProps): ReactNode {
   const cardIdRef = useRef<string | null>(null);
   const handleShow = useCallback(() => {
@@ -336,8 +355,8 @@ export default function TimestampHoverCard({
   );
 
   const didAttachRef = useRef(false);
-  // Syncs the hover card's anchor and listeners with the <time> that
-  // Timestamp renders outside this lazy module.
+  // Syncs the hover card's anchor and listeners with the time, or the link
+  // around it, that Timestamp renders outside this lazy module.
   useIsomorphicLayoutEffect(() => {
     const trigger = triggerRef.current;
     if (!trigger) {
@@ -346,11 +365,15 @@ export default function TimestampHoverCard({
     cardIdRef.current = id;
     positionRef(trigger);
     interactionRef(trigger);
-    // Focus can reach the time before this module loads. Open the card only
-    // if the time still has focus.
+    // Focus can reach the trigger before this module loads. Open the card
+    // only if the trigger still has focus, and not for the focus of a tap on
+    // a link.
     if (!didAttachRef.current) {
       didAttachRef.current = true;
-      if (trigger.ownerDocument.activeElement === trigger) {
+      if (
+        trigger.ownerDocument.activeElement === trigger &&
+        !isLinkTapRef.current
+      ) {
         show();
       }
     }
@@ -358,7 +381,7 @@ export default function TimestampHoverCard({
       positionRef(null);
       interactionRef(null);
     };
-  }, [triggerRef, positionRef, interactionRef, show, id]);
+  }, [triggerRef, positionRef, interactionRef, show, id, isLinkTapRef]);
 
   return renderHoverCard(<CardLines getLines={getLines} />);
 }

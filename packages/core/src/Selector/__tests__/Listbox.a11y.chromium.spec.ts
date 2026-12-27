@@ -25,6 +25,7 @@ import {
   holdMotionStill,
 } from '@astryxdesign/a11y-spec/chromium';
 import {
+  remountStory,
   serveStorybook,
   DEFAULT_STORYBOOK_DIR,
   type StaticServer,
@@ -51,12 +52,20 @@ for (const scenario of LISTBOX_SCENARIOS) {
     test.setTimeout(2 * 60 * 1000);
     const cdp = await page.context().newCDPSession(page);
     const results: BindingResult[] = [];
+    const storyId = `a11y-listbox-pattern--${scenario.id}`;
+    // One page load per scenario; each later check gets a fresh mount.
+    let loaded = false;
     const mount = async () => {
-      await page.goto(
-        `${storybook.origin}/iframe.html?id=a11y-listbox-pattern--${scenario.id}&viewMode=story&globals=direction:${scenario.direction ?? 'ltr'}`,
-        {waitUntil: 'load'},
-      );
-      await holdMotionStill(page);
+      if (loaded) {
+        await remountStory(page, storyId);
+      } else {
+        await page.goto(
+          `${storybook.origin}/iframe.html?id=${storyId}&viewMode=story&globals=direction:${scenario.direction ?? 'ltr'}`,
+          {waitUntil: 'load'},
+        );
+        await holdMotionStill(page);
+        loaded = true;
+      }
       await expect(
         page.locator(`[data-listbox-scenario="${scenario.id}"]`),
       ).toBeAttached();
@@ -121,7 +130,10 @@ for (const scenario of LISTBOX_SCENARIOS) {
 
     observedResults.push(...results);
     const report = summarize(LISTBOX_PATTERN, results);
-    console.log(formatReport(report));
+    await test.info().attach('listbox-a11y-report.txt', {
+      body: formatReport(report),
+      contentType: 'text/plain',
+    });
     expect(formatFailures(blockingResults(results))).toBe('');
     expect(report.counts.unrun).toBe(0);
     if (scenario.component === 'Selector' && scenario.groups.length > 0) {

@@ -257,7 +257,7 @@ export function ChatMessageList({
   const [isLoadingTop, startTransition] = useTransition();
   const t = useComponentTranslator();
   // The top loading Spinner sits inside the log and is silent; the list
-  // announces its loading through the channel (spec:AST-086 FR4, FR8).
+  // announces its loading through the channel.
   useBusyAnnouncement(isLoadingTop, t('@astryx.spinner.loading'), innerRef);
 
   // Register inner content element with the layout for height observation

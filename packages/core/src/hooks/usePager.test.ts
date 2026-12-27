@@ -304,7 +304,11 @@ interface Fixture {
   x(): number;
 }
 
-function setup(options: Partial<PagerOptions> = {}, rtl = false): Fixture {
+function setup(
+  options: Partial<PagerOptions> = {},
+  rtl = false,
+  create: typeof createPager = createPager,
+): Fixture {
   const clock = new ManualClock();
   clock.time = now;
   const host = new GestureHost(document, {clock});
@@ -328,7 +332,7 @@ function setup(options: Partial<PagerOptions> = {}, rtl = false): Fixture {
     },
   });
   const calls: string[] = [];
-  const pager = createPager(
+  const pager = create(
     {
       count: 5,
       onIndexChange: (index, reason) => calls.push(`index:${index}:${reason}`),
@@ -899,7 +903,10 @@ describe('createPager', () => {
     // Still moving 40 ms after the touch.
     expect(f.pager.isSettling).toBe(true);
     await advance(paging.catchStopMs, f.clock);
-    // The catch's deadline is on the gesture clock.
+    // The catch's deadline is on the gesture clock. It ran late, so it waits
+    // 50 ms for input still queued before it.
+    f.clock.runDue(now);
+    await advance(50, f.clock);
     f.clock.runDue(now);
     expect(f.pager.isSettling).toBe(false);
     const held = -f.x();
@@ -1100,6 +1107,9 @@ describe('createPager', () => {
     expect(f.pager.index).toBe(0);
   });
 
+  // The shared resize observer is one per module, and an earlier case can
+  // make it. So this case loads a fresh pager module after it installs its
+  // ResizeObserver.
   it('a resize mid-settle lands on the target page at its new offset', async () => {
     let onResize: ResizeObserverCallback | null = null;
     vi.stubGlobal(
@@ -1113,7 +1123,9 @@ describe('createPager', () => {
         disconnect() {}
       },
     );
-    const f = setup({defaultIndex: 0});
+    vi.resetModules();
+    const fresh = await import('./usePager');
+    const f = setup({defaultIndex: 0}, false, fresh.createPager);
     f.pager.goTo(2);
     await advance(0, f.clock);
     await advance(100, f.clock);
@@ -2045,6 +2057,9 @@ describe('createPager', () => {
       expect(pager.isSettling).toBe(true);
       resize(300);
       await advance(paging.catchStopMs, f.clock);
+      // The catch's deadline ran late: it waits 50 ms for queued input.
+      f.clock.runDue(now);
+      await advance(50, f.clock);
       f.clock.runDue(now);
       expect(pager.isSettling).toBe(false);
       const held = -f.x();
@@ -2686,10 +2701,9 @@ describe('createPager', () => {
   });
 
   // spec:AST-094 FR43: under reduced motion a release from a mouse, a
-  // trackpad, or a pen follows DR2 on a coarse primary pointer and DR3
-  // otherwise.
+  // trackpad, or a pen cross-fades on every primary pointer (DR2, DR3).
   for (const coarse of [false, true]) {
-    it(`under Reduce Motion, a mouse drag's release follows the primary pointer (spec:AST-094 FR43): ${coarse ? 'coarse, an opacity cross-fade of at most 200 ms (DR2)' : 'fine, at once with no cross-fade (DR3)'}`, async () => {
+    it(`under Reduce Motion, a mouse drag's release cross-fades (spec:AST-094 FR43): ${coarse ? 'coarse' : 'fine'} pointer, an opacity cross-fade of at most 200 ms`, async () => {
       const f = setup({defaultIndex: 1});
       const {pager, reduced} = reducedPager(f, 1, coarse);
       const before = recorded.length;
@@ -2704,19 +2718,15 @@ describe('createPager', () => {
       expect(pager.index).toBe(2);
       expect(travelsSince(before)).toEqual([]);
       const fades = fadesSince(before);
-      if (coarse) {
-        expect(fades.length).toBeGreaterThan(0);
-        for (const fade of fades) {
-          expect(activeMs(fade, 'opacity')).toBeLessThanOrEqual(200);
-        }
-      } else {
-        expect(fades).toEqual([]);
+      expect(fades.length).toBeGreaterThan(0);
+      for (const fade of fades) {
+        expect(activeMs(fade, 'opacity')).toBeLessThanOrEqual(200);
       }
       expect(-reduced.get('x', now)).toBeCloseTo(2 * WIDTH, 0);
     });
   }
 
-  it("under Reduce Motion on a fine primary pointer, a trackpad scroll's release lands at once (spec:AST-094 FR43, DR3)", async () => {
+  it("under Reduce Motion on a fine primary pointer, a trackpad scroll's release cross-fades (spec:AST-094 FR43, DR3)", async () => {
     const f = setup({defaultIndex: 1});
     const {pager, reduced} = reducedPager(f, 1, false);
     const before = recorded.length;
@@ -2725,7 +2735,11 @@ describe('createPager', () => {
     await frames(f, 40);
     expect(pager.index).toBe(2);
     expect(travelsSince(before)).toEqual([]);
-    expect(fadesSince(before)).toEqual([]);
+    const fades = fadesSince(before);
+    expect(fades.length).toBeGreaterThan(0);
+    for (const fade of fades) {
+      expect(activeMs(fade, 'opacity')).toBeLessThanOrEqual(200);
+    }
     expect(-reduced.get('x', now)).toBeCloseTo(2 * WIDTH, 0);
     // The momentum's stream ends 220 ms after its last wheel.
     await advance(240, f.clock);
@@ -2733,23 +2747,18 @@ describe('createPager', () => {
   });
 
   for (const coarse of [true, false]) {
-    it(`under Reduce Motion, goTo does not travel (${coarse ? 'coarse pointer: an opacity cross-fade of at most 200 ms, DR2' : 'fine pointer: at once, DR3'})`, async () => {
+    it(`under Reduce Motion, goTo does not travel: an opacity cross-fade of at most 200 ms (${coarse ? 'coarse' : 'fine'} pointer)`, async () => {
       const f = setup({defaultIndex: 0});
       const {pager, reduced} = reducedPager(f, 0, coarse);
-      // The pointer this case claims, as the animator sees it.
-      expect(reduced.reducedMotion()).toBe(coarse ? 'crossfade' : 'instant');
+      expect(reduced.reducedMotion()).toBe('crossfade');
       const before = recorded.length;
       pager.goTo(1);
       await frames(f, 30);
       expect(travelsSince(before)).toEqual([]);
       const fades = fadesSince(before);
-      if (coarse) {
-        expect(fades.length).toBeGreaterThan(0);
-        for (const fade of fades) {
-          expect(activeMs(fade, 'opacity')).toBeLessThanOrEqual(200);
-        }
-      } else {
-        expect(fades).toEqual([]);
+      expect(fades.length).toBeGreaterThan(0);
+      for (const fade of fades) {
+        expect(activeMs(fade, 'opacity')).toBeLessThanOrEqual(200);
       }
       expect(-reduced.get('x', now)).toBeCloseTo(WIDTH, 0);
     });

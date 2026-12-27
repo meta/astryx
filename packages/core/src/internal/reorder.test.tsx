@@ -9,8 +9,8 @@
  *   each move to the object and keeps a rejected row in place. The options
  *   read back as the object was made with them. The entry loads no reorder
  *   code: the handle comes with the object
- * @position Testing for packages/core/src/internal/reorder.ts as Lab's
- *   ListInput and TransferList use it
+ * @position Testing for packages/core/src/internal/reorder.ts, the internal
+ *   entry that Core's TransferList uses
  */
 
 import {readFileSync} from 'node:fs';
@@ -121,7 +121,7 @@ describe("Core's internal reorder entry", () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('loads no reorder code: the entry and the scope import the context and types only', () => {
+  it("loads no reorder code: the entry and the scope import the context, the private attribute's owner and types only", () => {
     for (const file of ['./reorder.ts', '../List/ListReorderScope.tsx']) {
       const source = readFileSync(new URL(file, import.meta.url), 'utf8');
       const imports = Array.from(
@@ -136,7 +136,8 @@ describe("Core's internal reorder entry", () => {
             isType ||
               from.endsWith('/listReorderContext') ||
               from === './listReorderContext' ||
-              from.endsWith('/ListReorderScope'),
+              from.endsWith('/ListReorderScope') ||
+              from.endsWith('/privateAttributes/listReorder.stylex'),
             `${file} imports ${from}`,
           ).toBe(true);
         }

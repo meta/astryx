@@ -212,8 +212,11 @@ describe('verify-full-catalog --mode', () => {
     const {selectedModes} =
       await import('../../internal/shadcn-registry/verify-full-catalog.mjs');
     expect(selectedModes(['--mode', 'typescript'])).toEqual([true]);
+    expect(selectedModes(['--mode=typescript'])).toEqual([true]);
     expect(selectedModes(['--mode', 'javascript'])).toEqual([false]);
+    expect(selectedModes(['--mode=javascript'])).toEqual([false]);
     expect(selectedModes(['--mode', 'all'])).toEqual([true, false]);
+    expect(selectedModes(['--mode=all'])).toEqual([true, false]);
     expect(selectedModes([])).toEqual([true, false]);
   });
 
@@ -222,11 +225,22 @@ describe('verify-full-catalog --mode', () => {
       await import('../../internal/shadcn-registry/verify-full-catalog.mjs');
     for (const argv of [
       ['--mode', 'tsx'],
+      ['--mode=tsx'],
+      ['--mode='],
       ['--mode'],
       ['--mode', 'constructor'],
     ]) {
       expect(() => selectedModes(argv), argv.join(' ')).toThrow(
         'unknown --mode',
+      );
+    }
+    for (const argv of [
+      ['--mode=all', '--mode='],
+      ['--mode', 'tsx', '--mode=typescript'],
+      ['--mode', 'typescript', '--mode', 'javascript'],
+    ]) {
+      expect(() => selectedModes(argv), argv.join(' ')).toThrow(
+        'give --mode once',
       );
     }
   });

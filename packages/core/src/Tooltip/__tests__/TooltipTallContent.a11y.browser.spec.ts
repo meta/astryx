@@ -458,6 +458,26 @@ test('a tooltip that fits above still opens above, unscrolled', async ({
   expect(metrics.scrollHeight).toBe(metrics.clientHeight);
 });
 
+test('a fitting RTL tooltip opens above its trigger at inline start', async ({
+  page,
+}) => {
+  await page.setViewportSize({width: 900, height: 600});
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-tooltip--tall-content&viewMode=story&globals=direction:rtl&args=alignment:start;content:A+short+tooltip`,
+  );
+  await holdMotionStill(page);
+  const trigger = page.getByRole('button', {name: 'Hover for details'});
+  await expect(page.locator('html')).toHaveCSS('direction', 'ltr');
+  await expect(trigger).toHaveCSS('direction', 'rtl');
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.hover();
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  const t = await rect(page, TRIGGER);
+  const s = await rect(page, TOOLTIP);
+  expect(s.bottom).toBeLessThanOrEqual(t.top);
+  expect(s.right).toBeCloseTo(t.right, 0);
+});
+
 test('a wheel over a tooltip that fits still scrolls the page', async ({
   page,
 }) => {

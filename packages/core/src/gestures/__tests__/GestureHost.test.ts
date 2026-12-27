@@ -224,6 +224,10 @@ afterEach(() => {
   // A guard a case armed would keep its pointerdown subscription into the
   // next case.
   __resetClickGuardForTest();
+  // A spy stays on its object after its case unless the case restores it.
+  // vi.spyOn returns a spy that is already there and does not wrap it, so a
+  // later case that binds the method as its original calls that spy itself.
+  vi.restoreAllMocks();
 });
 
 /** A press tracker whose hold acts, as a stepper's hold-repeat (FR41). */

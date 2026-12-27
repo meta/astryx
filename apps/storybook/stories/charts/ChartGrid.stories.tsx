@@ -20,6 +20,12 @@ const REQUESTS_BY_HOUR = [
   {label: '24 h', hour: 24, requests: 150},
 ];
 
+/**
+ * `ChartGrid` draws horizontal and vertical guide lines behind the marks. This
+ * page has a Playground, and compares vertical grid lines on a categorical and
+ * a continuous x axis. Put it in the `grid` slot of `Chart`, with `ChartAxis`
+ * beside it.
+ */
 const meta = {
   title: 'Charts/Chrome/ChartGrid',
   component: ChartGrid,
@@ -92,6 +98,7 @@ export const CategoricalX: Story = {
  * need not match the data points. Categorical X uses the same rows.
  */
 export const ContinuousX: Story = {
+  parameters: {controls: {disable: true}},
   args: {
     horizontal: false,
     vertical: true,

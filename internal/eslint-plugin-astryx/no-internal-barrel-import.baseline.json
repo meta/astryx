@@ -12,23 +12,11 @@
     "../Avatar",
     "../utils"
   ],
-  "packages/core/src/Badge/Badge.tsx": ["../utils"],
   "packages/core/src/Banner/Banner.tsx": ["../Button", "../Icon", "../utils"],
   "packages/core/src/Blockquote/Blockquote.tsx": ["../utils"],
-  "packages/core/src/BottomSheet/BottomSheetSwitcher.tsx": ["../utils"],
   "packages/core/src/Breadcrumbs/BreadcrumbItem.tsx": ["../Icon", "../utils"],
   "packages/core/src/Breadcrumbs/Breadcrumbs.tsx": ["../utils"],
   "packages/core/src/ButtonGroup/ButtonGroup.tsx": ["../utils"],
-  "packages/core/src/Calendar/Calendar.tsx": [
-    "../Button",
-    "../Icon",
-    "../VisuallyHidden",
-    "../hooks",
-    "../i18n",
-    "../utils",
-    "./hooks"
-  ],
-  "packages/core/src/Calendar/hooks/useCalendarDays.ts": ["../../i18n"],
   "packages/core/src/Calendar/hooks/useCalendarNavigation.ts": ["../../i18n"],
   "packages/core/src/Card/Card.tsx": ["../utils"],
   "packages/core/src/Carousel/Carousel.tsx": [
@@ -77,7 +65,6 @@
   ],
   "packages/core/src/Chat/useSpeechRecognition.ts": ["../i18n"],
   "packages/core/src/Chat/useTriggerMenu.tsx": ["../utils"],
-  "packages/core/src/CheckboxList/CheckboxList.tsx": ["../Tooltip", "../utils"],
   "packages/core/src/Citation/Citation.tsx": ["../Icon", "../utils"],
   "packages/core/src/ClickableCard/ClickableCard.tsx": ["../utils"],
   "packages/core/src/Code/Code.tsx": ["../utils"],
@@ -117,8 +104,7 @@
   "packages/core/src/ContextMenu/ContextMenu.tsx": [
     "../Button",
     "../Heading",
-    "../Icon",
-    "../utils"
+    "../Icon"
   ],
   "packages/core/src/DateInput/DateInput.tsx": [
     "../Calendar",
@@ -128,16 +114,8 @@
     "../Popover",
     "../Spinner",
     "../Tooltip",
-    "../VisuallyHidden",
-    "../i18n",
-    "../utils"
+    "../VisuallyHidden"
   ],
-  "packages/core/src/DateInput/MonthScroller.tsx": [
-    "../Calendar",
-    "../i18n",
-    "../utils"
-  ],
-  "packages/core/src/DateInput/MonthYearWheels.tsx": ["../i18n", "../utils"],
   "packages/core/src/DateInput/NativeDateField.tsx": [
     "../Calendar",
     "../Field",
@@ -148,8 +126,7 @@
     "../Tooltip",
     "../VisuallyHidden",
     "../hooks",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/DateInput/TouchDateField.tsx": [
     "../BottomSheet",
@@ -164,12 +141,9 @@
     "../Tooltip",
     "../VisuallyHidden",
     "../hooks",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
-  "packages/core/src/DateInput/Wheel.tsx": ["../utils"],
   "packages/core/src/DateRangeInput/DateRangeInput.tsx": [
-    "../Calendar",
     "../Calendar/hooks",
     "../Field",
     "../Icon",
@@ -189,20 +163,17 @@
     "../Spinner",
     "../Tooltip",
     "../VisuallyHidden",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/DateTimeInput/NativeDateSegment.tsx": [
     "../Icon",
     "../VisuallyHidden",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/DateTimeInput/NativeTimeSegment.tsx": [
     "../Icon",
     "../VisuallyHidden",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/DateTimeInput/TouchDateTimeField.tsx": [
     "../BottomSheet",
@@ -214,15 +185,9 @@
     "../SegmentedControl",
     "../Spinner",
     "../Tooltip",
-    "../hooks",
-    "../utils"
+    "../hooks"
   ],
-  "packages/core/src/Drawer/Drawer.tsx": [
-    "../Layer",
-    "../Layout",
-    "../hooks",
-    "../utils"
-  ],
+  "packages/core/src/Drawer/Drawer.tsx": ["../Layer", "../Layout", "../utils"],
   "packages/core/src/Drawer/DrawerHeader.tsx": [
     "../Button",
     "../Heading",
@@ -234,36 +199,25 @@
   "packages/core/src/DropdownMenu/DropdownMenu.tsx": [
     "../Button",
     "../Heading",
-    "../Icon",
-    "../utils"
+    "../Icon"
   ],
   "packages/core/src/DropdownMenu/DropdownMenuCheckboxItem.tsx": [
     "../Icon",
     "../Indicator",
-    "../Item",
-    "../utils"
+    "../Item"
   ],
   "packages/core/src/DropdownMenu/DropdownMenuDivider.tsx": ["../Divider"],
-  "packages/core/src/DropdownMenu/DropdownMenuGroup.tsx": ["../utils"],
-  "packages/core/src/DropdownMenu/DropdownMenuItem.tsx": [
-    "../Icon",
-    "../Item",
-    "../utils"
-  ],
-  "packages/core/src/DropdownMenu/DropdownMenuRadioGroup.tsx": ["../utils"],
+  "packages/core/src/DropdownMenu/DropdownMenuItem.tsx": ["../Icon", "../Item"],
   "packages/core/src/DropdownMenu/DropdownMenuRadioItem.tsx": [
     "../Icon",
     "../Indicator",
-    "../Item",
-    "../utils"
+    "../Item"
   ],
   "packages/core/src/DropdownMenu/DropdownMenuSubMenu.tsx": [
     "../Icon",
     "../Item",
-    "../Spinner",
-    "../utils"
+    "../Spinner"
   ],
-  "packages/core/src/DropdownMenu/renderDropdownItems.tsx": ["../utils"],
   "packages/core/src/FileInput/FileInput.tsx": [
     "../Field",
     "../Icon",
@@ -275,9 +229,7 @@
   "packages/core/src/FormLayout/FormLayout.tsx": ["../utils"],
   "packages/core/src/Grid/Grid.tsx": ["../utils"],
   "packages/core/src/Grid/GridSpan.tsx": ["../utils"],
-  "packages/core/src/InputGroup/InputGroup.tsx": ["../Field", "../utils"],
-  "packages/core/src/InputGroup/InputGroupText.tsx": ["../utils"],
-  "packages/core/src/Kbd/Kbd.tsx": ["../utils"],
+  "packages/core/src/InputGroup/InputGroup.tsx": ["../Field"],
   "packages/core/src/Layout/LayoutPanel.tsx": ["../utils"],
   "packages/core/src/Lightbox/Lightbox.tsx": [
     "../Icon",
@@ -299,11 +251,6 @@
   ],
   "packages/core/src/MetadataList/MetadataList.tsx": ["../utils"],
   "packages/core/src/MetadataList/MetadataListItem.tsx": ["../utils"],
-  "packages/core/src/MobileNav/MobileNav.tsx": [
-    "../Button",
-    "../Icon",
-    "../utils"
-  ],
   "packages/core/src/MobileNav/MobileNavToggle.tsx": [
     "../Button",
     "../Icon",
@@ -318,22 +265,18 @@
     "../Icon",
     "../Spinner",
     "../Tooltip",
-    "../VisuallyHidden",
-    "../utils"
+    "../VisuallyHidden"
   ],
   "packages/core/src/NavIcon/NavIcon.tsx": ["../utils"],
   "packages/core/src/NavMenu/NavHeadingMenu.tsx": ["../utils"],
-  "packages/core/src/NavMenu/NavHeadingMenuItem.tsx": ["../Icon", "../Text"],
   "packages/core/src/NumberInput/NumberInput.tsx": [
     "../Field",
     "../Icon",
     "../Tooltip",
     "../VisuallyHidden",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/Outline/Outline.tsx": ["../utils"],
-  "packages/core/src/OverflowList/OverflowList.tsx": ["../utils"],
   "packages/core/src/Overlay/Overlay.tsx": ["../utils"],
   "packages/core/src/Overlay/OverlayScrim.tsx": ["../utils"],
   "packages/core/src/Pagination/Pagination.tsx": [
@@ -341,11 +284,10 @@
     "../Icon",
     "../NumberInput",
     "../Selector",
-    "../Text",
-    "../utils"
+    "../Text"
   ],
   "packages/core/src/Popover/Popover.tsx": ["../Button"],
-  "packages/core/src/Popover/usePopover.tsx": ["../Button", "../utils"],
+  "packages/core/src/Popover/usePopover.tsx": ["../Button"],
   "packages/core/src/PowerSearch/PowerSearch.tsx": [
     "../Avatar",
     "../Icon",
@@ -376,7 +318,6 @@
     "../utils"
   ],
   "packages/core/src/Resizable/ResizeHandle.tsx": ["../utils"],
-  "packages/core/src/Section/Section.tsx": ["../utils"],
   "packages/core/src/SegmentedControl/SegmentedControl.tsx": [
     "../Tooltip",
     "../utils"
@@ -390,18 +331,9 @@
     "../Indicator",
     "../Spinner",
     "../Tooltip",
-    "../VisuallyHidden",
-    "../utils"
+    "../VisuallyHidden"
   ],
-  "packages/core/src/Selector/SelectorBottomSheet.tsx": [
-    "../Heading",
-    "../Section"
-  ],
-  "packages/core/src/Selector/SelectorOption.tsx": [
-    "../Icon",
-    "../Item",
-    "../utils"
-  ],
+  "packages/core/src/Selector/SelectorOption.tsx": ["../Icon", "../Item"],
   "packages/core/src/SideNav/SideNav.tsx": ["../utils"],
   "packages/core/src/SideNav/SideNavCollapseButton.tsx": [
     "../Button",
@@ -448,18 +380,7 @@
   "packages/core/src/TabList/Tab.tsx": ["../utils"],
   "packages/core/src/TabList/TabList.tsx": ["../Icon", "../utils"],
   "packages/core/src/TabList/TabMenu.tsx": ["../Icon", "../utils"],
-  "packages/core/src/Table/BaseTable.tsx": [
-    "../EmptyState",
-    "../Text",
-    "../utils"
-  ],
-  "packages/core/src/Table/Table.tsx": ["../utils"],
-  "packages/core/src/Table/TableBody.tsx": ["../utils"],
-  "packages/core/src/Table/TableCell.tsx": ["../utils"],
-  "packages/core/src/Table/TableFooter.tsx": ["../utils"],
-  "packages/core/src/Table/TableHeader.tsx": ["../utils"],
-  "packages/core/src/Table/TableHeaderCell.tsx": ["../utils"],
-  "packages/core/src/Table/TableRow.tsx": ["../utils"],
+  "packages/core/src/Table/BaseTable.tsx": ["../EmptyState", "../Text"],
   "packages/core/src/Table/TableSelectionToolbar.tsx": [
     "../Button",
     "../Toolbar"
@@ -485,8 +406,7 @@
   ],
   "packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.tsx": [
     "../../../Icon",
-    "../../../VisuallyHidden",
-    "../../../utils"
+    "../../../VisuallyHidden"
   ],
   "packages/core/src/Table/plugins/rowStatus/useTableRowStatus.tsx": [
     "../../../Icon",
@@ -494,15 +414,13 @@
     "../../../VisuallyHidden"
   ],
   "packages/core/src/Table/plugins/selection/useTableSelection.tsx": [
-    "../../../CheckboxInput",
-    "../../../utils"
+    "../../../CheckboxInput"
   ],
   "packages/core/src/Table/plugins/sortable/useTableSortable.tsx": [
     "../../../Icon"
   ],
   "packages/core/src/Table/plugins/tree/useTableTreeData.tsx": [
-    "../../../Icon",
-    "../../../utils"
+    "../../../Icon"
   ],
   "packages/core/src/Table/tableContextMenu.tsx": ["../ContextMenu", "../Icon"],
   "packages/core/src/TextArea/TextArea.tsx": [
@@ -525,8 +443,7 @@
     "../Spinner",
     "../Tooltip",
     "../VisuallyHidden",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/TimeInput/TouchTimeField.tsx": [
     "../BottomSheet",
@@ -535,8 +452,7 @@
     "../Icon",
     "../Spinner",
     "../Tooltip",
-    "../i18n",
-    "../utils"
+    "../i18n"
   ],
   "packages/core/src/Timer/Timer.tsx": ["../Text", "../utils"],
   "packages/core/src/Timestamp/Timestamp.tsx": ["../Text", "../utils"],
@@ -549,8 +465,7 @@
   "packages/core/src/Toast/ToastViewport.tsx": ["../utils"],
   "packages/core/src/ToggleButton/ToggleButton.tsx": ["../Button"],
   "packages/core/src/ToggleButton/ToggleButtonGroup.tsx": ["../utils"],
-  "packages/core/src/Token/Token.tsx": ["../Icon", "../utils"],
-  "packages/core/src/Token/TokenLink.tsx": ["../utils"],
+  "packages/core/src/Token/Token.tsx": ["../Icon"],
   "packages/core/src/Tokenizer/Tokenizer.tsx": [
     "../Field",
     "../Icon",
@@ -558,10 +473,8 @@
     "../Spinner",
     "../Token",
     "../Tooltip",
-    "../VisuallyHidden",
-    "../utils"
+    "../VisuallyHidden"
   ],
-  "packages/core/src/Toolbar/Toolbar.tsx": ["../utils"],
   "packages/core/src/TopNav/TopNav.tsx": ["../utils"],
   "packages/core/src/TopNav/TopNavHeading.tsx": [
     "../Icon",
@@ -576,21 +489,15 @@
   "packages/core/src/TreeList/TreeList.tsx": ["../utils"],
   "packages/core/src/TreeList/TreeListBranches.tsx": ["../utils"],
   "packages/core/src/TreeList/TreeListItem.tsx": ["../Icon"],
-  "packages/core/src/Typeahead/BaseTypeahead.tsx": [
-    "../Icon",
-    "../Spinner",
-    "../utils"
-  ],
+  "packages/core/src/Typeahead/BaseTypeahead.tsx": ["../Icon", "../Spinner"],
   "packages/core/src/Typeahead/Typeahead.tsx": [
     "../Field",
     "../Icon",
     "../Spinner",
     "../Token",
     "../Tooltip",
-    "../VisuallyHidden",
-    "../utils"
+    "../VisuallyHidden"
   ],
-  "packages/core/src/Typeahead/TypeaheadItem.tsx": ["../utils"],
   "packages/core/src/hooks/useKeyboardHint.tsx": ["../Kbd"],
   "packages/lab/src/Comments/CommentComposer.tsx": ["../EmojiPicker"],
   "packages/lab/src/Schedule/Schedule.tsx": ["./plugins"]

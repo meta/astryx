@@ -23,11 +23,15 @@
       "SideNav",
       "Stack",
       "Switch",
+      "Tab",
+      "TabList",
       "TextInput",
       "Token",
       "Tooltip"
     ],
     "componentsToRead": [
+      "<text>",
+      "<text>",
       "<text>",
       "<text>",
       "<text>",

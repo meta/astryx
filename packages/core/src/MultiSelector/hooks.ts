@@ -16,7 +16,7 @@
 
 import {useCallback, useState} from 'react';
 import {isRtlElement} from '../hooks/isRtlElement';
-import {useHighlightedOptionScroll} from '../hooks/useHighlightedOptionScroll';
+import {useHighlightedOptionHover} from '../hooks/useHighlightedOptionScroll';
 import type {MultiSelectorOptionData} from './types';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {enabledEdgeIndex} from '../utils/enabledEdgeIndex';
@@ -42,10 +42,10 @@ interface UseMultiComboboxOptions {
   hasValue?: boolean;
   listboxId: string;
   /**
-   * Whether the popup is a grid (`spec:AST-058`): rows pair an option cell
-   * with an action cell, the inline-end arrow moves the highlight from the
-   * option to the action and the inline-start arrow back, and Enter on the
-   * action cell activates the caller's control instead of toggling.
+   * Whether the popup is a grid. Its rows pair an option cell with an action
+   * cell. The inline-end arrow moves the highlight from the option to the
+   * action, and the inline-start arrow moves it back. Enter on the action cell
+   * activates the caller's control instead of toggling.
    */
   isGrid?: boolean;
   /** Whether the row at `index` carries an action to move to. */
@@ -53,6 +53,28 @@ interface UseMultiComboboxOptions {
   /** Activate the control in the highlighted row's action cell. */
   onActivateAction?: (index: number) => void;
 }
+
+// The options MultiSelector's own trigger passes: those of the public hook,
+// and whether the open list is in the document.
+interface UseMultiComboboxInternalOptions extends UseMultiComboboxOptions {
+  /**
+   * Whether the open list is in the document. False while an open waits for
+   * its surface to load. A second press, Enter, Space, the highlight keys and
+   * a typed letter then leave that open as it is.
+   * Defaults to `isOpen`.
+   */
+  isListShown?: boolean;
+}
+
+/** The keys that move the highlight across the options of an open list. */
+const HIGHLIGHT_KEYS: ReadonlySet<string> = new Set([
+  'ArrowDown',
+  'ArrowUp',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 /** Which cell of the highlighted row the highlight is on. */
 export type MultiComboboxCell = 'option' | 'action';
@@ -83,9 +105,35 @@ interface UseMultiComboboxResult {
  * The caller must ensure selectableItems is in the same order as the rendered DOM.
  */
 export function useMultiCombobox({
+  ...options
+}: UseMultiComboboxOptions): UseMultiComboboxResult {
+  return useMultiComboboxInternal(options);
+}
+
+/**
+ * The mouse entry returns whether it takes the highlight. A disabled option
+ * cell does not.
+ */
+interface UseMultiComboboxInternalResult extends Omit<
+  UseMultiComboboxResult,
+  'onItemMouseEnter'
+> {
+  onItemMouseEnter: (
+    item: MultiSelectorOptionData,
+    index: number,
+    cell?: MultiComboboxCell,
+  ) => boolean;
+}
+
+/**
+ * `useMultiCombobox` with MultiSelector's held open: an open whose list is not
+ * in the document yet. Internal; not exported from the package.
+ */
+export function useMultiComboboxInternal({
   selectableItems,
   isDisabled = false,
   isOpen,
+  isListShown = isOpen,
   hasSearch = false,
   onOpen,
   onClose,
@@ -96,11 +144,11 @@ export function useMultiCombobox({
   isGrid = false,
   rowHasAction,
   onActivateAction,
-}: UseMultiComboboxOptions): UseMultiComboboxResult {
+}: UseMultiComboboxInternalOptions): UseMultiComboboxInternalResult {
   const [highlightedIndex, setHighlightedIndexState] = useState<number>(-1);
   const [highlightedCell, setHighlightedCell] =
     useState<MultiComboboxCell>('option');
-  // Every move between rows lands on the option cell (spec:AST-058 FR5).
+  // Every move between rows lands on the option cell.
   const setHighlightedIndex = useCallback((index: number) => {
     setHighlightedIndexState(index);
     setHighlightedCell('option');
@@ -112,6 +160,10 @@ export function useMultiCombobox({
     isDisabled: index => selectableItems[index]?.disabled === true,
     getCurrentIndex: () => (isOpen ? highlightedIndex : -1),
     onMatch: index => {
+      // A held open shows no option yet, so it keeps its opening option.
+      if (isOpen && !isListShown) {
+        return;
+      }
       if (isOpen || onOpen() !== false) {
         setHighlightedIndex(index);
       }
@@ -157,6 +209,10 @@ export function useMultiCombobox({
     if (isDisabled) {
       return;
     }
+    if (isOpen && !isListShown) {
+      // The held open stays: a second press repeats it.
+      return;
+    }
     if (isOpen) {
       closeAndReset();
     } else {
@@ -168,6 +224,7 @@ export function useMultiCombobox({
   }, [
     isDisabled,
     isOpen,
+    isListShown,
     onOpen,
     closeAndReset,
     hasSearch,
@@ -176,13 +233,16 @@ export function useMultiCombobox({
   ]);
 
   // The scroll effect lives here, the highlight owner, so the hover/keyboard
-  // split is shared instead of re-implemented in MultiSelector.tsx (#6077).
-  const highlightOnHover = useHighlightedOptionScroll({
-    isOpen,
-    highlightedIndex,
-    setHighlightedIndex,
-    getOptionId: getItemId,
-  });
+  // split is shared instead of re-implemented in MultiSelector.tsx. It
+  // follows the shown list. A held open's options mount later, so the opening
+  // option scrolls into view then.
+  const {highlightFromHover: highlightOnHover, holdHighlight} =
+    useHighlightedOptionHover({
+      isOpen: isListShown,
+      highlightedIndex,
+      setHighlightedIndex,
+      getOptionId: getItemId,
+    });
 
   const onItemMouseEnter = useCallback(
     (
@@ -191,14 +251,16 @@ export function useMultiCombobox({
       cell: MultiComboboxCell = 'option',
     ) => {
       // The action cell is the caller's control, usable whether or not the
-      // option itself is disabled (spec:AST-058 FR4).
+      // option itself is disabled.
       if (cell === 'action') {
         highlightOnHover(index, () => setHighlightedCell('action'));
-        return;
+        return true;
       }
-      if (!item.disabled) {
-        highlightOnHover(index, () => setHighlightedCell('option'));
+      if (item.disabled) {
+        return false;
       }
+      highlightOnHover(index, () => setHighlightedCell('option'));
+      return true;
     },
     [highlightOnHover],
   );
@@ -214,15 +276,31 @@ export function useMultiCombobox({
       // it, so Space never extends the typed prefix here.
       if (!hasSearch && e.key !== ' ' && typeahead.onKeyDown(e)) {
         e.preventDefault();
+        // A held open drops the letter, so it cannot extend a later search.
+        if (isOpen && !isListShown) {
+          typeahead.reset();
+        }
+        return;
+      }
+
+      // While an open waits for its list, no option shows. The open keeps its
+      // opening option. In a grid, the inline arrows cannot reach an action.
+      if (
+        isOpen &&
+        !isListShown &&
+        (HIGHLIGHT_KEYS.has(e.key) ||
+          (isGrid && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')))
+      ) {
+        e.preventDefault();
         return;
       }
 
       const enabledIndices = getEnabledIndices();
 
       // In a grid the horizontal arrows move between the row's two cells,
-      // following visual direction under RTL (spec:AST-058 FR5). Outside a
-      // grid, or with no row highlighted, they keep their default meaning
-      // (the caret, in a search input).
+      // following visual direction under RTL. Outside a grid, or with no row
+      // highlighted, they keep their default meaning (the caret, in a search
+      // input).
       if (isGrid && isOpen && highlightedIndex >= 0) {
         const isRtl = isRtlElement(e.currentTarget as HTMLElement);
         const inlineEnd = isRtl ? 'ArrowLeft' : 'ArrowRight';
@@ -234,6 +312,7 @@ export function useMultiCombobox({
           ) {
             e.preventDefault();
             setHighlightedCell('action');
+            holdHighlight();
           }
           return;
         }
@@ -241,6 +320,7 @@ export function useMultiCombobox({
           if (highlightedCell === 'action') {
             e.preventDefault();
             setHighlightedCell('option');
+            holdHighlight();
           }
           return;
         }
@@ -283,10 +363,19 @@ export function useMultiCombobox({
             break;
           }
           e.preventDefault();
+          if (e.repeat) {
+            // A held key acts once. Its auto-repeat neither toggles an option
+            // again nor fires an option action again.
+            break;
+          }
+          if (isOpen && !isListShown) {
+            // The held open stays, and nothing unseen is toggled.
+            break;
+          }
           if (isOpen && highlightedIndex >= 0) {
             if (isGrid && highlightedCell === 'action') {
               // The highlight is on the caller's control: fire it, and only
-              // it — the selection does not change (spec:AST-058 FR4).
+              // it — the selection does not change.
               onActivateAction?.(highlightedIndex);
               break;
             }
@@ -362,7 +451,9 @@ export function useMultiCombobox({
     [
       isDisabled,
       isOpen,
+      isListShown,
       onOpen,
+      holdHighlight,
       closeAndReset,
       selectableItems,
       highlightedIndex,

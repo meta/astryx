@@ -20,6 +20,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import {themeEject} from './eject.mjs';
+import {forkNeeds} from '../_adapter.mjs';
 import {logger} from '../../logger.mjs';
 import {themeBuild} from '../build/build.mjs';
 import {
@@ -269,6 +270,27 @@ describe('themeEject (api/theme/eject)', () => {
     const again = await themeEject('neutral', {cwd: tmpDir, overwrite: true});
     expect(again.data.missingPackages).toEqual([]);
     expect(again.data.installCommand).toBeNull();
+  });
+
+  it('names an Astryx package other than Core that a fork imports and the app lacks', () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      JSON.stringify({name: 'app', dependencies: {'@astryxdesign/core': '*'}}),
+    );
+    fs.mkdirSync(path.join(tmpDir, 'fork'));
+    fs.writeFileSync(
+      path.join(tmpDir, 'fork', 'theme.ts'),
+      "import {defineTheme} from '@astryxdesign/core/theme';\nimport {neutralTheme} from '@astryxdesign/theme-neutral/built';\nexport default defineTheme({name: 'x', extends: neutralTheme});\n",
+    );
+    const eject = forkNeeds('fork', ['theme.ts'], tmpDir);
+    expect(eject.missingPackages).toEqual(['@astryxdesign/theme-neutral']);
+    expect(eject.installCommand).toMatch(/@astryxdesign\/theme-neutral/);
+    // A shared theme add installs Astryx packages itself, from missingAstryx.
+    const shared = forkNeeds('fork', ['theme.ts'], tmpDir, {
+      astryxPackages: false,
+    });
+    expect(shared.missingPackages).toEqual([]);
+    expect(shared.missingAstryx).toEqual(['@astryxdesign/theme-neutral']);
   });
 
   it('reports a file in the way of the fork folder with a registered code', async () => {

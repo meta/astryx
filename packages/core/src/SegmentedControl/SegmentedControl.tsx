@@ -17,8 +17,15 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
+import React, {
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
 import {SegmentedControlContext} from './SegmentedControlContext';
 import {useInternalListFocus} from '../hooks/useListFocus';
@@ -29,7 +36,9 @@ import type {
   SegmentedControlSize,
   SegmentedControlLayout,
 } from './SegmentedControlContext';
-import {mergeProps, composeEventHandlers} from '../utils';
+import {mergeProps} from '../utils';
+import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {joinAriaIDs} from '../utils/inputAria';
 import {useSize} from '../SizeContext/SizeContext';
 import type {BaseProps} from '../BaseProps';
@@ -38,6 +47,7 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -133,7 +143,7 @@ const styles = stylex.create({
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
-  // Selection is blocked by the isDisabled guards (spec:AST-085 FR1, FR2).
+  // Selection is blocked by the isDisabled guards.
   disabled: {
     opacity: 0.5,
   },
@@ -363,25 +373,33 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      orientation: 'horizontal',
+      // The radio role binds all four arrows. The vertical pair keeps DOM
+      // order in right-to-left layouts.
+      orientation: 'both',
     });
 
+  // The hint names all four arrows, except inside a toolbar. A vertical toolbar
+  // keeps ArrowDown and ArrowUp. A horizontal toolbar draws its own two-arrow
+  // hint on top of this one, so a wider hint shows past its edge.
+  const [isFocusInToolbar, setIsFocusInToolbar] = useState(false);
   const hint = useKeyboardHint({
-    orientation: 'horizontal',
+    orientation: isFocusInToolbar ? 'horizontal' : 'both',
     isEnabled: !isDisabled,
   });
 
   const handleContainerKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       selection.keyPressed();
-      onKeyDownProp?.(e);
+      if (!isDisabled) {
+        onKeyDownProp?.(e);
+      }
       if (e.defaultPrevented) {
         return;
       }
       hint.onKeyDown(e);
       handleKeyDown(e);
     },
-    [selection, onKeyDownProp, hint, handleKeyDown],
+    [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
   );
 
   // Selection-follows-focus (APG radiogroup): useListFocus only *moves* focus,
@@ -393,13 +411,13 @@ export function SegmentedControl({
   // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
-      onFocusProp?.(e);
-      if (e.defaultPrevented) {
-        return;
-      }
+      const isInToolbar = enclosingToolbar(e.currentTarget) != null;
+      setIsFocusInToolbar(isInToolbar);
       hint.onFocus(e);
       handleFocus(e);
-      if (isDisabled) {
+      // In a toolbar the arrow keys only move focus, through the segments and
+      // out to the toolbar's next control. Space, Enter or a click selects.
+      if (isDisabled || isInToolbar) {
         return;
       }
       // Only select when focus moved WITHIN the group (arrow/Home/End — APG
@@ -428,7 +446,7 @@ export function SegmentedControl({
         onChange(nextValue);
       }
     },
-    [onFocusProp, hint, handleFocus, isDisabled, onChange, selection, value],
+    [hint, handleFocus, isDisabled, onChange, selection, value],
   );
 
   const contextValue = useMemo(
@@ -465,7 +483,7 @@ export function SegmentedControl({
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...rest}
+        {...withholdCallerHandlers(rest, isDisabled)}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -475,12 +493,17 @@ export function SegmentedControl({
           showsDisabledMessage ? disabledMessageTooltip.describedBy : undefined,
         )}
         onKeyDown={handleContainerKeyDown}
-        onFocus={handleContainerFocus}
-        onBlur={composeEventHandlers(onBlurProp, hint.onBlur)}
+        // The public API promises no cancellation of focus behavior, so a
+        // caller's preventDefault() does not stop the hint, the Tab-stop
+        // sync, or selection-follows-focus.
+        onFocus={chainEventHandlers(onFocusProp, handleContainerFocus)}
+        onBlur={chainEventHandlers(onBlurProp, hint.onBlur)}
         {...mergeProps(
           themeProps('segmented-control', {size}),
           stylex.props(
             styles.container,
+            // Half the gap is each segment's touch room toward the next.
+            touchHitAreaStyles.inlineGroupSpacing05,
             sizeStyles[size],
             layout === 'fill' && styles.fill,
             (isTouchPresentation || !isDisabled) && styles.lens,

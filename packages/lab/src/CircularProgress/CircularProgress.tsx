@@ -522,13 +522,13 @@ export function CircularProgress({
   const leftRef = useRef<HTMLSpanElement | null>(null);
   const capRef = useRef<HTMLSpanElement | null>(null);
   const startRef = useRef<SVGPathElement | null>(null);
-  // Where the arc is drawn: the value at rest, or, when a change is
-  // interrupted, the point its own curve has reached. A change's cleanup
-  // records it and releases the change's animations (react-component-runtime
-  // INV3), so the next change starts from there and an unmount or a switch to
-  // indeterminate leaves nothing running. While indeterminate no value is
-  // drawn (null): the ring draws its own arc, not the value it holds, so the
-  // next value draws at once instead of sweeping from that held value.
+  // Where the arc is drawn: the value at rest, or the point an interrupted
+  // change's own curve has reached. A change's cleanup records that point and
+  // releases the change's animations (react-component-runtime INV3). The next
+  // change starts from there. An unmount or a switch to indeterminate leaves
+  // nothing running. While indeterminate, no value is drawn (null). The ring
+  // draws its own arc, not the value it holds, so the next value draws at
+  // once. It does not sweep from the held value.
   const drawn = useRef<number | null>(percentage);
   useLayoutEffect(() => {
     const from = drawn.current;

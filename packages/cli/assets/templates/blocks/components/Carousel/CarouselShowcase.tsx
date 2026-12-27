@@ -21,7 +21,7 @@ export default function CarouselShowcase() {
       gap={2}
       hasSnap
       hasButtons={false}
-      aria-label="Workflow steps"
+      label="Workflow steps"
       style={{maxWidth: 500}}>
       {ITEMS.map(item => (
         <Card key={item.title} padding={3} style={{minWidth: 200}}>

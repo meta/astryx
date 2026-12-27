@@ -2,8 +2,7 @@
 
 /**
  * @file A build refusal's suggested build keeps the caller's mode: a
- * `--check` stays a check and `--out` stays where it was, for `theme build`
- * and `experimental theme compile`.
+ * `--check` stays a check and `--out` stays where it was, for `theme build`.
  */
 
 import {describe, it, expect, beforeEach, afterEach} from 'vitest';
@@ -28,10 +27,7 @@ afterEach(() => {
   fs.rmSync(app, {recursive: true, force: true});
 });
 
-const COMMANDS = [
-  ['theme', 'build'],
-  ['experimental', 'theme', 'compile'],
-];
+const COMMANDS = [['theme', 'build']];
 
 describe('a build refusal keeps --check and --out', () => {
   for (const words of COMMANDS)

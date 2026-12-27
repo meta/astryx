@@ -79,7 +79,7 @@ export const navItemStyles = stylex.create({
     boxSizing: 'border-box',
   },
 
-  /** Selected/active page indicator — deemphasized background, medium weight */
+  /** Selected/active page indicator — deemphasized background, semibold weight */
   selected: {
     // Forced colors flatten `--color-neutral` away, leaving the current page
     // unmarked; Highlight/HighlightText is the platform convention, as in
@@ -94,7 +94,7 @@ export const navItemStyles = stylex.create({
       default: null,
       '@media (forced-colors: active)': 'HighlightText',
     },
-    fontWeight: fontWeightVars['--font-weight-medium'],
+    fontWeight: fontWeightVars['--font-weight-semibold'],
     ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
       '@media (hover: hover)': {
         backgroundColor: {

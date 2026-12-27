@@ -200,7 +200,12 @@ function startRegistry({latest = null, throttleBytesPerSec = 0} = {}) {
           req.headers.accept && req.headers.accept.includes('install-v1')
             ? 'application/vnd.npm.install-v1+json'
             : 'application/json';
-        const p = await upstreamPackument(name, accept);
+        // The update check needs only the simulated CLI releases, not the
+        // public packument with every published CLI version.
+        const p =
+          latest && name === '@astryxdesign/cli'
+            ? {_id: name, name, versions: {}}
+            : await upstreamPackument(name, accept);
         if (!p) {
           res.writeHead(404);
           return res.end('{}');

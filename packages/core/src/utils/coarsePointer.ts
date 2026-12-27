@@ -14,7 +14,7 @@
  * Under a coarse primary pointer, a phone's touch work stays registered: the
  * gesture host's page listeners, the page hold and the finger scroll. Under a
  * fine one, recognizers still attach, and the host listens on the page only
- * during a press (AST-094). The answer can change while the page is open (a
+ * during a press. The answer can change while the page is open (a
  * tablet docking a mouse), so a holder watches it.
  *
  * SYNC: When modified, update coarsePointer.test.ts.

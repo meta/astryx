@@ -19,6 +19,8 @@
  *   - lint, TypeScript, and other tool directives;
  *   - `@pr-a11y` routing lines and `SYNC:` blocks, with their continuation
  *     lines;
+ *   - the date in a `@source measured:` line and its continuation lines: a
+ *     measurement test reads it. Every other finding there is still checked;
  *   - the copyright line;
  *   - `@example` sections and fenced code.
  *
@@ -158,6 +160,8 @@ const DIRECTIVE =
 // A line that a repository tool reads. Its continuation lines run to the next
 // tag, a blank line, or the end of the comment.
 const TOOL_TAG = /^(?:@pr-a11y|SYNC:)/;
+// A measurement's date is read by a test, so its lines keep only that date.
+const MEASURED_TAG = /^@source measured:/;
 const ANY_TAG = /^@\w/;
 const COPYRIGHT = /^Copyright\b/;
 
@@ -271,16 +275,19 @@ const rule = {
         if (text === '' || ANY_TAG.test(text)) {
           state.inToolTag = false;
           state.inExample = false;
+          state.inMeasured = false;
         }
         if (TOOL_TAG.test(text)) {
           state.inToolTag = true;
         } else if (text.startsWith('@example')) {
           state.inExample = true;
+        } else if (MEASURED_TAG.test(text)) {
+          state.inMeasured = true;
         }
         if (state.inToolTag || state.inExample || COPYRIGHT.test(text)) {
           continue;
         }
-        lines.push(line);
+        lines.push({...line, measured: state.inMeasured});
       }
       return lines;
     }
@@ -292,6 +299,9 @@ const rule = {
       const isMasked = (start, end) =>
         masked.some(([from, to]) => start < to && end > from);
       for (const finder of FINDERS) {
+        if (line.measured && finder.kind === 'date') {
+          continue;
+        }
         for (const match of line.text.matchAll(finder.pattern)) {
           const start = match.index;
           const end = start + match[0].length;
@@ -312,7 +322,12 @@ const rule = {
       let firstIndex = null;
       let lineCount = 0;
       let citesRecord = false;
-      const state = {inToolTag: false, inExample: false, inFence: false};
+      const state = {
+        inToolTag: false,
+        inExample: false,
+        inFence: false,
+        inMeasured: false,
+      };
       for (const comment of block) {
         if (DIRECTIVE.test(comment.value.trim())) {
           continue;

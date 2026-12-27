@@ -31,7 +31,7 @@ architecture:
     architecture:knowledge-contracts,
   ]
 contributing: []
-system_specs: [spec:AST-029, spec:AST-086]
+system_specs: [spec:AST-029, spec:AST-086, spec:AST-086/FR4]
 ---
 
 # ChatSystemMessage component contract

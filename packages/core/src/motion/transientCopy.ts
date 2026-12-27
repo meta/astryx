@@ -9,8 +9,9 @@
  * @position Motion foundation, internal to core; the copy mechanism the
  *   in-place swap uses (`spec:AST-105` FR8,
  *   `architecture:component-style-authoring` INV7). It also makes the
- *   layer's exit copy. motion/animatedLayout.ts and Layer/layerExitCopy.ts
- *   import it.
+ *   layer's exit copy and the Reduce Motion cross-fade's copy.
+ *   motion/animatedLayout.ts, Layer/layerExitCopy.ts and
+ *   motion/reducedMotionCrossFade.ts import it.
  *
  * A copy takes no part in the page: it is inert and hidden from assistive
  * technology, carries no ids or test ids, joins no form or radio group (a
@@ -32,6 +33,7 @@
  * SYNC: When modified, update:
  * - /packages/core/src/motion/animatedLayout.ts
  * - /packages/core/src/Layer/layerExitCopy.ts
+ * - /packages/core/src/motion/reducedMotionCrossFade.ts
  */
 
 import {
@@ -40,6 +42,11 @@ import {
   type SavedAnimations,
 } from './carryAnimations';
 import {inertClone} from './inertClone';
+import {
+  readScrollOffsets,
+  scrollToOffsets,
+  type ScrollOffsets,
+} from './scrollOffsets';
 
 /** Above this many elements, old content is not copied: the new one enters. */
 const MAX_COPIED_ELEMENTS = 1500;
@@ -129,10 +136,7 @@ function readInherited(element: Element): Map<string, string> {
 }
 
 /** Scroll offsets a copy restores once laid out (a clone carries none). */
-const scrollOffsets = new WeakMap<
-  HTMLElement,
-  ReadonlyArray<readonly [Element, number, number]>
->();
+const scrollOffsets = new WeakMap<HTMLElement, ScrollOffsets>();
 
 /**
  * The CSS animations and transitions a copy's element ran, and the copy of
@@ -159,18 +163,17 @@ export function inertCopy(element: HTMLElement): HTMLElement | null {
   }
   const sourceNodes = [element, ...element.querySelectorAll('*')];
   const copyNodes = [copy, ...copy.querySelectorAll('*')];
-  const offsets: [Element, number, number][] = [];
-  sourceNodes.forEach((source, index) => {
-    if (source.scrollTop !== 0 || source.scrollLeft !== 0) {
-      offsets.push([copyNodes[index], source.scrollTop, source.scrollLeft]);
-    }
-  });
-  scrollOffsets.set(copy, offsets);
+  const copyOf = new Map(
+    sourceNodes.map((node, index) => [node, copyNodes[index]]),
+  );
+  scrollOffsets.set(
+    copy,
+    readScrollOffsets(element).map(
+      ([node, top, left]) => [copyOf.get(node) ?? node, top, left] as const,
+    ),
+  );
   inheritedValues.set(copy, readInherited(element));
-  carriedMotion.set(copy, {
-    saved: saveAnimations(element),
-    copyOf: new Map(sourceNodes.map((node, index) => [node, copyNodes[index]])),
-  });
+  carriedMotion.set(copy, {saved: saveAnimations(element), copyOf});
   return copy;
 }
 
@@ -180,14 +183,7 @@ export function inertCopy(element: HTMLElement): HTMLElement | null {
  * `scroll-behavior`. A box keeps no scroll position until it is laid out.
  */
 export function restoreScrollOffsets(copy: HTMLElement): void {
-  for (const [node, top, left] of scrollOffsets.get(copy) ?? []) {
-    if (typeof node.scrollTo === 'function') {
-      node.scrollTo({top, left, behavior: 'instant'});
-    } else {
-      node.scrollTop = top;
-      node.scrollLeft = left;
-    }
-  }
+  scrollToOffsets(scrollOffsets.get(copy) ?? []);
 }
 
 /**
@@ -213,14 +209,16 @@ export function keepInherited(copy: HTMLElement, host: Element): void {
  * Lay `element` over `rect` (viewport coordinates), absolutely, as a child of
  * `host` (before `beforeNode`, else last), wherever its containing block is:
  * no ancestor's position changes. A copy's scrolled descendants then restore their offsets, and the
- * CSS animations and transitions its element ran carry on in it.
+ * CSS animations and transitions its element ran carry on in it. Returns the
+ * host's scale on each axis, so a caller converts viewport pixels to the
+ * element's own without reading its box again.
  */
 export function placeOver(
   element: HTMLElement,
   host: Element,
   rect: DOMRect,
   beforeNode: Node | null = null,
-): void {
+): {x: number; y: number} {
   Object.assign(element.style, {
     position: 'absolute',
     boxSizing: 'border-box',
@@ -265,6 +263,7 @@ export function placeOver(
       node => carried.copyOf.get(node) ?? null,
     );
   }
+  return {x: scaleX, y: scaleY};
 }
 
 /**

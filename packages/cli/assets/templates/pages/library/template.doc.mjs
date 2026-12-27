@@ -6,7 +6,7 @@ export const doc = {
   name: 'Card Grid',
   displayName: 'Card Grid',
   description:
-    'Searchable, browsable card grid with filter tabs and a real empty state: uniform tiles organized by topic, narrowing in place, with no detail surface behind them.',
+    'Searchable, browsable card grid with category toggle buttons and a no-results message: uniform tiles organized by topic, narrowing in place, with no detail surface behind them.',
   keywords: [
     'catalog',
     'index',

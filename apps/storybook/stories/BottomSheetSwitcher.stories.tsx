@@ -643,6 +643,38 @@ function RemovedWhileOpenExample({hasScrim}: {hasScrim: boolean}) {
   );
 }
 
+function AutoFocusStepExample() {
+  const [activeSheet, setActiveSheet] = useState<string | null>(null);
+  return (
+    <>
+      <Button
+        label="Set up notifications"
+        onClick={() => setActiveSheet('search')}
+      />
+      <BottomSheetSwitcher
+        activeSheet={activeSheet}
+        onActiveSheetChange={setActiveSheet}>
+        <BottomSheet sheetId="search" label="Find a contact" height="hug">
+          {activeSheet === 'search' && (
+            <Section padding={4}>
+              <VStack gap={3}>
+                <input aria-label="Contact" autoFocus />
+                <HStack gap={2} hAlign="end">
+                  <Button
+                    label="Done"
+                    variant="secondary"
+                    onClick={() => setActiveSheet(null)}
+                  />
+                </HStack>
+              </VStack>
+            </Section>
+          )}
+        </BottomSheet>
+      </BottomSheetSwitcher>
+    </>
+  );
+}
+
 const openFlow: NonNullable<Story['play']> = async ({canvasElement}) => {
   const trigger = canvasElement.querySelector('button');
   if (trigger instanceof HTMLElement) {
@@ -704,4 +736,9 @@ export const RemovedWhileOpen: Story = {
 export const RemovedWhileOpenNoScrim: Story = {
   name: 'Removed while open, no scrim',
   render: () => <RemovedWhileOpenExample hasScrim={false} />,
+};
+
+export const AutoFocusStep: Story = {
+  name: 'Step with an autoFocus field',
+  render: () => <AutoFocusStepExample />,
 };

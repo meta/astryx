@@ -169,6 +169,25 @@ export const dailyVisitorsWithGapData = dailyVisitorsData.map(
   }),
 );
 
+/** The ISO date in 2025 for a day label such as "Jun 2". */
+function isoDate2025(dayLabel: string): string {
+  const [monthLabel, dayOfMonth] = dayLabel.split(' ');
+  const month = MONTHS.indexOf(monthLabel) + 1;
+  if (month === 0 || !dayOfMonth) {
+    throw new Error(`Not a day label: ${dayLabel}`);
+  }
+  return `2025-${String(month).padStart(2, '0')}-${dayOfMonth.padStart(2, '0')}`;
+}
+
+/**
+ * The same daily visitors with the outage, keyed by the ISO date of each day
+ * label in 2025 instead of by the label, for charts that format their x
+ * values as dates.
+ */
+export const dailyVisitorsByDateWithGapData = dailyVisitorsWithGapData.map(
+  ({day, visitors}) => ({date: isoDate2025(day), visitors}),
+);
+
 /** Page load time percentiles in milliseconds, by hour of day. */
 export const pageLoadTimeData = [
   {hour: '00:00', median: 820, p75: 1180, p95: 2100},
@@ -348,6 +367,51 @@ export const conversionTestData = [
   {variant: 'Variant A', conversionRate: 4.5, ciLow: 4.2, ciHigh: 4.8},
   {variant: 'Variant B', conversionRate: 4.1, ciLow: 3.8, ciHigh: 4.4},
   {variant: 'Variant C', conversionRate: 4.9, ciLow: 4.6, ciHigh: 5.2},
+];
+
+/**
+ * Illustrative checkout conversion rates in percent for three checkout flows on
+ * each device, with 95% confidence intervals. On mobile, the One-page interval
+ * is above the Current interval; on desktop and tablet the Current and
+ * One-page intervals overlap.
+ */
+export const checkoutFlowByDeviceData = [
+  {
+    device: 'Desktop',
+    current: 4.8,
+    currentLow: 4.5,
+    currentHigh: 5.1,
+    onePage: 5.3,
+    onePageLow: 5.0,
+    onePageHigh: 5.6,
+    express: 5.0,
+    expressLow: 4.7,
+    expressHigh: 5.3,
+  },
+  {
+    device: 'Mobile',
+    current: 2.9,
+    currentLow: 2.7,
+    currentHigh: 3.1,
+    onePage: 3.6,
+    onePageLow: 3.4,
+    onePageHigh: 3.8,
+    express: 3.1,
+    expressLow: 2.9,
+    expressHigh: 3.3,
+  },
+  {
+    device: 'Tablet',
+    current: 3.7,
+    currentLow: 3.3,
+    currentHigh: 4.1,
+    onePage: 4.0,
+    onePageLow: 3.6,
+    onePageHigh: 4.4,
+    express: 4.4,
+    expressLow: 4.0,
+    expressHigh: 4.8,
+  },
 ];
 
 const pageRandom = seededRandom(5);

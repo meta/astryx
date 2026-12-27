@@ -4,9 +4,10 @@
  * @file useSegmentedSelectionMotion.test.ts
  * @input vitest, jsdom, SegmentedSelectionMotion with an animator on a
  *   scripted clock, stubbed segment geometry and a recording `animate`
- * @output The touch layer's selection motion as a state machine: the slide,
- *   the hand-back, a change mid-flight, resize, Reduced Motion, the press, the
- *   chase, the commit at the lift and the face that follows a drag
+ * @output The touch layer's selection motion as a state machine: when its
+ *   animators attach, the slide, the hand-back, a change mid-flight, resize,
+ *   Reduced Motion, the press, the chase, the commit at the lift and the face
+ *   that follows a drag
  * @position Unit tests for useSegmentedSelectionMotion.ts; the browser proofs
  *   are __tests__/SegmentedControl.interaction.browser.spec.ts
  */
@@ -252,6 +253,96 @@ describe('the motion roles (spec:AST-094 FR4)', () => {
   });
 });
 
+describe('when the animators attach', () => {
+  interface Started {
+    element: HTMLElement;
+    keyframes: Keyframe[];
+    options: KeyframeAnimationOptions;
+  }
+  let started: Started[] = [];
+  const realAnimate = HTMLElement.prototype.animate;
+
+  // jsdom has no Web Animations. This records each animation that starts.
+  beforeEach(() => {
+    started = [];
+    HTMLElement.prototype.animate = function (
+      this: HTMLElement,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      started.push({
+        element: this,
+        keyframes: keyframes as Keyframe[],
+        options: options as KeyframeAnimationOptions,
+      });
+      return {
+        finished: new Promise<void>(() => {}),
+        cancel: vi.fn(),
+        startTime: null,
+      } as unknown as Animation;
+    };
+  });
+
+  afterEach(() => {
+    HTMLElement.prototype.animate = realAnimate;
+  });
+
+  /** The static animation that holds the ::after's resting opacity. */
+  const leavingHolds = (track: HTMLElement) =>
+    started.filter(
+      ({element, keyframes, options}) =>
+        element === track &&
+        options.pseudoElement === '::after' &&
+        keyframes.every(keyframe => keyframe.opacity === '0'),
+    );
+
+  it('starts no animation when the track attaches, as in the commit that mounts the control', () => {
+    const ctx = setup('grid');
+    expect(started).toEqual([]);
+    expect(ctx.animator.element).toBeNull();
+    expect(ctx.leavingAnimator.element).toBeNull();
+  });
+
+  it('attaches the animators at the first selection change', () => {
+    const ctx = setup('grid');
+    select(ctx, 'grid', 'table');
+    expect(ctx.animator.element).toBe(ctx.track);
+    expect(ctx.leavingAnimator.element).toBe(ctx.track);
+    expect(leavingHolds(ctx.track)).toHaveLength(1);
+    expect(ctx.motion.isSliding).toBe(true);
+  });
+
+  it('attaches the animators at the first press', () => {
+    const ctx = setup('grid');
+    begin(ctx, 60);
+    expect(ctx.animator.element).toBe(ctx.track);
+    expect(ctx.leavingAnimator.element).toBe(ctx.track);
+    expect(leavingHolds(ctx.track)).toHaveLength(1);
+  });
+
+  it('attaches them once: a later change or press starts no second hold', () => {
+    const ctx = setup('grid');
+    select(ctx, 'grid', 'table');
+    select(ctx, 'table', 'list');
+    begin(ctx, 60);
+    expect(leavingHolds(ctx.track)).toHaveLength(1);
+  });
+
+  it('detaches the animators with the track, and attaches them again at the next change', () => {
+    const ctx = setup('grid');
+    select(ctx, 'grid', 'table');
+    ctx.motion.attachTrack(null);
+    expect(ctx.animator.element).toBeNull();
+    expect(ctx.leavingAnimator.element).toBeNull();
+
+    ctx.motion.attachTrack(ctx.track);
+    expect(ctx.animator.element).toBeNull();
+    select(ctx, 'table', 'list');
+    expect(ctx.animator.element).toBe(ctx.track);
+    expect(ctx.leavingAnimator.element).toBe(ctx.track);
+  });
+});
+
 describe('the selection slide', () => {
   it('paints the lens (the radiogroup’s ::before) with the selected surface and hides it on the segment: no element is added', () => {
     const ctx = setup('grid');
@@ -455,14 +546,16 @@ describe('the selection slide', () => {
     expectOwnSurface(ctx.segments.table);
   });
 
-  it('Reduced Motion with any other pointer: a change completes at once, with no fade and no leaving surface (DR3)', () => {
+  it('Reduced Motion with any other pointer: the same cross-fade, with no travel and no scale (DR3)', async () => {
     reduceMotion = true;
     const ctx = setup('grid', {coarse: false});
+    const start = clock;
     select(ctx, 'grid', 'table');
+    expectReducedMotionCrossFade(ctx, start, 'grid');
+    await advance(1000);
     expect(isLeaving(ctx)).toBe(false);
-    expect(ctx.animator.get('x')).toBe(0);
-    expect(ctx.animator.get('opacity')).toBe(1);
-    expect(ctx.animator.get('scaleX')).toBe(1);
+    expect(ctx.motion.isSliding).toBe(false);
+    expectOwnSurface(ctx.segments.table);
   });
 
   it('Reduced Motion off again: the next change slides at full size and opacity', async () => {
@@ -1278,7 +1371,7 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     ).toBe('color');
   });
 
-  it('Reduced Motion: a mouse drag still carries the lens on the pointer, and its release lands it at once, with no fade (DR3)', async () => {
+  it('Reduced Motion: a mouse drag still carries the lens on the pointer, and its release cross-fades (DR3)', async () => {
     reduceMotion = true;
     const ctx = setupFine('grid');
     begin(ctx, clientCenterOf('grid'), false);
@@ -1293,16 +1386,18 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     ctx.motion.clicked(ctx.track, 'table', false);
     await Promise.resolve();
     select(ctx, 'grid', 'table');
-    // No fade: no leaving surface, and the lens is at rest and opaque.
-    expect(isLeaving(ctx)).toBe(false);
-    expect(ctx.animator.get('opacity', start)).toBeCloseTo(1, 6);
+    // The lens lands where it is, with no travel, and cross-fades there.
     expect(ctx.animator.get('x', start)).toBeCloseTo(0, 6);
+    expectReducedMotionCrossFade(ctx, start, {
+      left: centerOf('table') - SEGMENTS.grid.width / 2,
+      width: SEGMENTS.grid.width,
+    });
     await advance(3000);
     expect(ctx.motion.isSliding).toBe(false);
     expectOwnSurface(ctx.segments.table);
   });
 
-  it('Reduced Motion: a click and a key change move no lens; the theme’s transition shows them', async () => {
+  it('Reduced Motion: a click and a key change cross-fade, as under a finger (DR3)', async () => {
     reduceMotion = true;
     const ctx = setupFine('grid');
     themeTiming(ctx);
@@ -1310,13 +1405,12 @@ describe('under a mouse or a pen (spec:AST-094 FR43)', () => {
     expect(release(ctx, clientCenterOf('table'))).toBe('table');
     ctx.motion.clicked(ctx.track, 'table', false);
     await Promise.resolve();
+    const start = clock;
     select(ctx, 'grid', 'table');
+    expectReducedMotionCrossFade(ctx, start, 'grid');
+    await advance(1000);
     expect(ctx.motion.isSliding).toBe(false);
-    expect(ctx.layer('lens', 'visibility')).toBe('');
-    expectNoOverride(ctx.segments.table);
-    select(ctx, 'table', 'list');
-    expect(ctx.motion.isSliding).toBe(false);
-    expect(ctx.layer('lens', 'visibility')).toBe('');
+    expectOwnSurface(ctx.segments.table);
   });
 
   it('back under a finger (a touchscreen laptop flips its primary pointer), changes slide again', () => {

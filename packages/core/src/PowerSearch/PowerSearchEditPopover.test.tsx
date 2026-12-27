@@ -828,6 +828,324 @@ describe('value save', () => {
   });
 });
 
+describe('custom operator editor save', () => {
+  // A custom editor that keeps its own draft and takes Enter itself, as a
+  // combobox does: the popover's own Enter handler sees a handled key.
+  function DraftEditor({
+    onSave,
+    placeholder,
+  }: {
+    onChange: (value: string | null) => void;
+    onSave?: (value: string | null) => void;
+    placeholder: string;
+    value: string | null;
+  }) {
+    const [draft, setDraft] = useState('');
+    return (
+      <input
+        aria-label="Code"
+        placeholder={placeholder}
+        value={draft}
+        onChange={event => setDraft(event.target.value)}
+        onKeyDown={event => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            onSave?.(draft === '' ? null : draft.toUpperCase());
+          }
+        }}
+      />
+    );
+  }
+
+  // A custom editor written before `onSave`: it reports each change.
+  function ChangeEditor({
+    onChange,
+    placeholder,
+    value,
+  }: {
+    onChange: (value: string | null) => void;
+    placeholder: string;
+    value: string | null;
+  }) {
+    return (
+      <input
+        aria-label="Code"
+        placeholder={placeholder}
+        value={value ?? ''}
+        onChange={event => onChange(event.target.value)}
+      />
+    );
+  }
+
+  function Harness({
+    Editor,
+    onSave,
+  }: {
+    Editor: NonNullable<
+      Extract<
+        PowerSearchConfig['fields'][number]['operators'][number]['value'],
+        {type: 'custom'}
+      >['Editor']
+    >;
+    onSave: (filter: PowerSearchFilter | null) => void;
+  }) {
+    const config = useInternalConfig({
+      name: 'test-custom',
+      fields: [
+        {
+          key: 'code',
+          label: 'Code',
+          operators: [
+            {
+              key: 'is',
+              label: 'is',
+              value: {type: 'custom', Editor, getString: value => value},
+            },
+          ],
+        },
+      ],
+    });
+    return (
+      <PowerSearchEditPopover
+        config={config}
+        filter={{field: 'code', operator: 'is', value: undefined}}
+        mode="create"
+        onSave={onSave}
+        onCancel={() => {}}
+      />
+    );
+  }
+
+  it("saves the filter once when the editor's own Enter calls onSave", async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <React.StrictMode>
+        <Harness Editor={DraftEditor} onSave={onSave} />
+      </React.StrictMode>,
+    );
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      field: 'code',
+      operator: 'is',
+      value: {type: 'custom', value: 'AB12'},
+    });
+  });
+
+  it('saves nothing when the editor calls onSave with no value', async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness Editor={DraftEditor} onSave={onSave} />);
+    screen.getByRole('textbox', {name: 'Code'}).focus();
+    await user.keyboard('{Enter}');
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('saves once when an editor saves from an Enter it does not prevent', async () => {
+    function ChangeAndSaveEditor({
+      onChange,
+      onSave,
+      placeholder,
+      value,
+    }: {
+      onChange: (value: string | null) => void;
+      onSave?: (value: string | null) => void;
+      placeholder: string;
+      value: string | null;
+    }) {
+      return (
+        <input
+          aria-label="Code"
+          placeholder={placeholder}
+          value={value ?? ''}
+          onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              onSave?.(event.currentTarget.value.toUpperCase());
+            }
+          }}
+        />
+      );
+    }
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness Editor={ChangeAndSaveEditor} onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      field: 'code',
+      operator: 'is',
+      value: {type: 'custom', value: 'AB12'},
+    });
+  });
+
+  it('saves nothing when an editor calls onSave with no value from an Enter it does not prevent', async () => {
+    function ChangeThenEmptySaveEditor({
+      onChange,
+      onSave,
+      placeholder,
+      value,
+    }: {
+      onChange: (value: string | null) => void;
+      onSave?: (value: string | null) => void;
+      placeholder: string;
+      value: string | null;
+    }) {
+      return (
+        <input
+          aria-label="Code"
+          placeholder={placeholder}
+          value={value ?? ''}
+          onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              onSave?.(null);
+            }
+          }}
+        />
+      );
+    }
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness Editor={ChangeThenEmptySaveEditor} onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("sets a nested row's value from onSave, and the editor's Apply saves it", async () => {
+    // Reports each change and saves from an Enter it does not prevent.
+    function RowEditor({
+      onChange,
+      onSave,
+      placeholder,
+      value,
+    }: {
+      onChange: (value: string | null) => void;
+      onSave?: (value: string | null) => void;
+      placeholder: string;
+      value: string | null;
+    }) {
+      return (
+        <input
+          aria-label="Code"
+          placeholder={placeholder}
+          value={value ?? ''}
+          onChange={event => onChange(event.target.value)}
+          onKeyDown={event => {
+            if (event.key === 'Enter') {
+              onSave?.(event.currentTarget.value.toUpperCase());
+            }
+          }}
+        />
+      );
+    }
+    function NestedHarness({
+      onSave,
+    }: {
+      onSave: (filter: PowerSearchFilter | null) => void;
+    }) {
+      const config = useInternalConfig({
+        name: 'test-custom-nested',
+        fields: [
+          {
+            key: 'group',
+            label: 'Group',
+            operators: [
+              {key: 'all_of', label: 'all of', value: {type: 'nested'}},
+            ],
+          },
+          {
+            key: 'code',
+            label: 'Code',
+            operators: [
+              {
+                key: 'is',
+                label: 'is',
+                value: {
+                  type: 'custom',
+                  Editor: RowEditor,
+                  getString: value => value,
+                },
+              },
+            ],
+          },
+        ],
+      });
+      return (
+        <PowerSearchEditPopover
+          config={config}
+          filter={{
+            field: 'group',
+            operator: 'all_of',
+            value: {
+              type: 'nested',
+              value: [
+                {
+                  field: 'code',
+                  operator: 'is',
+                  value: {type: 'custom', value: 'old'},
+                },
+              ],
+            },
+          }}
+          mode="edit"
+          onSave={onSave}
+          onCancel={() => {}}
+        />
+      );
+    }
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<NestedHarness onSave={onSave} />);
+    // Direct events: the row sits in a tree, whose own type-to-find would
+    // take simulated typing.
+    const input = screen.getByRole('textbox', {name: 'Code'});
+    fireEvent.change(input, {target: {value: 'ab12'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', {name: 'Apply'}));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        field: 'group',
+        value: {
+          type: 'nested',
+          value: [
+            expect.objectContaining({
+              field: 'code',
+              value: {type: 'custom', value: 'AB12'},
+            }),
+          ],
+        },
+      }),
+    );
+  });
+
+  it('saves on Enter, as before, for an editor that does not use onSave', async () => {
+    const onSave = vi.fn();
+    const user = userEvent.setup();
+    render(<Harness Editor={ChangeEditor} onSave={onSave} />);
+    await user.type(screen.getByRole('textbox', {name: 'Code'}), 'ab12');
+    await user.keyboard('{Enter}');
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledWith({
+      field: 'code',
+      operator: 'is',
+      value: {type: 'custom', value: 'ab12'},
+    });
+  });
+});
+
 describe('empty-operator save', () => {
   const emptyConfig: PowerSearchConfig = {
     name: 'test-empty',

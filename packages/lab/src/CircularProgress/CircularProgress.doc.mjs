@@ -69,7 +69,7 @@ export const docs = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: 'Visually disabled: grays out the ring and text. Use for canceled or inactive operations.',
+      description: 'Visually disabled: grays out the ring and text. Use for canceled or inactive operations. While disabled, the fill target (astryx-circular-progress-fill) has data-variant="disabled" instead of the chosen variant; the root keeps the chosen variant.',
       default: 'false',
     },
     {
@@ -183,7 +183,7 @@ export const docsZh = {
     {
       name: 'isDisabled',
       type: 'boolean',
-      description: '视觉禁用：环形和文本变灰。用于已取消或非活动的操作。',
+      description: '视觉禁用：环形和文本变灰。用于已取消或非活动的操作。禁用时，填充目标（astryx-circular-progress-fill）的 data-variant 为 "disabled"，而不是所选的 variant；根元素保留所选的 variant。',
       default: 'false',
     },
     {
@@ -238,7 +238,7 @@ export const docsDense = {
     size: 'Ring diameter (32px, 48px, 64px).',
     variant: 'Semantic color variant for the fill.',
     isIndeterminate: 'Animated spinning indicator for unknown progress.',
-    isDisabled: 'Visually disabled: grays out ring and text.',
+    isDisabled: 'Visually disabled: grays out ring and text; fill gets data-variant="disabled" (root keeps variant).',
     xstyle: 'StyleX styles for layout customization. Must be stylex.create() value.',
   },
 };

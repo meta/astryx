@@ -9,6 +9,9 @@ import {
 } from '../components/component-detail/parsePropType';
 import {isSupportedProp} from '../app/playground/propertyEditor/isSupportedProp';
 
+// The real AppShell table, so the doc and this check cannot drift apart.
+import {docs as appShellDocs} from '../../../../packages/core/src/AppShell/AppShell.doc.mjs';
+
 describe('component detail prop controls', () => {
   it('treats InputStatus as an editable status object control', () => {
     expect(parsePropType('InputStatus', 'status')).toEqual({
@@ -72,6 +75,52 @@ describe('component detail prop controls', () => {
     });
   });
 
+  it('labels a plain-tag slot element with the prop name', () => {
+    expect(
+      parsePropType('ReactNode', 'icon', [
+        {__element: 'svg', props: {viewBox: '0 0 24 24'}},
+      ]),
+    ).toEqual({
+      kind: 'element',
+      options: [{label: 'icon', componentName: 'svg'}],
+    });
+  });
+
+  it('keeps tag names as labels when a prop offers several plain tags', () => {
+    expect(
+      parsePropType('ReactNode', 'media', [
+        {__element: 'img', props: {alt: ''}},
+        {__element: 'video', props: {}},
+      ]),
+    ).toEqual({
+      kind: 'element',
+      options: [
+        {label: 'img', componentName: 'img'},
+        {label: 'video', componentName: 'video'},
+      ],
+    });
+  });
+
+  it('keeps the tag name as the label of a plain-tag children slot', () => {
+    expect(
+      parsePropType('ReactNode', 'children', [{__element: 'span', props: {}}]),
+    ).toEqual({
+      kind: 'slot-list',
+      options: [{label: 'span', componentName: 'span'}],
+    });
+  });
+
+  it('keeps the component name as the label of a component slot element', () => {
+    expect(
+      parsePropType('ReactNode', 'topNav', [
+        {__element: 'TopNav', props: {label: 'Navigation'}},
+      ]),
+    ).toEqual({
+      kind: 'element',
+      options: [{label: 'TopNav', componentName: 'TopNav'}],
+    });
+  });
+
   it('expands mixed string-literal and boolean unions into enum options', () => {
     const control = parsePropType("'auto' | boolean", 'hasHoverIndication');
 
@@ -88,6 +137,12 @@ describe('component detail prop controls', () => {
       expect(coerceDefault('false', control)).toBe(false);
       expect(coerceDefault("'auto'", control)).toBe('auto');
     }
+  });
+
+  it('gives a SyntaxThemeDefinition prop the syntax theme preset control', () => {
+    expect(parsePropType('SyntaxThemeDefinition', 'theme')).toEqual({
+      kind: 'syntax-theme',
+    });
   });
 
   it('derives IconType options from the canonical icon registry', () => {
@@ -163,32 +218,24 @@ describe('component detail prop controls', () => {
       }
     });
 
-    it('hides AppShell.mobileNav, and the gate is the exact type string', () => {
-      // Production never asks parsePropType about this prop without its
-      // slotElements (PropertyEditor passes all three arguments), so assert on
-      // the gate the editor actually uses rather than on a call shape it never
-      // makes.
-      const slotElements = [{__element: 'MobileNav', props: {}}];
-      const prop = (type: string) => ({
-        name: 'mobileNav',
-        type,
-        description: '',
-        slotElements,
-      });
+    it('hides AppShell.mobileNav through its slotElements, with its full type', () => {
+      // PropertyEditor passes the type, the name and the slotElements, so
+      // assert on the gate the editor uses.
+      if (!('props' in appShellDocs)) {
+        throw new Error('AppShell docs have no props');
+      }
+      const prop = appShellDocs.props.find(
+        candidate => candidate.name === 'mobileNav',
+      );
+      if (prop == null) {
+        throw new Error('AppShell docs have no mobileNav prop');
+      }
 
-      expect(isSupportedProp(prop('ReactNode'))).toBe(false);
-
-      // Widening to the true union drops the UNSUPPORTED_PROP_TYPES
-      // exact-string match. The prop survives that only because slotElements
-      // independently resolves it to a non-editable `element` control — a
-      // second gate, not the one the doc leans on. Keep the bare `ReactNode`
-      // so the hide never depends on that coincidence.
-      const widened =
-        "false | {hasToggle?: boolean, breakpoint?: 'sm' | 'md' | 'lg' | 'none'} | ReactNode";
-      expect(parsePropType(widened, 'mobileNav', slotElements)).toMatchObject({
-        kind: 'element',
-      });
-      expect(isSupportedProp(prop(widened))).toBe(false);
+      expect(prop.type).toBe('false | MobileNavConfig | ReactNode');
+      expect(
+        parsePropType(prop.type, prop.name, prop.slotElements),
+      ).toMatchObject({kind: 'element'});
+      expect(isSupportedProp(prop)).toBe(false);
     });
 
     it('keeps Lightbox.media naming its type, because the real shape yields a string control', () => {

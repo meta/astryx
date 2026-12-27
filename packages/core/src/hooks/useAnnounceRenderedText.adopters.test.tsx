@@ -77,6 +77,8 @@ const {Spinner} = await import('../Spinner');
 const {createStaticSource} = await import('../Typeahead/createStaticSource');
 const {InfoTip} = await import('../InfoTip/InfoTip');
 const {ToastSurface} = await import('../Toast/Toast');
+const {TableSelectionToolbar} = await import('../Table/TableSelectionToolbar');
+const {TransferList} = await import('../TransferList/TransferList');
 // Tokenizer and PowerSearch load their sheets on demand. This file loads
 // both sheet modules before any test runs, so the sheet cases' waits and
 // time limits cover the open, not the module's load.
@@ -121,6 +123,19 @@ async function expectDelegated(text: string) {
 
 /** Each adopter, shown in the state where its own content appears. */
 const ADOPTERS: Record<string, () => Promise<void>> = {
+  'Table/TableSelectionToolbar.tsx': async () => {
+    render(
+      <TableSelectionToolbar
+        selection={{
+          selectedKeys: new Set(['a', 'b']),
+          selectedCount: 2,
+          hasSelection: true,
+          clearSelection: () => {},
+        }}
+      />,
+    );
+    await expectDelegated('2 selected');
+  },
   'Toast/Toast.tsx': async () => {
     // A body whose text only a component renders, read after commit.
     function UploadSummary() {
@@ -152,6 +167,20 @@ const ADOPTERS: Record<string, () => Promise<void>> = {
     rerender(<Spinner aria-hidden />);
     expect(calls.at(-1)?.isShown).toBe(false);
     expect(announce).not.toHaveBeenCalled();
+  },
+  'TransferList/TransferList.tsx': async () => {
+    render(
+      <TransferList
+        label="Columns"
+        options={[{value: 'name', label: 'Name'}]}
+        value={[]}
+        onChange={() => {}}
+        hasSearch
+        emptySearchText={<span>No column matches</span>}
+      />,
+    );
+    fireEvent.change(screen.getByRole('searchbox'), {target: {value: 'zzz'}});
+    await expectDelegated('No column matches');
   },
   'EmptyState/EmptyState.tsx': async () => {
     render(<EmptyState title="Nothing here" description="Add an item" />);

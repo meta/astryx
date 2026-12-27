@@ -2,7 +2,7 @@
 
 /**
  * @file changelogPages.ts
- * @input Package changelogs as authored (CHANGELOG.md text) and component names
+ * @input Package changelogs as authored (CHANGELOG.md text)
  * @output The changelog's packages in tab order, each split into pages of
  *   releases, and the URL of each page
  * @position Shared by the changelog routes, their navigation and the sitemap
@@ -11,9 +11,7 @@
 import {
   RELEASE_HEADING,
   addEmptyReleasePlaceholders,
-  linkifyComponents,
   linkifyContributors,
-  linkifyPRs,
   stripTitle,
 } from '../components/changelogLinkify';
 
@@ -149,7 +147,6 @@ export function changelogPageList(
 /** One page of a package's releases, or null when the URL names none. */
 export function changelogPage(
   entries: ChangelogEntry[],
-  componentNames: string[],
   slug: string,
   page: number,
 ): ChangelogPage | null {
@@ -171,13 +168,8 @@ export function changelogPage(
   return {
     package: pkg,
     page,
-    markdown: linkifyComponents(
-      linkifyContributors(
-        linkifyPRs(
-          addEmptyReleasePlaceholders(releases.join(RELEASE_SEPARATOR)),
-        ),
-      ),
-      componentNames,
+    markdown: linkifyContributors(
+      addEmptyReleasePlaceholders(releases.join(RELEASE_SEPARATOR)),
     ),
   };
 }

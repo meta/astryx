@@ -171,7 +171,7 @@ describe('the packed package', () => {
       expect(fromTarball.commands.map(url => path.basename(url))).toEqual(['mcp.mjs']);
       /** @param {string} stdout */
       const tools = stdout => JSON.parse(stdout.trim().split('\n')[1]).result.tools;
-      expect(tools(fromTarball.stdout).length).toBeGreaterThan(40);
+      expect(tools(fromTarball.stdout).length).toBeGreaterThan(30);
       expect(tools(fromTarball.stdout)).toEqual(tools(fromCheckout.stdout));
     } finally {
       if (moved) fs.renameSync(aside, store);

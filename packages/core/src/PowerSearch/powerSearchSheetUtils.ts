@@ -6,12 +6,13 @@
  * @output Pure helpers for the sheet presentation: which operators the
  *   sheet's own controls edit, field matching, filter identity tracking
  *   across controlled re-renders, the focus target after a removal, and the
- *   content search's suggestion source over the field typeahead
+ *   content search's suggestion source over the field typeahead, and a
+ *   content comparison of two configs
  * @position Helper module; consumed by PowerSearchBottomSheet.tsx and its
  *   tests
  */
 
-import type {SearchSource} from '../Typeahead/types';
+import type {SearchContext, SearchSource} from '../Typeahead/types';
 import type {InternalConfig} from './useInternalConfig';
 import type {
   PowerSearchField,
@@ -52,17 +53,25 @@ export function fieldMatchesQuery(
   );
 }
 
-/** Synchronous suggestion source; the sheet renders results inline. */
+/** The content search's suggestion source; the sheet renders results inline. */
 export interface SheetSuggestionSource {
-  search(query: string): PowerSearchItem[];
+  /**
+   * Answers as the typeahead's source does: a list, or a promise for the
+   * final list with partial lists through `context.update` meanwhile.
+   */
+  search(
+    query: string,
+    context?: SearchContext<PowerSearchItem>,
+  ): PowerSearchItem[] | Promise<PowerSearchItem[]>;
   bootstrap(): PowerSearchItem[];
+  /** Cancels the query still waiting on a source, if any. */
+  cancel(): void;
 }
 
 /**
  * The field typeahead source as the content search's rows: the popover
  * presentation's own suggestions, minus any whose field the config no longer
- * knows. That source resolves synchronously from the config; a promise (none
- * today) yields no rows rather than a stale list.
+ * knows, in every partial and final list.
  */
 export function createSheetSuggestionSource(
   config: InternalConfig,
@@ -74,13 +83,27 @@ export function createSheetSuggestionSource(
     const aux = item.auxiliaryData;
     return aux != null && config.getField(aux.fieldKey) != null;
   };
-  const settle = (
-    results: PowerSearchItem[] | Promise<PowerSearchItem[]>,
-  ): PowerSearchItem[] =>
-    Array.isArray(results) ? results.filter(isEditable) : [];
+  const editable = (items: PowerSearchItem[]): PowerSearchItem[] =>
+    items.filter(isEditable);
   return {
-    search: query => settle(source.search(query)),
-    bootstrap: () => settle(source.bootstrap()),
+    search(query, context): PowerSearchItem[] | Promise<PowerSearchItem[]> {
+      const results = source.search(
+        query,
+        context == null
+          ? undefined
+          : {update: items => context.update(editable(items))},
+      );
+      return Array.isArray(results)
+        ? editable(results)
+        : results.then(editable);
+    },
+    bootstrap() {
+      const results = source.bootstrap();
+      return Array.isArray(results) ? editable(results) : [];
+    },
+    cancel() {
+      source.cancel?.();
+    },
   };
 }
 
@@ -99,6 +122,61 @@ function stableSerialize(value: unknown): string {
       .join(',')}}`;
   }
   return JSON.stringify(value) ?? 'undefined';
+}
+
+/**
+ * Whether two configs list the same rows. A search source compares by
+ * identity. Functions and React elements (an icon, a render callback, an
+ * editor) do not change the rows, so an inline config that rebuilds them
+ * still counts as the same. Plain objects and arrays compare by content.
+ */
+export function isSameConfigContent(
+  a: unknown,
+  b: unknown,
+  key?: string,
+): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+  if (key === 'searchSource') {
+    return false;
+  }
+  if (
+    (typeof a === 'function' && typeof b === 'function') ||
+    (isElement(a) && isElement(b))
+  ) {
+    return true;
+  }
+  if (Array.isArray(a)) {
+    return (
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, index) => isSameConfigContent(item, b[index], key))
+    );
+  }
+  if (!isPlainObject(a) || !isPlainObject(b)) {
+    return false;
+  }
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every(
+      name =>
+        Object.hasOwn(b, name) && isSameConfigContent(a[name], b[name], name),
+    )
+  );
+}
+
+function isElement(value: unknown): boolean {
+  return value != null && typeof value === 'object' && '$$typeof' in value;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value == null || typeof value !== 'object' || isElement(value)) {
+    return false;
+  }
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 /**

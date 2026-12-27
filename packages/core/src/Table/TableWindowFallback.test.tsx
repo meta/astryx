@@ -3,10 +3,12 @@
 import {render, cleanup, act, screen} from '@testing-library/react';
 import {useTableSelection} from './plugins/selection/useTableSelection';
 import {useTableRowStatus} from './plugins/rowStatus/useTableRowStatus';
+import {useTableRowIndex} from './plugins/rowIndex/useTableRowIndex';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Table} from './Table';
 import {useTableRowsVirtualization} from './plugins/virtualization/useTableRowsVirtualization';
 import type {TableColumn, TablePlugin, BaseTableProps} from './types';
+import {registerFixedHeightColumn} from './tableColumnAdmission';
 interface Item extends Record<string, unknown> {
   id: string;
   name: string;
@@ -17,6 +19,15 @@ const data: Item[] = Array.from({length: 50}, (_, i) => ({
 }));
 const columns: TableColumn<Item>[] = [{key: 'name', header: 'Name'}];
 const bodyModifier: TablePlugin<Item> = {transformBodyRow: props => props};
+const customColumns: TableColumn<Item>[] = [
+  {key: 'name', header: 'Name', renderCell: item => item.name},
+];
+const incompatibleColumn: TableColumn<Item> = {
+  key: 'name',
+  header: 'Name',
+  renderCell: item => item.name,
+};
+registerFixedHeightColumn(incompatibleColumn, false);
 function Fixture({reason}: {reason: string}) {
   const virtualization = useTableRowsVirtualization({
     rowHeight: reason === 'geometry' ? 0 : 56,
@@ -26,9 +37,11 @@ function Fixture({reason}: {reason: string}) {
     <Table
       data={data}
       columns={
-        reason === 'renderer'
-          ? [{key: 'name', header: 'Name', renderCell: item => item.name}]
-          : columns
+        reason === 'incompatible'
+          ? [incompatibleColumn]
+          : reason === 'custom'
+            ? customColumns
+            : columns
       }
       idKey="id"
       virtualization={virtualization}
@@ -44,7 +57,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 describe('Table windowing admission diagnostics', () => {
-  it('keeps unadmitted row-status composition fully rendered with its accessible markers', () => {
+  it('keeps row-status composition windowed, with its accessible markers on the mounted rows', () => {
     function StatusFixture() {
       const virtualization = useTableRowsVirtualization({
         rowHeight: 56,
@@ -65,18 +78,14 @@ describe('Table windowing admission diagnostics', () => {
     }
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const view = render(<StatusFixture />);
-    expect(view.container.querySelectorAll('tbody > tr')).toHaveLength(
-      data.length,
+    const mounted = view.container.querySelectorAll(
+      'tbody > tr:not([aria-hidden])',
     );
+    expect(mounted.length).toBeLessThan(data.length);
     expect(screen.getAllByRole('img', {name: 'Ready'})).toHaveLength(
-      data.length,
+      mounted.length,
     );
-    expect(
-      view.container.querySelector('[data-table-logical-index]'),
-    ).toBeNull();
-    expect(warning).toHaveBeenCalledTimes(1);
-    view.rerender(<StatusFixture />);
-    expect(warning).toHaveBeenCalledTimes(1);
+    expect(warning).not.toHaveBeenCalled();
   });
   it('names a virtualization value the hook did not make', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -211,7 +220,7 @@ describe('Table windowing admission diagnostics', () => {
     expect(screen.getByRole('checkbox', {name: 'Select Item 0'})).toBe(control);
     expect(document.activeElement).toBe(control);
   });
-  it.each(['renderer', 'wrap', 'offset', 'count', 'model', 'geometry'])(
+  it.each(['incompatible', 'offset', 'count', 'model', 'geometry'])(
     'explains %s full-render fallback once across rerenders',
     reason => {
       const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -223,6 +232,51 @@ describe('Table windowing admission diagnostics', () => {
       expect(warning).toHaveBeenCalledTimes(1);
     },
   );
+  it.each(['custom', 'wrap'])(
+    'keeps a Table with %s cells windowed, without a warning',
+    reason => {
+      const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const view = render(<Fixture reason={reason} />);
+      expect(
+        view.container.querySelectorAll('tbody > tr:not([aria-hidden])').length,
+      ).toBeLessThan(data.length);
+      expect(warning).not.toHaveBeenCalled();
+    },
+  );
+  it('names a column registered as incompatible', () => {
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<Fixture reason="incompatible" />);
+    const message = warning.mock.calls[0].join(' ');
+    expect(message).toContain(
+      'column "name" is registered as incompatible with windowing',
+    );
+    expect(message).toContain('Rendering all rows.');
+  });
+  it("names a plugin's own incompatible column", () => {
+    function PluginFixture() {
+      const virtualization = useTableRowsVirtualization({
+        rowHeight: 56,
+        initialViewportHeight: 240,
+      });
+      const rowIndex = useTableRowIndex<Item>({startFrom: 0});
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={virtualization}
+          plugins={{rowIndex}}
+        />
+      );
+    }
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<PluginFixture />);
+    const index = warning.mock.calls.at(-1)!.join(' ');
+    expect(index).toContain(
+      'the useTableRowIndex column counts from 0, and only a row-number column that counts from 1 stays windowed',
+    );
+    expect(index).not.toContain('renderCell');
+  });
   it('reports invalid identity once without a duplicate error for the same fallback', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -255,9 +309,9 @@ describe('Table windowing admission diagnostics', () => {
   });
   it('keeps each fallback reason observable once across reason changes', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const view = render(<Fixture reason="wrap" />);
-    view.rerender(<Fixture reason="renderer" />);
-    view.rerender(<Fixture reason="wrap" />);
+    const view = render(<Fixture reason="offset" />);
+    view.rerender(<Fixture reason="incompatible" />);
+    view.rerender(<Fixture reason="offset" />);
     expect(warning).toHaveBeenCalledTimes(2);
   });
   it('does not warn for valid bounded windowing', () => {

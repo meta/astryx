@@ -154,6 +154,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `data-astryx-menu-press` | present or absent                                                                                             | the root carries this model; a host controller of its own stands aside                                                                                                                                                    | present on every mounted root | `module:DropdownMenu/useMenuPress` | stable    |
 | activation click         | `click` with `detail: 0`, the release's button and modifiers                                                  | how the model acts on a row, marked for the synchronous extent by `isMenuPressActivation()`; `detail === 0` alone therefore no longer means "keyboard" on a menu row                                                      | —                             | `module:DropdownMenu/useMenuPress` | stable    |
 
+`useMenuPressInternal` (not exported from any entry) also reports the accepted
+press's pointer type, which DropdownMenu reads to choose its grow; the public
+hook does not expose it.
+
 ## Behavioral contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Basis                                                                                                                                                                           | Verification state             |
@@ -206,6 +210,10 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **PR3 — Autoscroll.** One interval while a tracked pointer rests in an
   edge zone of an overflowing menu; it stops when the pointer leaves the zone,
   the scroller reaches its edge, or the gesture ends.
+- **PR4 — The press model is the menus' own.** It builds on the layer
+  runtime's gesture counter and input hold. No engine that
+  `architecture:react-component-runtime` INV19 names models a menu's press,
+  where the row under the release acts, so none fits.
 
 ## Accessibility contract
 
@@ -257,10 +265,10 @@ lit row with the pressed overlay instead (AR1).
   stays the popover's invoker for the extent of the press, the same mechanism
   the layer runtime's keep-open props use. Under a mouse, the trigger holds the
   pointer while the pointer is over it. The menu's layer holds it while the
-  pointer is outside both. When the show waits for another popover operation,
-  the press model no longer tracks that press, so only the invoker hold applies
-  and a release off the trigger dismisses (a gap against
-  `component:DropdownMenu` FR8).
+  pointer is outside both. When a menu's show waits for another popover
+  operation, or a controlled menu opens during a mouse press, the menu takes
+  that press at its show, and the press model decides its release as for a
+  show accepted at once.
 - `family:overlay-dismissal` owns Escape ordering; unchanged here.
 
 ## Verification map

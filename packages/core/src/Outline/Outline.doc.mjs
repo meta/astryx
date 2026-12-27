@@ -209,7 +209,13 @@ const plugins = [
   createMarkdownHeadingLinks({headingIdPrefix: markdownRootId}),
 ];
 
-function MarkdownOutline({markdown, isStreaming}) {
+function MarkdownOutline({
+  markdown,
+  isStreaming,
+}: {
+  markdown: string;
+  isStreaming: boolean;
+}) {
   // Pass the same plugin entry and finality to Markdown and Outline. Nested
   // headings consume the shared depth-first sequence, while Outline continues
   // to return root headings only.
@@ -256,7 +262,7 @@ import {useState} from 'react';
 import {Outline} from '@astryxdesign/core/Outline';
 
 function FlashOnArrival() {
-  const [flashId, setFlashId] = useState(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
 
   // onNavigateEnd fires once the smooth scroll settles - and once per
   // onNavigateStart even if the user scrolls away mid-jump, so this never
@@ -532,27 +538,6 @@ export const docsDense = {
           'Rely on onNavigateEnd to mean "arrived" - it also fires when the user interrupts the scroll.',
       },
     ],
-  },
-  propDescriptions: {
-    items:
-      'Ordered OutlineItem[]: {id,label,level}. id should match target heading DOM id.',
-    activeId: 'Controlled active heading id. Disables built-in scroll-spy.',
-    onActiveIdChange: 'Called when active id changes from scroll-spy or click.',
-    label:
-      "Accessible nav label; a caller aria-label wins. Default: 'Table of contents'.",
-    density:
-      "Density variant: 'default' (standard) or 'compact'. Default: 'default'.",
-    onNavigateStart:
-      'Called with the id when navigation begins, before the scroll.',
-    onNavigateEnd:
-      'Called with the id once the scroll settles. Fires exactly once per onNavigateStart, including on user interruption.',
-    offset:
-      'Height in px of a fixed header overlaying the scroll root. Shifts BOTH the activation line and the scroll landing, so a heading activates where navigating to it lands it. Composes with (does not replace) each heading scroll-margin-top. Default: 0.',
-    scrollContainerRef:
-      'RefObject of the scroll container to track, instead of the nearest scrollable ancestor. For split panes, modals, panels.',
-    hasScrollOnClick:
-      'Whether activating an item scrolls to it (at once under reduced motion). false = you own scrolling; active id, hash and callbacks still update. Default: true.',
-    xstyle: 'StyleX styles for layout. Must be stylex.create() value.',
   },
   components: [
     {

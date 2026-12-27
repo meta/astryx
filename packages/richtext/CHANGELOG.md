@@ -1,5 +1,221 @@
 # @astryxdesign/richtext
 
+# 0.7.36
+
+---
+
+# 0.7.35
+
+#### New Features
+
+- RichTextEditor and RichTextView: `plugins` also takes an object of named plugins. An entry keyed `history`, `list`, `link`, `markdownShortcuts`, `table` or `tabIndentation` replaces that built-in plugin in RichTextEditor (only a React element is an entry, so an absent, `null`, `false` or other value keeps it, and an empty fragment (`<></>`) entry leaves it out; a `markdownShortcuts` entry also replaces the list-item shortcuts), and a `table` entry replaces the built-in table plugin in RichTextView, so a product can bring Lexical's `HistoryPlugin` with its own settings. The new `RichTextEditorTablePlugin` is the built-in table plugin; pass it with `hasCellMerge={false}` to split merged cells while keeping RichText's table layout. Other entries render after the built-in plugins, in the object's key order. Plugin JSX still works and now renders after every built-in plugin, including the character counter. When the plugin in the `history` slot changes to another component or key, the toolbar's Undo and Redo turn off until the new history announces steps, which Lexical's `HistoryPlugin` does when it records an edit. `hasMarkdownShortcuts` is deprecated: shortcuts stay on by default, `plugins={{markdownShortcuts: <></>}}` turns them off, and the prop keeps working as released.
+- New opt-in `RichTextEditorLinkPopoverPlugin`, passed through `RichTextEditor`'s `plugins` prop. With the caret in a link while the editor has focus, it shows a popover under the caret's line (under the link itself inside a table): the address without its web scheme (which opens the link in a new tab), then Open in new tab, Edit, and Remove. Edit, or Cmd/Ctrl+K with the caret in a link, shows the same link form as the toolbar's link popover; an empty address removes the link and keeps its text. With the caret in a link, Alt+F10 (Option+F10 on a Mac) moves focus into the popover, and Escape returns focus to the text with the caret kept; Tab in the text keeps its editor meaning. The popover overlays the document without reflowing it and renders beside the editable text, not inside it. Without the plugin, nothing changes. Only addresses with an `http`, `https`, `mailto`, or `tel` scheme open.
+- New `RichTextEditorSelectionToolbar`, rendered in `RichTextEditor`'s `plugins` slot, shows formatting beside a selection with visible text while the editor is editable and focused: bold, italic, underline, strikethrough, inline code, and Link, with the same commands, glyphs, and link popover as `RichTextEditorToolbar`. It never takes focus when it appears. Alt+F10 (⌥F10) moves focus into it, arrow keys move along it, and Escape returns focus to the editor with the selection kept. It sits beside the selection as an anchored layer: it overlays the document without reflowing it, scrolls with the text, is never clipped by the field, and hides while the selection is scrolled out of view. Read-only and disabled editors show none.
+  Link is always on, except in a selection of table cells or while a `link` entry of `<></>` turns the editor's built-in link plugin off. Its one prop, `hasNewTabLinks` (default `true`), matches the toolbar's, and it takes base props and a `ref` as the toolbar does. To turn the bar off, leave the plugin out. It names itself "Selected text", translated.
+
+#### Fixes
+
+- RichTextEditor and RichTextView keep merged table cells. Before, a table with merged cells (`colSpan`, `rowSpan`) from content made elsewhere was split into single cells when it opened or was pasted, so saving it lost the merges. To split them as before, pass `plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}`. Pasting cells onto a merged cell keeps every pasted cell, and the Markdown export writes every row at full width, with a merged cell's content in its top-left cell and the cells it covers empty; that Markdown reads back with the cells split. Spans above 1,000 export as 1,000.
+- With the caret in an unlinked auto-link, RichTextEditorToolbar's Link button is no longer pressed, and its link form opens as Insert link with no Remove, as for the plain text the auto-link shows. Before, the button looked pressed and the form opened as Edit link. Applying an address there still links the auto-link's own words.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @emilyhorsman
+- @ernestt
+
+---
+
+# 0.7.34
+
+#### New Features
+
+- RichTextEditor and RichTextView: `plugins` also takes an object of named plugins. An entry keyed `history`, `list`, `link`, `markdownShortcuts`, `table` or `tabIndentation` replaces that built-in plugin in RichTextEditor (only a React element is an entry, so an absent, `null`, `false` or other value keeps it, and an empty fragment (`<></>`) entry leaves it out; a `markdownShortcuts` entry also replaces the list-item shortcuts), and a `table` entry replaces the built-in table plugin in RichTextView, so a product can bring Lexical's `HistoryPlugin` with its own settings. The new `RichTextEditorTablePlugin` is the built-in table plugin; pass it with `hasCellMerge` to keep merged cells while keeping RichText's table layout. Other entries render after the built-in plugins, in the object's key order. Plugin JSX still works and now renders after every built-in plugin, including the character counter. When the plugin in the `history` slot changes to another component or key, the toolbar's Undo and Redo turn off until the new history announces steps, which Lexical's `HistoryPlugin` does when it records an edit. `hasMarkdownShortcuts` is deprecated: shortcuts stay on by default, `plugins={{markdownShortcuts: <></>}}` turns them off, and the prop keeps working as released.
+
+#### Fixes
+
+- RichTextEditor and RichTextView render a link whose destination Markdown would not link as plain text however it enters the document: a paste or drop, the Markdown link shortcut, an auto-link match, an editor `defaultValue`, or a view `value`, a caller's own `LinkNode` subclass included. Such an auto-link renders as text: it stays in the document unlinked and without its destination, or becomes plain text when `RichTextEditorAutoLinkPlugin` no longer recognizes it. A typed link like that stays as the typed text, as a Markdown load keeps its source. The editor and the view then show the same links. Applying an address from the toolbar's link form to any unlinked auto-link, one a person unlinked included, now makes it a link to that address; before, the address was saved and the text stayed plain.
+
+#### Other Changes
+
+- The Markdown helpers (`markdownToEditorStateJSON`, `editorStateJSONToMarkdown`) no longer need `@lexical/headless`, and it is no longer a peer dependency, so installing RichText's peers for these helpers no longer brings in `happy-dom`. The helpers return the same output as before, and an app that keeps `@lexical/headless` installed is not affected.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @emilyhorsman
+- @ernestt
+
+---
+
+# 0.7.33
+
+#### Fixes
+
+- The rich text link popover now marks the text its address will reach while the URL field has focus, in the system selection colors. Before, the field took the page's selection and the editor showed nothing selected, so you could not see which words the address would apply to.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @potatowagon
+
+---
+
+# 0.7.32
+
+#### Fixes
+
+- A disabled RichTextEditor stays in the tab order and is announced as disabled, so keyboard and screen-reader users can find it and hear why it takes no input. Under keyboard focus it shows the field's focus ring. It still refuses input, and its links still do not navigate and are not tab stops.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.31
+
+#### Other Changes
+
+- Source comments in @astryxdesign/richtext move header claim citations beside the code they govern, and drop the citations a record now links and one pull request reference. Published source and declarations change only in comment text; no behavior change.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.30
+
+---
+
+# 0.7.29
+
+---
+
+# 0.7.28
+
+---
+
+# 0.7.27
+
+---
+
+# 0.7.26
+
+---
+
+# 0.7.25
+
+---
+
+# 0.7.24
+
+---
+
+# 0.7.23
+
+#### Fixes
+
+- CodeBlock: a screen reader no longer reads the line numbers between the lines of code; they stay visible. A wrapped line now breaks at its ordinary break points (a space, after a hyphen, between CJK characters), and inside a word only when that word alone is wider than the line, instead of splitting words midway. RichText's editor wraps its code blocks the same way, so a code block is as tall while editing as while reading.
+
+#### Documentation
+
+- The RichTextEditor transformers prop names its real default, the Astryx set, and says that it drives shortcut typing and getMarkdown(); sanitizeUrl and validateUrl are documented. (#14653)
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @imdreamrunner
+
+---
+
+# 0.7.22
+
+---
+
+# 0.7.21
+
+#### Fixes
+
+- RichTextEditorAutoLinkPlugin links a caller's matcher only to a relative URL or one with the http, https, mailto or tel scheme, the same schemes a link entered by hand may use. Text whose URL uses another scheme, `sms:` included, stays text.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.20
+
+#### New Features
+
+- `RichTextMarkdownExtension` is a plain `{name, plugin}` object. `createRichTextExtension` still makes one and still refuses a plugin that declares a transform; an extension written by hand works too, and the editor, the view or `markdownToEditorStateJSON` refuses its plugin when it first uses it. A `RichTextEditor` or `RichTextView` swizzled from this release on accepts an extension the package made, and the reverse; swizzle a copy made from an earlier release again. Every extension that compiles today still compiles.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.19
+
+#### Documentation
+
+- RichTextEditorAutoLinkPlugin: the `matchers` docs now say that an array you pass replaces the URL and email defaults, that spreading `DEFAULT_LINK_MATCHERS` into it keeps them, and that a custom matcher's links open in the same tab unless the matcher returns its own target, for example `NEW_TAB_LINK_ATTRIBUTES`. They said "additional patterns", so a caller who passed one matcher lost URL and email links.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
+# 0.7.18
+
+#### New Features
+
+- RichTextView takes a `ref`, which reaches the view's root element, including while it shows `errorFallback`.
+
+#### Fixes
+
+- RichTextEditorToolbar: the divider before `endContent` now spans the toolbar's controls, as its siblings do. It had no height, so extra controls such as insert buttons ran straight on from the Link button with no visible separator.
+
+#### Documentation
+
+- The RichTextEditor docs say the Markdown helpers parse no HTML and create no DOM, and tell apps that parse untrusted HTML with `withDOM` from `@lexical/headless/dom`, which creates a `happy-dom` window outside the browser when there is no global `window`, to override `happy-dom` to 21.0.4 or later, since earlier versions have security advisories for untrusted HTML.
+- `astryx component RichTextEditor` names the toolbar's whole icon lookup: the theme icons, else the `registerIcons()` registry, falling back to a bundled SVG (was "the core icon registry").
+- RichTextView: the docs now say to use RichTextEditor with isReadOnly when people need a labelled, read-only field, because the view is document content and takes no label. The `xstyle` entry says it takes a stylex.create() value, and the component's JSDoc names the wide-table scroll container as the group named "Table" that it is.
+
+#### Other Changes
+
+- RichTextView renames an internal ref to end in `Ref`. Behavior is unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+- @josephfarina
+
+---
+
 # 0.7.17
 
 #### New Features

@@ -9,8 +9,8 @@
  *   only that section.
  * @output { type: 'docs.detail.section', data: ReferenceSection } with any
  *   token-ref blocks inlined — matching `astryx --json docs <topic> <section>`.
- *   Throws ERR_UNKNOWN_SECTION when nothing matches, or when the query matches
- *   more than one section (the candidates come back as suggestions).
+ *   Throws ERR_UNKNOWN_SECTION when nothing matches. In a topic, a query that
+ *   matches more than one title returns the first.
  *   A namespace's section read (spec:AST-046 FR6) finds the one guide below the
  *   namespace that has the section and answers exactly as that guide's section
  *   read does.
@@ -45,6 +45,8 @@ import {
  * @param {boolean} [options.zh]
  * @param {boolean} [options.dense]
  * @param {string} [options.cwd]
+ * @param {boolean} [options.images] keep images, with site paths
+ * @param {boolean} [options.swatches] keep swatch tags as written
  * @returns {Promise<import('../../docs.type.mjs').DocsDetailSectionResponse>}
  */
 export async function section(topic, sectionName, options = {}) {
@@ -63,7 +65,10 @@ export async function section(topic, sectionName, options = {}) {
     );
   }
 
-  return sectionResponse(resolved, sections, match);
+  return sectionResponse(resolved, sections, match, {
+    images: options.images === true,
+    swatches: options.swatches === true,
+  });
 }
 
 /**
@@ -87,9 +92,15 @@ function requireSectionName(sectionName) {
  * @param {Awaited<ReturnType<typeof resolveTopicDocs>>} resolved
  * @param {any[]} sections the topic's reader sections
  * @param {any} match one of them
+ * @param {{images?: boolean, swatches?: boolean}} [read]
  * @returns {Promise<import('../../docs.type.mjs').DocsDetailSectionResponse>}
  */
-async function sectionResponse({catalog, node, lang, entry}, sections, match) {
+async function sectionResponse(
+  {catalog, node, lang, entry},
+  sections,
+  match,
+  read = {},
+) {
   // A section read on its own inlines its token refs, as the whole topic does;
   // otherwise a section that is only a token-ref prints blank. Only this
   // section is linked, so a broken reference elsewhere cannot fail the read.
@@ -112,7 +123,7 @@ async function sectionResponse({catalog, node, lang, entry}, sections, match) {
     type: 'docs.detail.section',
     // The package that wrote this section: the topic's own, or an extension's.
     package: sectionPackageOf(entry, node)(match.id),
-    data: {...sectionView(node, linked), links},
+    data: {...sectionView(node, linked, read), links},
   };
 }
 
@@ -178,7 +189,12 @@ export async function namespaceSection(
   const matches = byKey.length > 0 ? byKey : found;
   const chosen = oneGuide(matches);
   if (chosen)
-    return sectionResponse(chosen.resolved, chosen.sections, chosen.match);
+    return sectionResponse(
+      chosen.resolved,
+      chosen.sections,
+      chosen.match,
+      options,
+    );
 
   if (guides.length === 0) {
     // A namespace with no guide below it (a reference level such as cli/api)

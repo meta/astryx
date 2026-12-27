@@ -13,6 +13,7 @@ review_triggers: [public-api, behavior, theming, accessibility]
 verified_by:
   [
     packages/core/src/Table/Table.test.tsx,
+    packages/core/src/Table/TableBody.test.tsx,
     packages/core/src/theme/themingTargets.test.ts,
     scripts/check-knowledge.mjs,
   ]
@@ -128,11 +129,11 @@ anatomy of its own, so no anatomy-theming block is declared here.
 
 ## Verification map
 
-| Contract  | Verification                                                           | Representative states | Mutation or failure expectation                                                                                                                                                                                | Audit section              |
-| --------- | ---------------------------------------------------------------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| FR1, AR1  | `Table.test.tsx` children-mode section tests; `themingTargets.test.ts` | Children mode         | A missing `tbody` in the table's children fails. Gap: no test asserts the `table-body` class or that TableBody adds no role or styles. `themingTargets.test.ts` catches only a renamed or undocumented target. | `audit:TableBody/anatomy`  |
-| FR2, ORD1 | `Table.test.tsx` section rest-forwarding test                          | `data-testid`, `id`   | A dropped `data-testid` or `id` fails. Gap: no test covers `ref`, event props, `className`, `style`, or `xstyle`.                                                                                              | `audit:TableBody/api`      |
-| PR1       | Source review                                                          | Every state           | Gap: no automated check fails if TableBody adds state or a listener.                                                                                                                                           | `audit:TableBody/behavior` |
+| Contract  | Verification                                                                                                     | Representative states                                                                  | Mutation or failure expectation                                                                                                                                                                                                                                                    | Audit section              |
+| --------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
+| FR1, AR1  | `Table.test.tsx` children-mode section tests; `TableBody.test.tsx` role and class test; `themingTargets.test.ts` | Children mode                                                                          | A missing `tbody` in the table's children fails. A section that loses the `table-body` class fails `Table.test.tsx`. A role, an inline style, or a class other than the target fails `TableBody.test.tsx`. `themingTargets.test.ts` catches only a renamed or undocumented target. | `audit:TableBody/anatomy`  |
+| FR2, ORD1 | `Table.test.tsx` section rest-forwarding test; `TableBody.test.tsx` ref, prop and styling tests                  | `data-testid`, `id`, `ref`, ARIA, data and event props, `className`, `style`, `xstyle` | A dropped `data-testid`, `id`, `ref`, ARIA, data or event prop fails, and so does a `className`, `style` or `xstyle` that replaces the target or misses the `tbody`.                                                                                                               | `audit:TableBody/api`      |
+| PR1       | Source review                                                                                                    | Every state                                                                            | Gap: no automated check fails if TableBody adds state or a listener.                                                                                                                                                                                                               | `audit:TableBody/behavior` |
 
 ## Decision log
 

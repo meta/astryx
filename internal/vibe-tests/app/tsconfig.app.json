@@ -19,7 +19,12 @@
     "paths": {
       "@astryxdesign/core/*": ["../../../packages/core/src/*"],
       "@astryxdesign/core": ["../../../packages/core/src"],
-      "@astryxdesign/theme/*": ["../../../packages/theme/src/*"]
+      "@astryxdesign/theme-neutral": [
+        "../../../packages/themes/neutral/src/source.ts"
+      ],
+      "@astryxdesign/theme/neutral": [
+        "../../../packages/themes/neutral/src/source.ts"
+      ]
     }
   },
   "include": ["src"]

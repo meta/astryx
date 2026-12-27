@@ -3,7 +3,8 @@
 /**
  * @file playwright.config.ts
  * @input Uses @playwright/test
- * @output Chromium accessibility contracts and Chromium/WebKit keyboard proofs.
+ * @output Chromium accessibility contracts, Chromium/WebKit keyboard proofs and
+ *   Firefox hover and anchor-placement proofs.
  * @position Run with `pnpm test:a11y-contract`. Deliberately separate from
  *   `pnpm test`: the Vitest projects must stay runnable from a cold clone with
  *   no browser installed, and the accessibility-tree and real-browser evidence
@@ -18,12 +19,13 @@
  * artifact every other Chromium check in this repository uses. Build it first:
  *
  *   pnpm storybook:build
- *   pnpm exec playwright install chromium webkit
+ *   pnpm exec playwright install chromium webkit firefox
  *   pnpm test:a11y-contract
  *   pnpm exec playwright test BottomSheetKeyboard.a11y.browser.spec.ts
  *
  * Cross-browser specs use `.a11y.browser.spec.ts`; Chromium-only contracts keep
- * `.a11y.chromium.spec.ts`. The WebKit project runs only the former.
+ * `.a11y.chromium.spec.ts`. The WebKit project runs only the former. The
+ * Firefox project runs named hover and anchor-placement specs of either kind.
  *
  * Specs import `test` from `@astryxdesign/a11y-spec/playwright`, the base test
  * this config and playwright.interaction.config.ts share. Its browser contexts
@@ -42,6 +44,7 @@
 import {defineConfig, devices} from '@playwright/test';
 import {
   A11Y_SPEC_GLOBS,
+  FIREFOX_A11Y_SPECS,
   WEBKIT_A11Y_SPEC_GLOBS,
 } from './.github/scripts/lib/a11y-spec-files.mjs';
 
@@ -84,18 +87,39 @@ export default defineConfig({
   // 25-29 s with four workers sharing four cores, against Playwright's 30 s
   // default; a test that sets its own budget keeps it.
   timeout: 60_000,
+  // A story's modules load after the page's load event, and a slow runner
+  // can take longer than Playwright's 5 s default to render it. A retrying
+  // assertion passes as soon as it holds, so the longer wait only slows an
+  // assertion that fails; an assertion with its own timeout keeps it.
+  expect: {timeout: 15_000},
   forbidOnly: isCI,
-  reporter: isCI ? [['list'], ['github']] : [['list']],
+  reporter: isCI
+    ? [
+        ['list'],
+        ['github'],
+        ['json', {outputFile: 'test-results/a11y-report.json'}],
+      ]
+    : [['list']],
+  // A failing test keeps a screenshot of its page beside error-context.md,
+  // and the base test (internal/a11y-spec/src/playwright.ts) its browser log.
   // One `use` block, on the project. Motion is NOT held here: neither
   // `use.reducedMotion` nor Chromium's `--force-prefers-reduced-motion` reaches
   // `matchMedia` in this Playwright version — both were measured returning
   // false. The specs call `holdMotionStill(page)` instead, which does work.
   projects: [
-    {name: 'chromium', use: {...devices['Desktop Chrome']}},
+    {
+      name: 'chromium',
+      use: {...devices['Desktop Chrome'], screenshot: 'only-on-failure'},
+    },
     {
       name: 'webkit',
       testMatch: [...WEBKIT_A11Y_SPEC_GLOBS],
-      use: {...devices['Desktop Safari']},
+      use: {...devices['Desktop Safari'], screenshot: 'only-on-failure'},
+    },
+    {
+      name: 'firefox',
+      testMatch: [...FIREFOX_A11Y_SPECS],
+      use: {...devices['Desktop Firefox'], screenshot: 'only-on-failure'},
     },
   ],
 });

@@ -29,6 +29,7 @@ verified_by:
     packages/core/src/CheckboxList/__tests__/CheckboxList.a11y.chromium.spec.ts,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx,
     packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts,
+    packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/CheckboxList/CheckboxList.fr10.test.tsx,
     packages/core/src/CheckboxList/CheckboxList.required.test.tsx,
@@ -45,7 +46,8 @@ architecture:
     architecture:interaction-modality,
   ]
 contributing: []
-system_specs: [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085]
+system_specs:
+  [spec:AST-011, spec:AST-021, spec:AST-038, spec:AST-085, spec:AST-002/DEC-1]
 ---
 
 # CheckboxList component contract
@@ -101,15 +103,17 @@ Consumer migration instructions belong in consumer docs and release notes.
   mode, row-surface delegation and `onClick` routing, item disabled and loading
   states, density sizing, and checked-row fill — owned by
   `component:CheckboxListItem`.
-- List and option-row presentation — owned by `component:List`; its
-  `list-item` target reaches only the row root.
+- List and option-row layout — owned by `component:List`; its `list-item`
+  target reaches only the row root. The option row's own theme target,
+  `checkbox-list-item`, is CheckboxList's: it carries the checked-row fill that
+  CheckboxList paints and `list-item` does not.
 - The checkbox control, its indicator, focus ring, and pressed overlay — owned
   by `component:CheckboxInput` and CheckboxIndicator.
 - Group-label and validation-message presentation — owned by Field under `family:input-fields` (shared owner section)
   and `component:FieldStatus`.
 - Loading-indicator presentation — owned by `component:Spinner`; tooltip
   behavior — owned by `useTooltip`.
-- New targets or reflected states for the row, descriptions, or caller content.
+- Targets or reflected states for descriptions or caller content.
 
 ## Public concepts
 
@@ -135,7 +139,7 @@ of `component:CheckboxListItem`.
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Basis                                                                                                                                            |
 | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | FR1  | The render MUST place CheckboxListItem children inside a List within a `role="group"` named by the group label through `aria-labelledby`; its `aria-describedby` MUST list any caller description, then the description, status message, and disabled-reason tooltip that are present, in that order.                                                                                                                                                                                                                                                                                                                | shipped source; focused tests; WCAG 1.3.1 and 4.1.2                                                                                              |
-| FR2  | The CheckboxList root MUST carry the current `checkbox-list` target.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | shipped source and public docs                                                                                                                   |
+| FR2  | The CheckboxList root MUST carry the current `checkbox-list` target, which reflects the `disabled` state while `isDisabled` is set (`architecture:component-theming-surface` INV6).                                                                                                                                                                                                                                                                                                                                                                                                                                  | shipped source and public docs                                                                                                                   |
 | FR4  | A status message MUST render through a detached FieldStatus after the list.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | shipped source, focused tests, and the Chromium accessibility suite                                                                              |
 | FR6  | With a `value` array, the group MUST provide membership to its items, call `onChange` with the next array an item proposes (`component:CheckboxListItem` FR4), and then run `changeAction` with the same array in a transition with an optimistic value.                                                                                                                                                                                                                                                                                                                                                             | shipped source and focused tests                                                                                                                 |
 | FR7  | The group MUST track every value whose `changeAction` is pending and expose it to its items, each of which renders busy (`component:CheckboxListItem` FR7); toggling another item MUST NOT clear an earlier pending value. Concurrent pending values settle together, after which every busy state clears.                                                                                                                                                                                                                                                                                                           | shipped public `changeAction` promise; focused regression test; the Chromium accessibility suite                                                 |
@@ -228,9 +232,7 @@ durable constraints and their verification target.
   "Options list": {
     "delegatesTo": {"owner": "component:List", "target": "list"}
   },
-  "Option row": {
-    "delegatesTo": {"owner": "component:List", "target": "list-item"}
-  },
+  "Option row": {"target": "checkbox-list-item"},
   "Checkbox": {
     "delegatesTo": {
       "owner": "component:CheckboxInput",
@@ -269,9 +271,12 @@ reaches it. Item, not Text, renders option labels and descriptions in separate
 untargeted spans, so neither delegates to Text nor inherits the row-root
 `list-item` target; future exposure remains unsettled. Rich label content and end
 content are caller-provided, and end content intentionally stays outside
-CheckboxList's public theming ownership. The `Option row` delegation reaches the
-row surface and, on a checked, enabled, editable row, its `selected` state
-(`component:CheckboxListItem` FR15).
+CheckboxList's public theming ownership. The `Option row` carries
+`checkbox-list-item` on the painted row in groups and standalone items
+(`component:CheckboxListItem` FR20). That row is a List row, so it also carries
+`list-item`; `checkbox-list-item` adds what CheckboxList paints there by
+default and `list-item` does not: the `--color-accent-muted` fill on an
+enabled, editable checked row (`component:CheckboxListItem` FR12).
 
 ## Family and system relationships
 
@@ -308,7 +313,7 @@ row surface and, on a checked, enabled, editable row, its `selected` state
 | FR16                | `CheckboxList.test.tsx` optional-indicator and FormLayout-default cases                                                                                                                   | `isOptional`; unmarked and optional groups under a required default; optional default; toggled with focus                                                                          | Dropping `isOptional` from the Field, showing it under an optional default, a group checkbox with `aria-required` under a required default, or remounting rows when `isOptional` changes, fails. | `audit:CheckboxList/accessibility` |
 | FR17                | `CheckboxList.required.test.tsx`                                                                                                                                                          | Marker; required-default form; no box checked; one checked; last box unchecked; disabled first box; disabled group; read-only group; standalone items; keyed reorder; item removed | A missing marker, a marker under a required default, a submit with no box checked, a blocked submit with one checked, or `required` on more than one box, fails.                                 | `audit:CheckboxList/accessibility` |
 | ORD1–ORD3, PR1      | ORD1 and ORD2 are covered by the FR6 and FR7 rows, ORD3 by the FR9 and FR10 rows. Evidence gap: no test asserts the absence of observers or global listeners                              | —                                                                                                                                                                                  | —                                                                                                                                                                                                | `audit:CheckboxList/behavior`      |
-| Local target source | `themingTargets.test.ts`; `CheckboxList.test.tsx` ref and container case                                                                                                                  | `checkbox-list`                                                                                                                                                                    | A rendered class absent from the documented targets, or a missing `astryx-checkbox-list` on the Field root, fails.                                                                               | `audit:CheckboxList/theming`       |
+| Local target source | `themingTargets.test.ts`; `CheckboxList.test.tsx` ref and container case and disabled-target case                                                                                         | `checkbox-list`                                                                                                                                                                    | A rendered class absent from the documented targets, or a missing `astryx-checkbox-list` on the Field root, or a target that does not reflect a disabled list, fails.                            | `audit:CheckboxList/theming`       |
 | Theming anatomy map | `scripts/check-knowledge.mjs`                                                                                                                                                             | Canonical anatomy and current local target                                                                                                                                         | Canonical-key drift, invalid dispositions or target spelling, or an unclaimed current local target fails validation.                                                                             | `audit:CheckboxList/theming`       |
 
 Per-option verification is owned by `component:CheckboxListItem`'s

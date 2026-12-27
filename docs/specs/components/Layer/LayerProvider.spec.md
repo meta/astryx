@@ -16,28 +16,30 @@ verified_by:
     packages/core/src/Layer/toastHost.test.tsx,
     packages/core/src/Layer/toastHost.lateRegistration.test.tsx,
     apps/storybook/stories/Layer.stories.tsx,
+    apps/storybook/rtl-audit/verified-not-applicable.json,
+    apps/storybook/rtl-audit/targets.json,
   ]
-modules: []
+modules: [module:LayerProvider/moduleLoader]
 families: []
 design_specs: []
 architecture: [architecture:layer-runtime]
 contributing: []
-system_specs: [spec:AST-059, spec:AST-038]
+system_specs: [spec:AST-038, spec:AST-059, spec:AST-059/FR6]
 ---
 
 # LayerProvider component contract
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                                   |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Public contract         | `LayerProvider` with `children`, `toast` (`{position, maxVisible, inset}`), and `inset` (`{blockStart, blockEnd, inlineStart, inlineEnd}`).                                                                                                |
-| Behavior                | The outermost provider supplies layer configuration and renders the one toast viewport once Toast is imported. A nested provider renders its children unchanged, except that a nested `inset` narrows the inset for layers in its subtree. |
-| End-user impact         | Toasts appear in one configured corner, and anchored layers and toasts stay clear of a declared floating bar.                                                                                                                              |
-| Builder impact          | None.                                                                                                                                                                                                                                      |
-| Compatibility/readiness | Records shipped behavior, except that the toast viewport waits for a Toast import (FR1); no public change.                                                                                                                                 |
-| Review checks           | Reject a second toast viewport from a nested provider, a provider that hosts trigger-associated layers, or a default provider that renders layers differently from no provider.                                                            |
-| Governing rules         | `spec:AST-059` FR6 (the inset); `architecture:layer-runtime` INV10–INV11; `component:Toast`.                                                                                                                                               |
+| Area                    | Contract                                                                                                                                                                                                                                                   |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `LayerProvider` with `children`, `toast` (`{position, maxVisible, inset}`), and `inset` (`{blockStart, blockEnd, inlineStart, inlineEnd}`).                                                                                                                |
+| Behavior                | The outermost provider supplies layer configuration and renders the one toast viewport once it loads (`component:Toast` FR16). A nested provider renders its children unchanged, except that a nested `inset` narrows the inset for layers in its subtree. |
+| End-user impact         | Toasts appear in one configured corner, and anchored layers and toasts stay clear of a declared floating bar.                                                                                                                                              |
+| Builder impact          | None.                                                                                                                                                                                                                                                      |
+| Compatibility/readiness | Records shipped behavior, except that the toast viewport waits for its load moment (FR1, `component:Toast` FR16); no public change.                                                                                                                        |
+| Review checks           | Reject a second toast viewport from a nested provider, a provider that hosts trigger-associated layers, or a default provider that renders layers differently from no provider.                                                                            |
+| Governing rules         | `spec:AST-059` FR6 (the inset); `architecture:layer-runtime` INV10–INV11; `component:Toast`.                                                                                                                                                               |
 
 This table is a review projection; the body below is authoritative.
 
@@ -52,7 +54,8 @@ This record owns what the provider itself renders.
 
 - Released default preserved: `yes`
 - Compatibility class: records shipped behavior, except that the toast
-  viewport waits for a Toast import (FR1); no public change
+  viewport waits for its load moment (FR1, `component:Toast` FR16); no public
+  change
 - Controlled/uncontrolled behavior: not applicable
 - Migration decision: none
 
@@ -80,11 +83,11 @@ No component-local concept beyond the consumer props.
 
 ## Behavioral and layout contract
 
-| ID  | Invariant                                                                                                                                                                                                                                                                                                     | Basis                              |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| FR1 | A provider with no LayerProvider above it supplies the layer context (`toast` configuration and `inset`) and the toast context. Once Toast is imported, it renders one toast viewport after `children`, configured by `toast.position`, `toast.maxVisible`, `toast.inset`, and `inset`; before that, none.    | Current source and tests           |
-| FR2 | A provider nested under another mounts no toast viewport. Without `inset` it renders its children unchanged; with `inset`, each edge it declares applies to the layers in its subtree, and it keeps the outer `toast` configuration. What an edge it leaves unset reads in that subtree is uncontracted here. | Current source; `spec:AST-059` FR6 |
-| FR3 | With nothing declared, a provider changes no layer geometry, so layers under a default provider match layers with no provider.                                                                                                                                                                                | `spec:AST-059` FR6; tests          |
+| ID  | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Basis                              |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
+| FR1 | A provider with no LayerProvider above it supplies the layer context (`toast` configuration and `inset`) and the toast context. Once the toast viewport loads, with the first toast or once the page is idle after `useToast` is imported (`component:Toast` FR16), or when the app imports `ToastViewport` itself, it renders one toast viewport after `children`, configured by `toast.position`, `toast.maxVisible`, `toast.inset`, and `inset`; before that, none. | Current source and tests           |
+| FR2 | A provider nested under another mounts no toast viewport. Without `inset` it renders its children unchanged; with `inset`, each edge it declares applies to the layers in its subtree, and it keeps the outer `toast` configuration. What an edge it leaves unset reads in that subtree is uncontracted here.                                                                                                                                                          | Current source; `spec:AST-059` FR6 |
+| FR3 | With nothing declared, a provider changes no layer geometry, so layers under a default provider match layers with no provider.                                                                                                                                                                                                                                                                                                                                         | `spec:AST-059` FR6; tests          |
 
 ### Allowed variation
 
@@ -128,9 +131,10 @@ No component-local concept beyond the consumer props.
 
 ## Verification map
 
-| Contract | Verification                                                                                                                                                                                                                                                                          | Representative states                                         | Mutation or failure expectation                                                                                   | Audit section                  |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| FR1–FR3  | `LayerProvider.test.tsx`; for FR1 also `toastHost.test.tsx` and `toastHost.lateRegistration.test.tsx`; `LayerProvider.test.tsx` toast-configuration suite for `toast.maxVisible` and for a nested provider without `inset` (one viewport, outer configuration kept, no added element) | Default, declared inset, nested, toast inset, no Toast import | A default-provider difference, an inset that does not reach its layers, or a viewport with no Toast import fails. | `audit:LayerProvider/behavior` |
+| Contract     | Verification                                                                                                                                                                                                                                                                          | Representative states                                         | Mutation or failure expectation                                                                                                                                                                                   | Audit section                  |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
+| FR1–FR3      | `LayerProvider.test.tsx`; for FR1 also `toastHost.test.tsx` and `toastHost.lateRegistration.test.tsx`; `LayerProvider.test.tsx` toast-configuration suite for `toast.maxVisible` and for a nested provider without `inset` (one viewport, outer configuration kept, no added element) | Default, declared inset, nested, toast inset, no Toast import | A default-provider difference, an inset that does not reach its layers, or a viewport with no Toast import fails.                                                                                                 | `audit:LayerProvider/behavior` |
+| RTL relation | Verified-N/A declaration (`apps/storybook/rtl-audit/verified-not-applicable.json`) plus a route-only RTL audit target (`apps/storybook/rtl-audit/targets.json`) that scans the `Layer / Provider` story for LayerProvider                                                             | The `Layer / Provider` story, LTR and RTL                     | An unmirrored directional icon, a logical-anchor placement with a physical transform, or a contextual directional decoration that the audit detects on LayerProvider in that story reports the declaration stale. | `audit:LayerProvider/i18n-rtl` |
 
 Read from source, with no focused test yet:
 

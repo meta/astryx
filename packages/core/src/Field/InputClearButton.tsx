@@ -18,11 +18,9 @@
 
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {Button} from '../Button/Button';
-import {BUTTON_HIT_AREA, ButtonHitAreaContext} from '../Button/buttonHitArea';
-import {clampedHitInsets, type HitInsets, type HitRect} from '../utils/hitArea';
-import type {TouchHitAreaOptions} from '../utils/touchHitArea';
+import {Button, ButtonTooltipInNameContext} from '../Button/Button';
 import {Icon} from '../Icon/Icon';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {pickDataAttributes, themeProps} from '../utils/themeProps';
 import {
   registerEnglishFallback,
@@ -31,57 +29,6 @@ import {
 import english from '../i18n/generated-english/Field/InputClearButton.generated';
 
 registerEnglishFallback(english);
-
-// WebKit moves a tap toward a clickable element near it. The field's other
-// parts, such as the chevron, are not clickable themselves. So a band that
-// comes near one takes a tap on it. Toward a part, the band reaches at most
-// this far, in px.
-const PART_REACH = 2;
-
-/**
- * How far the clear button's band grows on each side. It grows toward the
- * minimum target and stops at half the gap to each of the field's other parts
- * (the chevron, the status icon, the spinner). A tap on a part is the
- * field's. No hit-area neighbour stops the band there, because the parts are
- * not interactive. Toward a part beside it, the band also stops at
- * `PART_REACH`.
- */
-function clearButtonGrowth(
-  target: HitRect,
-  toLayout: (rect: HitRect) => HitRect,
-  element: HTMLElement,
-): HitInsets {
-  const parts: HitRect[] = [];
-  for (const part of element.parentElement?.children ?? []) {
-    const box = part.getBoundingClientRect();
-    if (part !== element && box.width > 0 && box.height > 0) {
-      parts.push(
-        toLayout({
-          left: box.left,
-          top: box.top,
-          right: box.right,
-          bottom: box.bottom,
-        }),
-      );
-    }
-  }
-  const insets = {...clampedHitInsets(target, parts)};
-  for (const rect of parts) {
-    if (rect.top < target.bottom && target.top < rect.bottom) {
-      if (rect.left >= target.right) {
-        insets.right = Math.min(insets.right, PART_REACH);
-      } else if (rect.right <= target.left) {
-        insets.left = Math.min(insets.left, PART_REACH);
-      }
-    }
-  }
-  return insets;
-}
-
-const CLEAR_BUTTON_HIT_AREA: TouchHitAreaOptions = {
-  ...BUTTON_HIT_AREA,
-  growth: clearButtonGrowth,
-};
 
 // The glyph button is 20 px square. Under a coarse pointer, Button's shared
 // touch band grows its target. Under a fine pointer its own `::after`, Button's
@@ -115,6 +62,14 @@ const styles = stylex.create({
       clipPath: 'var(--_input-clear-target-hole)',
     },
   },
+  // Button's icon box takes no pointer events. This wrapper gives them back to
+  // the glyph, so a theme's glyph hover applies. It has `display: contents`,
+  // so the glyph keeps its layout and classes. The glyph is always `close`,
+  // so no state change replaces it.
+  glyphPointer: {
+    display: 'contents',
+    pointerEvents: 'auto',
+  },
 });
 
 export interface InputClearButtonProps {
@@ -123,7 +78,15 @@ export interface InputClearButtonProps {
    * visible tooltip is always the localized generic "Clear".
    */
   label: string;
+  /**
+   * Called with the click event when a pointer press, Enter, or Space
+   * activates the button.
+   */
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
+  /**
+   * StyleX styles for the button, applied after its own. Must be a
+   * `stylex.create()` value, not an inline style object.
+   */
   xstyle?: stylex.StyleXStyles;
   /** Extra class names merged onto the clear glyph beside its canonical target. */
   iconClassName?: string;
@@ -152,7 +115,7 @@ function renderInputClearButton({
   const {className: iconTargetClassName} = themeProps('input-clear-icon');
   const {className: buttonTargetClassName} = themeProps('input-clear-button');
   return (
-    <ButtonHitAreaContext value={CLEAR_BUTTON_HIT_AREA}>
+    <ButtonTooltipInNameContext value>
       <Button
         {...pickDataAttributes(rest)}
         variant="ghost"
@@ -161,20 +124,23 @@ function renderInputClearButton({
         // The field's label already sits beside the glyph, so the tooltip names
         // only the action; repeating a long label reads as awkward copy. The
         // contextual label stays the accessible name, which still contains
-        // the visible word (WCAG 2.5.3, label in name).
+        // the visible word (WCAG 2.5.3, label in name), so the tooltip adds no
+        // description.
         tooltip={tooltip}
         className={buttonTargetClassName}
         icon={
-          <Icon
-            icon="close"
-            size="sm"
-            color="secondary"
-            className={
-              iconClassName != null
-                ? `${iconTargetClassName} ${iconClassName}`
-                : iconTargetClassName
-            }
-          />
+          <span {...stylex.props(styles.glyphPointer)}>
+            <Icon
+              icon="close"
+              size="sm"
+              color="secondary"
+              className={
+                iconClassName != null
+                  ? `${iconTargetClassName} ${iconClassName}`
+                  : iconTargetClassName
+              }
+            />
+          </span>
         }
         onPointerDown={e => {
           // WebKit drops the click of a touch whose pointerdown is cancelled.
@@ -188,12 +154,29 @@ function renderInputClearButton({
         onClick={onClick}
         onClickCapture={onClickCapture}
         isIconOnly
-        xstyle={[styles.button, xstyle]}
+        // StyleX's xstyle type has no custom properties under a condition.
+        xstyle={
+          [
+            styles.button,
+            touchHitAreaStyles.besideParts,
+            xstyle,
+          ] as stylex.StyleXStyles
+        }
       />
-    </ButtonHitAreaContext>
+    </ButtonTooltipInNameContext>
   );
 }
 
+/**
+ * The clear button the built-in inputs use, for a custom input that needs the
+ * same themed clear action. It shows the localized "Clear" tooltip and takes
+ * its accessible name from `label`.
+ *
+ * @example
+ * ```
+ * <InputClearButton label="Clear search" onClick={() => setQuery('')} />
+ * ```
+ */
 export function InputClearButton(props: InputClearButtonProps): ReactNode {
   const t = useComponentTranslator();
   return renderInputClearButton({

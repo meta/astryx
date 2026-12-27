@@ -7,7 +7,7 @@
  * @position Foundation; every other module keys platform data by these names
  */
 
-/** Native platforms, in the order AST-082 lists them. */
+/** Native platforms, in the order the native-first spec lists them. */
 export const NATIVE_PLATFORMS = ['ios', 'android', 'macos', 'windows'] as const;
 
 export type NativePlatform = (typeof NATIVE_PLATFORMS)[number];

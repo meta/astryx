@@ -13,7 +13,7 @@
  *   writes the breaks it imported as hard with their own marker (two spaces
  *   or a backslash); a break typed in the editor has none and would be
  *   written as a plain line ending, which reads back as a soft break and
- *   loses the line (spec:AST-062 FR3). Headings are one line in Markdown, so
+ *   loses the line. Headings are one line in Markdown, so
  *   a break typed in one keeps Lexical's plain line ending. A hard break has
  *   no form at the end of a block: CommonMark reads its backslash as a
  *   literal character there, and shows nothing for two trailing spaces. So a
@@ -51,6 +51,7 @@ function $endsItsBlock(node: LexicalNode): boolean {
   return true;
 }
 
+// Defined by spec:AST-062 FR3.
 export const HARD_LINE_BREAK: TextMatchTransformer = {
   dependencies: [LineBreakNode],
   export: node => {

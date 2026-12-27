@@ -792,6 +792,96 @@ test("a drag that starts on a video's controls stays the video's; a drag on its 
   expect(await counter()).toBe('3 / 3');
 });
 
+test("a drag that starts on custom content stays the content's; a drag beside it pages", async ({
+  page,
+}) => {
+  await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route =>
+    route.fulfill({contentType: 'image/svg+xml', body: photoSvg('#888')}),
+  );
+  await openStory(page, storybook(), 'core-lightbox--mixed-gallery');
+  const driver = await touchDriver(page);
+  const trigger = await page
+    .getByRole('button', {name: 'Open mixed gallery'})
+    .boundingBox();
+  if (trigger == null) {
+    throw new Error('no trigger');
+  }
+  await driver.tap({
+    x: trigger.x + trigger.width / 2,
+    y: trigger.y + trigger.height / 2,
+  });
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  const track = dialog.locator('[data-lightbox-page]').first().locator('..');
+  const counter = async () =>
+    (await dialog.getByText(/^\d+ \/ \d+$/).textContent()) ?? '';
+  const next = await dialog.getByRole('button', {name: 'Next'}).boundingBox();
+  if (next == null) {
+    throw new Error('no Next button');
+  }
+  await driver.tap({x: next.x + next.width / 2, y: next.y + next.height / 2});
+  await waitForRest(track);
+  expect(await counter()).toBe('2 / 3');
+  const card = await dialog
+    .locator('[data-current] [data-lightbox-page-media] > div')
+    .boundingBox();
+  const heading = await dialog
+    .getByRole('heading', {name: 'Custom slide'})
+    .boundingBox();
+  if (card == null || heading == null) {
+    throw new Error('no custom content');
+  }
+  const width = page.viewportSize()?.width ?? 0;
+  // What a drag starts on, and the boxes around it, for a failure message.
+  const startsOn = async (point: {x: number; y: number}) =>
+    page.evaluate(({x, y}) => {
+      const box = (element: Element | null | undefined) => {
+        const r = element?.getBoundingClientRect();
+        return r == null
+          ? null
+          : [r.x, r.y, r.width, r.height].map(n => Math.round(n));
+      };
+      const target = document.elementFromPoint(x, y);
+      const first = document.querySelector('[data-lightbox-page]');
+      return JSON.stringify({
+        point: [Math.round(x), Math.round(y)],
+        target:
+          target == null
+            ? null
+            : `${target.tagName.toLowerCase()}[role=${target.getAttribute('role') ?? ''}]`,
+        page: target
+          ?.closest('[data-lightbox-page]')
+          ?.getAttribute('data-lightbox-page'),
+        card: box(
+          document.querySelector(
+            '[data-current] [data-lightbox-page-media] > div',
+          ),
+        ),
+        track: box(first?.parentElement),
+        viewport: [innerWidth, innerHeight],
+        maxTouchPoints: navigator.maxTouchPoints,
+      });
+    }, point);
+  // On the content, the drag is the content's: here it starts on its heading.
+  const onContent = {
+    x: heading.x + heading.width / 2,
+    y: heading.y + heading.height / 2,
+  };
+  const onContentStart = await startsOn(onContent);
+  await driver.play(slowDrag(onContent, -width * 0.6));
+  await waitForRest(track);
+  expect(await counter(), onContentStart).toBe('2 / 3');
+  // Beside the content, on the stage, the drag pages.
+  const beside = {
+    x: card.x + card.width + (width - card.x - card.width) / 2,
+    y: onContent.y,
+  };
+  const besideStart = await startsOn(beside);
+  await driver.play(slowDrag(beside, -width * 0.6));
+  await waitForRest(track);
+  expect(await counter(), besideStart).toBe('3 / 3');
+});
+
 test('a video that ends during a drag on its frame leaves the drag to page', async ({
   page,
 }) => {
@@ -2751,7 +2841,68 @@ const FIT_CASES = [
     name: 'a caption ending in a block that clips its overflow',
     story: 'core-lightbox--gallery-with-clipped-block-caption-fixture',
   },
+  {
+    name: 'a caption ending in an inline-block that clips its overflow',
+    story: 'core-lightbox--gallery-with-clipped-inline-block-caption-fixture',
+  },
 ];
+
+// A clipped inline-block sits on its bottom margin edge, so its line is
+// taller than the caption's line height. A window widened in one step can
+// leave the text two lines fewer, and "less" may not fit beside the new last
+// line. The caption then keeps every word on the line the text alone gives it.
+test('an open caption ending in a clipped inline-block moves no word when the window widens in one step', async ({
+  page,
+}) => {
+  await page.route(/\/sample-[a-z]+-\d+x\d+[^/]*\.svg/, async route => {
+    const id =
+      /\/sample-([a-z]+)-/.exec(route.request().url())?.[1] ?? 'forest';
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: photoSvg(COLORS[id] ?? '#888'),
+    });
+  });
+  const moved: string[] = [];
+  for (const width of [418, 420, 444, 518]) {
+    await page.setViewportSize({width: 360, height: 874});
+    await openStory(
+      page,
+      storybook(),
+      'core-lightbox--gallery-with-clipped-inline-block-caption-fixture',
+    );
+    await page
+      .getByRole('button', {name: 'Open gallery with captions'})
+      .click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByRole('button', {name: 'more'}).click();
+    await expect(dialog.getByRole('button', {name: 'less'})).toBeVisible();
+    await frames(page, 4);
+    await page.setViewportSize({width, height: 874});
+    await frames(page, 4);
+    const facts = await dialog.evaluate(element => {
+      const caption = element.querySelector(
+        '[data-current] [data-lightbox-caption]',
+      ) as HTMLElement;
+      const text = caption.querySelector('.astryx-text') as HTMLElement;
+      const flow = text.firstElementChild as HTMLElement;
+      const place = flow.firstElementChild as HTMLElement;
+      const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
+      const flowLines = () =>
+        Math.round(flow.getBoundingClientRect().height / lineHeight);
+      const shown = flowLines();
+      // The text's own lines: the same layout without the place.
+      const {display} = place.style;
+      place.style.display = 'none';
+      const alone = flowLines();
+      place.style.display = display;
+      return {shown, alone};
+    });
+    if (facts.shown !== facts.alone) {
+      moved.push(`360 to ${width} px: ${JSON.stringify(facts)}`);
+    }
+  }
+  expect(moved).toEqual([]);
+});
 
 for (const {name, story} of FIT_CASES) {
   test(`an open caption that widens to one line fewer gives "less" a line of its own only where it does not fit beside the last line (${name})`, async ({

@@ -102,12 +102,6 @@ interface Box {
   height: number;
 }
 
-/** When the touch hit areas' new insets were written and drawn, epoch ms. */
-interface HitAreaInsets {
-  written: number;
-  drawn: number;
-}
-
 interface OpenStory {
   driver: TouchDriver;
   trigger: Locator;
@@ -264,8 +258,8 @@ async function logScaleStarts(page: Page) {
 }
 
 /**
- * The rendering proof's motions: 1.2 s each, set on the layer and its exit
- * copy, which the dismissal clones from it.
+ * Motions of 1.2 s each for the proofs that need many frames, set on the layer
+ * and its exit copy, which the dismissal clones from it.
  */
 const LONG_MOTIONS =
   '[popover]:has(.astryx-popover) { --duration-medium-min: 1200ms; --duration-exit: 1200ms; }';
@@ -341,47 +335,6 @@ async function contentPromotions(layer: Locator): Promise<string[]> {
         );
     }),
   );
-}
-
-/**
- * Logs each time the content's touch hit areas take new insets: when the
- * style write runs, and when the next frame has drawn, epoch ms. The mutation
- * observer reads no layout, and its one frame callback runs before any window
- * that waits for it.
- */
-async function logHitAreaInsets(page: Page) {
-  await page.evaluate(() => {
-    const log: HitAreaInsets[] = [];
-    Object.defineProperty(window, '__popoverHitAreaInsets', {value: log});
-    const isInsets = (style: string | null) =>
-      style?.includes('--astryx-hit-inset-') ?? false;
-    new MutationObserver(records => {
-      if (
-        !records.some(
-          record =>
-            isInsets(record.oldValue) ||
-            isInsets((record.target as Element).getAttribute('style')),
-        )
-      ) {
-        return;
-      }
-      const entry = {
-        written: performance.timeOrigin + performance.now(),
-        drawn: 0,
-      };
-      log.push(entry);
-      requestAnimationFrame(() =>
-        setTimeout(() => {
-          entry.drawn = performance.timeOrigin + performance.now();
-        }),
-      );
-    }).observe(document.body, {
-      attributes: true,
-      attributeFilter: ['style'],
-      attributeOldValue: true,
-      subtree: true,
-    });
-  });
 }
 
 /** The static copy the dismissal plays on. */
@@ -824,7 +777,6 @@ test('the presentation and the dismissal do no Layout or Paint per frame', async
   // reads every animation each frame, so the windows come from when each
   // scale animation starts.
   await story.trigger.focus();
-  await logHitAreaInsets(page);
   let opened = 0;
   let closed = 0;
   let present = 0;
@@ -841,40 +793,20 @@ test('the presentation and the dismissal do no Layout or Paint per frame', async
     },
     {keepEvents: true},
   );
-  const insets = await page.evaluate(() => [
-    ...(window as unknown as {__popoverHitAreaInsets: HitAreaInsets[]})
-      .__popoverHitAreaInsets,
-  ]);
   // Each window starts 400 ms in, after the focus ring, and ends one frame
-  // before its curve does. Each motion's start also measures the content's
-  // touch hit areas: layout reads, then a style write. A stalled machine can
-  // delay that past 400 ms and spread it over frames, a few controls each. So
-  // a window starts no sooner than the frame that draws the last of those
-  // insets. A page frame callback makes Chromium lay out this anchored layer
-  // every frame. So these zeros also show that no frame loop runs here,
-  // Popover's own included.
-  for (const [name, action, base, ms] of [
-    ['present', opened, present, entrance.ms],
-    ['dismiss', closed, dismiss, exit.ms],
+  // before its curve does. A page frame callback makes Chromium lay out this
+  // anchored layer every frame. So these zeros also show that no frame loop
+  // runs here, Popover's own included.
+  for (const [name, base, ms] of [
+    ['present', present, entrance.ms],
+    ['dismiss', dismiss, exit.ms],
   ] as const) {
     const end = base + ms - 20;
-    // A write that lands before the previous one has drawn belongs to the
-    // same pass.
-    let drawn = 0;
-    for (const entry of insets) {
-      if (entry.written < action || entry.written >= end) {
-        continue;
-      }
-      if (drawn !== 0 && entry.written > drawn) {
-        break;
-      }
-      drawn = Math.max(drawn, entry.drawn);
-    }
-    const from = Math.max(base + WINDOW_START_MS, drawn);
+    const from = base + WINDOW_START_MS;
     // A late setup leaves too short a window to judge, so it fails by name.
     expect(
       end - from,
-      `${name}: the hit areas drew ${Math.round(from - base)} ms in, too late to leave a window`,
+      `${name}: the window starts ${Math.round(from - base)} ms in, too late to leave one`,
     ).toBeGreaterThanOrEqual(MIN_WINDOW_MS);
     const during = countBetween(trace, from, end);
     // On failure, every rendering event of the window, in ms after its
@@ -1041,15 +973,14 @@ test('the task that opens it lays out no more than a mouse opening does: the pre
 });
 
 /**
- * The frames the compositor presents while `body` runs and for `ms` after it,
- * in order. Each says whether the frame was presented with content missing: a
- * tile not yet rasterized. It reads the compositor's own record of each frame
+ * The frames the compositor presents while `body` runs, in order. Each says
+ * whether the frame was presented with content missing: a tile not yet
+ * rasterized. It reads the compositor's own record of each frame
  * (`PipelineReporter`), so it is Chromium-only.
  */
 async function presentedFrames(
   page: Page,
   body: () => Promise<unknown>,
-  ms: number,
 ): Promise<{sequence: number; missingContent: boolean}[]> {
   const cdp = await page.context().newCDPSession(page);
   const events: {name: string; ph?: string; args?: Record<string, unknown>}[] =
@@ -1073,7 +1004,6 @@ async function presentedFrames(
     },
   });
   await body();
-  await page.waitForTimeout(ms);
   await cdp.send('Tracing.end');
   await complete;
   await cdp.detach();
@@ -1108,18 +1038,25 @@ for (const tapOutside of [false, true]) {
       browserName !== 'chromium',
       'the compositor frame record is Chromium-only',
     );
+    await logScaleStarts(page);
     const story = await openDefault(page);
     const outside = outsidePoint(page);
-    const frames = await presentedFrames(
-      page,
-      async () => {
-        await story.driver.tap(story.center);
-        if (tapOutside) {
-          await story.driver.tap(outside);
-        }
-      },
-      700,
-    );
+    // The growth runs 1.2 s here, so a loaded machine still presents five
+    // frames of it.
+    await page.addStyleTag({content: LONG_MOTIONS});
+    const entrance = await themeTiming(story.layer, POPOVER_ENTRANCE_TOKENS);
+    expect(entrance.ms).toBe(1200);
+    const frames = await presentedFrames(page, async () => {
+      const opened = await pageNow(page);
+      await story.driver.tap(story.center);
+      if (tapOutside) {
+        await story.driver.tap(outside);
+      }
+      // The record ends on the growth's own clock, not on a fixed wait after
+      // the tap. A busy machine can start the growth late, after a fixed
+      // wait has already ended the record.
+      await waitPastScaleStart(page, opened, entrance.ms + 150);
+    });
     // Chromium does not draw a layer at opacity 0. A growth that started
     // there showed its first frames without its content.
     const first = frames.slice(0, 5);

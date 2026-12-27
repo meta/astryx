@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file A theme that sets a private var is refused by `theme build` and
- * `experimental theme compile`: exit 1, nothing written, a JSON error
+ * @file A theme that sets a private var is refused by `theme build`: exit
+ * 1, nothing written, a JSON error
  * envelope with ERR_THEME_INVALID, never `[ok]` or a success receipt (a
  * --check too).
  */
@@ -27,10 +27,7 @@ afterEach(() => {
   fs.rmSync(app, {recursive: true, force: true});
 });
 
-const COMMANDS = [
-  ['theme', 'build'],
-  ['experimental', 'theme', 'compile'],
-];
+const COMMANDS = [['theme', 'build']];
 
 describe('a private var fails the build', () => {
   for (const words of COMMANDS) {

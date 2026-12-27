@@ -48,3 +48,46 @@ describe('build --json error envelopes carry the API error code', () => {
     expect(JSON.parse(stdout).code).toBe('ERR_INVALID_ARGUMENT');
   }, SLOW);
 });
+
+// build.doc.mjs gives exit 1 for an invalid --type or a --limit that is not a
+// positive integer. With no query, build printed the playbook and exited 0.
+describe('build with no query refuses a bad --type or --limit', () => {
+  it('bogus --type -> ERR_INVALID_ARGUMENT', async () => {
+    const {status, stdout} = await runCli(
+      ['build', '--type', 'bogus', '--json'],
+      REPO,
+    );
+    expect(status).toBe(1);
+    const env = JSON.parse(stdout);
+    expect(env.error).toMatch(/unknown --type/i);
+    expect(env.code).toBe('ERR_INVALID_ARGUMENT');
+  }, SLOW);
+
+  it('non-positive --limit -> ERR_INVALID_ARGUMENT', async () => {
+    const {status, stdout} = await runCli(
+      ['build', '--limit', '0', '--json'],
+      REPO,
+    );
+    expect(status).toBe(1);
+    expect(JSON.parse(stdout).code).toBe('ERR_INVALID_ARGUMENT');
+  }, SLOW);
+
+  it('text: a bad --limit prints the error, not the playbook', async () => {
+    const {status, stdout, stderr} = await runCli(
+      ['build', '--limit', 'abc'],
+      REPO,
+    );
+    expect(status).toBe(1);
+    expect(stdout).not.toMatch(/How to build a page/);
+    expect(stderr).toMatch(/Invalid limit/);
+  }, SLOW);
+
+  it('a known --type and a positive --limit still give the playbook', async () => {
+    const {status, stdout} = await runCli(
+      ['build', '--type', 'component', '--limit', '5'],
+      REPO,
+    );
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/How to build a page/);
+  }, SLOW);
+});

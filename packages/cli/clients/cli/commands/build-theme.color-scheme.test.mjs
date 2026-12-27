@@ -5,16 +5,16 @@
  * emits alongside `light-dark()` token output (see #3658).
  *
  * `astryx theme build` pins the page's scheme in `@layer astryx-theme`, when
- * the generated CSS contains `light-dark()`, only where the page or the Theme
+ * the generated CSS contains `light-dark()`, where the page or the Theme
  * provider forces a mode, as reset.css maps it:
  *
  *   html[data-theme="light"] { color-scheme: light; }
  *   html[data-theme="dark"] { color-scheme: dark; }
  *
- * It never declares `:root { color-scheme: light dark; }`: a theme follows the
- * page's scheme, and following the reader's device is the page's choice
- * (reset.css, or the app's own `color-scheme` on html). A host with no scheme
- * of its own keeps it when it loads a theme stylesheet.
+ * It also sets the page's scheme to the modes the theme supports, in
+ * `@layer reset` (spec:AST-066 FR16): `:root { color-scheme: light dark; }`
+ * for a theme with `light-dark()` values, and a one-mode theme's mode only
+ * where html names it.
  *
  * Themes that never use `light-dark()` have no `color-scheme` ambiguity to
  * resolve, so none of the three rules should be emitted for them. Canonical data
@@ -94,9 +94,13 @@ describe('theme build color-scheme output', () => {
 
     expect(css).toContain('light-dark(#0077B6, #48CAE4)');
 
-    // The two mode pins are present, and the root keeps the page's scheme...
-    expect(css).not.toContain(COLOR_SCHEME_ROOT_DECL);
-    expect(css).not.toMatch(/color-scheme:\s*light dark/);
+    // The two mode pins are present, and the root rule sets both modes in
+    // @layer reset, below any scheme the app sets...
+    expect(css).toContain(COLOR_SCHEME_ROOT_DECL);
+    expect(css.indexOf(COLOR_SCHEME_ROOT_DECL)).toBeLessThan(
+      css.indexOf('@layer astryx-theme {'),
+    );
+    expect(css).toContain(`@layer reset {\n  ${COLOR_SCHEME_ROOT_DECL}\n}`);
     expect(css).toContain(COLOR_SCHEME_LIGHT_DECL);
     expect(css).toContain(COLOR_SCHEME_DARK_DECL);
 

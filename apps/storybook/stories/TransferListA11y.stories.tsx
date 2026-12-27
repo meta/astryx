@@ -11,8 +11,8 @@
 
 import {useMemo, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
-import {TransferList} from '@astryxdesign/lab';
-import type {TransferListOption} from '@astryxdesign/lab';
+import {TransferList} from '@astryxdesign/core/TransferList';
+import type {TransferListOption} from '@astryxdesign/core/TransferList';
 import {createReorderable} from '@astryxdesign/core';
 import {Switch} from '@astryxdesign/core/Switch';
 
@@ -30,8 +30,12 @@ const OPTIONS: ReadonlyArray<TransferListOption<string>> = [
   {value: 'priority', label: 'Priority'},
 ];
 
-export const Disabled: StoryObj = {
-  render: function DisabledStory() {
+export const Disabled: StoryObj<{
+  handlePlacement: 'start' | 'end';
+  handleRevealBehavior: 'always' | 'adaptive';
+}> = {
+  args: {handlePlacement: 'end', handleRevealBehavior: 'always'},
+  render: function DisabledStory({handlePlacement, handleRevealBehavior}) {
     const [value, setValue] = useState<readonly string[]>([
       'name',
       'owner',
@@ -47,8 +51,12 @@ export const Disabled: StoryObj = {
               next.splice(to, 0, key);
               return next;
             }),
+          handle: {
+            placement: handlePlacement,
+            revealBehavior: handleRevealBehavior,
+          },
         }),
-      [],
+      [handlePlacement, handleRevealBehavior],
     );
     return (
       <>

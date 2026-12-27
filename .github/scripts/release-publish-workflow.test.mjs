@@ -4,8 +4,9 @@ import {spawn, spawnSync} from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it} from 'vitest';
 import yaml from 'yaml';
+import {withoutReportGate} from './ci-pr-gate.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const workflow = yaml.parse(
@@ -43,6 +44,7 @@ function writeExecutable(root, name, contents) {
 function withPublisher(root) {
   for (const file of [
     'canary-pending.mjs',
+    'packed-executables.mjs',
     'publish-order.mjs',
     'publish-package.mjs',
     'published-manifests.mjs',
@@ -58,13 +60,19 @@ function withPublisher(root) {
   };
 }
 
-// A pnpm stand-in: logs each call; FAIL_PACKAGE always fails, FAIL_ONCE
-// fails its first publish only (the transparency log's 409, then success).
+// A pnpm stand-in: logs each call and rejects the configured number of
+// signatures for one package before succeeding. FAIL_PACKAGE always fails.
 const PNPM_STUB =
   '#!/bin/sh\nprintf "%s\\n" "$*" >> "$PUBLISH_LOG"\n' +
   '[ -z "$FAIL_PACKAGE" ] || case "$*" in *"$FAIL_PACKAGE"*) exit 1;; esac\n' +
-  'if [ -n "$FAIL_ONCE" ]; then case "$*" in *"$FAIL_ONCE"*)\n' +
-  '  [ -f "$PUBLISH_LOG.once" ] || { : > "$PUBLISH_LOG.once"; echo "(409) an equivalent entry already exists in the transparency log" >&2; exit 1; };;\n' +
+  'if [ -n "$FAIL_SIGNATURE_PACKAGE" ]; then case "$*" in *"$FAIL_SIGNATURE_PACKAGE"*)\n' +
+  '  count=0\n' +
+  '  [ ! -f "$PUBLISH_LOG.count" ] || read -r count < "$PUBLISH_LOG.count"\n' +
+  '  if [ "$count" -lt "${FAIL_SIGNATURE_COUNT:-1}" ]; then\n' +
+  '    printf "%s\\n" "$((count + 1))" > "$PUBLISH_LOG.count"\n' +
+  '    echo "error creating tlog entry" >&2\n' +
+  '    exit 1\n' +
+  '  fi;;\n' +
   'esac; fi\n';
 
 /*
@@ -126,7 +134,8 @@ async function startRegistryStub(root, nativeStatuses) {
 async function runCanaryPublish({
   nativeStatuses,
   failingPackage = '',
-  failOnce = '',
+  failSignatureFor = '',
+  signatureFailures = 1,
 }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-canary-publish-'));
   const publishLog = path.join(root, 'publish.log');
@@ -154,24 +163,23 @@ async function runCanaryPublish({
 
     const runnerTemp = path.join(root, 'runner-temp');
     fs.mkdirSync(runnerTemp, {recursive: true});
-    const result = spawnSync(
-      'bash',
-      ['-c', step(canary, 'Publish canary versions').run],
-      {
-        cwd: root,
-        encoding: 'utf8',
-        env: {
-          ...process.env,
-          ...publisherEnv,
-          FAIL_ONCE: failOnce,
-          FAIL_PACKAGE: failingPackage,
-          CANARY_VERSION: '0.7.4-canary.gabcdef1',
-          PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
-          PUBLISH_LOG: publishLog,
-          RUNNER_TEMP: runnerTemp,
-        },
+    const publishStep = step(canary, 'Publish canary versions');
+    const result = spawnSync('bash', ['-c', publishStep.run], {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        ...publishStep.env,
+        ...publisherEnv,
+        FAIL_SIGNATURE_PACKAGE: failSignatureFor,
+        FAIL_SIGNATURE_COUNT: String(signatureFailures),
+        FAIL_PACKAGE: failingPackage,
+        CANARY_VERSION: '0.7.4-canary.gabcdef1',
+        PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
+        PUBLISH_LOG: publishLog,
+        RUNNER_TEMP: runnerTemp,
       },
-    );
+    });
     return {
       ...result,
       requests: registry.requests(),
@@ -239,7 +247,8 @@ function runStablePublish({
           ...process.env,
           ...publisherEnv,
           DRY_RUN: 'false',
-          FAIL_ONCE: failOnce,
+          FAIL_SIGNATURE_PACKAGE: failOnce,
+          FAIL_SIGNATURE_COUNT: '1',
           FAIL_PACKAGE: failingPackage,
           GITHUB_OUTPUT: githubOutput,
           PATH: `${path.join(root, 'bin')}:${process.env.PATH}`,
@@ -311,6 +320,7 @@ server.listen(0, '127.0.0.1', () => console.log(server.address().port));`,
     fs.mkdirSync(path.join(root, 'packages/themes'), {recursive: true});
     for (const file of [
       'canary-pending.mjs',
+      'packed-executables.mjs',
       'publish-package.mjs',
       'published-manifests.mjs',
       'registry.mjs',
@@ -429,6 +439,128 @@ describe('stable and canary publication authority', () => {
     const missing = run({...complete, RELEASE_TAG: '', PLAN_DIGEST: ''});
     expect(missing.status).toBe(1);
     expect(missing.stdout).toContain('missing: release-tag plan-digest');
+  });
+
+  // A stable publish runs only for the release identity that main names; the
+  // tag being published cannot name its own publisher.
+  describe('the release identity', () => {
+    const IDENTITY_STEP = 'Require the release identity for a stable publish';
+
+    const scratchRoots = [];
+    afterEach(() => {
+      for (const root of scratchRoots.splice(0)) {
+        fs.rmSync(root, {recursive: true, force: true});
+      }
+    });
+
+    /** A clone of a repository whose main and tag name different owners. */
+    function repository({mainOwners, tagOwners = 'someone-else\n'}) {
+      const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'release-owners-'));
+      scratchRoots.push(scratch);
+      const git = (cwd, ...args) =>
+        spawnSync('git', args, {cwd, encoding: 'utf8'});
+      const origin = path.join(scratch, 'origin');
+      const work = path.join(scratch, 'work');
+      fs.mkdirSync(origin);
+      git(origin, 'init', '-q', '-b', 'main');
+      git(origin, 'config', 'user.email', 'test@example.com');
+      git(origin, 'config', 'user.name', 'test');
+      if (mainOwners !== null) {
+        fs.mkdirSync(path.join(origin, '.github'));
+        fs.writeFileSync(
+          path.join(origin, '.github/RELEASE_OWNERS'),
+          mainOwners,
+        );
+      }
+      fs.writeFileSync(path.join(origin, 'README'), 'main\n');
+      git(origin, 'add', '-A');
+      git(origin, 'commit', '-q', '-m', 'main');
+      git(origin, 'checkout', '-q', '-b', 'release/v0.7.7');
+      fs.mkdirSync(path.join(origin, '.github'), {recursive: true});
+      fs.writeFileSync(path.join(origin, '.github/RELEASE_OWNERS'), tagOwners);
+      git(origin, 'add', '-A');
+      git(origin, 'commit', '-q', '-m', 'release');
+      git(origin, 'tag', 'v0.7.7');
+      git(origin, 'checkout', '-q', 'main');
+      git(scratch, 'clone', '-q', origin, work);
+      git(work, 'checkout', '-q', 'v0.7.7');
+      return work;
+    }
+
+    const run = (cwd, env) =>
+      spawnSync('bash', ['-c', step(stable, IDENTITY_STEP).run], {
+        cwd,
+        encoding: 'utf8',
+        env: {...process.env, DRY_RUN: 'false', ...env},
+      });
+
+    it('runs after the checkout and before anything builds or publishes', () => {
+      const names = stable.steps.map(candidate => candidate.name);
+      const at = names.indexOf(IDENTITY_STEP);
+      expect(at).toBeGreaterThan(
+        names.indexOf('Checkout immutable release tag'),
+      );
+      expect(at).toBeLessThan(names.indexOf('Build all packages'));
+      expect(at).toBeLessThan(names.indexOf('Publish changed packages'));
+      const {env} = step(stable, IDENTITY_STEP);
+      expect(env.DRY_RUN).toBe('${{ inputs.dry-run }}');
+      expect(env.ACTOR).toBe('${{ github.actor }}');
+      expect(env.TRIGGERING_ACTOR).toBe('${{ github.triggering_actor }}');
+    });
+
+    it('publishes when main names both the actor and the triggering actor', () => {
+      const cwd = repository({mainOwners: '# owners\ncixzhang\n'});
+      const result = run(cwd, {
+        ACTOR: 'cixzhang',
+        TRIGGERING_ACTOR: 'CixZhang',
+      });
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+    });
+
+    it('refuses an actor main does not name', () => {
+      const cwd = repository({mainOwners: 'cixzhang\n'});
+      const result = run(cwd, {ACTOR: 'someone', TRIGGERING_ACTOR: 'cixzhang'});
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('someone is not listed');
+    });
+
+    it('refuses a re-run by a triggering actor main does not name', () => {
+      const cwd = repository({mainOwners: 'cixzhang\n'});
+      const result = run(cwd, {ACTOR: 'cixzhang', TRIGGERING_ACTOR: 'someone'});
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain('someone is not listed');
+    });
+
+    it('reads the owners from main, never from the tag being published', () => {
+      const cwd = repository({
+        mainOwners: 'cixzhang\n',
+        tagOwners: 'cixzhang\nsomeone\n',
+      });
+      const result = run(cwd, {ACTOR: 'someone', TRIGGERING_ACTOR: 'someone'});
+      expect(result.status).toBe(1);
+    });
+
+    it('refuses when main names no release identity', () => {
+      for (const mainOwners of [null, '# nobody\n\n']) {
+        const cwd = repository({mainOwners});
+        const result = run(cwd, {
+          ACTOR: 'cixzhang',
+          TRIGGERING_ACTOR: 'cixzhang',
+        });
+        expect(result.status).toBe(1);
+        expect(result.stdout).toContain('names no release identity');
+      }
+    });
+
+    it('lets anyone run a dry run, which publishes nothing', () => {
+      const cwd = repository({mainOwners: 'cixzhang\n'});
+      const result = run(cwd, {
+        DRY_RUN: 'true',
+        ACTOR: 'someone',
+        TRIGGERING_ACTOR: 'someone',
+      });
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+    });
   });
 
   it('publishes canaries only from main', () => {
@@ -772,7 +904,7 @@ describe('stable and canary publication authority', () => {
 
   it('retries a canary whose first signature is rejected, and passes', async () => {
     const result = await runCanaryPublish({
-      failOnce: 'packages/themes/neutral',
+      failSignatureFor: 'packages/themes/neutral',
       nativeStatuses: '200',
     });
 
@@ -782,6 +914,25 @@ describe('stable and canary publication authority', () => {
         .split('\n')
         .filter(line => line.startsWith('publish ./packages/themes/neutral')),
     ).toHaveLength(2);
+  });
+
+  it('recovers when the transparency log rejects three canary signatures', async () => {
+    const result = await runCanaryPublish({
+      failSignatureFor: 'packages/themes/neutral',
+      signatureFailures: 3,
+      nativeStatuses: '200',
+    });
+
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(
+      result.published
+        .split('\n')
+        .filter(line => line.startsWith('publish ./packages/themes/neutral')),
+    ).toEqual(
+      Array(4).fill(
+        'publish ./packages/themes/neutral --tag canary --provenance --access public --no-git-checks',
+      ),
+    );
   });
 
   it('keeps publishing stable packages after one fails, then fails the step', () => {
@@ -870,14 +1021,16 @@ describe('stable and canary publication authority', () => {
     expect(requiredLintText).not.toContain('validate-main-version');
     expect(JSON.stringify(mergeBack)).not.toContain('validate-main-version');
 
-    expect(step(lint.jobs.lint, 'Check Changeset coverage').if).toBe(
+    expect(
+      withoutReportGate(step(lint.jobs.lint, 'Check Changeset coverage').if),
+    ).toBe(
       "github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required != 'true'",
     );
     const requiredLintValidation = step(
       lint.jobs.lint,
       'Validate release merge-back in required lint',
     );
-    expect(requiredLintValidation.if).toBe(
+    expect(withoutReportGate(requiredLintValidation.if)).toBe(
       "github.event_name == 'pull_request' && steps.release-merge-back-scope.outputs.required == 'true'",
     );
     for (const command of [

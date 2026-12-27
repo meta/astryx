@@ -11,8 +11,8 @@
  *   Lexical draws struck text as a styled `<span>`, or as the `<strong>`,
  *   `<em>`, or `<code>` its other marks call for, and draws bold italic text
  *   as a `<strong>` alone, so assistive technology hears no deletion, and no
- *   emphasis on bold italic text, where core Markdown exposes them
- *   (spec:AST-061 FR7). Giving Lexical's element another role would replace
+ *   emphasis on bold italic text, where core Markdown exposes them.
+ *   Giving Lexical's element another role would replace
  *   the one it already has; instead each text node's element, exactly as
  *   Lexical builds it, sits inside the elements it is missing — a `<del>`,
  *   then an `<em>` — so every mark is exposed together. Struck text inside a
@@ -58,6 +58,7 @@ function sameWrappers(
   return a.length === b.length && a.every((tag, index) => tag === b[index]);
 }
 
+// Defined by spec:AST-061 FR7.
 // Typed as an extension argument: its inferred type names Lexical types the
 // package's declarations cannot (TS4023).
 export const TextSemanticsExtension: AnyLexicalExtensionArgument =

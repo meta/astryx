@@ -41,6 +41,7 @@ import {generateThemeCSS} from '../theme/generateThemeRules';
 import {InternationalizationProvider} from '../i18n';
 import type {ISODateString} from '../utils';
 import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 function generateThemeTestCSS(theme: Parameters<typeof generateThemeCSS>[0]) {
   const {prose, component} = generateThemeCSS(theme);
@@ -1463,7 +1464,7 @@ describe('DateInput', () => {
       );
 
       const input = screen.getByRole('combobox', {name: 'Availability Date'});
-      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      const tooltip = getTooltip();
 
       expect(input).not.toBeDisabled();
       expect(input).toHaveAttribute('aria-disabled', 'true');
@@ -1504,17 +1505,20 @@ describe('DateInput', () => {
 
       const container = screen.getByRole('combobox')
         .parentElement as HTMLElement;
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent('You need the Editor role');
 
       fireEvent.mouseEnter(container);
+      fireEvent.pointerMove(container);
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open');
       });
 
       fireEvent.mouseLeave(container);
       await waitFor(() => {
-        expect(tooltip).not.toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).not.toHaveAttribute(
+          'popover-open',
+        );
       });
     });
 
@@ -1528,7 +1532,6 @@ describe('DateInput', () => {
         />,
       );
 
-      const tooltip = screen.getByRole('tooltip', h);
       // The calendar button keeps its enabled tab stop (spec:AST-085 FR1),
       // so the input is the second stop.
       await user.tab();
@@ -1536,7 +1539,7 @@ describe('DateInput', () => {
       await user.tab();
       expect(screen.getByRole('combobox')).toHaveFocus();
       await waitFor(() => {
-        expect(tooltip).toHaveAttribute('popover-open');
+        expect(screen.getByRole('tooltip', h)).toHaveAttribute('popover-open');
       });
     });
 
@@ -1581,7 +1584,7 @@ describe('DateInput', () => {
           disabledMessage="You need the Editor role"
         />,
       );
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(
         getButton('Open calendar').getAttribute('aria-describedby'),
       ).toContain(tooltip.id);
@@ -1620,7 +1623,7 @@ describe('DateInput', () => {
         />,
       );
       const input = screen.getByRole('combobox');
-      const tooltip = screen.getByRole('tooltip', h);
+      const tooltip = getTooltip();
       expect(input.getAttribute('aria-describedby')).toContain(tooltip.id);
     });
 
@@ -2775,7 +2778,7 @@ describe('DateInput onEntryErrorChange', () => {
       expect(alert).toHaveTextContent('Pick a date in 2026');
     });
 
-    it('announces the field message through the field alert when no app error wins', () => {
+    it('shows the field message as the status of the group, when no app error wins', () => {
       const {container} = render(
         <InputGroup label="Availability">
           <InputGroupText>Starts</InputGroupText>
@@ -2792,9 +2795,10 @@ describe('DateInput onEntryErrorChange', () => {
       fireEvent.change(screen.getByRole('combobox'), {
         target: {value: '01/05/2027'},
       });
-      expect(within(container).getByRole('alert')).toHaveTextContent(
+      expect(container.querySelector('.astryx-field-status')).toHaveTextContent(
         OUT_OF_RANGE_MESSAGE,
       );
+      expect(within(container).getByRole('alert')).toHaveTextContent('');
     });
   });
 
@@ -3162,22 +3166,6 @@ describe('DateInput rejected entries', () => {
     }
   });
 
-  it('announces kept unreadable text through the field alert inside an InputGroup', () => {
-    const {container} = render(
-      <InputGroup label="Availability">
-        <InputGroupText>Starts</InputGroupText>
-        <DateInput label="Date" isLabelHidden onChange={() => {}} />
-      </InputGroup>,
-    );
-    const input = screen.getByRole('combobox');
-    const alert = within(container).getByRole('alert');
-    fireEvent.change(input, {target: {value: 'tomorrowish'}});
-    expect(alert).toHaveTextContent('');
-    fireEvent.blur(input);
-    expect(alert).toHaveTextContent(INVALID);
-    expect(input).toHaveAttribute('aria-invalid', 'true');
-  });
-
   describe('in a form', () => {
     // `name` reaches the input untyped, as other input attributes do.
     const named = {name: 'due'} as Partial<DateInputProps>;
@@ -3475,5 +3463,34 @@ describe('DateInput entryErrorBehavior', () => {
       status: NONEXISTENT,
       isInvalid: true,
     });
+  });
+});
+
+describe('DateInput reads a formatted date in its locale direction', () => {
+  it.each([
+    ['en-US', 'ltr'],
+    ['he', 'rtl'],
+    ['ar', 'rtl'],
+  ])('a %s date takes dir %s on a right-to-left page', (locale, dir) => {
+    render(
+      <div dir="rtl">
+        <InternationalizationProvider locale={locale}>
+          <DateInput label="Date" value="2026-01-25" onChange={() => {}} />
+        </InternationalizationProvider>
+      </div>,
+    );
+    expect(screen.getByRole('combobox')).toHaveAttribute('dir', dir);
+  });
+
+  it("lets the caller's dir win", () => {
+    render(
+      <DateInput
+        label="Date"
+        value="2026-01-25"
+        dir="rtl"
+        onChange={() => {}}
+      />,
+    );
+    expect(screen.getByRole('combobox')).toHaveAttribute('dir', 'rtl');
   });
 });

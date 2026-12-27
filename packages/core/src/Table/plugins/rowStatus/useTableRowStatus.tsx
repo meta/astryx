@@ -269,7 +269,6 @@ export function useTableRowStatus<T extends Record<string, unknown>>(
         );
       },
     };
-
     return {
       transformColumns(columns) {
         return [statusColumn, ...columns];

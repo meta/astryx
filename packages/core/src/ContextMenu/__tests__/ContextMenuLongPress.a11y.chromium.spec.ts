@@ -54,28 +54,33 @@ async function triggerCenter(page: Page): Promise<{x: number; y: number}> {
 }
 
 /**
- * Resolves once the browser has delivered the `click` that follows a touch
- * (the last of its compatibility mouse events) and two frames have run, so
- * anything that event closes has closed.
+ * Resolves once the browser has handled the lift: the touch's `pointerup`,
+ * then any compatibility mouse events and `click` it sends (none when the
+ * lift is cancelled), then two frames, so anything they close has closed.
  */
-async function armCompatClick(page: Page): Promise<void> {
+async function armLift(page: Page): Promise<void> {
   await page.evaluate(() => {
-    const w = window as unknown as {__compatClick?: Promise<void>};
-    w.__compatClick = new Promise(resolve => {
+    const w = window as unknown as {__lift?: Promise<void>};
+    w.__lift = new Promise(resolve => {
       document.addEventListener(
-        'click',
+        'pointerup',
         () =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+          setTimeout(
+            () =>
+              requestAnimationFrame(() =>
+                requestAnimationFrame(() => resolve()),
+              ),
+            100,
+          ),
         {once: true, capture: true},
       );
     });
   });
 }
 
-async function compatClickDelivered(page: Page): Promise<void> {
+async function liftHandled(page: Page): Promise<void> {
   await page.evaluate(
-    async () =>
-      (window as unknown as {__compatClick?: Promise<void>}).__compatClick,
+    async () => (window as unknown as {__lift?: Promise<void>}).__lift,
   );
 }
 
@@ -91,12 +96,12 @@ test('the long press that opens the menu leaves it open as the finger lifts', as
   });
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible({timeout: 2000});
-  await armCompatClick(page);
+  await armLift(page);
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchEnd',
     touchPoints: [],
   });
-  await compatClickDelivered(page);
+  await liftHandled(page);
   await expect(menu).toBeVisible();
 
   // A tap outside still closes it.

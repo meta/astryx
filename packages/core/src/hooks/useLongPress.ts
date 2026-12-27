@@ -25,13 +25,14 @@
 // The defaults come from the long-press recognizer. The recognizer measures
 // its tolerance as a distance, as UIKit does. This hook measures it on each
 // axis. The context menu's own movement allowance is a guess and is not
-// measured yet (AST-094).
+// measured yet.
 //
 // The hold is a deadline on the touch events' own clock (longPressDetector.ts).
 
 import {useCallback, useEffect, useState} from 'react';
 import {
   createLongPressDetector,
+  type LongPressDetectorOptions,
   type LongPressTolerance,
 } from './longPressDetector';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
@@ -102,9 +103,12 @@ export function useLongPress(
   return {...handlers, start: startAt};
 }
 
-/** @internal useLongPress with a per-press tolerance (LongPressDetectorHandlers). */
+/**
+ * @internal useLongPress with a per-press tolerance (LongPressDetectorHandlers)
+ * and the detector's `claimsPress` option.
+ */
 export function useLongPressDetector(
-  options: UseLongPressOptions,
+  options: UseLongPressOptions & Pick<LongPressDetectorOptions, 'claimsPress'>,
 ): LongPressDetectorHandlers {
   const [detector] = useState(() => createLongPressDetector(options));
   // The detector reads only committed options. A render that React discards

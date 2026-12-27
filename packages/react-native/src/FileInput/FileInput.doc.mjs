@@ -1,0 +1,154 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+// The component's doc for `astryx component`. scripts/component-docs.test.mjs checks its props against the component's
+// own types, its web-derived words against their reviews, and that its examples compile for iOS and Android.
+
+/** @type {import('@astryxdesign/cli/authoring').ComponentDoc} */
+export default {
+  type: "component",
+  name: "FileInput",
+  displayName: "File Input",
+  import: "@astryxdesign/react-native",
+  category: "Form Controls",
+  keywords: [
+    "fileinput",
+    "file",
+    "upload",
+    "drag",
+    "drop",
+    "dropzone",
+    "attachment",
+    "browse",
+  ],
+  usage: {
+    description: "A field for files, picked with the platform's own pickers.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Picking needs the platform package's file picker (PHPicker, the camera and the document picker on iOS; the Photo Picker and the system file picker on Android). Without it (the web, an app without the platform package, the platform turned off) the trigger is announced unavailable, says so under it, and lists only the files the app passes in.\n- value is a list of file records ({name, size, type, uri}): core's browser File object and its single-file and null forms are not offered (type override). uri is a local copy (iOS: the app's temporary folder) or a content:// grant (Android) for the app to read or upload.\n- changeAction (upload on selection) is web-only: it returns a promise. Start an upload from onChange and show isLoading.\n- No drag and drop: the dropzone is a larger dashed trigger only (phones have no drop target).\n- With several sources a tap opens a menu: on iOS the system menu pulled down from the field (Photo Library, Take Photo, Choose File), else an action sheet; Android offers Photos and Files (no camera source).\n- A multiple field adds each pick to the files it holds and each file has its own Remove (core replaces the selection and has one Clear button). The trigger names the action (Choose, Replace file, Add more files) and the list holds the names; core shows the names in the trigger.\n- The photo source is the Astryx photo grid when the app links the photos capability (it declares photo-library access; the grid asks for it the first time it opens), else the system photo picker, which needs no permission and has no duration filter: a video longer than maxDuration is rejected after the pick. On Android the system picker's items are its grants as they are (their stored metadata is not removed).\n- A written video keeps its stored metadata, and a video row shows its kind glyph rather than a poster (posterUri is not filled yet).\n- Photos come back in their most compatible form (HEIC as JPEG), so an accept of image/heic rejects a library photo; the document picker returns the file as it is.\n- Sizes are in decimal units (1 KB = 1,000 bytes, written KB as iOS Files does), as iOS and Android show them; core divides by 1,024, so maxSize={5 * 1024 * 1024} reads “5.2 MB” here and “5 MB” in core. A size a picker cannot read is 0 bytes.\n- iOS copies each picked file into the app’s temporary folder; the copies are removed before the first pick of the next launch, so an app that keeps a file longer copies it elsewhere.\n- On Android, when the activity is recreated while a picker is open (a font or locale change, Don’t keep activities), the pick still settles and later picks work, but a field that the recreation remounted does not receive the picked files: choose again.\n- An attached status sits under the file list, not joined to the trigger box; a dropzone resolves attached to detached (core’s next-minor rule, applied now).\n- disabledMessage shows on a long press of the trigger and is its accessibility hint; core shows it on hover and keyboard focus.\n\nNative additions: camera/photo sources.",
+    bestPractices: [
+      {
+        guidance: true,
+        description: "For an immediate upload, start it from onChange and show isLoading while it runs (core’s changeAction is not offered here).",
+      },
+      {
+        guidance: false,
+        description: "Don't avoid dropzone mode unless space is constrained: its larger trigger is easier to find and press.",
+      },
+    ],
+  },
+  props: [
+    {
+      name: "label",
+      type: "string",
+      description: "label.",
+      required: true,
+    },
+    {
+      name: "value",
+      type: "ReadonlyArray<FileInputFile>",
+      description: "value.",
+      required: true,
+    },
+    {
+      name: "onChange",
+      type: "(files: ReadonlyArray<FileInputFile>) => void",
+      description: "onChange.",
+      required: true,
+    },
+    {
+      name: "accept",
+      type: "string",
+      description: "Takes MIME types and file extensions (e.g. \"image/*\", \".pdf,.doc\").",
+    },
+    {
+      name: "isMultiple",
+      type: "boolean",
+      description: "isMultiple.",
+      default: "false",
+    },
+    {
+      name: "maxSize",
+      type: "number",
+      description: "maxSize.",
+    },
+    {
+      name: "maxFiles",
+      type: "number",
+      description: "maxFiles.",
+    },
+    {
+      name: "isLabelHidden",
+      type: "boolean",
+      description: "isLabelHidden.",
+      default: "false",
+    },
+    {
+      name: "description",
+      type: "string",
+      description: "description.",
+    },
+    {
+      name: "isOptional",
+      type: "boolean",
+      description: "isOptional.",
+      default: "false",
+    },
+    {
+      name: "isRequired",
+      type: "boolean",
+      description: "isRequired.",
+      default: "false",
+    },
+    {
+      name: "isDisabled",
+      type: "boolean",
+      description: "isDisabled.",
+      default: "false",
+    },
+    {
+      name: "disabledMessage",
+      type: "string",
+      description: "With isDisabled, shows a tooltip and keeps the trigger focusable (opening the file picker stays blocked).",
+    },
+    {
+      name: "isLoading",
+      type: "boolean",
+      description: "Puts the input in a loading state, showing a spinner and announcing it as busy.",
+      default: "false",
+    },
+    {
+      name: "placeholder",
+      type: "string",
+      description: "placeholder.",
+    },
+    {
+      name: "mode",
+      type: "'input' | 'dropzone'",
+      description: "'input' is a compact inline style; 'dropzone' is a larger dashed trigger (no drag and drop: phones have no drop target).",
+      default: "'input'",
+    },
+    {
+      name: "status",
+      type: "{type: 'error' | 'warning' | 'success'; message?: string}",
+      description: "Error type also marks it invalid for screen readers.",
+    },
+    {
+      name: "statusVariant",
+      type: "'attached' | 'detached' | 'tooltip'",
+      description: "statusVariant.",
+      default: "'attached'",
+    },
+    {
+      name: "labelTooltip",
+      type: "string",
+      description: "labelTooltip.",
+    },
+    {
+      name: "maxDuration",
+      type: "number",
+      description: "The longest video a person can pick, in seconds (above 0; 0 or below is ignored). The photo grid shows longer videos unavailable; a longer video from the system photo picker is rejected and named in the error status.",
+    },
+    {
+      name: "onPickFailure",
+      type: "(failure: FileInputPickFailure) => void",
+      description: "Called when a source gives no files for a reason other than the person cancelling (`denied`, `restricted`, `unsupported-source`, `no-window`, `error`), once when the photo source opens without photo access, and once per picked item that could not be downloaded or written (`download-failed`, `error`). Files core's rules reject reach only the error status. Cancelling calls nothing.",
+    },
+  ],
+  examples: [],
+};

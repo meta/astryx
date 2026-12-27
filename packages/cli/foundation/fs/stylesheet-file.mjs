@@ -27,13 +27,34 @@ export const ASSET_FILE =
   /\.(?:svg|png|jpe?g|gif|webp|avif|ico|bmp|woff2?|ttf|otf|eot)$/i;
 
 /**
+ * The file part of an import that names a file only a bundler loads (a
+ * stylesheet or an asset), or null. The file part ends at the first `?` or
+ * `#` whose prefix names such a file. A query can hold a `/`, and a folder
+ * name can hold a `#` or a `?`.
+ * @param {string} specifier
+ * @returns {string | null}
+ */
+export function bundlerFilePart(specifier) {
+  const namesBundlerFile = (/** @type {string} */ file) =>
+    STYLESHEET_FILE.test(file) || ASSET_FILE.test(file);
+  for (let cut = 0; cut < specifier.length; cut += 1) {
+    const char = specifier[cut];
+    if (
+      (char === '?' || char === '#') &&
+      namesBundlerFile(specifier.slice(0, cut))
+    )
+      return specifier.slice(0, cut);
+  }
+  return namesBundlerFile(specifier) ? specifier : null;
+}
+
+/**
  * Whether an import names a file only a bundler loads (a stylesheet or an
  * asset), a query or hash after it left out.
  * @param {string} specifier
  */
 export function isBundlerFile(specifier) {
-  const file = specifier.replace(/[?#].*$/, '');
-  return STYLESHEET_FILE.test(file) || ASSET_FILE.test(file);
+  return bundlerFilePart(specifier) != null;
 }
 
 /**

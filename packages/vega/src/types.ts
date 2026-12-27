@@ -36,7 +36,9 @@ export type {
  */
 export interface CompileOptions {
   /**
-   * Vega-Lite config merged on top of the spec's own config before compilation.
+   * Vega-Lite config merged over the Astryx theme and under the spec's own
+   * config before compilation: a key the spec's `config` sets wins. A named
+   * `style` entry does not outrank the theme's axis, legend and title text.
    */
   config?: VegaLiteConfig;
   /**
@@ -164,6 +166,12 @@ export interface VegaChartProps extends Omit<
    * Options passed to `vega-lite`'s `compile()` function.
    * Only applied when `spec.$schema` identifies a `vega-lite` spec.
    * Ignored for native Vega specs.
+   *
+   * `config` here is merged *on top of* the Astryx theme config the component
+   * applies by default, so it overrides the theme rather than replacing it,
+   * except that a named `style` entry does not outrank the theme's axis,
+   * legend and title text.
+   *
    * @see https://github.com/vega/vega-lite/blob/main/src/compile/compile.ts
    */
   compileOptions?: CompileOptions;

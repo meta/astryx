@@ -19,7 +19,6 @@ export const COMPONENT_RULE_ALLOWED = new Set([
   'BaseProps',
   // SVG components extend SVGProps, not HTMLAttributes
   'IconProps',
-  'SVGIconProps',
   // Overlay/layer components — no meaningful root DOM element
   'TooltipProps',
   'PopoverProps',
@@ -35,6 +34,10 @@ export const COMPONENT_RULE_ALLOWED = new Set([
   'InternationalizationProviderProps',
   // Renders one Markdown plugin node with no element of its own (spec:AST-064)
   'MarkdownPluginNodeRendererProps',
+  // Lexical plugins inside the editor's plugins slot: they register behavior
+  // on the editor and render no element of their own
+  'RichTextEditorAutoLinkPluginProps',
+  'RichTextEditorTablePluginProps',
   // Hook return-value / editor-config prop bags — not DOM-component props
   'OverlayContainerProps',
   'PowerSearchEditorProps',

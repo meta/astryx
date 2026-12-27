@@ -87,3 +87,98 @@ describe('unknown template suggestions', () => {
     SLOW,
   );
 });
+
+describe('a template left out by --type or --package', () => {
+  /**
+   * @param {string} name
+   * @param {{type?: 'page' | 'block', package?: string}} filters
+   */
+  async function refused(name, filters) {
+    const error = await template(name, {cwd, ...filters}).catch(e => e);
+    expect(error.code).toBe('ERR_UNKNOWN_TEMPLATE');
+    return error;
+  }
+
+  it(
+    'names the --type, and lists the template it left out',
+    async () => {
+      const error = await refused('dashboard', {type: 'block'});
+      expect(error.message).toBe('No block template "dashboard"');
+      expect(error.suggestions).toEqual([
+        {name: 'dashboard', reason: 'page template in @astryxdesign/core'},
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'names the --package, and lists the template it left out',
+    async () => {
+      const error = await refused('dashboard', {package: '@nope/x'});
+      expect(error.message).toBe(
+        'No template "dashboard" in package "@nope/x"',
+      );
+      expect(error.suggestions).toEqual([
+        {name: 'dashboard', reason: 'page template in @astryxdesign/core'},
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'names both filters when both are given',
+    async () => {
+      const error = await refused('dashboard', {
+        type: 'block',
+        package: '@astryxdesign/core',
+      });
+      expect(error.message).toBe(
+        'No block template "dashboard" in package "@astryxdesign/core"',
+      );
+      expect(error.suggestions).toEqual([
+        {name: 'dashboard', reason: 'page template in @astryxdesign/core'},
+      ]);
+    },
+    SLOW,
+  );
+
+  it(
+    'refuses a --type that is not page or block, as --list does',
+    async () => {
+      const expectedSuggestions = [
+        {name: 'page', reason: 'valid type'},
+        {name: 'block', reason: 'valid type'},
+      ];
+      for (const type of ['pages', '']) {
+        for (const options of [
+          {cwd, type: /** @type {any} */ (type)},
+          {cwd, skeleton: true, type: /** @type {any} */ (type)},
+        ]) {
+          const error = await template('dashboard', options).catch(e => e);
+          expect(error.code).toBe('ERR_INVALID_ARGUMENT');
+          expect(error.message).toBe(
+            `Unknown template type "${type}". Valid types: page, block.`,
+          );
+          expect(error.suggestions).toEqual(expectedSuggestions);
+        }
+      }
+      const listError = await template(undefined, {
+        cwd,
+        list: true,
+        type: /** @type {any} */ (''),
+      }).catch(e => e);
+      expect(listError.code).toBe('ERR_INVALID_ARGUMENT');
+    },
+    SLOW,
+  );
+
+  it(
+    'keeps the unknown-name answer for a name no template has',
+    async () => {
+      const error = await refused('dasbhoard', {type: 'block'});
+      expect(error.message).toBe('Unknown template "dasbhoard"');
+      expect(error.suggestions[0].name).toBe('dashboard');
+    },
+    SLOW,
+  );
+});

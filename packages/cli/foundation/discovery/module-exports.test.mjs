@@ -11,6 +11,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   elementPropOrigins,
+  elementPropValues,
   rendersElement,
   followedExportNames,
   moduleExportOrigin,
@@ -336,6 +337,35 @@ describe('elementPropOrigins', () => {
     expect(elementPropOrigins(app, THEME)).toEqual([
       {file: themes, name: 'ocean'},
     ]);
+  });
+});
+
+describe('elementPropValues', () => {
+  const THEME = {sources: new Set(['@acme/core']), name: 'Theme', prop: 'mode'};
+
+  it('gives a literal as its string, any other value as true, and no prop as null', () => {
+    const app = write(
+      'Values.tsx',
+      "import {Theme as T} from '@acme/core';\nexport const A = ({m}) => <><T mode=\"light\" /><T mode={'dark'} /><T mode={m} /><T /></>;\n",
+    );
+    expect(elementPropValues(app, THEME)).toEqual([
+      'light',
+      'dark',
+      true,
+      null,
+    ]);
+  });
+
+  it('with outermost, skips an element inside another one of the module', () => {
+    const app = write(
+      'Nested.tsx',
+      'import {Theme} from \'@acme/core\';\nexport const A = () => <Theme mode="system"><Theme mode="dark" /></Theme>;\nexport const B = () => <Theme mode="light" />;\n',
+    );
+    expect(elementPropValues(app, {...THEME, outermost: true})).toEqual([
+      'system',
+      'light',
+    ]);
+    expect(elementPropValues(app, THEME)).toEqual(['system', 'dark', 'light']);
   });
 });
 

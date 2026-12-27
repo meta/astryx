@@ -96,7 +96,12 @@ const selectionPlugin = useTableSelection(selectionConfig);
     {
       label: 'Accessible per-row checkbox names',
       code: `
-const selectionPlugin = useTableSelection({
+interface User extends Record<string, unknown> {
+  id: string;
+  name: string;
+}
+
+const selectionPlugin = useTableSelection<User>({
   getIsItemSelected: item => selectedIds.has(item.id),
   onSelectItem: ({item, isSelected}) => toggle(item.id, isSelected),
   onSelectAll: ({isAllSelected}) => selectAll(isAllSelected),

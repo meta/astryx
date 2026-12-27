@@ -12,6 +12,7 @@
  * never as a stray "0" beside it.
  */
 
+import {useMemo} from 'react';
 import {beforeAll, describe, it, expect, vi} from 'vitest';
 import {fireEvent, render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
@@ -24,6 +25,7 @@ import {TopNavMobileContentContext} from './TopNavMobileContentContext';
 import {NavHeadingMenu} from '../NavMenu/NavHeadingMenu';
 import {NavHeadingMenuItem} from '../NavMenu/NavHeadingMenuItem';
 import {AppShellMobileContext} from '../AppShell/AppShellMobileContext';
+import {loadMobileNavDrawer} from '../MobileNav/MobileNavToggle';
 
 // jsdom does not implement showModal/close on <dialog>; the drawer uses them.
 beforeAll(() => {
@@ -76,9 +78,17 @@ function InMode({
   mode: 'drawer' | 'mobile-bar';
   mobileContent?: ReactNode;
 }) {
+  const mobile = useMemo(
+    () => ({
+      content: mobileContent,
+      isOwnContentHidden: false,
+      isContentHidden: false,
+    }),
+    [mobileContent],
+  );
   return (
     <AppShellMobileContext value={OPEN_MOBILE_NAV}>
-      <TopNavMobileContentContext value={mobileContent}>
+      <TopNavMobileContentContext value={mobile}>
         <TopNavRenderContext value={mode}>{children}</TopNavRenderContext>
       </TopNavMobileContentContext>
     </AppShellMobileContext>
@@ -88,6 +98,12 @@ function InMode({
 function InDrawer(props: {children: ReactNode; mobileContent?: ReactNode}) {
   return <InMode mode="drawer" {...props} />;
 }
+
+// These cases test the drawer once it has loaded. MobileNavDrawer.test.tsx
+// tests the closed placeholder and the load itself.
+beforeAll(async () => {
+  await loadMobileNavDrawer();
+});
 
 describe('TopNav slots follow isRenderable', () => {
   describe.each([

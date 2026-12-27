@@ -168,10 +168,43 @@ function ruleBounds(rule) {
   }
   return null;
 }
+/** Joins the preludes of an at-rule and the rule it wraps. */
+const NESTED = '\u0001';
+/**
+ * The rule an at-rule wraps when its block holds exactly one rule, as
+ * `@media (hover: hover)` wraps a theme's `:hover` rule, or null.
+ * @param {string} selector @param {string} body
+ */
+function wrappedRule(selector, body) {
+  if (!selector.startsWith('@')) return null;
+  const inner = body.trim();
+  const bounds = ruleBounds(inner);
+  if (!bounds || inner.slice(bounds.close + 1).trim()) return null;
+  return inner;
+}
+/**
+ * A rule's selector, with the preludes of the at-rules around it joined by
+ * NESTED, or null when the rule cannot be read.
+ * @param {string} rule
+ * @returns {string | null}
+ */
+function selectorChain(rule) {
+  const bounds = ruleBounds(rule);
+  if (!bounds) return null;
+  const selector = rule.slice(0, bounds.open).trim();
+  const inner = wrappedRule(
+    selector,
+    rule.slice(bounds.open + 1, bounds.close),
+  );
+  if (!inner) return selector;
+  const chain = selectorChain(inner);
+  return chain === null ? null : `${selector}${NESTED}${chain}`;
+}
 /**
  * A rule's declarations, keyed for factoring, or null when the rule cannot
- * be read.
+ * be read. A rule an at-rule wraps is read through the at-rule.
  * @param {string} rule
+ * @returns {Array<{key: string, declaration: string, selector: string}> | null}
  */
 function declarationEntries(rule) {
   const bounds = ruleBounds(rule);
@@ -179,6 +212,16 @@ function declarationEntries(rule) {
   const {open, close} = bounds;
   const selector = rule.slice(0, open).trim();
   const body = rule.slice(open + 1, close);
+  const inner = wrappedRule(selector, body);
+  if (inner) {
+    const entries = declarationEntries(inner);
+    return entries === null
+      ? null
+      : entries.map(entry => ({
+          ...entry,
+          selector: `${selector}${NESTED}${entry.selector}`,
+        }));
+  }
   /** @type {string[]} */
   const declarations = [];
   let start = 0;
@@ -248,9 +291,8 @@ function ruleEntries(rules) {
   const counts = new Map();
   const entries = [];
   for (const rule of rules) {
-    const bounds = ruleBounds(rule);
-    if (!bounds) return null;
-    const selector = rule.slice(0, bounds.open).trim();
+    const selector = selectorChain(rule);
+    if (selector === null) return null;
     const occurrence = counts.get(selector) ?? 0;
     counts.set(selector, occurrence + 1);
     entries.push({key: `${selector}\0${occurrence}`, rule, selector});
@@ -316,7 +358,11 @@ function renderDeclarations(items) {
     const declarations = block.declarations
       .map(value => `    ${value}`)
       .join('\n');
-    return `@scope (${familyScopeSelector(block.names)}) to (${THEME_SCOPE_TO}) {\n  ${block.selector} {\n${declarations}\n  }\n}`;
+    const preludes = block.selector.split(NESTED);
+    const selector = preludes.pop();
+    const open = preludes.map(prelude => `  ${prelude} {\n`).join('');
+    const close = preludes.map(() => '\n  }').join('');
+    return `@scope (${familyScopeSelector(block.names)}) to (${THEME_SCOPE_TO}) {\n${open}  ${selector} {\n${declarations}\n  }${close}\n}`;
   });
 }
 /** @param {any[]} members @param {string} field */
@@ -473,7 +519,19 @@ export function generateFamilyCSS(members) {
     ...factorSections(members, 'adaptation'),
     ...factorSections(members, 'onMedia'),
   ].filter(Boolean);
+  // Each member's page scheme, the two-mode rule written once.
+  const rootSchemes = [
+    ...new Set(members.map(member => member.css.rootScheme).filter(Boolean)),
+  ].map(rule => `  ${rule}`);
+  // A mode the page forces still wins over a member's root rule, on a page
+  // whose main theme is outside the family too.
+  if (rootSchemes.length > 0)
+    themed.unshift(
+      '  html[data-theme="light"] { color-scheme: light; }\n  html[data-theme="dark"] { color-scheme: dark; }',
+    );
   const parts = [];
+  if (rootSchemes.length > 0)
+    parts.push(`@layer reset {\n${rootSchemes.join('\n')}\n}`);
   if (prose.length > 0) parts.push(`@layer reset {\n${prose.join('\n\n')}\n}`);
   const base = [root.css.base, ...schemes.base].filter(Boolean);
   if (base.length > 0)

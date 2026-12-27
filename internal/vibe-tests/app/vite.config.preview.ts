@@ -70,11 +70,11 @@ export default defineConfig({
       '@astryxdesign/core': path.resolve(repoRoot, 'packages/core/src'),
       '@astryxdesign/theme-neutral': path.resolve(
         repoRoot,
-        'packages/themes/neutral/src',
+        'packages/themes/neutral/src/source.ts',
       ),
       '@astryxdesign/theme/neutral': path.resolve(
         repoRoot,
-        'packages/themes/neutral/src',
+        'packages/themes/neutral/src/source.ts',
       ),
     },
   },

@@ -3,8 +3,7 @@
 /**
  * @file The answer to an option a command does not take: the options the
  * command takes, and the command as meant when the option points at one of
- * them. Every command gets it, except the theme editor commands, which have
- * their own reader.
+ * them. Every command gets it.
  *
  * @input the Commander command that refused the option, Commander's message,
  *   and the words of the run after the program name
@@ -410,9 +409,22 @@ export function strayOptionAnswer(
     own.length ? prose(own) : '',
     subcommands.length ? `a subcommand: ${subcommands.join(', ')}` : '',
   ].filter(Boolean);
-  const sentence = takes.length
-    ? `${label} takes ${takes.join(', or ')}`
-    : `${label} takes no options`;
+  // A command also takes the program's options (--detail, --lang, ...), which
+  // its own help does not list: name where they are.
+  const globals =
+    path.length > 0 &&
+    optionsInReach(
+      rootOf(cmd),
+      o =>
+        !o.hidden &&
+        Boolean(o.long) &&
+        !['--help', '--version', '--json'].includes(/** @type {string} */ (o.long)),
+    ).length > 0;
+  const sentence =
+    (takes.length
+      ? `${label} takes ${takes.join(', or ')}`
+      : `${label} takes no options`) +
+    (globals ? `; global options: ${formatCliCommand('help')}` : '');
 
   /** @type {Array<{name: string, reason: string}>} */
   const suggestions = [];

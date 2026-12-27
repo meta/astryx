@@ -46,15 +46,15 @@ function makeConsumer() {
 }
 
 /**
- * Install an @acme/widgets integration package that declares a templates root.
+ * Install an integration package that declares a templates root.
  * @returns the package dir.
  */
-function installWidgets(consumerDir) {
-  const pkgDir = path.join(consumerDir, 'node_modules', '@acme', 'widgets');
+function installWidgets(consumerDir, name = '@acme/widgets') {
+  const pkgDir = path.join(consumerDir, 'node_modules', name);
   fs.mkdirSync(pkgDir, {recursive: true});
   fs.writeFileSync(
     path.join(pkgDir, 'package.json'),
-    JSON.stringify({name: '@acme/widgets', version: '2.0.0'}),
+    JSON.stringify({name, version: '2.0.0'}),
   );
   fs.writeFileSync(
     path.join(pkgDir, 'astryx.integration.mjs'),
@@ -1294,6 +1294,61 @@ describe('build names a start its command selects', () => {
     ).rejects.toMatchObject({code: 'ERR_AMBIGUOUS_TEMPLATE'});
   });
 
+  it.each([true, false])(
+    'scaffolds the recommended page when a same-id page has isReady=%s',
+    async otherReady => {
+      const packages = ['@acme/pricing-a', '@acme/pricing-b'];
+      fs.writeFileSync(
+        path.join(tmpDir, 'astryx.config.mjs'),
+        `export default { integrations: ${JSON.stringify(packages)} };\n`,
+      );
+      for (const [index, name] of packages.entries()) {
+        const doc = {
+          type: 'page',
+          name: 'Catalog',
+          description: 'Catalog pricing inventory dashboard.',
+          isReady: index === 0 || otherReady,
+        };
+        writeTemplate(installWidgets(tmpDir, name), 'catalog', {
+          kind: 'page',
+          body: `export default ${JSON.stringify(doc)};\n`,
+          source: `export default function Catalog() { return '${name}'; }\n`,
+        });
+      }
+
+      const kit = await build('catalog pricing inventory', {cwd: tmpDir});
+      if (kit.type !== 'build.kit' || !kit.data.start)
+        throw new Error('expected a build start');
+      const start = kit.data.start;
+      expect(start.name).toBe('catalog');
+      expect(otherReady ? packages : packages.slice(0, 1)).toContain(
+        start.package,
+      );
+      const copy = await runCli(
+        ['--json', ...start.command.split(' ').slice(1)],
+        tmpDir,
+      );
+      expect(copy.status, `${copy.stdout}\n${copy.stderr}`).toBe(0);
+      expect(
+        fs.readFileSync(path.join(tmpDir, 'src/pages/catalog.tsx'), 'utf8'),
+      ).toContain(`return '${start.package}'`);
+
+      const found = await search('catalog', {cwd: tmpDir, type: 'template'});
+      expect(found.data.results).toEqual(
+        expect.arrayContaining(
+          packages.map(name =>
+            expect.objectContaining({
+              name: 'catalog',
+              kind: 'page',
+              package: name,
+              command: `astryx template catalog --type page --package ${name}`,
+            }),
+          ),
+        ),
+      );
+    },
+  );
+
   it('resolves chained template aliases without the layout command', async () => {
     const [firstTarget, secondTarget] = (await discoverCoreTemplates()).filter(
       candidate => candidate.type === 'block',
@@ -1328,5 +1383,67 @@ describe('build names a start its command selects', () => {
       cwd: tmpDir,
     });
     expect(secondTemplate.data.source).toContain('Final chain replacement');
+  }, 30_000);
+});
+
+describe('a replaced Core id left out by --type or --package', () => {
+  /** Install `acme-dashboard`, a page template that replaces Core's `dashboard`. */
+  function replaceDashboard() {
+    const pkgDir = installWidgets(tmpDir);
+    writeTemplate(pkgDir, 'acme-dashboard', {kind: 'page'});
+    declareReplaces(pkgDir, {'acme-dashboard': 'dashboard'});
+  }
+
+  it.each([
+    [{type: 'block'}, 'No block template "dashboard"'],
+    [{package: '@nope/x'}, 'No template "dashboard" in package "@nope/x"'],
+  ])(
+    'names the replacement the id selects with %o',
+    async (filters, message) => {
+      replaceDashboard();
+      const error = await template('dashboard', {
+        cwd: tmpDir,
+        ...filters,
+      }).catch(e => e);
+      expect(error.code).toBe('ERR_UNKNOWN_TEMPLATE');
+      expect(error.message).toBe(message);
+      expect(error.suggestions).toEqual([
+        {
+          name: 'acme-dashboard',
+          reason: 'page template in @acme/widgets that replaces dashboard',
+        },
+      ]);
+    },
+    30_000,
+  );
+
+  it('names the other command for a replaced id that is a component name', async () => {
+    // The shared not-found rule answers `astryx component Table` for a
+    // typed name that is a component, as the unknown-name path does.
+    const pkgDir = installWidgets(tmpDir);
+    writeTemplate(pkgDir, 'acme-table', {kind: 'page'});
+    declareReplaces(pkgDir, {'acme-table': 'table'});
+    const error = await template('table', {cwd: tmpDir, type: 'block'}).catch(
+      e => e,
+    );
+    expect(error.message).toBe('No block template "table"');
+    expect(error.suggestions).toEqual([
+      {name: 'astryx component Table', reason: 'a component, not a template'},
+    ]);
+  }, 30_000);
+
+  it('lists the Core original by its own id under --package @astryxdesign/core', async () => {
+    replaceDashboard();
+    const error = await template('dashboard', {
+      cwd: tmpDir,
+      type: 'block',
+      package: '@astryxdesign/core',
+    }).catch(e => e);
+    expect(error.message).toBe(
+      'No block template "dashboard" in package "@astryxdesign/core"',
+    );
+    expect(error.suggestions).toEqual([
+      {name: 'dashboard', reason: 'page template in @astryxdesign/core'},
+    ]);
   }, 30_000);
 });

@@ -88,6 +88,111 @@ function Local(Card) { return <Card tone="local" />; }`);
     expect(output).toContain('<Card tone="local"');
   });
 
+  it('ignores an import that a top-level block or loop redeclares, only inside that block', () => {
+    const output = apply(`import {Widget} from '@example/core';
+const outside = <Widget tone="outside" />;
+{
+  const Widget = Other;
+  rows.push(<Widget tone="block" />);
+}
+for (const Widget of others) {
+  rows.push(<Widget tone="loop" />);
+}
+switch (k) {
+  case 1:
+    const Widget = Other;
+  case 2:
+    rows.push(<Widget tone="case2" />);
+}`);
+
+    expect(output).toContain('<Widget tone="block"');
+    expect(output).toContain('<Widget tone="loop"');
+    expect(output).toContain('<Widget tone="case2"');
+    expect(output).toContain('<Widget migratedtone="outside"');
+  });
+
+  it('reads a var in a nested block or loop of a function as the local everywhere in that function, and a const there only inside its block', () => {
+    const output = apply(`import {Widget} from '@example/core';
+export function Blocked({c}) {
+  if (c) {
+    var Widget = Other;
+  }
+  return <Widget tone="var-block" />;
+}
+export function Looped({others}) {
+  for (var Widget of others) {
+    use(Widget);
+  }
+  return <Widget tone="var-loop" />;
+}
+export function Scoped({c}) {
+  if (c) {
+    const Widget = Other;
+    use(Widget);
+  }
+  return <Widget tone="const-block" />;
+}`);
+
+    expect(output).toContain('<Widget tone="var-block"');
+    expect(output).toContain('<Widget tone="var-loop"');
+    expect(output).toContain('<Widget migratedtone="const-block"');
+  });
+
+  it('reads a block function declaration as the local only inside its block', () => {
+    const output = apply(`import {Widget} from '@example/core';
+{
+  function Widget() {}
+  rows.push(<Widget tone="top-block" />);
+}
+const outside = <Widget tone="top-outside" />;
+export function Rows({c}) {
+  if (c) {
+    function Widget() {}
+    rows.push(<Widget tone="fn-block" />);
+  }
+  return <Widget tone="fn-outside" />;
+}`);
+
+    expect(output).toContain('<Widget tone="top-block"');
+    expect(output).toContain('<Widget tone="fn-block"');
+    expect(output).toContain('<Widget migratedtone="top-outside"');
+    expect(output).toContain('<Widget migratedtone="fn-outside"');
+  });
+
+  it('reads a declaration in a namespace, an ambient module or a class static block as the local only inside it', () => {
+    const output = apply(`import {Widget} from '@example/core';
+namespace Rows {
+  const Widget = Other;
+  export const inner = <Widget tone="ns-const" />;
+}
+namespace Fns {
+  function Widget() {}
+}
+namespace Classes {
+  class Widget {}
+}
+namespace Vars {
+  var Widget = Other;
+}
+declare global {
+  const Widget: unknown;
+}
+declare module 'other' {
+  const Widget: unknown;
+}
+class Holder {
+  static {
+    var Widget = Other;
+    use(<Widget tone="static-var" />);
+  }
+}
+export const outside = <Widget tone="outside" />;`);
+
+    expect(output).toContain('<Widget tone="ns-const"');
+    expect(output).toContain('<Widget tone="static-var"');
+    expect(output).toContain('<Widget migratedtone="outside"');
+  });
+
   it('yields only configured props on configured components', () => {
     const output = apply(`import {Widget, Group} from '@example/core';
 const a = <Widget size="old" tone="old" />;

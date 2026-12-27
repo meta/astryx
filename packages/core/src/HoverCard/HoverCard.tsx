@@ -344,7 +344,7 @@ export function HoverCard({
 
     // Unnamed fallback: the popup remains role="group", which is not a dialog,
     // so keep the previous description relationship until a naming decision is
-    // made for the no-label case (tracked in #5049).
+    // made for the no-label case.
     const existingDescribedBy = firstChild.getAttribute('aria-describedby');
     firstChild.setAttribute(
       'aria-describedby',

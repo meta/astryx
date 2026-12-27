@@ -122,20 +122,25 @@ export async function skills({cwd = process.cwd()} = {}) {
  * commands spelled the way the project runs the CLI.
  * @param {{route: string}} declared
  * @param {string} cwd
+ * @param {boolean} [swatches] keep swatch tags as written
  * @returns {Promise<string>}
  */
-async function integrationSkillBody(declared, cwd) {
-  const read = await detail(declared.route, {cwd});
+async function integrationSkillBody(declared, cwd, swatches = false) {
+  const read = await detail(declared.route, {cwd, swatches});
   return formatReferenceFull(read.data, 'full', getCliInvocation(cwd));
 }
 
 /**
  * `astryx docs skills/<name>`: one skill's text.
  * @param {string} name
- * @param {{cwd?: string}} [options]
+ * @param {{cwd?: string, swatches?: boolean}} [options] `swatches` keeps an
+ *   integration skill's swatch tags as written
  * @returns {Promise<import('../docs.type.mjs').DocsSkillResponse>}
  */
-export async function skill(name, {cwd = process.cwd()} = {}) {
+export async function skill(
+  name,
+  {cwd = process.cwd(), swatches = false} = {},
+) {
   const {list, problems} = await allSkills(cwd);
   const found = list.find(each => each.name === name);
   if (found == null) {
@@ -162,6 +167,7 @@ export async function skill(name, {cwd = process.cwd()} = {}) {
     text = await integrationSkillBody(
       /** @type {{route: string}} */ (found),
       cwd,
+      swatches === true,
     );
   }
   return {

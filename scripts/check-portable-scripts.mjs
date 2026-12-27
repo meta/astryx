@@ -105,6 +105,7 @@ export function findOffences(scripts = {}, deps = {}) {
 /** Every tracked package.json, excluding installed ones. */
 export function trackedPackageJsonFiles() {
   return execFileSync('git', ['ls-files', '--', '*package.json'], {
+    maxBuffer: 1 << 28,
     cwd: ROOT,
     encoding: 'utf-8',
   })
@@ -145,6 +146,10 @@ function main() {
 }
 
 // Run as a script, but stay importable for unit tests.
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
   main();
 }

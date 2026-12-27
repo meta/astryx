@@ -7,8 +7,6 @@
  * Color values sourced from each theme's official VS Code extension.
  * All original themes are MIT licensed. Only color values are extracted.
  * See THIRD_PARTY_LICENSES.md for full attribution.
- *
- * @see https://github.com/meta/astryx/issues/1148
  */
 
 import {

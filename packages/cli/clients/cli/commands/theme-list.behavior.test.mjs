@@ -48,4 +48,45 @@ describe('astryx theme list', () => {
     expect(stdout).not.toContain('discover');
     expect(JSON.parse(stdout).type).toBe('theme.list');
   });
+
+  // A --package filter that matches nothing is not a project without themes:
+  // the text names the filter and the same list without it (JSON stays data: []).
+  it.each([
+    ['theme list', ['theme', 'list'], '@nope/x', /^Without the filter: .*theme list$/m],
+    ['theme add --list', ['theme', 'add', '--list'], '@nope/x', /^Without the filter: .*theme add --list$/m],
+    ['theme list with an empty --package', ['theme', 'list'], '', /^Without the filter: .*theme list$/m],
+  ])('names the package filter when %s matches nothing', async (_label, command, filter, unfiltered) => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      '{"name":"app","dependencies":{"@astryxdesign/core":"*"}}',
+    );
+    const {status, stdout} = await runCli([...command, `--package=${filter}`], {cwd: tmpDir});
+
+    expect(status).toBe(0);
+    expect(stdout).toContain(`No themes match --package "${filter}".`);
+    expect(stdout).not.toContain('No themes are available in this project.');
+    expect(stdout).toMatch(unfiltered);
+    expect(stdout).toMatch(/More themes in packages you could add: .*discover theme$/m);
+  });
+
+  it('keeps the JSON list empty when --package matches nothing', async () => {
+    const {status, stdout} = await runCli(['--json', 'theme', 'list', '--package', '@nope/x'], {cwd: tmpDir});
+
+    expect(status).toBe(0);
+    const body = JSON.parse(stdout);
+    expect(body.type).toBe('theme.list');
+    expect(body.data).toEqual([]);
+  });
+
+  it('lists the themes a matching --package names', async () => {
+    fs.writeFileSync(
+      path.join(tmpDir, 'package.json'),
+      '{"name":"app","dependencies":{"@astryxdesign/core":"*"}}',
+    );
+    const {status, stdout} = await runCli(['theme', 'list', '--package', '@astryxdesign/theme-neutral'], {cwd: tmpDir});
+
+    expect(status).toBe(0);
+    expect(stdout).toMatch(/^slug:\s+neutral$/m);
+    expect(stdout).not.toContain('No themes');
+  });
 });

@@ -63,8 +63,6 @@ import {
   splitCommandInFolder,
 } from '../../../foundation/env/package-manager.mjs';
 import {levenshteinDistance} from '../../../foundation/text/levenshtein.mjs';
-import {doc as experimentalEditorDoc} from '../commands/experimental-theme-editor.doc.mjs';
-import {doc as experimentalPreviewDoc} from '../commands/experimental-theme-preview.doc.mjs';
 import {compareText} from '../../../foundation/text/compare-text.mjs';
 
 /**
@@ -226,102 +224,40 @@ export {humanWarn};
 /**
  * Runnable suggestions for an unknown subcommand of a group: each of the
  * group's subcommands as a whole command, closest to the typed word first.
- * `elsewhere` lists other groups' subcommands with the same name (`theme
- * editor` is `experimental theme editor`); they come first, as the likely
- * meaning.
  * @param {string} here the group's command, such as `npx @astryxdesign/cli experimental`
  * @param {string} word the unknown word
  * @param {string[]} names the group's subcommand names
- * @param {Array<{name: string, reason: string}>} [elsewhere]
  * @returns {Array<{name: string, reason: string}>}
  */
-export function unknownSubcommandSuggestions(
-  here,
-  word,
-  names,
-  elsewhere = [],
-) {
+export function unknownSubcommandSuggestions(here, word, names) {
   const typed = word.toLowerCase();
   const ranked = [...names].sort(
     (a, b) =>
       levenshteinDistance(typed, a) - levenshteinDistance(typed, b) ||
       compareText(a, b),
   );
-  return [
-    ...elsewhere,
-    ...ranked.map(name => ({
-      name: `${here} ${name}`,
-      reason: 'available subcommand',
-    })),
-  ];
-}
-
-/**
- * The pointer for a word that is a command only under `experimental theme`
- * (`theme editor` is `experimental theme editor`), read from those commands'
- * docs so it needs no other command loaded. Empty for any other word.
- * @param {string} invocation how to run the CLI
- * @param {string} word
- * @returns {Array<{name: string, reason: string}>}
- */
-export function experimentalThemePointer(invocation, word) {
-  const only = [experimentalEditorDoc.name, experimentalPreviewDoc.name];
-  const command = only.find(name => name.split(' ').at(-1) === word);
-  return command
-    ? [
-        {
-          name: `${invocation} ${command}`,
-          reason: `${word} is in the experimental theme commands`,
-        },
-      ]
-    : [];
-}
-
-/**
- * The pointer for a word under `experimental` that is a command of
- * `experimental theme` (`experimental editor` is `experimental theme
- * editor`). Empty for any other word.
- * @param {string} invocation how to run the CLI
- * @param {string} word
- * @param {import('commander').Command | undefined} experimental the loaded
- *   `experimental` group
- * @returns {Array<{name: string, reason: string}>}
- */
-export function experimentalSubcommandPointer(invocation, word, experimental) {
-  const theme = experimental?.commands.find(c => c.name() === 'theme');
-  return theme?.commands.some(c => c.name() === word)
-    ? [
-        {
-          name: `${invocation} experimental theme ${word}`,
-          reason: `${word} is a theme subcommand`,
-        },
-      ]
-    : [];
+  return ranked.map(name => ({
+    name: `${here} ${name}`,
+    reason: 'available subcommand',
+  }));
 }
 
 /**
  * The refusal of an unknown subcommand of `theme` or `experimental`: its
- * message, and whole commands to run, closest first, led by the
- * `experimental theme` command the word names when it names one.
+ * message, and whole commands to run, closest first.
  * @param {'theme' | 'experimental'} group
  * @param {string} word the unknown word
  * @param {string[]} names the group's subcommand names
- * @param {import('commander').Command | undefined} loaded the loaded group
  * @returns {{message: string, suggestions: Array<{name: string, reason: string}>}}
  */
-export function themeGroupUnknownSubcommand(group, word, names, loaded) {
+export function themeGroupUnknownSubcommand(group, word, names) {
   const invocation = getCliInvocation(process.cwd());
-  const moved =
-    group === 'theme'
-      ? experimentalThemePointer(invocation, word)
-      : experimentalSubcommandPointer(invocation, word, loaded);
   return {
-    message: `unknown subcommand '${group} ${word}'${moved.length > 0 ? `; it is ${moved[0].name}` : ''}`,
+    message: `unknown subcommand '${group} ${word}'`,
     suggestions: unknownSubcommandSuggestions(
       `${invocation} ${group}`,
       word,
       names,
-      moved,
     ),
   };
 }

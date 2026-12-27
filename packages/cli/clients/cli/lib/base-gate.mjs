@@ -325,9 +325,8 @@ function refuseResolution(failure, cmd) {
 
 /**
  * The run as meant when `--base` names no installed package and the command
- * has an option whose value names an item, such as the theme editor's
- * `--like <theme>`: the same words, with the `--base` value given to that
- * option.
+ * has an option whose value names an item (its doc's `names`): the same
+ * words, with the `--base` value given to that option.
  * @param {Command} cmd the command that runs
  * @returns {Array<{name: string, reason: string}> | undefined}
  */

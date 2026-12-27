@@ -2,11 +2,10 @@
 
 /**
  * @file The CSS color reader: a CSS color to RGB as CSS Color 4 reads it,
- * and its relative luminance. One reader for the theme editor and the
- * export.
+ * and its relative luminance, for the export.
  * @input A CSS color value
  * @output RGB, alpha, OKLab, and relative luminance
- * @position foundation/color — used by api/theme-edit and foundation/render
+ * @position foundation/color — used by foundation/render
  */
 
 import {cssTree} from '../runtime/css-tree.mjs';

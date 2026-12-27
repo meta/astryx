@@ -9,7 +9,8 @@
  * @input  a lock folder and the work to run under it
  * @output the work's result; the lock is released on the way out, also on
  *   Ctrl-C, and only when it is still this run's own
- * @position foundation/release — used by the theme editor (api/theme-edit/_adapter.mjs).
+ * @position foundation/release — `stillHolds` is read by
+ *   api/integration/add-helpers.mjs.
  */
 
 import * as fs from 'node:fs';
@@ -142,7 +143,7 @@ export async function withFolderLock(
   // computer whose processes this run cannot check).
   for (let waited = 0; !tryLock(lockDir, {leased: true}); waited += 50) {
     // The release cache's own judge of silence (what this process saw of
-    // the record), with the editor's shorter window. The lock is judged by
+    // the record), with a shorter window. The lock is judged by
     // its identity on disk, so the one moved aside is the one judged.
     const judged = lockIdentity(lockDir);
     if (

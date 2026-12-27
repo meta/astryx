@@ -77,7 +77,9 @@ export function toResult(
         ...base,
         displayName: c._displayName,
         kind: c._kind,
-        command: `astryx template ${c._commandName ?? c.name} --type ${c._kind}`,
+        command:
+          c._command ??
+          `astryx template ${c._commandName ?? c.name} --type ${c._kind}`,
         isReady: !c._notReady,
       };
       break;
@@ -114,6 +116,16 @@ export function checkSearchArgs(query, options) {
     );
   }
 
+  checkTypeAndLimit({type, limit});
+}
+
+/**
+ * Throws the type and limit errors that search and build share: an unknown
+ * type, a limit that is not a positive integer.
+ *
+ * @param {{type?: string, limit?: number}} options
+ */
+export function checkTypeAndLimit({type, limit}) {
   if (type && !SEARCH_DOMAINS.includes(type)) {
     throw new AstryxError(
       `Unknown --type "${type}"`,

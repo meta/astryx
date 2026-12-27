@@ -1,0 +1,60 @@
+{
+  "$schema": "./schema.json",
+  "schemaVersion": 1,
+  "capability": "media",
+  "summary": "AstryxAudio (playback with the Now Playing card and remote commands) and NativeVideoView (with picture in picture).",
+  "testing": {
+    "interface": {
+      "entry": "./media",
+      "name": "MediaCapabilityModule"
+    },
+    "double": {
+      "entry": "./testing",
+      "name": "mockMediaCapability"
+    },
+    "contract": {
+      "entry": "./testing",
+      "name": "describeMediaContract"
+    }
+  },
+  "ios": {
+    "frameworks": [
+      "AVFoundation",
+      "AVKit",
+      "ImageIO",
+      "MediaPlayer"
+    ],
+    "usageStrings": [],
+    "backgroundModes": [
+      "audio"
+    ],
+    "infoPlist": [],
+    "privacy": {
+      "accessedApiTypes": []
+    }
+  },
+  "android": {
+    "libraries": [
+      "androidx.media3:media3-exoplayer",
+      "androidx.media3:media3-session",
+      "androidx.media3:media3-ui",
+      "androidx.media3:media3-exoplayer-hls"
+    ],
+    "permissions": [
+      {
+        "name": "android.permission.FOREGROUND_SERVICE",
+        "owner": "plugin"
+      },
+      {
+        "name": "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "owner": "plugin",
+        "note": "The media session service while audio plays."
+      }
+    ],
+    "components": [
+      "org.astryx.platform.media.AstryxPictureInPictureActivity",
+      "org.astryx.platform.media.AstryxAudioService"
+    ],
+    "features": []
+  }
+}

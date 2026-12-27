@@ -2,7 +2,7 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
-import {Divider} from '@astryxdesign/core/Divider';
+import {Divider, type DividerVariant} from '@astryxdesign/core/Divider';
 import {Card} from '@astryxdesign/core/Card';
 import {Section} from '@astryxdesign/core/Section';
 import {VStack, HStack} from '@astryxdesign/core/Layout';
@@ -216,5 +216,37 @@ export const FullBleedVertical: Story = {
         </HStack>
       </Card>
     </Section>
+  ),
+};
+
+/**
+ * A variant a theme adds but does not paint draws exactly as `subtle`. It
+ * still reflects `data-variant="hairline"`, so a theme that paints it keeps
+ * its own paint, with no line over it.
+ */
+const unpaintedStyles = stylex.create({
+  labelLine: {inlineSize: 96},
+});
+
+export const UnpaintedThemeVariant: Story = {
+  render: () => (
+    <VStack gap={4}>
+      <Text>Subtle</Text>
+      <Divider variant="subtle" />
+      <Text>Unpainted hairline</Text>
+      <Divider variant={'hairline' as DividerVariant} />
+      <Text>Unpainted hairline in the label of a solid divider</Text>
+      <Divider
+        variant={'solid' as DividerVariant}
+        label={
+          <div {...stylex.props(unpaintedStyles.labelLine)}>
+            <Divider
+              variant={'hairline' as DividerVariant}
+              data-testid="label-hairline"
+            />
+          </div>
+        }
+      />
+    </VStack>
   ),
 };

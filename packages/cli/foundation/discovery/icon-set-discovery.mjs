@@ -36,7 +36,7 @@ import {
 import {
   isIgnoredThemeEntry,
   readStaticDescriptorValue,
-} from './theme-discovery.mjs';
+} from './static-descriptor.mjs';
 import {compareText} from '../text/compare-text.mjs';
 
 /** @typedef {import('../../authoring/doctypes/icon-set/type').IconSetData} IconSetData */
@@ -294,7 +294,7 @@ function readIconSet(root, name, owner) {
     const current = currentDefinitionName(name, ownDefinitions);
     if (current == null) {
       throw new Error(
-        `${label} data file is invalid: map "${name}" (icon "${id}") is not an icon definition. Declare it in definitions/${name}.doc.mjs, or use an Astryx icon definition (astryx docs cli/experimental/icon-definitions).`,
+        `${label} data file is invalid: map "${name}" (icon "${id}") is not an icon meaning. Declare it in definitions/${name}.doc.mjs, or use an Astryx icon meaning (astryx docs cli/experimental/icon-definitions).`,
       );
     }
     replacedKeys.push({key: name, definition: current});

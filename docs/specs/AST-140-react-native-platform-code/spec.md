@@ -3,12 +3,12 @@ schema_version: 4
 template_version: 2
 kind: system-spec
 id: spec:AST-140
-authority: draft
+authority: current
 archive_reason: null
 superseded_by: null
-approved_by: null
-approved_at: null
-phase: proposed
+approved_by: imdreamrunner
+approved_at: 2026-12-11
+phase: accepted
 owners: [imdreamrunner]
 affects_architecture: []
 affects_families: []
@@ -36,10 +36,9 @@ A contributor who writes a native piece follows these rules, and a reviewer chec
 against them. An app reaches the platform through its JavaScript API
 (`spec:AST-112/FR5`).
 
-While the package is on the canary channel (`spec:AST-112/FR14`), the rules
-here are the platform's conventions for its native layer. The public promise
-for these interfaces is set when the package leaves the canary channel
-(`spec:AST-082/FR15`).
+While the package is in lab (`spec:AST-112/FR14`), the rules here are the
+platform's conventions for its native layer. The public promise for these
+interfaces is set when the package leaves lab (`spec:AST-112/FR14`).
 
 ## Why this exists
 
@@ -164,9 +163,9 @@ follows the same rules, so they live once, here.
 
 - **FR5 — Contracts grow by named features.**
   - Each contract starts from its baseline: its shape in the first release
-    that carries it after the package leaves the canary channel, release
-    candidates included (`spec:AST-112/DEC-14`). While the package is on the
-    canary channel, each canary may reshape a contract (`spec:AST-112/FR14`).
+    that carries it after the package leaves lab (`spec:AST-112/DEC-14`).
+    While the package is in lab, each canary may reshape a contract
+    (`spec:AST-112/FR14`).
   - Every behavior added after the baseline is a new optional method, a new
     optional prop, or a new value in a closed set, and it is a named feature,
     `<Contract>.<feature>`. Each contract's named features live in one list,
@@ -190,14 +189,15 @@ follows the same rules, so they live once, here.
     or answers `unsupported`, so an older binary always answers correctly or
     loudly. A binary that receives a value it does not know answers
     `unsupported` or `unsupported-option`.
-  - Every change to a contract's spec states either the named features it
-    adds or that it keeps behavior as it is.
-  - A shipped method keeps its name, arguments, and result, and a shipped
-    prop keeps its name, type, and meaning. Shipped members stay in the
-    native interface.
-  - A binary of any earlier release and the JavaScript of a later release
-    work together: every behavior the JavaScript uses on that binary is
-    either in the contract's baseline or a feature the binary reports. An app
+  - From a contract's baseline on, every change to its spec states either the
+    named features it adds or that it keeps behavior as it is.
+  - From a contract's baseline on, a shipped method keeps its name,
+    arguments, and result, and a shipped prop keeps its name, type, and
+    meaning. Shipped members stay in the native interface.
+  - From a contract's baseline on, a binary of any earlier release and the
+    JavaScript of a later release work together: every behavior the
+    JavaScript uses on that binary is either in the contract's baseline or a
+    feature the binary reports. An app
     whose JavaScript updates apart from its native binary relies on that
     pairing (DEC-3).
 
@@ -333,10 +333,6 @@ follows the same rules, so they live once, here.
     record names an exception, the binary reports a self-check for it
     through the platform info module, and the piece takes its public path
     when the check fails.
-  - On iOS the core adds no MetricKit subscriber unless the app opts in to it
-    through its capability list (`spec:AST-112/FR3`), as it opts in a
-    capability: an app that did not opt in has no Astryx subscriber, and an
-    app that did has exactly one (DEC-10).
 
   FR9 gap: on iOS, VideoView's full-screen presentation uses React Native's
   `Modal` instead of the presentation host.
@@ -466,7 +462,7 @@ follows the same rules, so they live once, here.
 | FR2      | Unit tests through `./testing` doubles of an absent module; an app that does not opt a capability in                                                                                                                                                                                                                                     | every entry imported with no native side; an opted-out capability; a missing view                                                                                                                                                                          | An import that throws, a call that answers a reason other than `not-linked` or `no-module`, or a missing view that mounts                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | FR3      | Unit tests of every asynchronous call through `./testing` doubles; native tests that throw inside a method                                                                                                                                                                                                                               | absent, older, and current module; a missing option; a native throw; a cancel; an unmount that resolves `cancelled`; a time bound                                                                                                                          | A call rejects, resolves twice, answers a reason outside its set, a native throw crosses the binding, or a `message` carries a query, cookie, key, or token                                                                                                                                                                                                                                                                                                                                                                                                    |
 | FR4      | Spec rules check of value types; conformance cases of bytes, ids, and subscriptions                                                                                                                                                                                                                                                      | bytes sent from JavaScript as an `ArrayBuffer`; a byte result; a large byte value in each direction; a released id; an unknown id; a removed subscription                                                                                                  | A non-plain value in a spec, an `ArrayBuffer` anywhere but a method's own argument after its request object, bytes native code produces that cross other than as a file URI or a short base64 value, bytes refused or cut by size, a crash on an unknown id, or an event after removal                                                                                                                                                                                                                                                                         |
-| FR5      | An interface check of each contract against the interface every earlier release carries; a check that every spec change states its added features or kept behavior; type checks of feature names; unit tests of `contractFeatures` and of each named feature with an older double; the current JavaScript on the oldest supported binary | a new method; a new prop; a new union value; a binary without a feature; a binary without the contract; a misspelt feature name; a canary build                                                                                                            | A changed or removed shipped member, a new member without a named feature, a second feature list, a feature name that type-checks without being in the list, a `contractFeatures` that is unsorted or not `null` for a missing contract, a spec change that states neither, JavaScript that uses a feature or value the binary does not report, or a crash on an older binary                                                                                                                                                                                  |
+| FR5      | An interface check of every contract against every release since its own baseline; a check that every later spec change states its added features or kept behavior; type checks of feature names; unit tests of `contractFeatures` and of each named feature with an older double; the current JavaScript on the oldest supported binary | a new method; a new prop; a new union value; a binary without a feature; a binary without the contract; a misspelt feature name; a canary build                                                                                                            | A changed or removed shipped member, a new member without a named feature, a second feature list, a feature name that type-checks without being in the list, a `contractFeatures` that is unsorted or not `null` for a missing contract, a spec change that states neither, JavaScript that uses a feature or value the binary does not report, or a crash on an older binary                                                                                                                                                                                  |
 | FR6      | Gesture and transition runs on the Simulator, the emulator, and devices with a busy JavaScript thread; main-thread checker runs                                                                                                                                                                                                          | a drag; a sheet; a navigation transition; a file read from the main thread                                                                                                                                                                                 | A dropped frame while JavaScript is busy, JavaScript per frame, a view change off the main thread, or main-thread file or network work                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FR7      | The conformance suites on iOS, Android, and the JavaScript double; the frame recorder's behavior cases on the Simulator and unit tests of `recordFrames`                                                                                                                                                                                 | each contract; a binary with and without each feature; a push; a large title's collapse; an off-screen `testID`; a second recording; a step that never settles; a Release binary; VoiceOver on during a recording                                          | An implementation that fails its suite, a double that passes a case the device fails, a native behavior change without cases, a sample at a resting position during an animation, an off-screen `testID` that slows the recorded frames, two recordings at once, a recording past 60 seconds, a recorder in a Release binary, a `recordFrames` that passes without recording, or a recording that changes an element's label, value, or order                                                                                                                  |
 | FR8      | Check of each codegen spec against its engine-neutral description; source check of contract names and types                                                                                                                                                                                                                              | each contract                                                                                                                                                                                                                                              | A spec that differs from its description, a description without its owner, platforms, first version, stability, members, or named features, or a binding-layer name in a contract or an app-facing type                                                                                                                                                                                                                                                                                                                                                        |
@@ -474,7 +470,6 @@ follows the same rules, so they live once, here.
 | FR9      | A source check of the core's iOS code                                                                                                                                                                                                                                                                                                    | each file in the core                                                                                                                                                                                                                                      | A method exchange, set-implementation, or replace-method call on a UIKit or React Native class                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | FR9      | A launch test on iOS of the shared URL cache; a clear on sign-out with requests in flight over React Native's networking and Astryx's own sessions                                                                                                                                                                                       | the default session-configuration provider; an app's own provider with and without the opt-in                                                                                                                                                              | The app's shared URL cache replaced, a response that lands after a clear, or an app's own provider overridden without its opt-in                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | FR11     | The package's check of generated files; native builds on iOS and Android of every class against its seam; source check of each binding; unit tests of the generated type mapping; conformance suites run through the seam                                                                                                                | each native view and module; a spec change; a prop batch; an event with and without a payload; an optional value without a default; a member whose name a platform class already has; a C caller on iOS; a seam reject; a record with every declared field | A stale seam, a class that does not adopt its seam, a binding that reaches a class other than through its seam, an engine type or any name lookup crossing the seam, a prop set out of spec order or unchanged, a missing `didUpdateProps` call, an event without its typed arguments, an optional view scalar that reads null, a generated name without the `Seam` infix, a colliding member name without `Prop` or `Field`, a seam reject that reaches JavaScript as a rejection, a record field its spec does not declare, or a behavior change on adoption |
-| DEC-10   | A launch test on iOS of the subscribers MetricKit holds, in an app built with and without the opt-in                                                                                                                                                                                                                                     | an app that did not opt in; an app that opted in; a second launch step in the same process                                                                                                                                                                 | An Astryx subscriber in an app that did not opt in, none or more than one in an app that did, or an app subscriber removed or replaced                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ## Decision log
 
@@ -503,7 +498,7 @@ caller handles every outcome with a type-checked branch.
 **Decider:** imdreamrunner, 2026-11-17
 
 An app whose JavaScript updates apart from its native binary pairs newer
-JavaScript with an older binary. A shipped
+JavaScript with an older binary. From a contract's baseline on, a shipped
 member keeps its shape, because an older binary in the field is not upgraded
 with its JavaScript. Each addition is a named feature the binary reports, so
 JavaScript asks for the behavior it is about to use and every pairing works or
@@ -517,15 +512,15 @@ answers loudly (`spec:AST-112/DEC-14`).
 The JavaScript thread is busiest when an app renders. Running motion on the UI
 thread keeps gestures and transitions at the display's rate.
 
-### DEC-5 — Conventions while on the canary channel
+### DEC-5 — Conventions while in lab
 
 **Reference:** `spec:AST-140/DEC-5`
 **Decider:** imdreamrunner, 2026-11-17
 
-Apps reach the platform through its JavaScript API, so while the package is on
-the canary channel its native interfaces serve the package itself, and these
-rules are the platform's conventions. The promise to apps and other hosts
-about those interfaces is set when the package leaves the canary channel.
+Apps reach the platform through its JavaScript API, so while the package is in
+lab its native interfaces serve the package itself, and these rules are the
+platform's conventions. The promise to apps and other hosts about those
+interfaces is set when the package leaves lab (`spec:AST-112/FR14`).
 
 ### DEC-6 — Astryx's native code works through its own prefixed objects
 
@@ -570,17 +565,6 @@ class, so the class keeps one implementation across engines.
 An app built with these packages passes store review and keeps working across
 OS updates only when its native code uses public API. A record that needs an
 exception names it and the reason, so each one is visible and reviewed.
-
-### DEC-10 — App diagnostics are the app's choice
-
-**Reference:** `spec:AST-140/DEC-10`
-**Decider:** imdreamrunner, 2026-11-19
-
-A library collects no app-level diagnostics the app did not ask for. The core
-adds a MetricKit subscriber only when the app opts in through its capability
-list (`spec:AST-112/FR3`), so an app's diagnostics stay the app's choice, and
-an app that opts in has the core's subscriber beside any subscriber it adds
-itself.
 
 ## Open questions
 

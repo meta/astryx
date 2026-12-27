@@ -5,8 +5,8 @@
  * @file TableScrollEdgeFadeScrollbar.a11y.chromium.spec.ts
  * @input Built responsive Table story in real Chromium, a fine pointer, and
  *   classic scrollbars
- * @output Browser evidence that the edge fade never paints over a classic
- *   scrollbar
+ * @output Browser evidence that a fine pointer sees the same edge fade as a
+ *   touch pointer, and that the fade never paints over a classic scrollbar
  * @position Table integration proof for the shared scroll-edge presenter
  */
 
@@ -69,7 +69,7 @@ async function arrowPixel(viewport: Locator): Promise<number> {
   }, shot.toString('base64'));
 }
 
-test('a fine pointer with a classic scrollbar shows the scrollbar unfaded', async ({
+test('a fine pointer fades the hidden edges and shows a classic scrollbar unfaded', async ({
   page,
 }) => {
   await page.goto(
@@ -88,7 +88,7 @@ test('a fine pointer with a classic scrollbar shows the scrollbar unfaded', asyn
   await expect(viewport).not.toHaveAttribute('data-scroll-inline-end', 'true');
   expect(
     await viewport.evaluate(element => getComputedStyle(element).maskImage),
-  ).toBe('none');
+  ).not.toBe('none');
 
   // The arrow reads the same as with every mask removed.
   const shown = await arrowPixel(viewport);

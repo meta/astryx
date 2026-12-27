@@ -10,8 +10,8 @@
  *   open layer's rectangle, its layout box and its computed transform must
  *   match an open that no press touched. A layer that opens on the press must
  *   be placed from the trigger's untransformed box in its first frame and
- *   after the release. A press on a trigger whose own layer is open does
- *   not scale the trigger.
+ *   after the release. A press on a trigger whose own layer is open, or on
+ *   a Selector-family trigger, does not scale the trigger.
  * @position Evidence for architecture:layer-runtime INV22
  */
 
@@ -40,7 +40,7 @@ const desktop = {
 // quarter pixel or more.
 const TOLERANCE_PX = 0.02;
 
-// The press scale of Button and the selector triggers.
+// The press scale of Button.
 const PRESS_SCALE = 0.98;
 
 interface LayerBox {
@@ -132,8 +132,8 @@ async function scaleOf(locator: Locator): Promise<number> {
 
 /**
  * Waits until the press reaches `trigger`, then checks that it leaves
- * `scaled` at full size: a trigger whose own layer is open takes no press
- * scale.
+ * `scaled` at full size: a trigger whose own layer is open, and a
+ * Selector-family trigger, take no press scale.
  */
 async function expectPressedUnscaled(
   page: Page,
@@ -154,7 +154,7 @@ async function expectPressedUnscaled(
   await settle(page);
   expect(
     await scaleOf(scaled),
-    'the press does not scale a trigger whose layer is open',
+    'the press does not scale the trigger',
   ).toBeCloseTo(1, 4);
 }
 
@@ -235,6 +235,62 @@ test.describe('with a mouse', () => {
     await page.mouse.up();
   });
 
+  test('a press on a Button that an open popover names as its separate anchor neither scales it nor moves the popover, and the scale returns when the popover closes', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      storybook(),
+      'core-popover-anchor-ref--button-anchor',
+    );
+    const opener = page.getByRole('button', {name: 'Show tip'});
+    const anchor = page.getByRole('button', {name: 'Target'});
+    await opener.click();
+    await settle(page);
+    const open = await layerBox(page);
+
+    const at = await centerOf(anchor);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await expectPressedUnscaled(page, anchor);
+    expectSameBox(await layerBox(page), open, 'during the press');
+    await page.mouse.up();
+
+    await opener.click();
+    await expect(page.locator(OPEN_LAYER)).toHaveCount(0);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await expectPressed(anchor);
+    await page.mouse.up();
+  });
+
+  for (const [story, box] of [
+    ['selector', '.astryx-selector'],
+    ['multi-selector', '.astryx-multi-selector'],
+    ['complex-selector', '.astryx-complex-selector'],
+  ] as const) {
+    test(`a press on a ${story} trigger that an open popover names as its separate anchor neither scales its box nor moves the popover`, async ({
+      page,
+    }) => {
+      await openStory(
+        page,
+        storybook(),
+        `core-popover-anchor-ref--${story}-anchor`,
+      );
+      await page.getByRole('button', {name: 'Show tip'}).click();
+      await settle(page);
+      const open = await layerBox(page);
+
+      const anchor = page.getByRole('combobox').first();
+      const at = await centerOf(anchor);
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await expectPressedUnscaled(page, anchor, page.locator(box).first());
+      expectSameBox(await layerBox(page), open, 'during the press');
+      await page.mouse.up();
+    });
+  }
+
   test('the press that opens a DropdownMenu places the menu from the unpressed trigger', async ({
     page,
   }) => {
@@ -273,7 +329,11 @@ test.describe('with a mouse', () => {
       const at = await centerOf(trigger);
       await page.mouse.move(at.x, at.y);
       await page.mouse.down();
-      await expectPressed(page.locator('.astryx-selector').first());
+      await expectPressedUnscaled(
+        page,
+        trigger,
+        page.locator('.astryx-selector').first(),
+      );
       await page.mouse.up();
       await settle(page);
       expectSameBox(await layerBox(page), unpressed, 'after the press');
@@ -368,6 +428,28 @@ test.describe('with a finger', () => {
     await finger.lift();
   });
 
+  test('a finger held on a Button that an open popover names as its separate anchor neither scales it nor moves the popover', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      storybook(),
+      'core-popover-anchor-ref--button-anchor',
+    );
+    const touch = await touchDriver(page);
+    await touch.tap(
+      await centerOf(page.getByRole('button', {name: 'Show tip'})),
+    );
+    await settle(page);
+    const open = await layerBox(page);
+
+    const anchor = page.getByRole('button', {name: 'Target'});
+    const finger = await touch.press(await centerOf(anchor));
+    await expectPressedUnscaled(page, anchor);
+    expectSameBox(await layerBox(page), open, 'while the finger is down');
+    await finger.lift();
+  });
+
   test('a finger held on a DropdownMenu trigger opens the menu without scaling the trigger and keeps it in place', async ({
     page,
   }) => {
@@ -398,7 +480,11 @@ test.describe('with a finger', () => {
 
     const touch = await touchDriver(page);
     const finger = await touch.press(await centerOf(trigger));
-    await expectPressed(page.locator('.astryx-selector').first());
+    await expectPressedUnscaled(
+      page,
+      trigger,
+      page.locator('.astryx-selector').first(),
+    );
     await finger.lift();
     await settle(page);
     expectSameBox(await layerBox(page), unpressed, 'after the press');

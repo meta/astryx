@@ -112,8 +112,8 @@ describe('experimentalSubcommandOf', () => {
       ]),
     ).toBe('export');
     expect(
-      experimentalSubcommandOf(full, ['experimental', 'theme', 'list']),
-    ).toBe('theme');
+      experimentalSubcommandOf(full, ['experimental', 'icon', 'list']),
+    ).toBe('icon');
   });
 
   it('needs every subcommand for the group itself, help, a flag first, a renamed or an unknown word', () => {
@@ -124,6 +124,7 @@ describe('experimentalSubcommandOf', () => {
       ['experimental', 'help', 'export'],
       ['experimental', 'render', 'page.tsx'],
       ['experimental', 'nope'],
+      ['experimental', 'theme', 'list'],
       ['help', 'experimental', 'export'],
       ['docs', 'export'],
     ]) {

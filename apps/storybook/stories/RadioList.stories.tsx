@@ -4,6 +4,7 @@ import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {RadioList, RadioListItem} from '@astryxdesign/core/RadioList';
 import {Badge} from '@astryxdesign/core/Badge';
+import {Text} from '@astryxdesign/core/Text';
 import {Link} from '@astryxdesign/core/Link';
 import {Button} from '@astryxdesign/core/Button';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
@@ -37,12 +38,13 @@ const meta: Meta<typeof RadioList> = {
     },
     isDisabled: {
       control: 'boolean',
-      description: 'Whether all radio items are disabled',
+      description:
+        'Whether all radio items are disabled. The radios stay focusable via aria-disabled and refuse selection.',
     },
     disabledMessage: {
       control: 'text',
       description:
-        'Explains why the group is disabled (whole-group state, not per item). With isDisabled, shows a tooltip on hover/keyboard focus and keeps the radios focusable via aria-disabled (selection stays blocked). Use this instead of wrapping a disabled RadioList in Tooltip.',
+        'Explains why the group is disabled (whole-group state, not per item). With isDisabled, shows a tooltip on hover/keyboard focus. Use this instead of wrapping a disabled RadioList in Tooltip.',
     },
     isRequired: {
       control: 'boolean',
@@ -288,17 +290,29 @@ export const WithEndContent: Story = {
         <RadioListItem
           label="Free"
           value="free"
-          endContent={<span style={{color: '#0D8626'}}>$0/mo</span>}
+          endContent={
+            <Text type="body" color="secondary">
+              $0/mo
+            </Text>
+          }
         />
         <RadioListItem
           label="Pro"
           value="pro"
-          endContent={<span style={{color: '#0064E0'}}>$9/mo</span>}
+          endContent={
+            <Text type="body" color="secondary">
+              $9/mo
+            </Text>
+          }
         />
         <RadioListItem
           label="Enterprise"
           value="enterprise"
-          endContent={<span style={{color: '#5B08D8'}}>Custom</span>}
+          endContent={
+            <Text type="body" color="secondary">
+              Custom
+            </Text>
+          }
         />
       </RadioList>
     );
@@ -481,6 +495,31 @@ export const TabLeavesGroupInDialog: Story = {
           <SelectionBetweenControls />
         </div>
       </Dialog>
+    );
+  },
+};
+
+/**
+ * A clearable group: a click, a tap, or Space on the checked radio clears it,
+ * and `onChange` receives `null`. After a clear, the radios are one Tab stop.
+ */
+export const Clearable: Story = {
+  render: () => {
+    const [value, setValue] = useState<string | null>('sms');
+    return (
+      <div style={{display: 'flex', flexDirection: 'column', gap: 16}}>
+        <Button label="Before" />
+        <RadioList
+          label="Notifications"
+          isClearable
+          value={value}
+          onChange={setValue}>
+          <RadioListItem label="Email" value="email" />
+          <RadioListItem label="SMS" value="sms" />
+          <RadioListItem label="Push notification" value="push" />
+        </RadioList>
+        <Button label="After" />
+      </div>
     );
   },
 };

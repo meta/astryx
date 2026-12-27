@@ -4,8 +4,8 @@
 
 /**
  * @file lazyMenuBottomSheet.ts
- * @input Uses React lazy and Suspense, useIsHydrating, MenuBottomSheet, and
- *   MenuBottomSheetActionList
+ * @input Uses lazySurface and LazySurfaceBoundary, useIsHydrating,
+ *   MenuBottomSheet, and MenuBottomSheetActionList
  * @output Exports MenuBottomSheet (for a menu that shows the action list),
  *   MenuBottomSheetWithoutActionList (for caller content) and
  *   MenuBottomSheetActionList wrappers that load the touch sheet on first render
@@ -16,26 +16,30 @@
  * of pages whose menus only open as anchored popovers. Each wrapper keeps
  * the wrapped component's props and renders nothing until its module loads.
  *
- * The action list preloads at rest, and the preload's result says whether it
+ * A sheet menu preloads the action list (DropdownMenu at its trigger's first
+ * intent, ContextMenu at rest), and the preload's result says whether it
  * loaded. A failed load is not kept, so the next preload or open asks the
- * module loader again (a loader that retries then loads it; a browser does not
- * fetch a native module again once its import failed).
+ * module loader again (a loader that retries then loads it; a browser does
+ * not fetch a native module again once its import failed).
+ *
+ * A failed import of the sheet keeps the page and closes an open sheet, so its
+ * trigger works again; the next open imports it again.
  *
  * No wrapper renders on the server or in the render that hydrates server
- * HTML (spec:AST-013 FR9): a lazy component that has not loaded yet would
+ * HTML: a lazy component that has not loaded yet would
  * leave server markup incomplete and abort hydration. The closed sheet has no
  * visible markup, so it first renders right after hydration.
  */
 
 import {
   createElement,
-  lazy,
-  Suspense,
   useState,
   type ComponentProps,
+  type ComponentType,
   type ReactElement,
 } from 'react';
 import {useIsHydrating} from '../hooks/useIsHydrating';
+import {lazySurface, LazySurfaceBoundary} from '../utils/lazySurface';
 import {createModuleLoader} from '../utils/moduleLoader';
 import type {MenuBottomSheet as EagerMenuBottomSheet} from './MenuBottomSheet';
 import type {MenuBottomSheetActionList as EagerMenuBottomSheetActionList} from './MenuBottomSheetActionList';
@@ -56,11 +60,12 @@ export type ActionListPreload =
   | {readonly isLoaded: false; readonly error: unknown};
 
 /**
- * Starts loading the action list; a sheet menu calls it at rest. Its result
- * says whether the list loaded: a failure (a dropped connection) is that
- * result, with the loader's error, and never a rejection. The failed load is
- * not kept, so the first open asks the module loader again, and a load that
- * fails there reaches the menu through lazy().
+ * Starts loading the action list; DropdownMenu calls it at its trigger's
+ * first intent, and ContextMenu at rest. Its result says whether the list
+ * loaded: a failure (a dropped connection) is that result, with the loader's
+ * error, and never a rejection. The failed load is not kept, so the first
+ * open asks the module loader again, and a load that fails there shows no
+ * rows.
  */
 export async function preloadMenuBottomSheetActionList(): Promise<ActionListPreload> {
   try {
@@ -75,8 +80,8 @@ const loadSheet = async () => import('./MenuBottomSheet');
 
 // A sheet that shows the action list waits for the rows' module too. A press
 // right after mount then shows the sheet and its actions together. A failed
-// row load does not hold the sheet; the rows then fail through lazy().
-const LazyMenuBottomSheet = lazy(async () => {
+// row load does not hold the sheet; the sheet then shows no rows.
+const LazyMenuBottomSheet = lazySurface(async () => {
   const [module] = await Promise.all([
     loadSheet(),
     loadActionList().catch(() => undefined),
@@ -86,41 +91,53 @@ const LazyMenuBottomSheet = lazy(async () => {
 
 // A sheet with caller content (ContextMenu `menuContent`) shows no action
 // list, so it never loads or waits for the rows.
-const LazyMenuBottomSheetWithoutActionList = lazy(async () =>
+const LazyMenuBottomSheetWithoutActionList = lazySurface(async () =>
   loadSheet().then(module => ({default: module.MenuBottomSheet})),
 );
 
-const LazyMenuBottomSheetActionList = lazy(async () =>
+const LazyMenuBottomSheetActionList = lazySurface(async () =>
   loadActionList().then(module => ({
     default: module.MenuBottomSheetActionList,
   })),
 );
 
-export function MenuBottomSheet(
-  props: ComponentProps<typeof EagerMenuBottomSheet>,
-): ReactElement | null {
-  if (useIsHydrating()) {
-    return null;
-  }
+type SheetProps = ComponentProps<typeof EagerMenuBottomSheet> & {
+  /** Called when the sheet's module does not download. */
+  onLoadFailure?: () => void;
+};
+
+// A failed download closes an open sheet, so its trigger works again, and the
+// next open downloads it again.
+function renderSheet(
+  sheet: ComponentType<ComponentProps<typeof EagerMenuBottomSheet>>,
+  {onLoadFailure, ...props}: SheetProps,
+): ReactElement {
   return createElement(
-    Suspense,
-    {fallback: null},
-    createElement(LazyMenuBottomSheet, props),
+    LazySurfaceBoundary,
+    {
+      resetKey: props.isOpen,
+      onLoadFailure: () => {
+        if (props.isOpen) {
+          props.onOpenChange(false);
+        }
+        onLoadFailure?.();
+      },
+    },
+    createElement(sheet, props),
   );
+}
+
+export function MenuBottomSheet(props: SheetProps): ReactElement | null {
+  return useIsHydrating() ? null : renderSheet(LazyMenuBottomSheet, props);
 }
 
 /** The touch sheet for caller content: it does not load the action list. */
 export function MenuBottomSheetWithoutActionList(
-  props: ComponentProps<typeof EagerMenuBottomSheet>,
+  props: SheetProps,
 ): ReactElement | null {
-  if (useIsHydrating()) {
-    return null;
-  }
-  return createElement(
-    Suspense,
-    {fallback: null},
-    createElement(LazyMenuBottomSheetWithoutActionList, props),
-  );
+  return useIsHydrating()
+    ? null
+    : renderSheet(LazyMenuBottomSheetWithoutActionList, props);
 }
 
 export function MenuBottomSheetActionList(
@@ -135,8 +152,8 @@ export function MenuBottomSheetActionList(
     return null;
   }
   return createElement(
-    Suspense,
-    {fallback: null},
+    LazySurfaceBoundary,
+    {},
     createElement(LoadedActionList ?? LazyMenuBottomSheetActionList, props),
   );
 }

@@ -37,6 +37,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/Chat/ChatLayoutScrollButton.generated';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 registerEnglishFallback(english);
 
@@ -84,7 +85,7 @@ const styles = stylex.create({
     transitionProperty: 'opacity, transform, max-width, visibility',
     transitionTimingFunction: easeVars['--ease-standard'],
     transitionDuration: {
-      default: durationVars['--duration-fast-max'],
+      default: `calc(${durationVars['--duration-fast-max']} * ${reducedMotionTransform.factor})`,
       '@media (prefers-reduced-motion: reduce)': '0s',
     },
   },
@@ -145,6 +146,9 @@ export function ChatLayoutScrollButton({
   ...rest
 }: ChatLayoutScrollButtonProps) {
   const t = useComponentTranslator();
+  // An empty label renders icon-only, so the button keeps the default name.
+  const accessibleName =
+    label || t('@astryx.chatLayoutScrollButton.scrollToBottom');
   return (
     // Two elements, two responsibilities. The outer one centres the pill and
     // holds the gap above the composer — spacing outside the pill's border
@@ -152,7 +156,7 @@ export function ChatLayoutScrollButton({
     // what a reader sees, so it carries the painted surface AND the public
     // theming target. Keeping the target on the outer element would satisfy
     // every automated check while leaving a theme styling an invisible
-    // full-width row (architecture:component-theming-surface INV4).
+    // full-width row.
     <div
       ref={ref}
       {...mergeProps(stylex.props(styles.wrapper, xstyle), className, style)}
@@ -168,17 +172,15 @@ export function ChatLayoutScrollButton({
           ),
         )}>
         <Button
-          label={label ?? t('@astryx.chatLayoutScrollButton.scrollToBottom')}
-          aria-label={
-            label ?? t('@astryx.chatLayoutScrollButton.scrollToBottom')
-          }
+          label={accessibleName}
+          aria-label={accessibleName}
           icon={<Icon icon="chevronDown" size="md" />}
           variant="ghost"
           size="md"
           isIconOnly={!label}
           onClick={onClick}
           xstyle={[styles.button, label ? styles.buttonWithLabel : null]}>
-          {label ?? undefined}
+          {label || undefined}
         </Button>
       </div>
     </div>

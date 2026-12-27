@@ -5,7 +5,7 @@
  * @input A presentation policy, the deprecated nativePicker value, whether the
  *   native date control can show the calendar, and pointer type
  * @output The resolved picker surface for DateInput, DateTimeInput, and TimeInput
- * @position Shared presentation vocabulary (AST-043)
+ * @position Shared presentation vocabulary
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /docs/specs/AST-043-input-presentation/spec.md

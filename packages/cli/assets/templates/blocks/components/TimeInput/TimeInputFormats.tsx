@@ -3,13 +3,18 @@
 'use client';
 
 import {useState} from 'react';
-import {TimeInput} from '@astryxdesign/core/TimeInput';
+import {createISOTimeString} from '@astryxdesign/core';
+import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
 import {Stack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
 
 export default function TimeInputFormats() {
-  const [time24h, setTime24h] = useState('14:30');
-  const [timeSec, setTimeSec] = useState('14:30:45');
+  const [time24h, setTime24h] = useState<ISOTimeString | undefined>(
+    createISOTimeString('14:30') ?? undefined,
+  );
+  const [timeSec, setTimeSec] = useState<ISOTimeString | undefined>(
+    createISOTimeString('14:30:45') ?? undefined,
+  );
 
   return (
     <Stack direction="vertical" gap={4}>
@@ -19,14 +24,14 @@ export default function TimeInputFormats() {
       <Stack direction="vertical" gap={3}>
         <TimeInput
           label="24-hour"
-          value={time24h as never}
-          onChange={setTime24h as never}
+          value={time24h}
+          onChange={setTime24h}
           hourFormat="24h"
         />
         <TimeInput
           label="With seconds"
-          value={timeSec as never}
-          onChange={setTimeSec as never}
+          value={timeSec}
+          onChange={setTimeSec}
           hasSeconds
         />
       </Stack>

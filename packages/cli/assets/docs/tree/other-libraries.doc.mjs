@@ -74,7 +74,7 @@ tokens: {
         },
         {
           type: 'prose',
-          text: 'If a semantic-token library needs to generate its own light/dark CSS from raw values, align its mode selector with Theme (`data-theme="light|dark"`) and generate that adapter from system theme data. Otherwise it can drift from nested or runtime themes.',
+          text: 'If a semantic-token library needs to generate its own light/dark CSS from raw values, align its mode selector with `Theme` (`data-theme="light|dark"`) and generate that adapter from system theme data. Otherwise it can drift from nested or runtime themes.',
         },
       ],
     },
@@ -125,7 +125,7 @@ tokens: {
         },
         {
           type: 'prose',
-          text: 'If MUI owns color mode in an app, generate the light and dark palette values from system theme data and keep Theme mode synchronized. If Theme owns color mode, keep both MUI schemes pointing at the same system CSS variables.',
+          text: 'If MUI owns color mode in an app, generate the light and dark palette values from system theme data and keep `Theme` mode synchronized. If `Theme` owns color mode, keep both MUI schemes pointing at the same system CSS variables.',
         },
       ],
     },
@@ -206,7 +206,7 @@ tokens: {
           style: 'ordered',
           items: [
             'Import the reset/base CSS and a theme CSS file early enough for first paint. For production SSR, prefer built themes from `{@command theme build}` or published `/built` theme imports plus `theme.css`.',
-            'Choose one owner for color mode. Theme uses `data-theme="light|dark"` and `color-scheme` to resolve `light-dark()` tokens.',
+            'Choose one owner for color mode. `Theme` uses `data-theme="light|dark"` and `color-scheme` to resolve `light-dark()` tokens.',
             'Map the external library\'s semantic layer to system variables by intent, not by exact naming. For example, MUI `background.paper` maps to `--color-background-surface`.',
             'Use {@link namespace:tokens} and focused token docs when building mappings. Keep mappings small at first: text, surface/body/card/popover, border, accent, status, spacing, radius, typography, shadow.',
             'Use token resolver APIs only for non-CSS APIs that need resolved values.',

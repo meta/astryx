@@ -17,6 +17,7 @@ export const docs = {
       {guidance: true, description: 'Use the supporting variant in dense UIs like admin panels or sidebars where the breadcrumb should be subtle.'},
       {guidance: true, description: 'Make the last item plain text, not a link; it represents the current page. The component does this automatically when you set isCurrent.'},
       {guidance: true, description: 'The component implements the WAI-ARIA APG Breadcrumb pattern: a labelled nav landmark wrapping an ordered list, with aria-current="page" on the current item. A crumb with a menu additionally implements the APG Menu Button pattern, opening on Enter, Space or ArrowDown and closing on Escape.'},
+      {guidance: true, description: 'To compose a menu as children, use the Breadcrumb* item names that @astryxdesign/core/Breadcrumbs exports: BreadcrumbMenuItem, BreadcrumbMenuDivider, BreadcrumbMenuGroup, BreadcrumbMenuCheckboxItem, BreadcrumbMenuRadioGroup, BreadcrumbMenuRadioItem and BreadcrumbMenuSubMenu. Each is the matching DropdownMenu item (BreadcrumbMenuItem is DropdownMenuItem, and so on), with the same props, so read the DropdownMenu item docs for them.'},
       {guidance: true, description: 'Give each trail its own label when a page renders more than one, so the nav landmarks stay distinguishable in a screen reader landmark list.'},
       {guidance: false, description: 'Use breadcrumbs as the primary navigation. They supplement a sidebar or top nav, not replace it.'},
       {guidance: false, description: 'Show breadcrumbs on top-level pages that have no parent; they add clutter without helping the user.'},
@@ -134,7 +135,7 @@ export const docs = {
           name: 'menu',
           type: 'DropdownMenuOption[] | ReactNode',
           description:
-            'Menu opened when the item is activated, using the same item API as DropdownMenu/MoreMenu/ContextMenu (a DropdownMenuOption[] array or composed DropdownMenuItem children). Renders a link-styled menu trigger with a chevron and aria-haspopup="menu". Takes precedence over href/onClick.',
+            'Menu opened when the item is activated, using the same item API as DropdownMenu/MoreMenu/ContextMenu (a DropdownMenuOption[] array or composed DropdownMenuItem children, or the same items under their Breadcrumbs names such as BreadcrumbMenuItem). Renders a link-styled menu trigger with a chevron and aria-haspopup="menu". Takes precedence over href/onClick.',
         },
         {
           name: 'menuSize',
@@ -158,6 +159,7 @@ export const docsZh = {
       {guidance: true, description: 'Use the supporting variant in dense UIs like admin panels or sidebars where the breadcrumb should be subtle.'},
       {guidance: true, description: 'Make the last item plain text, not a link; it represents the current page. The component does this automatically when you set isCurrent.'},
       {guidance: true, description: 'The component implements the WAI-ARIA APG Breadcrumb pattern: a labelled nav landmark wrapping an ordered list, with aria-current="page" on the current item. A crumb with a menu additionally implements the APG Menu Button pattern, opening on Enter, Space or ArrowDown and closing on Escape.'},
+      {guidance: true, description: '以子元素组合菜单时，可使用 @astryxdesign/core/Breadcrumbs 导出的 Breadcrumb* 菜单项名称：BreadcrumbMenuItem、BreadcrumbMenuDivider、BreadcrumbMenuGroup、BreadcrumbMenuCheckboxItem、BreadcrumbMenuRadioGroup、BreadcrumbMenuRadioItem、BreadcrumbMenuSubMenu。每个都是对应的 DropdownMenu 菜单项（BreadcrumbMenuItem 即 DropdownMenuItem，依此类推），属性相同，请查阅 DropdownMenu 菜单项的文档。'},
       {guidance: true, description: 'Give each trail its own label when a page renders more than one, so the nav landmarks stay distinguishable in a screen reader landmark list.'},
       {guidance: false, description: 'Use breadcrumbs as the primary navigation. They supplement a sidebar or top nav, not replace it.'},
       {guidance: false, description: 'Show breadcrumbs on top-level pages that have no parent; they add clutter without helping the user.'},
@@ -180,6 +182,7 @@ export const docsDense = {
       {guidance: true, description: 'Use supporting variant in dense UIs where the breadcrumb should be subtle.'},
       {guidance: true, description: 'Last item plain text, not a link; represents current page; done automatically when you set isCurrent.'},
       {guidance: true, description: 'Implements APG Breadcrumb: labelled nav landmark + ol + aria-current="page". A menu crumb also implements APG Menu Button (Enter/Space/ArrowDown to open, Escape to close).'},
+      {guidance: true, description: 'Composed menu children: Breadcrumb* aliases of the DropdownMenu items (BreadcrumbMenuItem, BreadcrumbMenuDivider, BreadcrumbMenuGroup, BreadcrumbMenuCheckboxItem, BreadcrumbMenuRadioGroup, BreadcrumbMenuRadioItem, BreadcrumbMenuSubMenu); same props as the DropdownMenu item of the same suffix.'},
       {guidance: true, description: 'Give each trail its own label when a page renders more than one.'},
       {guidance: false, description: 'Use as primary navigation; breadcrumbs supplement, not replace, a main nav.'},
       {guidance: false, description: 'Show on top-level pages with no parent.'},

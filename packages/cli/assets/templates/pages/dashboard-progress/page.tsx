@@ -696,7 +696,10 @@ function GanttChart({milestones}: {milestones: Milestone[]}) {
             tickLine={false}
             width={148}
           />
-          <Tooltip content={<GanttTooltip />} cursor={{fill: CHART_GRID}} />
+          <Tooltip
+            content={<GanttTooltip />}
+            cursor={{fill: CHART_GRID, stroke: 'none'}}
+          />
           {/* An annotation rather than a series, so it takes the neutral tone
               instead of a categorical color. */}
           <ReferenceLine
@@ -777,7 +780,7 @@ function TaskProgressDonut() {
       {/* Fixed size rather than a ResponsiveContainer: the ring geometry is
           deliberate, and the card wraps the legend under it rather than
           shrinking it. */}
-      <div {...stylex.props(pageStyles.donutFrame)}>
+      <VStack xstyle={pageStyles.donutFrame}>
         <PieChart
           width={DONUT_SIZE}
           height={DONUT_SIZE}
@@ -803,7 +806,7 @@ function TaskProgressDonut() {
           </Pie>
           <Tooltip content={<TaskDonutTooltip />} />
         </PieChart>
-      </div>
+      </VStack>
       {/* A key, not a table: per-segment figures live in the tooltip. */}
       <VStack gap={2}>
         {TASK_STATUS.map(s => (

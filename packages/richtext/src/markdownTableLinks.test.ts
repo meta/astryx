@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$getRoot, $isTextNode} from 'lexical';
 import {DEFAULT_NODES} from './editorNodes';
 import {DEFAULT_TRANSFORMERS} from './markdownTable';
@@ -40,7 +40,7 @@ describe('links in table cells (spec:AST-062 FR3)', () => {
       '',
     ].join('\n');
     expect(linksOf(markdown)).toEqual([['https://e.com/a(b', 'docs']]);
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;

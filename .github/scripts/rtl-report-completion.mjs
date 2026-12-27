@@ -2,7 +2,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import fs from 'node:fs';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 
 /**
  * @file Hard completion contract for one RTL package-shard report.
@@ -169,7 +169,8 @@ function arg(name) {
 
 if (
   process.argv[1] &&
-  import.meta.url === pathToFileURL(process.argv[1]).href
+  fs.existsSync(process.argv[1]) &&
+  fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   let report;
   try {

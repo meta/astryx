@@ -108,7 +108,6 @@ export function getNextSteps(invocation, cwd = process.cwd()) {
     "       import { themes, defaultThemeSlug } from './astryx-themes'",
     '       <Theme theme={themes[defaultThemeSlug]}>...</Theme>',
     `       Extend an imported theme to customize it. Run \`${invocation} theme eject <slug>\` only to fork source.`,
-    `       To make or change a theme: the experimental theme editor, \`${invocation} experimental theme editor new <name> --like neutral\` (then editor set / editor how).`,
     `    5. ${invocation} --help for all commands`,
     '',
   ];
@@ -565,8 +564,8 @@ function applyTheme(cwd, invocation, data) {
   // Outside a project there is no app to add a theme to (spec AST-081 FR3).
   logger.log(
     isOutsideProject(cwd)
-      ? `  Edit the blank template for a new theme, or run \`${invocation} theme eject <slug>\` to start from the source of a built theme (\`${invocation} theme list\` to browse).`
-      : `  Edit the blank template for a new theme, or run \`${invocation} theme add <slug>\` to import an installed built theme (\`${invocation} theme list\` to browse). Extend an imported theme for ordinary customization; use \`${invocation} theme eject <slug>\` only to fork source.`,
+      ? `  Start a new theme from the template (its values are examples: delete each one you do not want), or run \`${invocation} theme eject <slug>\` to start from the source of a built theme (\`${invocation} theme list\` to browse).`
+      : `  Start a new theme from the template (its values are examples: delete each one you do not want), or run \`${invocation} theme add <slug>\` to import an installed built theme (\`${invocation} theme list\` to browse). Extend an imported theme for ordinary customization; use \`${invocation} theme eject <slug>\` only to fork source.`,
   );
 }
 
@@ -648,8 +647,9 @@ function applyTemplate(cwd, {templateName}, invocation, data) {
 
 /**
  * The features `--features` or `--all` names, or null when neither is given.
- * Throws AstryxError for an unknown feature (ERR_UNKNOWN_FEATURE) and for
- * `--all` with `--features` (ERR_INVALID_ARGUMENT). The one parser every
+ * Empty comma-separated items are skipped. Throws AstryxError for an unknown
+ * feature (ERR_UNKNOWN_FEATURE), for `--all` with `--features`, and for
+ * `--features` naming no feature (ERR_INVALID_ARGUMENT). The one parser every
  * init path uses.
  * @param {{features?: string, all?: boolean}} options
  * @returns {string[] | null}
@@ -667,7 +667,15 @@ export function parseFeatures(options) {
     ? VALID_FEATURES
     : String(options.features)
         .split(',')
-        .map(f => f.trim().toLowerCase());
+        .map(f => f.trim().toLowerCase())
+        .filter(f => f.length > 0);
+  if (features.length === 0) {
+    throw new AstryxError(
+      `\`--features\` needs a feature. Valid features: ${VALID_FEATURES.join(', ')}`,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
   const invalid = features.filter(f => !VALID_FEATURES.includes(f));
   if (invalid.length > 0) {
     throw new AstryxError(

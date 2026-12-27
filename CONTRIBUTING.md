@@ -510,11 +510,11 @@ CI collects tests by file name, never from a list of test files, so a new test
 needs no edit to `.github/workflows/`. Put the test where its kind is collected
 and CI picks it up:
 
-| Kind                                     | Put it                                                                                                             | Collected by                                                              | CI job                                                                                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit and integration (jsdom or Node)     | `*.test.ts(x)` / `*.test.mjs` beside the code, in a path the `ui` or `node` project of `vitest.config.ts` includes | the `ui` and `node` Vitest projects                                       | `test-ui`, `test-node` (sharded)                                                                                                                  |
-| Browser accessibility or engine behavior | `*.a11y.chromium.spec.ts` (Chromium) or `*.a11y.browser.spec.ts` (Chromium and WebKit) under `packages/*/src/`     | `pnpm test:a11y-contract`; pull requests run `pnpm test:a11y-contract:pr` | `pr-a11y` (with `ci:run-a11y`); up to four changed spec files in the touched-components check; every spec in the release check's `a11y-contracts` |
-| Visual regression                        | a Storybook story                                                                                                  | the visual plan                                                           | `pr-visual`                                                                                                                                       |
+| Kind                                     | Put it                                                                                                              | Collected by                                                              | CI job                                                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit and integration (jsdom or Node)     | `*.test.ts(x)` / `*.test.mjs` beside the code, in a path the `ui` or `node` project of `vitest.config.mts` includes | the `ui` and `node` Vitest projects                                       | `test-ui`, `test-node` (sharded)                                                                                                                  |
+| Browser accessibility or engine behavior | `*.a11y.chromium.spec.ts` (Chromium) or `*.a11y.browser.spec.ts` (Chromium and WebKit) under `packages/*/src/`      | `pnpm test:a11y-contract`; pull requests run `pnpm test:a11y-contract:pr` | `pr-a11y` (with `ci:run-a11y`); up to four changed spec files in the touched-components check; every spec in the release check's `a11y-contracts` |
+| Visual regression                        | a Storybook story                                                                                                   | the visual plan                                                           | `pr-visual`                                                                                                                                       |
 
 A browser spec runs on a pull request when the PR changes the spec, its
 component folder, or the component it is named after (`ChatSendButton.a11y.chromium.spec.ts`
@@ -717,9 +717,11 @@ It writes a normal `.changeset/<id>.md` — commit it with your PR. The body loo
 '@astryxdesign/core': patch
 ---
 
-[fix] Spinner inherits the variant foreground on themed buttons (#2717)
+[fix] `Spinner` inherits the variant foreground on themed buttons (#2717)
 @yourhandle
 ```
+
+To link a component or hook to its docsite page from a release note, write its name as code, such as `` `Spinner` ``; a bare name stays plain text.
 
 You can also pass everything as flags for non-interactive use:
 
@@ -770,6 +772,18 @@ Changeset: a `[breaking]` entry that names the id, or a paragraph beginning
 release keep working. Name an id the way the failure prints it, such as
 `themes` or `DoctorCheck.fix`. Catalog values inside those responses, such as template
 slugs and docs routes, are data and may change.
+
+CI also reads the pull request's API changes after it builds the packages. When
+they remove a public export, prop or type member, make an optional member
+required, or add a required component prop,
+and the latest release ships what changes, the pull request needs a `[breaking]`
+Changeset naming that package. API that main added after the latest release is not
+judged: changing it again breaks no released caller. While `0.x`,
+that Changeset merges only once main declares the next minor. Members marked
+experimental are not judged, since experimental changes ship in a patch; members
+marked internal that an entry point reaches are public API and are judged. If
+callers can be rewritten mechanically,
+add a codemod; the check only reminds you.
 
 ### Release versions
 
@@ -927,8 +941,9 @@ Storybook story for anything you added or altered.
   `ci:run`.** Only maintainers can apply labels, so you don't need to ask: a
   maintainer adds it after a first look. The label takes effect on your next
   push, or when the maintainer closes and reopens the pull request; CI then
-  runs on each push while the label stays. Until then the required checks fail
-  with "Waiting for a maintainer's ci:run label".
+  runs on each push while the label stays. Until then the required checks wait,
+  reported as `<name> (waiting for the ci:run label)`, and merging stays
+  blocked.
 - **`ci:run-visual`, `ci:run-a11y` and `ci:run-rtl` each opt a pull request
   into one heavy suite** (visual regression, accessibility, RTL), which
   otherwise runs on `main` after the pull request merges. Someone with write
@@ -961,22 +976,18 @@ Storybook story for anything you added or altered.
   fork either push their branches here or apply `ci:run` themselves.
 - **Heavy browser suites are shared per author.** They run for an author's
   fifteen oldest open pull requests, up to a hundred such runs a day. A pull
-  request past either limit shows a failing check that says why, and runs at a
-  review-pass run once it is within them, or in full at its pre-merge re-run.
-  Engineering owners listed in `.github/ENGOWNERS` are not limited.
-- **The heavy suites run once review passes, and before merge.** A pull
-  request's run into `main`, from any author, in its first attempt (a push, or
-  the pull request opened, reopened or marked ready) runs lint and, in the CI
-  workflow, only typecheck (path-filtered workflows run as usual); `test`,
-  `build` and `docsite-test` fail with "Heavy CI deferred". A spec-only or
-  Lab-only change is never deferred, nor a pull request labelled
-  `release-critical` when someone with write access applied the label last.
-  Once the review app (for an author with write access) or an engineering owner
-  approves that exact head and the spec gate passes, the `CI review pass`
-  workflow runs that head's run again in full. The `review-required` check can
-  show success earlier, at an engineering owner's own push; that does not start
-  the full run. merge-guard's pre-merge re-run also runs everything. **Re-run
-  all jobs** on the latest run runs everything at that head at once.
+  request past either limit shows `test (held by the heavy-suite cap)` with the
+  reason, and runs at a push once it is within them, at an engineering or
+  design owner's approval of its head within six hours of the run (not for a
+  draft), or in full at its pre-merge re-run.
+  Engineering owners listed in `.github/ENGOWNERS` are not limited, and
+  neither is a head an engineering or design owner approved.
+- **CI runs on every push; review is its own gate.** A pull request into
+  `main` that may run CI (not a draft; a fork once it has `ci:run`) runs every
+  suite its change reaches on each push, and when it is opened, reopened or
+  marked ready, whatever its reviews say. `test`, `build` and `docsite-test` report under their own names. The
+  `review-required` check alone says whether the head has the reviews it
+  needs to merge.
 
 ## Code Style
 
@@ -1071,10 +1082,18 @@ and doesn't need network to use.
 
 ### Storybook Issues
 
+Storybook compiles workspace package source through the aliases and
+`astryxStylex` plugin in
+[`apps/storybook/.storybook/main.ts`](apps/storybook/.storybook/main.ts).
+Package builds are not required, and source edits reload without rebuilding.
+
 **"Failed to fetch dynamically imported module"**
 
-- Cause: Core package not built or out of date
-- Fix: `pnpm -F @astryxdesign/core build` then restart Storybook
+- Check the Storybook terminal and browser console for the failed module's
+  import or compilation error.
+- For workspace imports, check the `workspaceAliases` table in
+  `apps/storybook/.storybook/main.ts`. Keep these aliases pointing at source;
+  rebuilding `dist/` does not repair a source compilation error.
 
 **"React is not defined"**
 
@@ -1084,24 +1103,63 @@ and doesn't need network to use.
 **"Unexpected 'stylex.defineVars' call at runtime"**
 
 - Cause: StyleX code trying to run without compilation
-- Fix: Storybook should load from `dist/` not `src/`. Check vite.config.ts aliases.
+- Fix: Check that `astryxStylex` and its StyleX aliases remain configured in
+  `apps/storybook/.storybook/main.ts`, alongside the matching Vite source aliases.
 
 **Changes not appearing in Storybook**
 
-- Rebuild the package: `pnpm -F @astryxdesign/core build`
+- Restart Storybook if source edits stop reloading
 - Hard refresh browser: Cmd+Shift+R (Mac) or Ctrl+Shift+R (Windows)
 - Clear Storybook cache: Remove `apps/storybook/node_modules/.cache`
 
 ## Translations
 
-Astryx accepts community translations via Crowdin. To help translate astryx
-into your language, visit <https://crowdin.com/project/astryx>. New locales are
-picked up automatically after a maintainer reviews the auto-generated
-translations PR. Direct PRs against `packages/core/locales/*.json` also work if
-you prefer that flow.
+Help translate Astryx, or improve a translation, on Crowdin:
+<https://crowdin.com/project/astryx>. You don't need to open a pull request.
+Crowdin sends translations, including new locales, to this repository in a pull
+request that a maintainer reviews.
 
-Calendar’s compact weekday labels, such as `Su` and `Mo`, are generated from
-Unicode CLDR data because browsers do not provide that format.
+If you prefer, you can open a pull request that edits
+`packages/core/locales/<locale>.json` directly. Check `main` first, since Crowdin
+may already have added the translation. Do not title it `New Crowdin updates` or
+`New translations for en.json (<language>)`: those names are reserved for
+Crowdin's own pull requests.
+
+Calendar’s compact weekday labels, such as `Su` and `Mo`, are not translated by
+hand. They are generated from Unicode CLDR data because browsers do not provide
+that format.
+
+### Translation uploads (for maintainers)
+
+After a direct translation pull request merges, the
+[Crowdin Upload workflow](.github/workflows/crowdin-upload.yml) uploads the
+messages it added or changed to Crowdin as approved translations, so the next
+Crowdin export keeps them.
+
+- **Failed uploads:** If the workflow cannot upload a message, the run fails. It
+  names the message when the cause is that message's, for example a key Crowdin
+  does not have yet or a locale Crowdin has no language for. If it cannot read
+  Crowdin at all, it fails before any upload.
+- **Skipped pushes:** The workflow skips a push that merges a pull request titled
+  exactly like a Crowdin export (`New Crowdin updates`,
+  `New translations for en.json (<language>)`). In a land batch, it also skips the
+  batch's other pull requests.
+
+Four more cases need a maintainer:
+
+- A push of more than 300 files does not start the job.
+- A push whose commit message carries `[skip ci]` or another GitHub skip
+  instruction does not start the job.
+- Any two runs that send the same message can reach Crowdin in either order.
+- A message whose English text changes in the same push depends on Crowdin's
+  setting for changed source strings.
+
+For any of these cases:
+
+- If no Crowdin export has merged since that push, run the workflow by hand with
+  `since` set to the commit before the push. Do not re-run a failed run, which
+  would send that push's older text again.
+- If an export has merged since, re-add the translation in a new pull request.
 
 ## Contributor License Agreement ("CLA")
 

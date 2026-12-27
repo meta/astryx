@@ -22,6 +22,7 @@ import {useMenuPress} from '../hooks/useMenuPress';
 import {pressOnItemsOnly} from '../hooks/menuPressOnItems';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {themeProps} from '../utils/themeProps';
@@ -130,8 +131,8 @@ export function NavHeadingMenu({
   });
 
   // A press that slides across the rows acts on the row it lifts on, the
-  // highlight following the pointer, as every menu does
-  // (`family:action-groups` FR1-FR3); a mouse released outside closes it.
+  // highlight following the pointer, as every menu does; a mouse released
+  // outside closes it.
   const menuPress = useMenuPress({
     menuRef: listRef,
     itemSelector: ENABLED_ITEM_SELECTOR,
@@ -168,8 +169,9 @@ export function NavHeadingMenu({
       if (e.key === 'Enter' || e.key === ' ') {
         const focused = document.activeElement as HTMLElement | null;
         if (focused?.getAttribute('role') === 'menuitem') {
-          e.preventDefault();
-          focused.click();
+          if (takeMenuActivationKey(e)) {
+            focused.click();
+          }
           return;
         }
       }

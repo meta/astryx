@@ -22,7 +22,7 @@ import {
   plainDateDayOfWeek,
   plainDateAddDays,
 } from '../../utils/plainDate';
-import {useLocale} from '../../i18n';
+import {useLocale} from '../../i18n/useLocale';
 import {getWeekdayHeaderNames} from '../getWeekdayHeaderNames';
 import {
   type CalendarSystem,
@@ -141,15 +141,30 @@ interface MonthLayout {
   dayNumberOf: (pd: PlainDate, offset: number) => number;
 }
 
+/** The columns before a month's first day, from the week's first day. */
+function leadingDays(first: PlainDate, weekStartsOn: DayOfWeek): number {
+  return (plainDateDayOfWeek(first) - weekStartsOn + 7) % 7;
+}
+
+/**
+ * The week rows a month's grid takes with a variable row count: its first
+ * day sits in its weekday column, and the grid ends with the month's last
+ * week.
+ */
+export function variableWeekRowCount(
+  first: PlainDate,
+  length: number,
+  weekStartsOn: DayOfWeek,
+): number {
+  return Math.ceil((length + leadingDays(first, weekStartsOn)) / 7);
+}
+
 function layOutMonthDays(layout: MonthLayout): CalendarDay[] {
   const {first, length, weekStartsOn, hasVariableRowCount, dayNumberOf} =
     layout;
-  let startingDayOfWeek = plainDateDayOfWeek(first) - weekStartsOn;
-  if (startingDayOfWeek < 0) {
-    startingDayOfWeek += 7;
-  }
+  const startingDayOfWeek = leadingDays(first, weekStartsOn);
   const totalRows = hasVariableRowCount
-    ? Math.ceil((length + startingDayOfWeek) / 7)
+    ? variableWeekRowCount(first, length, weekStartsOn)
     : 6;
   const result: CalendarDay[] = [];
   for (let i = 0; i < totalRows * 7; i++) {

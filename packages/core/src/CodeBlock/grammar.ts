@@ -4,7 +4,8 @@
  * @file grammar.ts
  * @input Nothing
  * @output Shared pattern builders for CodeBlock grammars, the CodeLanguage
- *   value, createCodeLanguage, and lookups by identifier and file name
+ *   value, createCodeLanguage, and lookups by identifier, file name, and
+ *   built-in file extension
  * @position Shared utility; consumed by tokenizer.ts and the modules under
  *   languages/
  *
@@ -42,7 +43,7 @@ export type CodeLanguageTokenize = (
  * A language value: an Astryx module from
  * `@astryxdesign/core/CodeBlock/languages/<path>`, or a custom language from
  * `createCodeLanguage`. Pass it as `language`, or list it in `codeLanguages`
- * on Markdown, RichText, and DiffViewer.
+ * on Markdown, RichText, and CodeDiff.
  */
 export type CodeLanguage = {
   /** The identifier the label shows, such as `graphql`; shown verbatim. */
@@ -108,7 +109,7 @@ export type CreateCodeLanguageOptions = CodeLanguageMeta & {
 /**
  * Make a custom language value from your own tokenize function. It works
  * everywhere an Astryx language module does: as `language`, and in
- * `codeLanguages` on Markdown, RichText, and DiffViewer.
+ * `codeLanguages` on Markdown, RichText, and CodeDiff.
  *
  * @example
  * ```
@@ -246,6 +247,60 @@ export function listedLanguageForFile(
     }
   }
   return undefined;
+}
+
+// Keys are lowercase file extensions; values are built-in language
+// identifiers. A language module is never inferred, so a product that does
+// not import it adds no grammar to its bundle.
+const BUILT_IN_EXTENSION_LANGUAGES: Readonly<Record<string, string>> = {
+  ts: 'ts',
+  mts: 'ts',
+  cts: 'ts',
+  tsx: 'tsx',
+  js: 'js',
+  mjs: 'js',
+  cjs: 'js',
+  jsx: 'jsx',
+  json: 'json',
+  html: 'html',
+  htm: 'html',
+  xml: 'xml',
+  svg: 'svg',
+  css: 'css',
+  scss: 'scss',
+  less: 'less',
+  py: 'python',
+  sh: 'bash',
+  bash: 'bash',
+  zsh: 'zsh',
+  php: 'php',
+  hack: 'hack',
+  yaml: 'yaml',
+  yml: 'yaml',
+  md: 'markdown',
+  markdown: 'markdown',
+  c: 'c',
+  h: 'c',
+  cpp: 'cpp',
+  cc: 'cpp',
+  cxx: 'cpp',
+  hpp: 'cpp',
+  hh: 'cpp',
+  sql: 'sql',
+  rs: 'rust',
+  kt: 'kotlin',
+  kts: 'kotlin',
+  swift: 'swift',
+  go: 'go',
+};
+
+/** The built-in language a lowercase file extension infers, if any. */
+export function builtInLanguageForExtension(
+  extension: string,
+): string | undefined {
+  return Object.hasOwn(BUILT_IN_EXTENSION_LANGUAGES, extension)
+    ? BUILT_IN_EXTENSION_LANGUAGES[extension]
+    : undefined;
 }
 
 /** A keyword alternation from a space-separated word list. */

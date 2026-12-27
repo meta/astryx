@@ -286,9 +286,16 @@ describe('theme-showcase local interactions', () => {
       delete (proto as Partial<HTMLDialogElement>).close;
     });
     const user = userEvent.setup();
-    render(<ThemeShowcaseStore />);
+    // Opening a dialog reads the tab stops near its opener. Here that is the
+    // whole page, and each read costs tens of milliseconds in jsdom. So the
+    // store renders no inventory and no products, and the queries stay inside
+    // the navigation.
+    render(<ThemeShowcaseStore inventory={[]} products={[]} />);
+    const navigation = screen.getByRole('navigation', {
+      name: 'Theme preview navigation',
+    });
     expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: 'Sign in'}));
+    await user.click(within(navigation).getByRole('button', {name: 'Sign in'}));
     const dialog = await screen.findByRole('dialog', {name: 'Sign in'});
     const email = within(dialog).getByLabelText('Email');
     await user.type(email, 'customer@example.com');
@@ -300,10 +307,11 @@ describe('theme-showcase local interactions', () => {
       ).not.toBeInTheDocument(),
     );
 
-    await user.click(screen.getByRole('button', {name: 'Sign in'}));
+    await user.click(within(navigation).getByRole('button', {name: 'Sign in'}));
     const reopened = await screen.findByRole('dialog', {name: 'Sign in'});
     expect(within(reopened).getByLabelText('Email')).toHaveValue('');
-  });
+    // A machine with a third of a CPU core runs this case for about 25 s.
+  }, 60_000);
 
   it('filters inventory by text and changes cart feedback without navigation', async () => {
     const user = userEvent.setup();
@@ -379,8 +387,12 @@ describe('theme-showcase local interactions', () => {
       />,
     );
     const table = screen.getByRole('table');
+    // A role query reads the styles of each match and its ancestors, which
+    // is slow in jsdom on this page, so the filter queries stay in the
+    // filter group.
+    const filters = screen.getByRole('group', {name: 'Inventory filters'});
     async function choose(label: string, value: string) {
-      const picker = screen.getByRole('combobox', {name: label});
+      const picker = within(filters).getByRole('combobox', {name: label});
       await user.click(picker);
       expect(picker).toHaveAttribute('aria-expanded', 'true');
       const popup = document.getElementById(
@@ -397,7 +409,9 @@ describe('theme-showcase local interactions', () => {
       within(table).queryByText('Studio Headphones'),
     ).not.toBeInTheDocument();
     expect(within(table).queryByText('Desk Speaker')).not.toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: /Clear.*Locations/i}));
+    await user.click(
+      within(filters).getByRole('button', {name: /Clear.*Locations/i}),
+    );
     expect(within(table).getByText('Studio Headphones')).toBeInTheDocument();
     expect(within(table).getByText('Desk Speaker')).toBeInTheDocument();
     await choose('Tags', 'Sale');
@@ -405,13 +419,18 @@ describe('theme-showcase local interactions', () => {
       within(table).queryByText('Studio Headphones'),
     ).not.toBeInTheDocument();
     expect(within(table).getByText('Desk Speaker')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: /Clear.*Tags/i}));
+    await user.click(
+      within(filters).getByRole('button', {name: /Clear.*Tags/i}),
+    );
     expect(within(table).getByText('Studio Headphones')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', {name: /Clear.*Categories/i}));
+    await user.click(
+      within(filters).getByRole('button', {name: /Clear.*Categories/i}),
+    );
     expect(within(table).getByText('Studio Headphones')).toBeInTheDocument();
     expect(within(table).getByText('Canvas Bag')).toBeInTheDocument();
     expect(within(table).getByText('Desk Speaker')).toBeInTheDocument();
-  });
+    // A machine with a third of a CPU core runs this case for about 25 s.
+  }, 60_000);
 
   it('keeps category-less inventory fixtures usable without an inert category picker', async () => {
     const user = userEvent.setup();

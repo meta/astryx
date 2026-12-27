@@ -16,13 +16,22 @@
  * - /packages/cli/assets/templates/blocks/components/StatusDot/ (showcase blocks)
  */
 
-import type {ReactNode} from 'react';
+import type {ReactNode, Ref} from 'react';
 
 import * as stylex from '@stylexjs/stylex';
 import {colorVars} from '../theme/tokens.stylex';
 import type {BaseProps} from '../BaseProps';
 import {Tooltip} from '../Tooltip/Tooltip';
+import {useTooltip} from '../Tooltip/tooltipTrigger';
+import {TooltipDescribesContext} from '../Tooltip/tooltipPresentInterest';
+import {VisuallyHidden} from '../VisuallyHidden/VisuallyHidden';
+import {
+  useHostOwnsTap,
+  useIsInsideInteractiveHost,
+} from '../internal/interactiveHost';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isRenderable, mergeProps} from '../utils';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {themeProps} from '../utils/themeProps';
 import type {StatusDotVariantMap} from './index';
 
@@ -50,6 +59,15 @@ const styles = stylex.create({
     flexShrink: 0,
     width: `${DOT_SIZE}px`,
     height: `${DOT_SIZE}px`,
+    // Forced colors replace every fill with Canvas. This boundary keeps each
+    // dot visible as a shape, whatever its variant.
+    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
+    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'CanvasText',
+    },
+    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
   pulsing: {
     animationName: pulseKeyframes,
@@ -61,6 +79,12 @@ const styles = stylex.create({
     '@media (prefers-reduced-motion: reduce)': {
       animationName: 'none',
     },
+  },
+  // A host slot can take no pointer events, as Button's icon box does. A
+  // hosted dot takes them back, so a hover still previews its tooltip; the
+  // click still bubbles to the control.
+  hosted: {
+    pointerEvents: 'auto',
   },
   // A user-supplied icon fills the whole 8px field and paints from
   // `currentColor` (the variant's ink).
@@ -89,41 +113,14 @@ const variants = stylex.create({
   success: {
     backgroundColor: colorVars['--color-icon-success'],
     color: colorVars['--color-background-surface'],
-    // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
-    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
-    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
-    outlineColor: {
-      default: null,
-      '@media (forced-colors: active)': 'CanvasText',
-    },
-    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
   warning: {
     backgroundColor: colorVars['--color-icon-warning'],
     color: colorVars['--color-background-surface'],
-    // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
-    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
-    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
-    outlineColor: {
-      default: null,
-      '@media (forced-colors: active)': 'CanvasText',
-    },
-    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
   error: {
     backgroundColor: colorVars['--color-icon-error'],
     color: colorVars['--color-background-surface'],
-    // Forced colors replace status fills with Canvas; this boundary keeps the
-    // fill's shape visible (architecture:theme-tokens INV11).
-    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
-    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
-    outlineColor: {
-      default: null,
-      '@media (forced-colors: active)': 'CanvasText',
-    },
-    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
   },
   accent: {
     backgroundColor: colorVars['--color-accent'],
@@ -134,6 +131,17 @@ const variants = stylex.create({
     color: colorVars['--color-background-surface'],
   },
 });
+
+/**
+ * A theme-added variant that the theme does not paint draws as the neutral
+ * dot. The target still reflects the variant. A theme rule for it wins over
+ * this paint.
+ */
+function variantStyle(variant: StatusDotVariant) {
+  return Object.hasOwn(variants, variant)
+    ? variants[variant]
+    : variants.neutral;
+}
 
 /**
  * Status dot variant type derived from StatusDotVariantMap.
@@ -160,8 +168,16 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
    */
   isPulsing?: boolean;
   /**
-   * Tooltip text shown on hover to explain the status meaning.
-   * When omitted, no tooltip is rendered.
+   * Tooltip text that explains the status. When omitted, no tooltip is
+   * rendered.
+   *
+   * A standalone dot with a tooltip is a focus stop: hover, keyboard focus,
+   * or a tap shows the tooltip, and a click passes to the container. Inside an
+   * Astryx control, such as a Button, Link, tab, menu item, option, or tree
+   * item, the dot adds no focus stop, the tooltip shows on hover, and its text
+   * joins that control's accessible name. A control named by an `aria-label`
+   * or by other text, such as a TreeList row or a Selector trigger, takes no
+   * name from its content.
    */
   tooltip?: string;
   /**
@@ -193,8 +209,8 @@ export interface StatusDotProps extends BaseProps<HTMLSpanElement> {
  * non-colour mark, or convey the status accessibly elsewhere. See the usage
  * guidance in the component docs.
  *
- * Renders as a non-focusable `<span>` with `role="img"` and
- * `aria-label` for accessibility. Styles use Astryx theme tokens via StyleX.
+ * Renders a `<span>` with `role="img"` and `aria-label`. A standalone dot
+ * with a tooltip is also a focus stop that shows the tooltip. Styles use Astryx theme tokens via StyleX.
  * Wrap your app in `<Theme>` to apply a theme.
  *
  * @example
@@ -218,21 +234,29 @@ export function StatusDot({
   ref,
   ...props
 }: StatusDotProps) {
+  const isInsideHost = useIsInsideInteractiveHost();
   // Booleans and empty renders don't count (safe for `cond && <Icon />`) —
   // same contract as AvatarStatusDot.
   const showsIcon = isRenderable(icon);
-  const dot = (
+  // A standalone dot with a tooltip is its own focus stop, so a keyboard user
+  // reaches the tooltip. It has no action, so a click passes to its container.
+  // Inside a control, the control is the only focus stop.
+  const isFocusStop = Boolean(tooltip) && !isInsideHost;
+  const renderDot = (dotRef?: Ref<HTMLSpanElement>) => (
     <span
-      ref={ref}
+      ref={dotRef ?? ref}
       role="img"
       aria-label={label}
+      tabIndex={isFocusStop ? 0 : undefined}
       {...mergeProps(
         themeProps('status-dot', {variant}),
         stylex.props(
           styles.base,
-          variants[variant],
+          variantStyle(variant),
           isPulsing && styles.pulsing,
           isPulsing && styles.reducedMotion,
+          isFocusStop && focusOutlineStyles.focusVisible,
+          Boolean(tooltip) && isInsideHost && styles.hosted,
           xstyle,
         ),
         className,
@@ -247,11 +271,60 @@ export function StatusDot({
     </span>
   );
 
-  if (tooltip) {
-    return <Tooltip content={tooltip}>{dot}</Tooltip>;
+  if (!tooltip) {
+    return renderDot();
   }
+  if (isInsideHost) {
+    return (
+      <HostedStatusDot
+        label={label}
+        tooltip={tooltip}
+        callerRef={ref}
+        renderDot={renderDot}
+      />
+    );
+  }
+  return <Tooltip content={tooltip}>{renderDot()}</Tooltip>;
+}
 
-  return dot;
+/**
+ * A dot with a tooltip inside a control or a static slot. The tooltip
+ * previews on hover, and on a tap only in a static slot, because focus and a
+ * tap belong to a control. Its text joins the name of a
+ * control named by its content, so a screen reader hears the status with the
+ * control.
+ */
+function HostedStatusDot({
+  label,
+  tooltip,
+  callerRef,
+  renderDot,
+}: {
+  label: string;
+  tooltip: string;
+  callerRef: Ref<HTMLSpanElement> | undefined;
+  renderDot: (dotRef: Ref<HTMLSpanElement>) => ReactNode;
+}) {
+  // Inside a control, a tap belongs to the control. In a static slot, a tap
+  // still opens the tooltip, as for a standalone dot.
+  const ownsTap = useHostOwnsTap();
+  const hoverTooltip = useTooltip({
+    placement: 'above',
+    focusTrigger: 'never',
+    ...(ownsTap ? {touchTrigger: 'none' as const} : {}),
+  });
+  const dotRef = useMergedRefs(callerRef, hoverTooltip.ref);
+  return (
+    <>
+      {renderDot(dotRef)}
+      {tooltip !== label && <VisuallyHidden>{tooltip}</VisuallyHidden>}
+      {/* The text is already in the control's name, so it is not also a
+          description. */}
+      <TooltipDescribesContext value={false}>
+        {hoverTooltip.renderTooltip(tooltip)}
+      </TooltipDescribesContext>
+    </>
+  );
 }
 
 StatusDot.displayName = 'StatusDot';

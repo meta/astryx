@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$generateHtmlFromNodes, $generateNodesFromDOM} from '@lexical/html';
 import {$getRoot, $insertNodes, $isTextNode} from 'lexical';
 import {
@@ -295,6 +295,49 @@ describe('createRichTextExtension (spec:AST-064 FR1, FR4)', () => {
   });
 });
 
+describe('an extension written by hand (spec:AST-064 FR1, FR4)', () => {
+  it('imports its nodes and exports them back, as a made extension does', () => {
+    const markdown = 'Hi @{ada}, see @{grace}.\n';
+    const handWritten = PLUGINS.map(plugin => ({name: plugin.name, plugin}));
+    for (const extensions of [handWritten, EXTENSIONS]) {
+      const json = markdownToEditorStateJSON(markdown, {extensions});
+      expect(json.match(/"type":"astryx-markdown-extension"/g)).toHaveLength(2);
+      expect(editorStateJSONToMarkdown(json, {extensions})).toBe(markdown);
+    }
+  });
+
+  it('refuses, when a serializer uses it, a plugin that declares a transform', () => {
+    const transforming = createMarkdownPlugin({
+      name: 'transforming',
+      apiVersion: 1,
+      transform: root => root,
+    });
+    expect(() =>
+      markdownToEditorStateJSON('x', {
+        extensions: [{name: 'transforming', plugin: transforming}],
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        name: 'RichTextExtensionError',
+        plugin: 'transforming',
+        capability: 'transform',
+      }),
+    );
+  });
+
+  it('refuses, when a serializer uses it, a plugin that did not come from createMarkdownPlugin', () => {
+    const forged = {
+      name: 'forged',
+      apiVersion: 1,
+    } as unknown as MarkdownPluginEntry;
+    expect(() =>
+      markdownToEditorStateJSON('x', {
+        extensions: [{name: 'forged', plugin: forged}],
+      }),
+    ).toThrow('createMarkdownPlugin()');
+  });
+});
+
 describe('configuration conflicts (spec:AST-064 FR6)', () => {
   it('refuses two extensions for one plugin, and a transformer that owns plugin nodes', () => {
     expect(() =>
@@ -406,7 +449,7 @@ describe('source authority (spec:AST-064 FR10, FR11)', () => {
   });
 
   it('rewrites nothing in a node when the text beside it changes, and moves its bytes with it', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;
@@ -441,7 +484,7 @@ function editAndExport(
   find: string,
   replace: string,
 ): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;
@@ -571,7 +614,7 @@ describe('nodes inside marks (spec:AST-064 FR5, FR10)', () => {
 
 describe('a mark on a node alone (spec:AST-064 FR10)', () => {
   it('exports when only the node changes, and reads back inside the mark', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;
@@ -659,7 +702,7 @@ describe('placement cost', () => {
 describe('plugin nodes as HTML (spec:AST-064 FR7)', () => {
   it('come back as the same nodes, with the same source, from the HTML they copy as', () => {
     const editorWith = () =>
-      createHeadlessEditor({
+      createEditor({
         nodes: [...DEFAULT_NODES],
         onError(error) {
           throw error;

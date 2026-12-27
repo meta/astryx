@@ -7,7 +7,12 @@
  */
 import type {ReactNode} from 'react';
 import type {TableColumn} from './types';
+import {sharedWeakMap} from '../utils/sharedRealm';
 const heightSafe = new WeakMap<object, boolean>();
+const fallbackReasons = sharedWeakMap<object, string>(
+  'table/table-column-admission/fallback-reasons',
+  1,
+);
 const logicalRenderers = new WeakMap<
   object,
   (logicalIndex: number) => ReactNode
@@ -22,6 +27,24 @@ export function registerFixedHeightColumn<T extends Record<string, unknown>>(
   if (renderLogicalPosition != null) {
     logicalRenderers.set(column, renderLogicalPosition);
   }
+}
+
+/**
+ * Names why a first-party column keeps Table from windowing its rows, for the
+ * development warning. Without one, the warning names the column key.
+ */
+export function registerWindowFallbackReason<T extends Record<string, unknown>>(
+  column: TableColumn<T>,
+  reason: string,
+): void {
+  fallbackReasons.set(column, reason);
+}
+
+/** The reason a first-party column keeps Table from windowing, if it has one. */
+export function getWindowFallbackReason<T extends Record<string, unknown>>(
+  column: TableColumn<T>,
+): string | undefined {
+  return fallbackReasons.get(column);
 }
 
 /**
@@ -63,8 +86,22 @@ export function getLogicalPositionRenderer<T extends Record<string, unknown>>(
 ): ((logicalIndex: number) => ReactNode) | undefined {
   return logicalRenderers.get(column);
 }
+/**
+ * Whether a column can stay in column windowing: no renderCell, or one that a
+ * first-party plugin registered as compatible.
+ */
 export function isFixedHeightColumn<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): boolean {
   return column.renderCell == null || heightSafe.get(column) === true;
+}
+
+/**
+ * Whether a column can stay in row windowing, which measures its rows. Only a
+ * column registered as incompatible cannot.
+ */
+export function isRowWindowColumn<T extends Record<string, unknown>>(
+  column: TableColumn<T>,
+): boolean {
+  return heightSafe.get(column) !== false;
 }

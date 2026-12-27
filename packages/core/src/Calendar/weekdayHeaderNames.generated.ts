@@ -26,6 +26,7 @@ export const weekdayHeaderNamesByLocale = {
   el: ['Κυρ', 'Δευ', 'Τρί', 'Τετ', 'Πέμ', 'Παρ', 'Σάβ'],
   en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
   es: ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'],
+  fa: ['۱ش', '۲ش', '۳ش', '۴ش', '۵ش', 'ج', 'ش'],
   fi: ['su', 'ma', 'ti', 'ke', 'to', 'pe', 'la'],
   fr: ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.'],
   he: ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'],

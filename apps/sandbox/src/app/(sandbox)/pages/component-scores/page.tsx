@@ -22,7 +22,6 @@ import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Icon} from '@astryxdesign/core/Icon';
 import {useToast} from '@astryxdesign/core/Toast';
 import {Badge} from '@astryxdesign/core/Badge';
-import type {BadgeVariant} from '@astryxdesign/core/Badge';
 import {Card} from '@astryxdesign/core/Card';
 import {Grid} from '@astryxdesign/core/Grid';
 import {Link} from '@astryxdesign/core/Link';
@@ -53,6 +52,13 @@ import {
   type LedgerSection,
 } from '../../../../generated/componentScores';
 
+import {
+  formatAuditMode,
+  gradeVariant,
+  readAuditSection,
+  weakestSection,
+} from './scoreLabels';
+
 // =============================================================================
 // Row model — the roster joined with whatever the ledger knows
 // =============================================================================
@@ -72,44 +78,13 @@ interface ScoreRow extends Record<string, unknown> {
   entry: LedgerEntry | null;
 }
 
-const GRADE_VARIANT: Record<string, BadgeVariant> = {
-  A: 'success',
-  B: 'success',
-  C: 'warning',
-  D: 'warning',
-  F: 'error',
-};
-
 const AUDIT_PANEL_ID = 'component-audit-details';
-
-const AUDIT_MODE_LABELS: Record<string, string> = {
-  N: 'Nightly',
-  P: 'Promotion',
-  O: 'On-demand',
-  R: 'Review',
-};
 
 const INTERACTIVE_ROW_DESCENDANT =
   'a, button, input, select, textarea, [role="button"], [role="link"], ' +
   '[role="checkbox"], [role="menu"], [role="menuitem"], ' +
   '[role="menuitemcheckbox"], [role="menuitemradio"], [role="listbox"], ' +
   '[role="option"], [contenteditable="true"]';
-
-/** The lowest section carrying a published per-section score. */
-function weakestSection(entry: LedgerEntry): string | null {
-  let worst: {id: string; score: number} | null = null;
-  for (const [id, section] of Object.entries(entry.sections || {})) {
-    if (section.state !== 'scored' || typeof section.score !== 'number') {
-      continue;
-    }
-    if (!worst || section.score < worst.score) {
-      worst = {id, score: section.score};
-    }
-  }
-  return worst
-    ? `${SECTION_TITLES[worst.id] ?? worst.id} (${worst.score}/5)`
-    : null;
-}
 
 function buildRows(ledger: Ledger | null): ScoreRow[] {
   const byId = new Map<string, LedgerEntry>();
@@ -132,7 +107,7 @@ function buildRows(ledger: Ledger | null): ScoreRow[] {
         blockList: entry?.blocks?.open ?? [],
         lastAudited: entry?.lastAudited ?? null,
         rubricVersion: entry?.rubricVersion ?? null,
-        weakest: entry ? weakestSection(entry) : null,
+        weakest: entry ? weakestSection(entry, SECTION_TITLES) : null,
         entry,
       };
     })
@@ -209,24 +184,6 @@ function isInteractiveRowTarget(target: EventTarget | null): boolean {
 
 function formatOptionalCount(value: number | null): string {
   return typeof value === 'number' ? String(value) : 'Not published';
-}
-
-function formatAuditMode(mode: string | null): string {
-  if (!mode) {
-    return 'Not published';
-  }
-  const label = AUDIT_MODE_LABELS[mode];
-  return label ? mode + ' · ' + label : mode;
-}
-
-function readAuditSection(entry: LedgerEntry, id: string): LedgerSection {
-  return (
-    entry.sections?.[id] ?? {
-      score: null,
-      weight: SECTION_WEIGHTS[id] ?? 0,
-      state: 'not_measured',
-    }
-  );
 }
 
 function sectionResultLabel(section: LedgerSection): string {
@@ -386,11 +343,7 @@ function AuditDetails({
       <VStack gap={2}>
         <HStack gap={2} vAlign="center" wrap="wrap">
           <Badge
-            variant={
-              entry.grade
-                ? (GRADE_VARIANT[entry.grade] ?? 'neutral')
-                : 'neutral'
-            }
+            variant={entry.grade ? gradeVariant(entry.grade) : 'neutral'}
             label={entry.grade ?? 'Unscored'}
           />
           <Text type="large" xstyle={styles.tabularValue}>
@@ -486,7 +439,7 @@ function AuditDetails({
       <VStack gap={4}>
         <Heading level={3}>Rubric sections</Heading>
         {Object.keys(SECTION_TITLES).map((id, index) => {
-          const section = readAuditSection(entry, id);
+          const section = readAuditSection(entry, id, SECTION_WEIGHTS);
           return (
             <VStack key={id} gap={2}>
               {index > 0 ? <Divider /> : null}
@@ -799,10 +752,7 @@ export default function ComponentScoresPage() {
       width: pixel(88),
       renderCell: (row: ScoreRow) =>
         row.grade ? (
-          <Badge
-            variant={GRADE_VARIANT[row.grade] ?? 'neutral'}
-            label={row.grade}
-          />
+          <Badge variant={gradeVariant(row.grade)} label={row.grade} />
         ) : (
           <Badge label="TBD" />
         ),

@@ -37,9 +37,9 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-async function mount(page: Page) {
+async function mount(page: Page, direction: 'ltr' | 'rtl' = 'ltr') {
   await page.goto(
-    `${storybook.origin}/iframe.html?id=${storyId}&viewMode=story`,
+    `${storybook.origin}/iframe.html?id=${storyId}&viewMode=story&globals=direction:${direction}`,
   );
   await expect(page.getByTestId('drill-in-fixture')).toBeVisible();
 }
@@ -87,17 +87,22 @@ test.describe('on a phone (coarse pointer)', () => {
 
     const drilled = page.getByRole('menu', {name: 'Move to'});
     await expect(drilled).toBeVisible();
-    // Same box: the drilled list sits inside the root menu, no new popover.
+    // Same box: the drilled list sits inside the root's box, no new popover.
+    const rootId = await trigger.getAttribute('aria-controls');
     expect(
       await drilled.evaluate(
-        (el, rootName) =>
+        (el, id) =>
           el.closest('[popover]') ===
-          document
-            .querySelector(`[role="menu"][aria-label="${rootName}"]`)
-            ?.closest('[popover]'),
-        'Actions',
+          document.getElementById(id ?? '')?.closest('[popover]'),
+        rootId,
       ),
     ).toBe(true);
+    // The drilled view is the one menu: the root's box is no menu around it.
+    await expect(page.locator(`[id="${rootId}"]`)).toHaveAttribute(
+      'role',
+      'none',
+    );
+    await expect(page.getByRole('menu', {name: 'Actions'})).toHaveCount(0);
     expect(await perceivablePopovers(page).count()).toBe(popoversBefore);
     await expect(shownRows(page)).toHaveText([
       'Back to Actions',
@@ -125,6 +130,7 @@ test.describe('on a phone (coarse pointer)', () => {
     await page.keyboard.press('Escape');
     await expect(moveTo).toBeFocused();
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await expect(rootMenu).toBeVisible();
     await expect(shownRows(page)).toHaveText(['Rename', 'Move to', 'Delete']);
 
     // Keyboard drill-in lands on the first row after Back; a second level
@@ -155,6 +161,35 @@ test.describe('on a phone (coarse pointer)', () => {
     await moveTo.tap();
     await page.getByRole('menuitem', {name: 'Folder A'}).tap();
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('in right-to-left, ArrowRight pops a drilled-in view and ArrowLeft does not', async ({
+    page,
+  }) => {
+    await mount(page, 'rtl');
+    await page.getByRole('button', {name: 'Actions'}).tap();
+    await page.getByRole('menuitem', {name: 'Move to'}).tap();
+    const drilled = page.getByRole('menu', {name: 'Move to'});
+    await expect(drilled).toBeVisible();
+    expect(await drilled.evaluate(el => getComputedStyle(el).direction)).toBe(
+      'rtl',
+    );
+    const archive = page.getByRole('menuitem', {name: 'Archive'});
+    await archive.focus();
+    await page.keyboard.press('Enter');
+    const archiveMenu = page.getByRole('menu', {name: 'Archive'});
+    await expect(archiveMenu).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: '2025'})).toBeFocused();
+
+    // ArrowLeft points into the view in right-to-left, so it pops nothing.
+    await page.keyboard.press('ArrowLeft');
+    await expect(archiveMenu).toBeVisible();
+    await expect(page.getByRole('menuitem', {name: '2025'})).toBeFocused();
+
+    // ArrowRight is the close arrow: it pops the view and returns to the row.
+    await page.keyboard.press('ArrowRight');
+    await expect(archive).toBeFocused();
+    await expect(archiveMenu).toHaveCount(0);
   });
 
   test("a drill-in tap's touch sends no click and no mouse event to the page (spec:AST-094 FR21)", async ({

@@ -215,12 +215,12 @@ describe.skipIf(process.platform !== 'linux')(
       }
     }, 240_000);
 
-    it("keeps search's discover line per folder, as discover counts what each folder declares", () => {
+    it("keeps search's discover line per folder, as discover counts what the nearest package.json declares", () => {
       const other = makeProject();
       const src = path.join(other.dir, 'src');
       fs.mkdirSync(src, {recursive: true});
-      // The root declares @acme/kit without installing it; src declares
-      // nothing.
+      // The root declares @acme/kit without installing it. src has no
+      // package.json, so the root's is its nearest manifest.
       fs.writeFileSync(
         path.join(other.dir, 'package.json'),
         JSON.stringify({
@@ -271,10 +271,10 @@ describe.skipIf(process.platform !== 'linux')(
           for (const cwd of [...order, ...order]) {
             expect(hint(tmp, cwd)).toBe(answers(tmp, cwd));
           }
-          // The two folders answer differently, and each keeps a record of
-          // its own: a record one folder kept never answers for the other.
+          // Both folders count the root's declaration, and each keeps a
+          // record of its own.
           expect(answers(tmp, other.dir)).toBe(false);
-          expect(answers(tmp, src)).toBe(true);
+          expect(answers(tmp, src)).toBe(false);
           // Without module hooks no run keeps a record.
           expect(savedSearchEntries(tmp).sort()).toEqual(
             hasModuleHooks

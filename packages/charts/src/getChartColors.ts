@@ -155,8 +155,8 @@ function sampleRamp(stops: string[], n: number): string[] {
  * unchanged.
  */
 function hexAlpha(hex: string, opacity: number): string {
-  // parseColor requires the `#` for hex; fall back to parseHex so bare hex
-  // strings (`0064E0`) keep working as they did before #3739.
+  // parseColor requires the `#` for hex. Fall back to parseHex so bare hex
+  // strings (`0064E0`) still work.
   const rgba = parseColor(hex) ?? parseHex(hex);
   if (rgba === null) {
     return hex;

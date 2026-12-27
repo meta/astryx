@@ -11,8 +11,6 @@ export default function StatusDotPulsing() {
       <StatusDot variant="success" label="Live" isPulsing />
       <StatusDot variant="warning" label="Processing" isPulsing />
       <StatusDot variant="error" label="Error" isPulsing />
-      <StatusDot variant="accent" label="Processing" isPulsing />
-      <StatusDot variant="neutral" label="Error" isPulsing />
     </HStack>
   );
 }

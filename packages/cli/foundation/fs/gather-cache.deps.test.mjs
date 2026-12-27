@@ -16,6 +16,7 @@ import {EXACT_CODEC} from './exact-codec.mjs';
 import * as fs from 'node:fs';
 import nodeModule from 'node:module';
 import * as path from 'node:path';
+import {useTestCacheHome} from '../../test-utils/test-home.mjs';
 
 const {TEMP_ROOT} = await vi.hoisted(async () => {
   const nodeFs = await import('node:fs');
@@ -43,8 +44,8 @@ vi.mock('./paths.mjs', async importOriginal => ({
 
 /** @type {typeof import('./gather-cache.mjs')} */
 let cache;
-const savedCache = process.env.XDG_CACHE_HOME;
-const STORE = path.join(TEMP_ROOT, 'cache', 'astryx', 'catalogs');
+/** The kept store, in a home of the test file's own. */
+const STORE = useTestCacheHome(TEMP_ROOT);
 // Outside the CLI's root: a kept entry checks these files on every read,
 // while the CLI's own files are its build id's to stand for.
 const DATA = path.join(TEMP_ROOT, 'data');
@@ -63,17 +64,14 @@ beforeAll(async () => {
     path.join(FAKE_CLI_ROOT, 'clients', 'cli', 'build-id.generated.json'),
     JSON.stringify({id: 'gather-deps-test'}),
   );
-  process.env.XDG_CACHE_HOME = path.join(TEMP_ROOT, 'cache');
   // The kept gathers' store: used only once it exists, closed to others.
   fs.mkdirSync(STORE, {recursive: true, mode: 0o700});
-  fs.chmodSync(path.join(TEMP_ROOT, 'cache', 'astryx'), 0o700);
+  fs.chmodSync(path.dirname(STORE), 0o700);
   fs.mkdirSync(DATA, {recursive: true});
   cache = await import('./gather-cache.mjs');
 });
 
 afterAll(() => {
-  if (savedCache === undefined) delete process.env.XDG_CACHE_HOME;
-  else process.env.XDG_CACHE_HOME = savedCache;
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
 

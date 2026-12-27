@@ -6,7 +6,7 @@
  * @file layerScopedContext.tsx
  * @input Surface-scoped React contexts and layer content
  * @output Private context creation and whole-value content boundary
- * @position AST-038 surface membership; unrelated contexts retain their owners
+ * @position Surface membership; unrelated contexts retain their owners
  */
 
 import {createContext, useState, type Context, type ReactNode} from 'react';

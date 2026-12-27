@@ -10,5 +10,5 @@ export const doc = {
     'Column visibility toggle with hidden label, search, select-all, and selection count.',
   isReady: true,
   aspectRatio: 4 / 3,
-  componentsUsed: ['MultiSelector', 'Center'],
+  componentsUsed: ['MultiSelector'],
 };

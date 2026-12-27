@@ -53,6 +53,12 @@ async function open(
 }
 
 /**
+ * The Loading story's search answers after 1.2 s. The busy-layout sweeps run
+ * under Playwright's clock, so each search settles at once instead.
+ */
+const SEARCH_MS = 1200;
+
+/**
  * Sizes the story to `width` (a pixel width, or `max-content` for a
  * content-sized field) and waits for the layout to settle.
  *
@@ -256,6 +262,7 @@ async function settledAndBusy(
   const search = page.getByRole('combobox');
   await search.fill('a');
   await expect(search).toHaveAttribute('aria-busy', 'true');
+  await page.clock.fastForward(SEARCH_MS);
   await expect(search).not.toHaveAttribute('aria-busy', 'true');
   const settled = await fieldBoxAt(page, width);
   // Capture busy geometry in the page. A delayed driver read must not
@@ -313,6 +320,10 @@ async function settledAndBusy(
   );
   try {
     await search.press('b');
+    await expect(search).toHaveAttribute('aria-busy', 'true');
+    // The clock runs the search's whole wait frame by frame, so the
+    // measurement samples every frame while it is in flight.
+    await page.clock.runFor(SEARCH_MS);
     return await measurement.evaluate(async ({result}) => result);
   } finally {
     await measurement.evaluate(({stop}) => stop());
@@ -407,6 +418,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
       page,
     }) => {
       test.setTimeout(240_000);
+      await page.clock.install();
       await open(page, 'core-tokenizer--loading', direction);
       expect(await busyLayoutChanges(page, 4)).toEqual([]);
     });
@@ -499,6 +511,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
 
     test('a themed, larger Spinner keeps its space too', async ({page}) => {
       test.setTimeout(240_000);
+      await page.clock.install();
       await open(page, 'core-tokenizer--loading', direction);
       // The public size var a theme sets for a named Spinner size.
       await page.addStyleTag({

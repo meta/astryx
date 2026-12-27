@@ -33,6 +33,7 @@ import type {
   HeaderCellRenderProps,
   BodyCellRenderProps,
   ScrollWrapperRenderProps,
+  TableRenderContext,
 } from '../../types';
 import {resolveColumnFloorWidths} from '../../columnUtils';
 import {
@@ -280,6 +281,9 @@ const PINNED_DIVIDER_STYLE = '--_table-row-divider-app-style';
 const PINNED_DIVIDER_COLOR = '--_table-row-divider-app-color';
 const PINNED_BASE = `var(--table-sticky-background, ${colorVars['--color-background-card']})`;
 const DIVIDER_WIDTH = `var(${PINNED_DIVIDER_WIDTH}, var(--_table-row-divider-width, 0px))`;
+// The column divider at the cell's inline end (TableCell.tsx): the table
+// paints it at the cell's static place too.
+const COLUMN_DIVIDER_WIDTH = 'var(--_table-column-divider-width, 0px)';
 // The row's divider, carried on the row while it glides (glidingDivider.ts):
 // it outranks the cell's own carry, which it would otherwise inherit under.
 const GLIDE_WIDTH = `var(--_table-row-glide-width, ${DIVIDER_WIDTH})`;
@@ -309,6 +313,11 @@ const stickyStyles = stylex.create({
         [CELL_GLIDING]: `calc(-1 * ${GLIDE_WIDTH})`,
       },
       borderBottomWidth: {default: DIVIDER_WIDTH, [CELL_GLIDING]: GLIDE_WIDTH},
+      // The same at the inline end, for the column divider.
+      marginInlineEnd: `calc(-1 * ${COLUMN_DIVIDER_WIDTH})`,
+      borderInlineEndWidth: COLUMN_DIVIDER_WIDTH,
+      borderInlineEndStyle: 'inherit',
+      borderInlineEndColor: 'inherit',
       // While its row glides the cell's own border is transparent: the
       // divider is the row's, carried for the glide (glidingDivider.ts).
       borderBottomStyle: {
@@ -321,17 +330,23 @@ const stickyStyles = stylex.create({
         [CARRYING]: `var(${PINNED_DIVIDER_COLOR}, ${colorVars['--color-border']})`,
         [CELL_GLIDING]: `var(--_table-row-glide-color, ${colorVars['--color-border']})`,
       },
-      backgroundImage: `linear-gradient(${PINNED_BASE}, ${PINNED_BASE})`,
+      backgroundImage: `linear-gradient(${PINNED_BASE}, ${PINNED_BASE}), linear-gradient(${PINNED_BASE}, ${PINNED_BASE})`,
       backgroundSize: {
-        default: `100% ${DIVIDER_WIDTH}`,
-        [CELL_GLIDING]: `100% ${GLIDE_WIDTH}`,
+        default: `100% ${DIVIDER_WIDTH}, ${COLUMN_DIVIDER_WIDTH} 100%`,
+        [CELL_GLIDING]: `100% ${GLIDE_WIDTH}, ${COLUMN_DIVIDER_WIDTH} 100%`,
       },
-      backgroundPosition: 'bottom',
+      backgroundPosition: {
+        default: 'bottom, right',
+        ':is([dir="rtl"] *)': 'bottom, left',
+      },
       backgroundRepeat: 'no-repeat',
       backgroundOrigin: 'border-box',
       backgroundClip: 'border-box',
       transitionProperty: 'background-color',
-      transitionDuration: durationVars['--duration-fast'],
+      transitionDuration: {
+        default: durationVars['--duration-fast'],
+        '@media (prefers-reduced-motion: reduce)': '0s',
+      },
       transitionTimingFunction: easeVars['--ease-standard'],
     },
     // padding-box keeps the base off the cell's collapsed divider border.
@@ -374,7 +389,11 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(-100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // Under reduced motion the shadow keeps its short cross-fade, on every
+      // pointer: it appears and disappears.
+      transitionDuration: '150ms',
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_START}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to right, ${SHADOW_TINT}, transparent)`,
@@ -400,7 +419,11 @@ const shadowStyles = stylex.create({
         ':is([dir="rtl"] *)': 'translateX(100%)',
       },
       pointerEvents: 'none',
-      transition: 'opacity 150ms ease',
+      transitionProperty: 'opacity',
+      // Under reduced motion the shadow keeps its short cross-fade, on every
+      // pointer: it appears and disappears.
+      transitionDuration: '150ms',
+      transitionTimingFunction: 'ease',
       opacity: `var(${SHADOW_VAR_END}, 0)`,
       backgroundImage: {
         default: `linear-gradient(to left, ${SHADOW_TINT}, transparent)`,
@@ -531,6 +554,14 @@ function PinnedDividerModeWatch({
 // (and bust the memo) on every render.
 const EMPTY: string[] = [];
 
+/** Sets an edge's shadow variable on the scroll container when it changes. */
+function writeShadow(el: HTMLElement, name: string, isShown: boolean): void {
+  const value = isShown ? '1' : '0';
+  if (el.style.getPropertyValue(name) !== value) {
+    el.style.setProperty(name, value);
+  }
+}
+
 // =============================================================================
 // Hook
 // =============================================================================
@@ -570,7 +601,8 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
   // listeners (synchronizing with the DOM) rather than React state, so
   // scrolling never triggers re-renders.
   const detachRef = useRef<(() => void) | null>(null);
-  // Re-reads the edge shadows and the pinned dividers; set while attached.
+  // After a commit: writes the edge shadows and reads the pinned dividers
+  // again. Set while attached.
   const refreshRef = useRef<(() => void) | null>(null);
   // The scroll container's merged ref, kept while the inner ref is the same.
   const mergedScrollWrapperRef = useRef<{
@@ -584,10 +616,33 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     if (!el) {
       return;
     }
-    const update = () => {
+    // The last measured scroll extent and position. While the wrapper holds
+    // the table the hook attached to, the commit-time refresh writes the
+    // shadows from these and reads no layout. A commit that changes the
+    // extent also resizes the wrapper or that table. The observer's
+    // notification comes after layout and before paint, and it measures
+    // again. After a commit mounts a new table, the owner's commits measure
+    // instead (the refresh below).
+    let maxScroll: number | null = null;
+    let pos = 0;
+    // Writes each edge's shadow from the last measurement. It skips an
+    // unchanged value, so the styles of the container's descendants stay
+    // valid.
+    const writeShadows = () => {
+      if (maxScroll == null) {
+        return;
+      }
       const {hasStart: hs, hasEnd: he} = stateRef.current;
-      const maxScroll = el.scrollWidth - el.clientWidth;
       const hasOverflow = maxScroll > 1;
+      if (hs) {
+        writeShadow(el, SHADOW_VAR_START, hasOverflow && pos > 1);
+      }
+      if (he) {
+        writeShadow(el, SHADOW_VAR_END, hasOverflow && pos < maxScroll - 1);
+      }
+    };
+    const update = () => {
+      maxScroll = el.scrollWidth - el.clientWidth;
       // RTL-safe scroll position. Spec-compliant browsers report a NEGATIVE
       // scrollLeft under RTL (0 at the inline-start edge, decreasing toward the
       // inline-end edge), so a raw `scrollLeft > 1` start test would never fire
@@ -595,24 +650,31 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
       // conventions to a distance-from-inline-start, matching the repo's own
       // useScrollOverflow (overflowStart/overflowEnd use Math.abs, tolerance 1).
       // No-op under LTR where scrollLeft is already >= 0.
-      const pos = Math.abs(el.scrollLeft);
-      if (hs) {
-        el.style.setProperty(
-          SHADOW_VAR_START,
-          hasOverflow && pos > 1 ? '1' : '0',
-        );
-      }
-      if (he) {
-        el.style.setProperty(
-          SHADOW_VAR_END,
-          hasOverflow && pos < maxScroll - 1 ? '1' : '0',
-        );
-      }
+      pos = Math.abs(el.scrollLeft);
+      writeShadows();
     };
     // Whether the pinned dividers were read since this attach.
     let hasRead = false;
     const resize = () => {
       update();
+      syncPinnedDividers(el);
+      hasRead = true;
+    };
+    // After a commit, the pinned dividers read styles only. The shadows
+    // follow a key change from the last measurement. A commit can mount a new
+    // table in the same wrapper (column windowing turned on or off), which
+    // the observer does not follow. From then on each commit measures the
+    // shadows again, as without an observer.
+    let isMeasuredInCommit = false;
+    const refresh = () => {
+      if (el.querySelector('table') !== observedTable) {
+        isMeasuredInCommit = true;
+      }
+      if (resizeObserver == null || isMeasuredInCommit) {
+        update();
+      } else {
+        writeShadows();
+      }
       syncPinnedDividers(el);
       hasRead = true;
     };
@@ -678,14 +740,18 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
     resizeObserver?.observe(el);
     // The table too: columns added or widened change what scrolls without
     // resizing the wrapper.
-    const table = el.querySelector('table');
-    if (table != null) {
-      resizeObserver?.observe(table);
+    const observedTable = el.querySelector('table');
+    if (observedTable != null) {
+      resizeObserver?.observe(observedTable);
     }
-    // The pinned dividers are read after the commit that attached this
-    // (the refresh layout effect below), not here as well.
-    update();
-    refreshRef.current = resize;
+    // The refresh layout effect below reads the pinned dividers after the
+    // commit that attached this, so this does not read them as well. The
+    // observer's first notification measures the shadows; without an
+    // observer, this measures them.
+    if (resizeObserver == null) {
+      update();
+    }
+    refreshRef.current = refresh;
     detachRef.current = () => {
       el.removeEventListener('scroll', update);
       for (const type of stateEvents) {
@@ -698,7 +764,7 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
   // After each commit: a border that changed with the render (a row
   // highlighted on click) reaches the pinned divider, and the edge shadows
-  // follow content that changed without a resize.
+  // follow a change of the pinned keys.
   useLayoutEffect(() => {
     refreshRef.current?.();
   });
@@ -788,9 +854,14 @@ export function useTableStickyColumns<T extends Record<string, unknown>>(
 
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,
+        context?: TableRenderContext,
       ): ScrollWrapperRenderProps {
-        // No pinned edges → nothing to gate; leave the wrapper untouched.
-        if (!stateRef.current.hasStart && !stateRef.current.hasEnd) {
+        // Children mode pins no cell, so the wrapper keeps its fade and gets
+        // no shadow. With no pinned edges there is nothing to gate either.
+        if (
+          context?.mode === 'children' ||
+          (!stateRef.current.hasStart && !stateRef.current.hasEnd)
+        ) {
           return props;
         }
         // Compose with any ref a prior plugin (e.g. virtualization) set on the

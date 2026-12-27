@@ -13,7 +13,9 @@ import {describe, it, expect, vi, beforeEach} from 'vitest';
 import {renderHook, act} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {createElement} from 'react';
+import type {ReactNode} from 'react';
 import {useMediaQuery} from './useMediaQuery';
+import {ThemeReducesMotionContext} from '../privateAttributes/reducedMotion.stylex';
 
 // Mock matchMedia
 function createMockMatchMedia(matches: boolean) {
@@ -256,5 +258,131 @@ describe('useMediaQuery shared watch', () => {
     expect(caller.result.current).toBe(true);
     caller.unmount();
     expect(media.live('(max-width: 768px)')).toBe(0);
+  });
+});
+
+describe("useMediaQuery under a theme with reducedMotion: 'always'", () => {
+  // A stub that answers each query from a table, so a test can tell which
+  // query the hook asked.
+  function stubAnswers(answers: Record<string, boolean>) {
+    const matchMedia = vi.fn((query: string) => ({
+      ...createMockMatchMedia(answers[query] ?? false),
+      media: query,
+    }));
+    vi.stubGlobal('matchMedia', matchMedia);
+    return matchMedia;
+  }
+
+  function underAlwaysTheme({children}: {children: ReactNode}) {
+    return createElement(ThemeReducesMotionContext, {value: true}, children);
+  }
+
+  it('answers yes to a reduced-motion query with the setting off', () => {
+    stubAnswers({'(prefers-reduced-motion: reduce)': false});
+    const {result} = renderHook(
+      () => useMediaQuery('(prefers-reduced-motion: reduce)'),
+      {wrapper: underAlwaysTheme},
+    );
+    expect(result.current).toBe(true);
+  });
+
+  it('answers yes to the bare feature, in any case and spacing', () => {
+    stubAnswers({});
+    const {result} = renderHook(
+      () => useMediaQuery(' ( Prefers-Reduced-Motion ) '),
+      {wrapper: underAlwaysTheme},
+    );
+    expect(result.current).toBe(true);
+  });
+
+  it('answers no to a no-preference query', () => {
+    stubAnswers({'(prefers-reduced-motion: no-preference)': true});
+    const {result} = renderHook(
+      () => useMediaQuery('(prefers-reduced-motion: no-preference)'),
+      {wrapper: underAlwaysTheme},
+    );
+    expect(result.current).toBe(false);
+  });
+
+  it('keeps the rest of a combined query: the other feature still decides', () => {
+    const matchMedia = stubAnswers({
+      '(min-width: 0px) and (pointer: fine)': true,
+    });
+    const {result} = renderHook(
+      () =>
+        useMediaQuery('(prefers-reduced-motion: reduce) and (pointer: fine)'),
+      {wrapper: underAlwaysTheme},
+    );
+    expect(result.current).toBe(true);
+    expect(matchMedia).toHaveBeenCalledWith(
+      '(min-width: 0px) and (pointer: fine)',
+    );
+  });
+
+  it('answers yes in a server render, so hydration starts from the same answer', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    function Probe() {
+      return createElement(
+        'span',
+        null,
+        String(useMediaQuery('(prefers-reduced-motion: reduce)')),
+      );
+    }
+    const html = renderToString(
+      createElement(
+        ThemeReducesMotionContext,
+        {value: true},
+        createElement(Probe),
+      ),
+    );
+    expect(html).toContain('true');
+  });
+
+  it('answers no to a no-preference query in a server render', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    function Probe() {
+      return createElement(
+        'span',
+        null,
+        String(useMediaQuery('(prefers-reduced-motion: no-preference)', true)),
+      );
+    }
+    const html = renderToString(
+      createElement(
+        ThemeReducesMotionContext,
+        {value: true},
+        createElement(Probe),
+      ),
+    );
+    expect(html).toContain('false');
+  });
+
+  it('keeps the server default for any query outside such a theme', () => {
+    vi.stubGlobal('matchMedia', undefined);
+    function Probe() {
+      return createElement(
+        'span',
+        null,
+        String(useMediaQuery('(min-width: 0px)', false)),
+      );
+    }
+    expect(renderToString(createElement(Probe))).toContain('false');
+  });
+
+  it('leaves every query as it is outside such a theme', () => {
+    stubAnswers({'(prefers-reduced-motion: reduce)': false});
+    const {result} = renderHook(() =>
+      useMediaQuery('(prefers-reduced-motion: reduce)'),
+    );
+    expect(result.current).toBe(false);
+  });
+
+  it('leaves a query without the reduced-motion feature as it is', () => {
+    const matchMedia = stubAnswers({'(max-width: 768px)': false});
+    const {result} = renderHook(() => useMediaQuery('(max-width: 768px)'), {
+      wrapper: underAlwaysTheme,
+    });
+    expect(result.current).toBe(false);
+    expect(matchMedia).toHaveBeenCalledWith('(max-width: 768px)');
   });
 });

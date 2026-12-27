@@ -9,6 +9,7 @@
 import {withListingCache} from '../../../foundation/fs/listing-cache.mjs';
 import {findCoreDir} from '../../../foundation/fs/paths.mjs';
 import {resolveImportPath} from '../../../foundation/discovery/component-discovery.mjs';
+import {localeOf} from '../../../foundation/discovery/component-loader.mjs';
 import {
   formatFull,
   formatCompact,
@@ -16,7 +17,6 @@ import {
   formatProps,
   formatBriefAll,
 } from '../lib/component-format.mjs';
-import {resolveTheme} from '../lib/resolve-theme.mjs';
 import {getCliInvocation} from '../../../foundation/env/package-manager.mjs';
 import {jsonOut} from '../../../foundation/response/json.mjs';
 import {
@@ -60,6 +60,44 @@ const MARKDOWN = {lang: 'markdown'};
  *   | import('../../../api/component/component.type.mjs').ComponentDetailBlocksResponse
  * )} ComponentResult
  */
+
+/**
+ * The theme data the formatters read, from a result's `data.theme`: its name
+ * and the custom values the text marks with `*`. Null without a resolved
+ * theme.
+ *
+ * @param {import('../../../api/component/component.type.mjs').ComponentTheme | null | undefined} theme
+ * @returns {{name: string | null; variants: Record<string, Record<string, string[]>>} | null}
+ */
+function formatterTheme(theme) {
+  if (!theme || theme.problem !== null) return null;
+  return {name: theme.name, variants: theme.values};
+}
+
+/**
+ * Each problem a result's `data.theme` reports, once: a list or detail
+ * carries one, and a batch carries one on each found detail row.
+ *
+ * @param {ComponentResult} result
+ * @returns {string[]}
+ */
+function themeProblems(result) {
+  /** @type {Set<string>} */
+  const problems = new Set();
+  /** @param {any} theme */
+  const add = theme => {
+    if (theme?.problem) problems.add(theme.problem);
+  };
+  if (result.type === 'component.detail' || result.type === 'component.list')
+    add(result.data.theme);
+  if (result.type === 'component.batch') {
+    for (const row of result.data.results) {
+      if (row.status === 'found' && row.result.type === 'component.detail')
+        add(row.result.data.theme);
+    }
+  }
+  return [...problems];
+}
 
 /**
  * What the run answered with, read off the response the api returned.
@@ -107,8 +145,9 @@ function summarize(result) {
  * @param {import('../../../api/component/component.type.mjs').ComponentSingleResponse} result
  * @param {string} requestedName
  * @param {'full'|'compact'|'brief'} detail
- * @param {Awaited<ReturnType<typeof resolveTheme>>} themeData
+ * @param {ReturnType<typeof formatterTheme>} themeData
  * @param {string} [scopePackage] - the `--package` the read was scoped to
+ * @param {string | null} [locale] - the language the read printed in, `en` or null for English
  * @returns {import('../formatters/index.mjs').Block[]}
  */
 function componentDetailBlocks(
@@ -117,6 +156,7 @@ function componentDetailBlocks(
   detail,
   themeData,
   scopePackage,
+  locale,
 ) {
   const requested = (requestedName.split('/').pop() ?? requestedName).replace(
     /^XDS/,
@@ -130,9 +170,10 @@ function componentDetailBlocks(
     result.data.replaces === requested
       ? result.data.name
       : requested;
-  // The command that prints this read's props whole names the read's own
-  // selector and scope, so it resolves to the same component.
-  const scope = scopePackage ? ` --package ${scopePackage}` : '';
+  // The props and full-read commands name this read's selector, scope and
+  // language. So they read the same component in the same language.
+  const language = locale && locale !== 'en' ? ` --lang ${locale}` : '';
+  const scope = `${scopePackage ? ` --package ${scopePackage}` : ''}${language}`;
   const propsCommand = requestedName
     ? `component ${requestedName}${scope} --props`
     : null;
@@ -159,6 +200,7 @@ function componentDetailBlocks(
                 formatCompact(result.data, resolvedName, result.data.import, {
                   propsCommand,
                   fullCommand,
+                  readFlags: language,
                 }),
                 MARKDOWN,
               )
@@ -167,6 +209,7 @@ function componentDetailBlocks(
                   themeData,
                   importHint: result.data.import,
                   propsCommand,
+                  readFlags: language,
                 }),
                 MARKDOWN,
               ),
@@ -259,12 +302,12 @@ export function registerComponent(program) {
       const zh = program.opts().zh || false;
       const dense = program.opts().dense || false;
       const lang = program.opts().lang || null;
-      const detailSource = program.getOptionValueSource('detail');
+      const locale = localeOf({zh, dense, lang});
       const isListView = options.list || options.category || !names?.length;
       // A component read defaults to the short answer (compact), which names
       // the commands that print the rest; list views default to brief.
-      let detail = program.opts().detail || 'full';
-      if (detailSource === 'default') detail = isListView ? 'brief' : 'compact';
+      const detail =
+        program.opts().detail || (isListView ? 'brief' : 'compact');
       const json = program.opts().json || false;
 
       const validDetails = ['full', 'compact', 'brief'];
@@ -330,18 +373,16 @@ export function registerComponent(program) {
       // The api layer already resolved against core (result exists), so core is
       // present on this path; narrow away the null branch findCoreDir allows.
       const coreDir = /** @type {string} */ (findCoreDir(process.cwd()));
-      let themeData;
-      try {
-        themeData = await resolveTheme(process.cwd());
-      } catch (error) {
-        const message =
-          error instanceof Error
-            ? error.message.split('\n', 1)[0]?.trim() || error.name
-            : String(error);
-        return cliError(`Could not load the recorded theme: ${message}`, {
-          code: ERROR_CODES.ERR_THEME_LOAD,
-        });
+      // A configured theme that did not resolve is a warning on stderr in
+      // text; JSON carries it as data.theme.problem and prints nothing.
+      for (const problem of themeProblems(result)) {
+        console.error(`⚠ theme: ${problem}`);
       }
+      const themeData = formatterTheme(
+        result.type === 'component.detail' || result.type === 'component.list'
+          ? result.data.theme
+          : null,
+      );
 
       // Footer shared by the compact + names list views (prose → text()).
       const listFooter = text(
@@ -415,8 +456,13 @@ export function registerComponent(program) {
                   ? item
                   : {...item, import: `${item.import}  [${item.package}]`},
               );
+              // A description that names an `astryx` command gets the
+              // project's command, as a component read prints it.
               out.push(
-                records(named, {fields: ['name', 'import', 'description']}),
+                records(named, {
+                  fields: ['name', 'import', 'description'],
+                  format: {description: docText},
+                }),
               );
             }
             out.push(listFooter);
@@ -504,8 +550,13 @@ export function registerComponent(program) {
                   row.result,
                   row.selector,
                   detail,
-                  themeData,
+                  formatterTheme(
+                    row.result.type === 'component.detail'
+                      ? row.result.data.theme
+                      : null,
+                  ),
                   options.package,
+                  locale,
                 ),
               );
               continue;
@@ -555,6 +606,7 @@ export function registerComponent(program) {
               detail,
               themeData,
               options.package,
+              locale,
             ),
           );
           break;

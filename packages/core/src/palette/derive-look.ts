@@ -122,10 +122,8 @@ export const CHART_SCALES: Readonly<Record<string, string>> = {
 const SCALE_STOPS = [92, 75, 55, 35, 15];
 
 /**
- * The seed each derived hue grows from: the official neutral palette's
- * category seeds (packages/themes/neutral/palette.config.json; a test keeps
- * them equal), and Core's own chart colors for the two series no category
- * has.
+ * The seed each derived hue grows from: Neutral's chromatic palette seeds
+ * (packages/themes/neutral/palette.config.json; a test keeps them equal).
  */
 export const HUE_SEEDS: Readonly<Record<string, string>> = {
   red: '#d62830',
@@ -137,8 +135,8 @@ export const HUE_SEEDS: Readonly<Record<string, string>> = {
   blue: '#0074e2',
   purple: '#980fb2',
   pink: '#b10e69',
-  brown: '#965E03',
-  indigo: '#6F8AFF',
+  brown: '#8c5927',
+  indigo: '#5b5bd6',
 };
 
 /**
@@ -177,15 +175,15 @@ function strength(color: string): number {
 }
 
 /**
- * How strong the look's colors are against Core's: the accent's strength
- * over the median of Core's hues, in steps of 0.05 (so an accent of about
+ * How strong the look's colors are against Neutral's: the accent's strength
+ * over the median of Neutral's hues, in steps of 0.05 (so an accent of about
  * the same strength leaves them as they are); 1 without a colored accent.
  */
 function strengthScale(accent: string | null | undefined): number {
-  const core = Object.values(HUE_SEEDS)
+  const neutralStrengths = Object.values(HUE_SEEDS)
     .map(strength)
     .sort((a, b) => a - b);
-  const median = core[Math.floor(core.length / 2)];
+  const median = neutralStrengths[Math.floor(neutralStrengths.length / 2)];
   return accent && hexToOklch(accent).C >= GRAY_CHROMA && median > 0
     ? Math.round(
         Math.min(1.2, Math.max(0.25, strength(accent) / median)) * 20,
@@ -194,10 +192,10 @@ function strengthScale(accent: string | null | undefined): number {
 }
 
 /**
- * The seeds of the derived hues: Core's hues at the strength of the accent,
+ * The seeds of the derived hues: Neutral's hues at the strength of the accent,
  * in steps of 0.05 so an accent of about the same strength leaves them as
  * they are, turned a little toward the accent's and a tinted neutral's hue
- * (hueLean); Core's strength without a colored accent.
+ * (hueLean); Neutral's strength without a colored accent.
  */
 export function lookSeeds(
   accent: string | null | undefined,
@@ -274,13 +272,13 @@ export function tintStops(
 
 /**
  * Whether a family is one lookSeeds grows: an id, a name and a seed at
- * Core's own lightness and hue for that id (only its strength follows the
+ * Neutral's lightness and hue for that id (only its strength follows the
  * look).
  */
 export function isLookFamily(family: unknown): boolean {
   const f = family as {id?: unknown; seed?: unknown} | null | undefined;
-  const core = typeof f?.id === 'string' ? HUE_SEEDS[f.id] : undefined;
-  if (!core || typeof f?.seed !== 'string') {
+  const seed = typeof f?.id === 'string' ? HUE_SEEDS[f.id] : undefined;
+  if (!seed || typeof f?.seed !== 'string') {
     return false;
   }
   if (!Object.keys(f).every(k => ['id', 'name', 'seed'].includes(k))) {
@@ -292,7 +290,7 @@ export function isLookFamily(family: unknown): boolean {
   } catch {
     return false;
   }
-  const b = hexToOklch(core);
+  const b = hexToOklch(seed);
   const turn = Math.abs(((a.H - b.H + 540) % 360) - 180);
   // A weak seed's hue moves a little when written as hex.
   const slack =
@@ -549,10 +547,11 @@ export function deriveLookColors({
               m,
             );
           } else {
-            if (shown.includes(m))
+            if (shown.includes(m)) {
               moved.push(
                 `--color-background-${h} takes a ${shift(badge.fill.stop, apart.fill.stop)} tint in ${m}, apart from ${twin.hue}`,
               );
+            }
             badge = apart;
           }
         }
@@ -628,10 +627,11 @@ export function deriveLookColors({
             );
           } else {
             picked[h][m] = at(h, m, apart);
-            if (shown.includes(m))
+            if (shown.includes(m)) {
               moved.push(
                 `--color-data-categorical-${h} takes a ${shift(own.stop, apart)} shade in ${m}, apart from ${like.hue}`,
               );
+            }
           }
         }
         placed.push({hue: h, color: picked[h][m].color});
@@ -781,14 +781,20 @@ export function deriveStatusColors({
     );
   const each = (fn: (m: Mode) => Stop) => {
     const v = {} as Record<Mode, Stop>;
-    for (const m of ['light', 'dark'] as Mode[])
+    for (const m of ['light', 'dark'] as Mode[]) {
       v[m] = fn(modes.includes(m) ? m : modes[0]);
+    }
     return v;
   };
+  // A mode the caller does not draw takes the drawn mode's text color, as
+  // each() takes its stop.
+  const drawn = (m: Mode): Mode => (modes.includes(m) ? m : modes[0]);
   for (const id of roles) {
     const w = STATUS_ROLES[id];
     const fam = palette[id];
-    if (!w || !fam) continue;
+    if (!w || !fam) {
+      continue;
+    }
     const at = (m: Mode, stop: number) => ({stop, color: fam[m][stop]});
     const fails: string[] = [];
     // Text or an icon that reads at no shade: the role keeps the base
@@ -796,9 +802,13 @@ export function deriveStatusColors({
     let unread = false;
     /** A note for a mode the theme shows. */
     const fail = (m: Mode, line: string, text = false): void => {
-      if (!shown.includes(m)) return;
+      if (!shown.includes(m)) {
+        return;
+      }
       fails.push(line);
-      if (text) unread = true;
+      if (text) {
+        unread = true;
+      }
     };
     /**
      * The stop nearest `start` that reads at `needs` on every color in `bg`.
@@ -823,18 +833,19 @@ export function deriveStatusColors({
       const best =
         scored.find(x => x.r >= needs) ??
         scored.reduce((x, y) => (y.r > x.r ? y : x));
-      if (best.r < needs)
+      if (best.r < needs) {
         fail(
           m,
           `${token} reads at only ${ratioDown(best.r)}:1 in ${m} at its most readable shade (needs ${needs}:1)`,
           true,
         );
+      }
       return at(m, best.stop);
     };
     // The fill: nearest its middle that stands out from the page at 3:1 and
     // carries white or near-black text at 4.5:1 (near-black first on
     // warning, white first otherwise).
-    const onFill = {} as Record<Mode, Stop & {family: string}>;
+    const onFill: Partial<Record<Mode, Stop & {family: string}>> = {};
     // Warning is a bright fill that carries near-black text, as Core's is:
     // its text, not its edge, makes it read, so it is not held to 3:1 on
     // the page.
@@ -862,20 +873,23 @@ export function deriveStatusColors({
       /** The fill at a stop, with a note for each limit it gives up. */
       const take = (s: number, ink: Stop & {family: string}): Stop => {
         const c = at(m, s).color;
-        if (!standsOut(c))
+        if (!standsOut(c)) {
           fail(
             m,
             `--color-${w} stands out from the page at under ${NON_TEXT}:1 in ${m}`,
           );
-        if (!apart(c))
+        }
+        if (!apart(c)) {
           fail(m, `--color-${w} is drawn like your accent in ${m}`);
+        }
         const r = contrastRatio(ink.color, c);
-        if (r < TEXT)
+        if (r < TEXT) {
           fail(
             m,
             `--color-on-${w} reads at only ${ratioDown(r)}:1 on --color-${w} in ${m} at its most readable shade (needs ${TEXT}:1)`,
             true,
           );
+        }
         onFill[m] = ink;
         return at(m, s);
       };
@@ -883,15 +897,21 @@ export function deriveStatusColors({
       // standing out from the page first, then standing apart from the
       // accent. Text that reads on no stop keeps the role at the base
       // theme's colors.
-      for (const keep of [[standsOut, apart], [apart], []])
+      for (const keep of [[standsOut, apart], [apart], []]) {
         // The role's usual text first: the nearest stop it reads on, before
         // the other text on a nearer stop.
-        for (const ink of choices)
+        for (const ink of choices) {
           for (const s of allowed) {
             const c = at(m, s).color;
-            if (keep.every(ok => ok(c)) && contrastRatio(ink.color, c) >= TEXT)
+            if (
+              keep.every(ok => ok(c)) &&
+              contrastRatio(ink.color, c) >= TEXT
+            ) {
               return take(s, ink);
+            }
           }
+        }
+      }
       // No stop carries readable text: the one that carries it best.
       const best = allowed.reduce((x, y) =>
         contrastRatio(choices[0].color, at(m, y).color) >
@@ -910,8 +930,9 @@ export function deriveStatusColors({
         const paler = sorted.filter(
           s => s > fill[m].stop && at(m, s).color !== fill[m].color,
         );
-        if (stop <= fill[m].stop || at(m, stop).color === fill[m].color)
+        if (stop <= fill[m].stop || at(m, stop).color === fill[m].color) {
           stop = paler[0] ?? stop;
+        }
       }
       const solid = at(m, stop);
       return m === 'dark'
@@ -971,18 +992,30 @@ export function deriveStatusColors({
       continue;
     }
     // A one-mode theme measures its mode for both sides: one note each.
-    for (const line of fails) if (!why.includes(line)) why.push(line);
-    if (fails.length) short.push(id);
+    for (const line of fails) {
+      if (!why.includes(line)) {
+        why.push(line);
+      }
+    }
+    if (fails.length) {
+      short.push(id);
+    }
     state[id] = 'derived';
-    for (const [k, v] of Object.entries(set))
-      if (wanted(k)) tokens[k] = {family: id, ...v};
+    for (const [k, v] of Object.entries(set)) {
+      if (wanted(k)) {
+        tokens[k] = {family: id, ...v};
+      }
+    }
     const inkToken = `--color-on-${w}`;
-    if (wanted(inkToken))
+    const inkLight = onFill[drawn('light')];
+    const inkDark = onFill[drawn('dark')];
+    if (inkLight && inkDark && wanted(inkToken)) {
       tokens[inkToken] = {
-        family: onFill.light.family,
-        light: onFill.light,
-        dark: onFill.dark,
+        family: inkLight.family,
+        light: inkLight,
+        dark: inkDark,
       };
+    }
   }
   return {tokens, roles: state, why, short};
 }
@@ -1052,17 +1085,27 @@ export function deriveCodeColors({
     stop,
     color: palette[id][m][stop],
   });
+  // A token carries both modes. A mode the caller does not draw takes the
+  // drawn mode's stop, as each() does in deriveLookColors.
+  const drawn = (m: Mode): Mode => (modes.includes(m) ? m : modes[0]);
+  const both = (v: Partial<Record<Mode, Stop>>): Record<Mode, Stop> | null => {
+    const light = v[drawn('light')];
+    const dark = v[drawn('dark')];
+    return light && dark ? {light, dark} : null;
+  };
   const ground: Partial<Record<Mode, Stop>> = {};
   if (palette.neutral) {
-    const bg = {} as Record<Mode, Stop>;
+    const bg: Partial<Record<Mode, Stop>> = {};
     for (const m of modes) {
-      bg[m] = at('neutral', m, near(CODE_GROUND[m]));
-      ground[m] = bg[m];
+      const stop = at('neutral', m, near(CODE_GROUND[m]));
+      bg[m] = stop;
+      ground[m] = stop;
     }
-    if (wanted('--color-syntax-background')) {
-      tokens['--color-syntax-background'] = {family: 'neutral', ...bg};
+    const background = both(bg);
+    if (background && wanted('--color-syntax-background')) {
+      tokens['--color-syntax-background'] = {family: 'neutral', ...background};
     }
-    const scrim = {} as Record<Mode, Stop>;
+    const scrim: Partial<Record<Mode, Stop>> = {};
     for (const m of modes) {
       const s = near(SCRIM[m].stop);
       const c = palette.neutral[m][s];
@@ -1072,8 +1115,9 @@ export function deriveCodeColors({
         alpha: SCRIM[m].alpha,
       };
     }
-    if (wanted('--color-overlay')) {
-      tokens['--color-overlay'] = {family: 'neutral', ...scrim};
+    const overlay = both(scrim);
+    if (overlay && wanted('--color-overlay')) {
+      tokens['--color-overlay'] = {family: 'neutral', ...overlay};
     }
   }
   for (const [role, [id, light, dark]] of Object.entries(SYNTAX_STOPS)) {
@@ -1081,7 +1125,7 @@ export function deriveCodeColors({
     if (!palette[id] || !wanted(k)) {
       continue;
     }
-    const refs = {} as Record<Mode, Stop>;
+    const refs: Partial<Record<Mode, Stop>> = {};
     let ok = true;
     for (const m of modes) {
       // A code background the theme sets itself is the one code shows on.
@@ -1106,8 +1150,9 @@ export function deriveCodeColors({
       }
       refs[m] = at(id, m, s);
     }
-    if (ok) {
-      tokens[k] = {family: id, ...refs};
+    const pair = ok ? both(refs) : null;
+    if (pair) {
+      tokens[k] = {family: id, ...pair};
     }
   }
   return {tokens, unreadable};

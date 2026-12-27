@@ -527,6 +527,7 @@ const brandVariantTheme = defineTheme({
 });
 
 export const ThemeAddedVariant: Story = {
+  tags: ['visual-theme-matrix'],
   render: () => (
     <Theme theme={brandVariantTheme} mode="light">
       <div {...stylex.props(styles.storyWrapper)}>

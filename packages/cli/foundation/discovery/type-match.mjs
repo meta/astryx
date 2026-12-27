@@ -371,7 +371,7 @@ function isValue(ts, node) {
  * @param {string} text
  * @returns {any | null} the type node, or null when the text is not a type
  */
-function parseType(ts, text) {
+export function parseType(ts, text) {
   const source = ts.createSourceFile(
     '__documented_type__.ts',
     `type __Documented = ${text};`,

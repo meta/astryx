@@ -35,7 +35,7 @@ export const docs = {
 
 [ok] ocean
 
-Declare theme root ./themes in astryx.integration.mjs.
+Declared theme root ./themes in astryx.integration.mjs.
 
 - themes/ocean/oceanTheme.ts
 - themes/ocean/oceanTheme.doc.mjs

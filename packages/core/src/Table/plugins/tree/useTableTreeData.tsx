@@ -48,7 +48,7 @@ import {
 } from '../../../theme/tokens.stylex';
 import {focusOutlineProps} from '../../../utils/focusOutline.stylex';
 import {Icon} from '../../../Icon';
-import {mergeRefs} from '../../../utils';
+import {mergeRefs} from '../../../utils/mergeRefs';
 import {
   hasInteractiveAncestor,
   hasTextSelection,
@@ -70,6 +70,7 @@ registerEnglishFallback(english);
 import {TableContext} from '../../TableContext';
 import {defaultCellRenderer} from '../../columnUtils';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
+import {reducedMotionTransform} from '../../../motion/reducedMotion.stylex';
 
 // =============================================================================
 // Types
@@ -85,6 +86,16 @@ export interface TableTreeRowMeta {
   hasChildren: boolean;
   /** Whether the row is currently expanded. */
   isExpanded: boolean;
+  /**
+   * 1-based position of the row in its complete sibling group.
+   * `useTableTreeState` supplies it.
+   */
+  posInSet?: number;
+  /**
+   * Number of rows in the row's complete sibling group.
+   * `useTableTreeState` counts the siblings in its `data`.
+   */
+  setSize?: number;
 }
 
 /**
@@ -350,7 +361,12 @@ const treeStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    color: colorVars['--color-icon-secondary'],
+    color: {
+      default: colorVars['--color-icon-secondary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
     transitionProperty: 'color, background-color',
     transitionDuration: '150ms',
     padding: 0,
@@ -362,13 +378,13 @@ const treeStyles = stylex.create({
         '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
       },
     },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
-    },
   },
   chevronIcon: {
     transitionProperty: 'transform',
-    transitionDuration: '150ms',
+    transitionDuration: {
+      default: `calc(150ms * ${reducedMotionTransform.factor})`,
+      '@media (prefers-reduced-motion: reduce)': '0s',
+    },
   },
   // The RTL mirror is folded into each state's transform rather than living on
   // a parent span. Both are `transform`, so on one element the later value
@@ -826,19 +842,6 @@ export function useTableTreeData<T extends Record<string, unknown>>(
                 return;
               }
               if (target !== row && hasInteractiveAncestor(target, row)) {
-                return;
-              }
-              // A click inside a contenteditable region is an edit
-              // action, not a row toggle. The shared guard does not
-              // include contenteditable (it would change ClickableCard
-              // and other consumers), so the Table row-click path
-              // checks it separately.
-              if (
-                target !== row &&
-                target.closest(
-                  '[contenteditable]:not([contenteditable="false"])',
-                )
-              ) {
                 return;
               }
               if (hasTextSelection(row)) {

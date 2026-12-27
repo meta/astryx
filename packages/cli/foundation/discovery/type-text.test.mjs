@@ -2,7 +2,10 @@
 
 /** @file The type-text normalization the prop type judgment compares by. */
 
+import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {
   normalizeTypeText as normalize,
@@ -191,6 +194,27 @@ describe('normalizeTypeText', () => {
       expect(normalizeTypeText(a).join('|')).not.toBe(
         normalizeTypeText(b).join('|'),
       );
+    }
+  });
+});
+
+describe('typeTextTooOld', () => {
+  it("names the TypeScript install with the project's package manager, or no command when its lockfiles tie", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-type-text-'));
+    try {
+      fs.writeFileSync(path.join(dir, 'pnpm-lock.yaml'), '');
+      expect(typeTextTooOld({version: '4.7.4'}, dir)).toBe(
+        'TypeScript 4.7.4 is older than 4.8, the oldest the type comparison reads; install TypeScript 5.0 through 6 (`pnpm add -D typescript@6`), or on TypeScript 7 add `@typescript/typescript6`, to judge them',
+      );
+      fs.writeFileSync(path.join(dir, 'yarn.lock'), '');
+      const tie = typeTextTooOld({version: '4.7.4'}, dir);
+      expect(tie).toContain(
+        "as a dev dependency with the project's package manager (no command is given because",
+      );
+      expect(tie).not.toMatch(/(npm install|pnpm add|yarn add) -D/);
+      expect(typeTextTooOld({version: '5.0.4'}, dir)).toBeNull();
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
     }
   });
 });

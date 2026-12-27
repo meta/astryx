@@ -17,7 +17,12 @@ import {describe, it, expect, beforeAll, afterAll} from 'vitest';
 
 import {CHECK_KEYS, HUMAN_REVIEW_KEYS} from './catalog.mjs';
 import {deriveChecks, _internal} from './automated.mjs';
-import {auditCandidate, buildRegistry, buildReport} from './audit.mjs';
+import {
+  auditCandidate,
+  buildRegistry,
+  buildReport,
+  selectCandidates,
+} from './audit.mjs';
 
 /** A candidate whose files we can write into a scratch repo. */
 const candidate = {
@@ -99,7 +104,9 @@ describe('automated derivation', () => {
     });
     const derived = deriveChecks(root, candidate);
     expect(derived.accessibilityContracts.state).not.toBe('passed');
-    expect(derived.accessibilityContracts.note).toMatch(/excludes packages\/lab/);
+    expect(derived.accessibilityContracts.note).toMatch(
+      /excludes packages\/lab/,
+    );
   });
 
   it('fails the keyboard check when the RTL sweep stops covering lab', () => {
@@ -119,7 +126,9 @@ describe('automated derivation', () => {
     });
     const derived = deriveChecks(root, candidate);
     expect(derived.accessibilityContracts.state).not.toBe('passed');
-    expect(derived.accessibilityContracts.note).toMatch(/resolves to the analyzer/);
+    expect(derived.accessibilityContracts.note).toMatch(
+      /resolves to the analyzer/,
+    );
   });
 
   it('requires an advertised state to appear in both a story and a test', () => {
@@ -215,7 +224,9 @@ describe('automated derivation', () => {
         "import {scaleLinear} from 'd3-scale';\n" +
         'export function Widget() { return <Text>{String(scaleLinear)}</Text>; }\n',
     });
-    expect(deriveChecks(root, candidate).systemIntegration.state).toBe('passed');
+    expect(deriveChecks(root, candidate).systemIntegration.state).toBe(
+      'passed',
+    );
   });
 
   it('accepts inline type modifiers in the barrel', () => {
@@ -339,6 +350,21 @@ describe('report shape', () => {
       'hardenReview',
     ]);
     expect(component.checks).toHaveLength(CHECK_KEYS.length);
+  });
+});
+
+describe('candidate selection', () => {
+  it('audits nothing, with a note and no error, when the manifest lists no candidate', () => {
+    const selection = selectCandidates([], null);
+    expect(selection.candidates).toEqual([]);
+    expect(selection.note).toMatch(/no lab graduation candidates/i);
+    expect(selection.error).toBeUndefined();
+  });
+
+  it('still refuses a candidate name the manifest does not list', () => {
+    expect(selectCandidates([], 'missing').error).toMatch(
+      /No candidate matches "missing"/,
+    );
   });
 });
 

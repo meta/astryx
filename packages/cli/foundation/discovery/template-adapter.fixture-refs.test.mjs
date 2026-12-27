@@ -5,11 +5,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import jscodeshift from 'jscodeshift';
-import {
-  mapFixtureRefs,
-  replaceDemoMedia,
-  stripTemplateAssetRefs,
-} from './template-adapter.mjs';
+import {mapFixtureRefs} from './fixture-refs.mjs';
+import {replaceDemoMedia, stripTemplateAssetRefs} from './template-adapter.mjs';
 
 const PLACEHOLDER = stripTemplateAssetRefs("'/template-assets/x.png'").slice(
   1,

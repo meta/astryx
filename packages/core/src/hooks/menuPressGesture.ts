@@ -151,7 +151,6 @@ export interface MenuPressTransition<T> {
   effect: MenuPressOutcome<T>;
 }
 
-// The idle gesture: both the released and the internal shape.
 export const IDLE_MENU_PRESS: MenuPressGesture<never> & MenuPressState<never> =
   {phase: 'idle'};
 

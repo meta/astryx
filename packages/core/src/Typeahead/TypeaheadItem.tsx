@@ -21,7 +21,7 @@ import {
 } from '../theme/tokens.stylex';
 import type {SearchableItem} from './types';
 import type {BaseProps} from '../BaseProps';
-import {mergeProps} from '../utils';
+import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {devPropError} from '../utils/devWarning';
 

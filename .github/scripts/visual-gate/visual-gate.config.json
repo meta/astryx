@@ -11,6 +11,8 @@
   "stableStoryGroups": ["Core", "RichText"],
   "$prVisualShotLimit": "Review ceiling for focused component shots and broad shared-infrastructure plans. Theme-only matrices are not component-budgeted.",
   "prVisualShotLimit": 240,
+  "$prBlocksOwnChanges": "Whether the test join fails on a pull request's own screenshot changes (spec:AST-030 FR12). Read from the pull request's base, so the pull request cannot flip it; turning it on is a reviewed one-line change.",
+  "prBlocksOwnChanges": true,
   "$visualPlanSafetyLimit": "Absolute resource ceiling for every ordinary and trusted visual plan, regardless of scope.",
   "visualPlanSafetyLimit": 5000,
   "tiers": ["surface", "theme-matrix", "probe"],
@@ -23,6 +25,14 @@
   "$compareConcurrency": "PNG decoding and pixel comparison run on two CPU workers after browser capture closes.",
   "compareConcurrency": 2,
   "threshold": 0.1,
+  "$storyThresholds": "A tighter pixelmatch threshold for the stories each pattern names (a story id, or a prefix ending in *); the first match wins, and every other story keeps threshold. 0.1 lets a recolour of up to about 26 grey levels through as unchanged; 0.02 reports one of about 5. These stories render theme colours, where such a recolour is the change under review.",
+  "storyThresholds": {
+    "core-themes-*": 0.02,
+    "core-theme-motion-tempo--*": 0.02,
+    "core-card--theme-added-variant": 0.02,
+    "core-icon-size-theming--*": 0.02,
+    "core-commandpalettegroup--themed-heading": 0.02
+  },
   "maxDiffPixels": 0,
   "excludeStories": {
     "lab-chartstreamgl--*": "Streams live data on a setInterval; every frame is a different chart.",

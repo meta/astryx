@@ -6,7 +6,8 @@
  * @output Tests the long-press detector with no React: a hand start, a touch
  *   press on the events' clock, a second finger, a late timer, a start handled
  *   late, the movement tolerance, disabled, the latest options, and a touch
- *   with no time. It also checks the claim a press makes as it fires.
+ *   with no time. It also checks the claim a press makes as it fires, and a
+ *   press that claims nothing (`claimsPress: false`).
  * @position Unit coverage for longPressDetector.ts; useLongPress.test.tsx
  *   covers the hook that wraps it
  */
@@ -72,6 +73,26 @@ describe('createLongPressDetector', () => {
     detector.start({x: 0, y: 0});
     vi.advanceTimersByTime(500);
     expect(onClaim).toHaveBeenCalledTimes(1);
+    stopWatching();
+  });
+
+  it('reports a press that claims nothing, and leaves its lift to the browser', () => {
+    const onClaim = vi.fn();
+    const stopWatching = watchPressClaims(onClaim);
+    const page = windowAt(1000);
+    const onLongPress = vi.fn();
+    const detector = createLongPressDetector({onLongPress, claimsPress: false});
+    detector.touchStart(touch(page, 1000, [{clientX: 2, clientY: 3}]));
+    vi.advanceTimersByTime(500);
+    expect(onLongPress).toHaveBeenCalledWith({x: 2, y: 3});
+    expect(onClaim).not.toHaveBeenCalled();
+    const preventDefault = vi.fn();
+    detector.touchEnd({
+      ...touch(page, 1600),
+      cancelable: true,
+      preventDefault,
+    });
+    expect(preventDefault).not.toHaveBeenCalled();
     stopWatching();
   });
 

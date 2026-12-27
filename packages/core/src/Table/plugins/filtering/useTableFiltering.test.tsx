@@ -422,7 +422,13 @@ function cssDeclarationsOf(el: Element): string[] {
   return declarations;
 }
 
-function SortFilterTable() {
+function SortFilterTable({
+  variant = 'popover',
+  columns = [{key: 'name', header: 'Name', filter: 'name', sortable: true}],
+}: {
+  variant?: 'popover' | 'inline';
+  columns?: TableColumn<TestRow>[];
+} = {}) {
   const [sort, setSort] = useState<TableSortState>([]);
   const [filters, setFilters] = useState<TableFilterState>({});
   const sortPlugin = useTableSortable<TestRow>({sort, onSortChange: setSort});
@@ -430,18 +436,44 @@ function SortFilterTable() {
     filters,
     onFilterChange: (key, value) =>
       setFilters(prev => ({...prev, [key]: value ?? undefined})),
-    variant: 'popover',
+    variant,
     searchConfig,
   });
   return (
     <Table
       data={testData}
-      columns={[{key: 'name', header: 'Name', filter: 'name', sortable: true}]}
+      columns={columns}
       idKey="id"
       plugins={{sort: sortPlugin, filter: filterPlugin}}
     />
   );
 }
+
+describe('a sortable header with inline filter fields', () => {
+  it('does not sort on a press on a filter field or the frame around its text box', async () => {
+    const user = userEvent.setup();
+    render(
+      <SortFilterTable
+        variant="inline"
+        columns={[
+          {key: 'name', header: 'Name', filter: 'name', sortable: true},
+          {key: 'age', header: 'Age', filter: 'age', sortable: true},
+        ]}
+      />,
+    );
+    for (const name of ['Name', 'Age']) {
+      const header = screen.getByRole('columnheader', {name});
+      const field = header.querySelector('input') as HTMLInputElement;
+      // The field's frame: the box around its text box that focuses it.
+      const frame = field.closest('[data-pressable-container]');
+      expect(frame).not.toBeNull();
+      expect(frame).not.toBe(header);
+      await user.click(field);
+      await user.click(frame as HTMLElement);
+      expect(header).not.toHaveAttribute('aria-sort');
+    }
+  });
+});
 
 describe('header with a filter button in a narrow column', () => {
   it('truncates the label only past the cell end padding, so the filter button stays inside its cell', () => {
@@ -450,7 +482,9 @@ describe('header with a filter button in a narrow column', () => {
     const sortButton = screen
       .getAllByRole('button')
       .find(b => b !== filterButton && b.closest('th') != null)!;
-    const label = sortButton.parentElement!;
+    // The Sort button follows the column label in the sort plugin's row.
+    const sortRow = sortButton.parentElement!;
+    const label = sortRow.parentElement!;
     const labelRow = label.parentElement!;
 
     expect(labelRow.contains(filterButton)).toBe(true);
@@ -476,11 +510,11 @@ describe('header with a filter button in a narrow column', () => {
       ]),
     );
 
-    const [sortLabel, sortIcon] = Array.from(sortButton.children);
+    const sortLabel = sortRow.querySelector(':scope > span:not([hidden])')!;
     expect(cssDeclarationsOf(sortLabel)).toEqual(
       expect.arrayContaining(['overflow: hidden', 'text-overflow: ellipsis']),
     );
-    expect(cssDeclarationsOf(sortIcon)).toContain('flex-shrink: 0');
+    expect(cssDeclarationsOf(sortButton)).toContain('flex-shrink: 0');
   });
 
   it('gives a Table nested in a last-column cell its own end room, not the outer cell end room', () => {

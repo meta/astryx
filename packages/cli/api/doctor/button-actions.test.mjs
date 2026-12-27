@@ -85,8 +85,9 @@ describe('the button-actions check', () => {
        * @param {string} app the web app's App module
        * @param {boolean} [linked] whether the install linked the member
        * @param {Record<string, string>} [more] other files of the web app
+       * @param {boolean} [throughLink] whether doctor runs from a link to the repository
        */
-      const workspace = async (app, linked = true, more = {}) => {
+      const workspace = async (app, linked = true, more = {}, throughLink = false) => {
         const root = fs.mkdtempSync(path.join(tmp, 'repo-'));
         const files = {
           'package.json': JSON.stringify({name: 'repo', private: true, workspaces: ['packages/*', 'apps/*'], dependencies: {'@astryxdesign/core': '*'}}),
@@ -106,7 +107,12 @@ describe('the button-actions check', () => {
           fs.mkdirSync(path.join(root, 'node_modules/@acme'), {recursive: true});
           fs.symlinkSync(path.join(root, 'packages/ui'), path.join(root, 'node_modules/@acme/ui'), 'dir');
         }
-        const report = await runChecks({cwd: root});
+        let cwd = root;
+        if (throughLink) {
+          cwd = path.join(tmp, `link-${path.basename(root)}`);
+          fs.symlinkSync(root, cwd, 'dir');
+        }
+        const report = await runChecks({cwd});
         return report.checks.find(check => check.id === 'button-actions');
       };
       // The app renders the member's Hero, under another name, inside a link.
@@ -114,6 +120,14 @@ describe('the button-actions check', () => {
         ["import Banner from '@acme/ui';", 'export default function App() {', '  return <a href="/start"><Banner /></a>;', '}', ''].join('\n'),
       );
       expect(imported?.status).toBe('pass');
+      // Run from a link to the repository (as a folder under /tmp is on macOS), the member is still its own package.
+      const fromLink = await workspace(
+        ["import Banner from '@acme/ui';", 'export default function App() {', '  return <a href="/start"><Banner /></a>;', '}', ''].join('\n'),
+        true,
+        {},
+        true,
+      );
+      expect(fromLink?.status).toBe('pass');
       // Before an install links it, the member is still the project's own package.
       const notInstalled = await workspace(
         ["import Banner from '@acme/ui';", 'export default function App() {', '  return <a href="/start"><Banner /></a>;', '}', ''].join('\n'),

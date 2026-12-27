@@ -4,7 +4,7 @@
  * @file BaseTypeahead.test.tsx
  * @input BaseTypeahead and composed public props with synchronous and deferred SearchSources
  * @output Combobox contracts, including source refresh, empty-to-pending red/green coverage,
- *   and pending work that settles after a dismissal
+ *   pending work after dismissal, and a show that waits for the press's release
  * @position Colocated verification for BaseTypeahead
  */
 
@@ -26,11 +26,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import {createRef} from 'react';
+import {StrictMode, createRef, useRef, useState} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
 import {BaseTypeahead, type BaseTypeaheadHandle} from './BaseTypeahead';
 import {CommittedChoicesKeyContext} from './committedChoicesKey';
+import {OpeningQueryContext} from './OpeningQueryContext';
 import {Typeahead} from './Typeahead';
 import {Tokenizer} from '../Tokenizer';
 import {InternationalizationProvider} from '../i18n';
@@ -1082,6 +1083,81 @@ describe('BaseTypeahead', () => {
   });
 });
 
+describe('BaseTypeahead press on the field', () => {
+  const source: SearchSource<SearchableItem> = {
+    search: () => [resultItem],
+    bootstrap: () => [resultItem],
+  };
+  const nextFrame = async () =>
+    act(
+      async () =>
+        new Promise<void>(resolve => requestAnimationFrame(() => resolve())),
+    );
+
+  it('opens the list after the release, not while the press is held', async () => {
+    render(
+      <BaseTypeahead
+        searchSource={source}
+        value={null}
+        onChange={() => {}}
+        hasEntriesOnFocus
+        aria-label="Framework"
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.pointerUp(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('opens after the release when the field re-renders during the press with an inline ref', async () => {
+    function Field() {
+      const [, setFocused] = useState(false);
+      return (
+        <BaseTypeahead
+          ref={() => {}}
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          onFocus={() => setFocused(true)}
+          hasEntriesOnFocus
+          aria-label="Framework"
+        />
+      );
+    }
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    fireEvent.pointerUp(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('drops the show when the press is cancelled', async () => {
+    render(
+      <BaseTypeahead
+        searchSource={source}
+        value={null}
+        onChange={() => {}}
+        hasEntriesOnFocus
+        aria-label="Framework"
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.pointerDown(input);
+    act(() => input.focus());
+    fireEvent.pointerCancel(input);
+    await nextFrame();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
 describe('BaseTypeahead pending work after a dismissal', () => {
   // A source that cannot abort: every search answers when the test says so.
   function pendingSource() {
@@ -1595,6 +1671,7 @@ describe('BaseTypeahead pending work after a dismissal', () => {
           dismiss: pressEscape,
           open: input => {
             fireEvent.pointerDown(input);
+            fireEvent.pointerUp(input);
             fireEvent.click(input);
           },
         },
@@ -1752,5 +1829,703 @@ describe('BaseTypeahead pending work after a dismissal', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('BaseTypeahead opening query (component:BaseTypeahead FR18)', () => {
+  const fruits: SearchableItem[] = [
+    {id: 'a', label: 'Apple'},
+    {id: 'b', label: 'Apricot'},
+    {id: 'c', label: 'Banana'},
+  ];
+  function makeSource() {
+    const search = vi.fn((query: string) =>
+      fruits.filter(item =>
+        item.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+    const source: SearchSource<SearchableItem> = {search, bootstrap: () => []};
+    return {search, source};
+  }
+  function OpeningField({
+    query,
+    source,
+    debounceMs = 0,
+    minQueryLength,
+    hasAutoFocus,
+  }: {
+    query: string;
+    source: SearchSource<SearchableItem>;
+    debounceMs?: number;
+    minQueryLength?: number;
+    hasAutoFocus?: boolean;
+  }) {
+    return (
+      <OpeningQueryContext value={query}>
+        <BaseTypeahead
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          aria-label="Fruit"
+          debounceMs={debounceMs}
+          minQueryLength={minQueryLength}
+          hasAutoFocus={hasAutoFocus}
+        />
+        <button type="button">Elsewhere</button>
+      </OpeningQueryContext>
+    );
+  }
+
+  it('mounts holding the text with the caret at its end, and opens the list once the input has focus', async () => {
+    const {search, source} = makeSource();
+    render(<OpeningField query="ap" source={source} />);
+    const input = screen.getByRole<HTMLInputElement>('combobox');
+    expect(input).toHaveValue('ap');
+    expect(input.selectionStart).toBe(2);
+    expect(input.selectionEnd).toBe(2);
+    // Without focus nothing opens.
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(search).not.toHaveBeenCalled();
+
+    act(() => input.focus());
+    await screen.findByRole('option', {name: 'Apple', hidden: true});
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenLastCalledWith('ap', expect.anything());
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+    expect(
+      screen.getAllByRole('option', {hidden: true}).map(o => o.textContent),
+    ).toEqual(['Apple', 'Apricot']);
+  });
+
+  it('searches an opening query at once when an input that has it takes focus at mount, as text left from a dismissal', async () => {
+    const {search, source} = makeSource();
+    render(
+      <OpeningField
+        query="ban"
+        source={source}
+        debounceMs={200}
+        hasAutoFocus
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveFocus();
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(search).toHaveBeenLastCalledWith('ban', expect.anything());
+    await screen.findByRole('option', {name: 'Banana', hidden: true});
+    expect(input).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('waits for focus however long the input stays unfocused', async () => {
+    vi.useFakeTimers({shouldAdvanceTime: true});
+    try {
+      const {search, source} = makeSource();
+      render(<OpeningField query="ban" source={source} debounceMs={200} />);
+      const input = screen.getByRole('combobox');
+      await act(async () => vi.advanceTimersByTime(400));
+      expect(search).not.toHaveBeenCalled();
+      expect(input).toHaveAttribute('aria-expanded', 'false');
+
+      act(() => input.focus());
+      expect(search).toHaveBeenLastCalledWith('ban', expect.anything());
+      await screen.findByRole('option', {name: 'Banana', hidden: true});
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('searches a focused opening query once under StrictMode', async () => {
+    const {search, source} = makeSource();
+    render(
+      <StrictMode>
+        <OpeningField query="ap" source={source} hasAutoFocus />
+      </StrictMode>,
+    );
+    await screen.findByRole('option', {name: 'Apple', hidden: true});
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
+  it('searches the source that is current at the first open', async () => {
+    const first = makeSource();
+    const second = makeSource();
+    const {rerender} = render(
+      <OpeningField query="ban" source={first.source} />,
+    );
+    rerender(<OpeningField query="ban" source={second.source} />);
+    act(() => screen.getByRole('combobox').focus());
+    await screen.findByRole('option', {name: 'Banana', hidden: true});
+    expect(first.search).not.toHaveBeenCalled();
+    expect(second.search).toHaveBeenCalledWith('ban', expect.anything());
+  });
+
+  it('does not search an opening query below the threshold', async () => {
+    const {search, source} = makeSource();
+    render(<OpeningField query="a" source={source} minQueryLength={2} />);
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('a');
+    act(() => input.focus());
+    await act(async () => {});
+    expect(search).not.toHaveBeenCalled();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('reads the opening query once: a later change does nothing, and the person edits it as typed text', async () => {
+    const user = userEvent.setup();
+    const {search, source} = makeSource();
+    const {rerender} = render(<OpeningField query="ap" source={source} />);
+    const input = screen.getByRole('combobox');
+    rerender(<OpeningField query="banana" source={source} />);
+    expect(input).toHaveValue('ap');
+
+    await user.click(input);
+    await screen.findByRole('option', {name: 'Apple', hidden: true});
+    await user.type(input, 'r');
+    expect(input).toHaveValue('apr');
+    expect(search).toHaveBeenLastCalledWith('apr', expect.anything());
+    await waitFor(() =>
+      expect(
+        screen.getAllByRole('option', {hidden: true}).map(o => o.textContent),
+      ).toEqual(['Apricot']),
+    );
+    await user.clear(input);
+    expect(input).toHaveValue('');
+  });
+
+  it('does not hand the opening query to a typeahead inside its menu', async () => {
+    const {source} = makeSource();
+    const handle = createRef<BaseTypeaheadHandle>();
+    render(
+      <OpeningQueryContext value="ap">
+        <BaseTypeahead
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          aria-label="Outer"
+          debounceMs={0}
+          hasEntriesOnFocus
+          menu={{
+            role: 'dialog',
+            label: 'Inner menu',
+            render: () => (
+              <BaseTypeahead
+                searchSource={source}
+                value={null}
+                onChange={() => {}}
+                aria-label="Inner"
+              />
+            ),
+          }}
+          handleRef={handle}
+        />
+      </OpeningQueryContext>,
+    );
+    expect(screen.getByRole('combobox', {name: 'Outer'})).toHaveValue('ap');
+    act(() => handle.current?.open());
+    const inner = await screen.findByRole('combobox', {
+      name: 'Inner',
+      hidden: true,
+    });
+    expect(inner).toHaveValue('');
+  });
+});
+
+describe('BaseTypeahead accessible name (component:BaseTypeahead AR2)', () => {
+  const fruitSource: SearchSource<SearchableItem> = {
+    search: () => [{id: 'a', label: 'Apple'}],
+    bootstrap: () => [],
+  };
+
+  it('names the input from label', () => {
+    render(
+      <BaseTypeahead
+        searchSource={fruitSource}
+        value={null}
+        onChange={() => {}}
+        label="Fruit"
+      />,
+    );
+
+    expect(screen.getByRole('combobox', {name: 'Fruit'})).toBeInTheDocument();
+  });
+
+  it("names the input from a composed owner's visible label instead of label", () => {
+    render(
+      <>
+        <span id="fruit-heading">Favorite fruit</span>
+        <BaseTypeahead
+          searchSource={fruitSource}
+          value={null}
+          onChange={() => {}}
+          label="Fruit"
+          aria-labelledby="fruit-heading"
+        />
+      </>,
+    );
+
+    expect(
+      screen.getByRole('combobox', {name: 'Favorite fruit'}),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('BaseTypeahead defaultQuery and handleRef.setQuery', () => {
+  const FRUIT: SearchableItem[] = [
+    {id: 'apple', label: 'Apple'},
+    {id: 'apricot', label: 'Apricot'},
+    {id: 'banana', label: 'Banana'},
+  ];
+  function makeSource() {
+    const search = vi.fn((query: string) =>
+      FRUIT.filter(item =>
+        item.label.toLowerCase().includes(query.toLowerCase()),
+      ),
+    );
+    const bootstrap = vi.fn(() => FRUIT);
+    return {search, bootstrap, source: {search, bootstrap}};
+  }
+  const options = () =>
+    screen.queryAllByRole('option', {hidden: true}).map(o => o.textContent);
+
+  it('starts with defaultQuery, closed, and searches it on the first focus', async () => {
+    const {search, source} = makeSource();
+    render(
+      <Typeahead
+        label="Fruit"
+        searchSource={source}
+        value={null}
+        onChange={() => {}}
+        defaultQuery="Ap"
+        debounceMs={0}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('Ap');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(search).not.toHaveBeenCalled();
+    fireEvent.focus(input);
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    expect(search).toHaveBeenLastCalledWith('Ap', expect.anything());
+    expect(options()).toEqual(['Apple', 'Apricot']);
+  });
+
+  it('takes defaultQuery over the opening query', () => {
+    const {source} = makeSource();
+    render(
+      <OpeningQueryContext value="Ban">
+        <BaseTypeahead
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          defaultQuery="Ap"
+          debounceMs={0}
+        />
+      </OpeningQueryContext>,
+    );
+    expect(screen.getByRole('combobox')).toHaveValue('Ap');
+  });
+
+  it('sets the text of an unfocused field without a search, a pick or a focus move; the next focus searches it', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChange = vi.fn();
+    const onChangeQuery = vi.fn();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Typeahead
+          label="Fruit"
+          searchSource={source}
+          value={null}
+          onChange={onChange}
+          onChangeQuery={onChangeQuery}
+          handleRef={handleRef}
+          debounceMs={0}
+        />
+      </>,
+    );
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    elsewhere.focus();
+    const input = screen.getByRole('combobox');
+    act(() => handleRef.current?.setQuery('Ap'));
+    expect(input).toHaveValue('Ap');
+    expect(onChangeQuery).toHaveBeenCalledTimes(1);
+    expect(onChangeQuery).toHaveBeenLastCalledWith('Ap');
+    expect(elsewhere).toHaveFocus();
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(search).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
+    // The same text again is no change and reports nothing.
+    act(() => handleRef.current?.setQuery('Ap'));
+    expect(onChangeQuery).toHaveBeenCalledTimes(1);
+    act(() => input.focus());
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    expect(search).toHaveBeenLastCalledWith('Ap', expect.anything());
+    expect(options()).toEqual(['Apple', 'Apricot']);
+  });
+
+  it('closes a list opened from the handle when setQuery sets text while focus is elsewhere', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    render(
+      <>
+        <button type="button">Elsewhere</button>
+        <Typeahead
+          label="Fruit"
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          handleRef={handleRef}
+          hasEntriesOnFocus
+          debounceMs={0}
+        />
+      </>,
+    );
+    const input = screen.getByRole('combobox');
+    act(() => handleRef.current?.open());
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    screen.getByRole('button', {name: 'Elsewhere'}).focus();
+    act(() => handleRef.current?.setQuery('Ban'));
+    expect(input).toHaveValue('Ban');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(search).not.toHaveBeenCalledWith('Ban', expect.anything());
+  });
+
+  it.each(['Typeahead', 'Tokenizer'] as const)(
+    '%s: a focused field searches text from setQuery at once and keeps focus',
+    async which => {
+      const {search, source} = makeSource();
+      const onChangeQuery = vi.fn();
+      const onChange = vi.fn();
+      const handleRef = createRef<{setQuery(text: string): void}>();
+      render(
+        which === 'Typeahead' ? (
+          <Typeahead
+            label="Fruit"
+            searchSource={source}
+            value={null}
+            onChange={onChange}
+            onChangeQuery={onChangeQuery}
+            handleRef={handleRef as React.Ref<BaseTypeaheadHandle>}
+            debounceMs={0}
+          />
+        ) : (
+          <Tokenizer
+            label="Fruit"
+            searchSource={source}
+            value={[]}
+            onChange={onChange}
+            onChangeQuery={onChangeQuery}
+            handleRef={handleRef as React.Ref<never>}
+            debounceMs={0}
+            presentation="popover"
+          />
+        ),
+      );
+      const input = screen.getByRole('combobox');
+      act(() => input.focus());
+      act(() => handleRef.current?.setQuery('Ban'));
+      expect(input).toHaveValue('Ban');
+      expect(onChangeQuery).toHaveBeenLastCalledWith('Ban');
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-expanded', 'true'),
+      );
+      expect(search).toHaveBeenLastCalledWith('Ban', expect.anything());
+      expect(options()).toEqual(['Banana']);
+      expect(input).toHaveFocus();
+      expect(onChange).not.toHaveBeenCalled();
+    },
+  );
+
+  it('shows and reports text set in the handler that clears the value', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem | null>(FRUIT[0]);
+      return (
+        <>
+          <Typeahead
+            label="Fruit"
+            searchSource={source}
+            value={value}
+            onChange={setValue}
+            onChangeQuery={onChangeQuery}
+            handleRef={handleRef}
+            debounceMs={0}
+          />
+          <button
+            type="button"
+            onClick={() => {
+              setValue(null);
+              handleRef.current?.setQuery('Ada');
+            }}>
+            Search for Ada instead
+          </button>
+        </>
+      );
+    }
+    render(<Field />);
+    fireEvent.click(
+      screen.getByRole('button', {name: 'Search for Ada instead'}),
+    );
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('Ada');
+    expect(onChangeQuery).toHaveBeenCalledTimes(1);
+    expect(onChangeQuery).toHaveBeenCalledWith('Ada');
+    expect(search).not.toHaveBeenCalled();
+    act(() => input.focus());
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith('Ada', expect.anything()),
+    );
+  });
+
+  it('searches text set from the clear button onChange once the input takes focus', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem | null>(FRUIT[0]);
+      return (
+        <Typeahead
+          label="Fruit"
+          searchSource={source}
+          value={value}
+          onChange={item => {
+            setValue(item);
+            if (item == null) {
+              handleRef.current?.setQuery('Ban');
+            }
+          }}
+          onChangeQuery={onChangeQuery}
+          handleRef={handleRef}
+          debounceMs={0}
+        />
+      );
+    }
+    render(<Field />);
+    fireEvent.click(screen.getByRole('button', {name: /clear/i}));
+    const input = screen.getByRole('combobox');
+    expect(input).toHaveValue('Ban');
+    expect(onChangeQuery).toHaveBeenLastCalledWith('Ban');
+    expect(input).toHaveFocus();
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith('Ban', expect.anything()),
+    );
+    await waitFor(() => expect(options()).toEqual(['Banana']));
+  });
+
+  it('keeps text set while the value stays behind the Token and shows it when the value clears', () => {
+    const {source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    const field = (value: SearchableItem | null) => (
+      <Typeahead
+        label="Fruit"
+        searchSource={source}
+        value={value}
+        onChange={() => {}}
+        onChangeQuery={onChangeQuery}
+        handleRef={handleRef}
+        debounceMs={0}
+      />
+    );
+    const {rerender} = render(field(FRUIT[0]));
+    act(() => handleRef.current?.setQuery('Ban'));
+    expect(onChangeQuery).toHaveBeenCalledWith('Ban');
+    expect(screen.getByRole('combobox', {hidden: true})).toHaveValue('Ban');
+    expect(screen.getAllByText('Apple').length).toBeGreaterThan(0);
+    rerender(field(null));
+    expect(screen.getByRole('combobox')).toHaveValue('Ban');
+  });
+
+  it.each(['clear button', 'Backspace'] as const)(
+    'empties text set behind the Token when the person clears the value with the %s',
+    which => {
+      const {source} = makeSource();
+      const handleRef = createRef<BaseTypeaheadHandle>();
+      const onChangeQuery = vi.fn();
+      function Field() {
+        const [value, setValue] = useState<SearchableItem | null>(FRUIT[0]);
+        return (
+          <Typeahead
+            label="Fruit"
+            searchSource={source}
+            value={value}
+            onChange={setValue}
+            onChangeQuery={onChangeQuery}
+            handleRef={handleRef}
+            debounceMs={0}
+          />
+        );
+      }
+      render(<Field />);
+      act(() => handleRef.current?.setQuery('Ban'));
+      if (which === 'clear button') {
+        fireEvent.click(screen.getByRole('button', {name: /clear/i}));
+      } else {
+        fireEvent.keyDown(screen.getByRole('button', {name: /Apple/}), {
+          key: 'Backspace',
+        });
+      }
+      expect(screen.getByRole('combobox')).toHaveValue('');
+      expect(onChangeQuery).toHaveBeenLastCalledWith('');
+    },
+  );
+
+  it('lets a Tokenizer commit its pending text on blur: the value grows, the text clears once and the list closes', async () => {
+    const {source} = makeSource();
+    const onChangeQuery = vi.fn();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem[]>([]);
+      const textRef = useRef('');
+      const handleRef = useRef<{setQuery(text: string): void}>(null);
+      return (
+        <>
+          <Tokenizer
+            label="Fruit"
+            searchSource={source}
+            value={value}
+            onChange={setValue}
+            onChangeQuery={text => {
+              textRef.current = text;
+              onChangeQuery(text);
+            }}
+            onBlur={() => {
+              const text = textRef.current.trim();
+              if (text !== '' && document.hasFocus()) {
+                setValue(items => [...items, {id: text, label: text}]);
+                handleRef.current?.setQuery('');
+              }
+            }}
+            handleRef={handleRef as React.Ref<never>}
+            debounceMs={0}
+            presentation="popover"
+          />
+          <button type="button">Elsewhere</button>
+        </>
+      );
+    }
+    // jsdom reports a document without focus; a browser tab with focus says true.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    act(() => input.focus());
+    fireEvent.change(input, {target: {value: 'Ban'}});
+    await waitFor(() => expect(input).toHaveAttribute('aria-expanded', 'true'));
+    const elsewhere = screen.getByRole('button', {name: 'Elsewhere'});
+    act(() => elsewhere.focus());
+    expect(
+      screen.getByText('Ban', {selector: '*:not(input)'}),
+    ).toBeInTheDocument();
+    expect(input).toHaveValue('');
+    expect(onChangeQuery).toHaveBeenCalledTimes(2);
+    expect(onChangeQuery).toHaveBeenNthCalledWith(1, 'Ban');
+    expect(onChangeQuery).toHaveBeenNthCalledWith(2, '');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(elsewhere).toHaveFocus();
+    vi.restoreAllMocks();
+  });
+
+  it('searches text from setQuery at once in a focused field inside a shadow root', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const container = document.createElement('div');
+    host.attachShadow({mode: 'open'}).appendChild(container);
+    try {
+      render(
+        <BaseTypeahead
+          searchSource={source}
+          value={null}
+          onChange={() => {}}
+          handleRef={handleRef}
+          debounceMs={0}
+        />,
+        {container},
+      );
+      const input = container.querySelector('input')!;
+      act(() => input.focus());
+      act(() => handleRef.current?.setQuery('Ban'));
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-expanded', 'true'),
+      );
+      expect(search).toHaveBeenLastCalledWith('Ban', expect.anything());
+    } finally {
+      host.remove();
+    }
+  });
+
+  it('keeps text set from onChange after a pick; the list stays closed and the next open searches it', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<BaseTypeaheadHandle>();
+    const onChangeQuery = vi.fn();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem | null>(null);
+      return (
+        <BaseTypeahead
+          searchSource={source}
+          value={value}
+          onChange={item => {
+            setValue(item);
+            handleRef.current?.setQuery('Ban');
+          }}
+          onChangeQuery={onChangeQuery}
+          handleRef={handleRef}
+          debounceMs={0}
+        />
+      );
+    }
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    act(() => input.focus());
+    fireEvent.change(input, {target: {value: 'Ap'}});
+    await waitFor(() => expect(options()).toEqual(['Apple', 'Apricot']));
+    fireEvent.click(screen.getByRole('option', {name: 'Apple', hidden: true}));
+    expect(input).toHaveValue('Ban');
+    expect(onChangeQuery).toHaveBeenLastCalledWith('Ban');
+    expect(onChangeQuery).not.toHaveBeenCalledWith('');
+    expect(input).toHaveAttribute('aria-expanded', 'false');
+    expect(input).toHaveFocus();
+    expect(search).not.toHaveBeenCalledWith('Ban', expect.anything());
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+    await waitFor(() => expect(options()).toEqual(['Banana']));
+    expect(search).toHaveBeenLastCalledWith('Ban', expect.anything());
+  });
+
+  it('searches text set from onChange at once when a pick keeps the focus list open', async () => {
+    const {search, source} = makeSource();
+    const handleRef = createRef<{setQuery(text: string): void}>();
+    function Field() {
+      const [value, setValue] = useState<SearchableItem[]>([]);
+      return (
+        <Tokenizer
+          label="Fruit"
+          searchSource={source}
+          value={value}
+          onChange={items => {
+            setValue(items);
+            handleRef.current?.setQuery('Ban');
+          }}
+          handleRef={handleRef as React.Ref<never>}
+          hasEntriesOnFocus
+          debounceMs={0}
+          presentation="popover"
+        />
+      );
+    }
+    render(<Field />);
+    const input = screen.getByRole('combobox');
+    act(() => input.focus());
+    await waitFor(() =>
+      expect(options()).toEqual(['Apple', 'Apricot', 'Banana']),
+    );
+    fireEvent.click(screen.getByRole('option', {name: 'Apple', hidden: true}));
+    expect(input).toHaveValue('Ban');
+    await waitFor(() =>
+      expect(search).toHaveBeenLastCalledWith('Ban', expect.anything()),
+    );
+    await waitFor(() => expect(options()).toContain('Banana'));
+    expect(input).toHaveAttribute('aria-expanded', 'true');
   });
 });

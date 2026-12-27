@@ -275,7 +275,7 @@ describe('useTableTreeState — expandAll / collapseAll', () => {
 // =============================================================================
 
 describe('useTableTreeState — row meta', () => {
-  it('reports 0-based level, hasChildren, and isExpanded per row', () => {
+  it('reports 0-based level, hasChildren, isExpanded and position per row', () => {
     const {result} = renderHook(() =>
       useTableTreeState({
         data: fileTree,
@@ -297,25 +297,71 @@ describe('useTableTreeState — row meta', () => {
       level: 0,
       hasChildren: true,
       isExpanded: true,
+      posInSet: 1,
+      setSize: 2,
     });
     expect(meta('components')).toEqual({
       id: 'components',
       level: 1,
       hasChildren: true,
       isExpanded: true,
+      posInSet: 1,
+      setSize: 2,
     });
     expect(meta('button')).toEqual({
       id: 'button',
       level: 2,
       hasChildren: false,
       isExpanded: false,
+      posInSet: 1,
+      setSize: 2,
     });
     expect(meta('readme')).toEqual({
       id: 'readme',
       level: 0,
       hasChildren: false,
       isExpanded: false,
+      posInSet: 2,
+      setSize: 2,
     });
+  });
+
+  it("reports each row's 1-based position and size within its own sibling group", () => {
+    const {result} = renderHook(() =>
+      useTableTreeState({
+        data: fileTree,
+        idKey: 'id',
+        defaultExpandedIds: ['src', 'components'],
+      }),
+    );
+
+    const positions = result.current.visibleData.map(item => {
+      const meta = result.current.treeConfig.getRowMeta(item);
+      return [item.id, meta?.posInSet, meta?.setSize];
+    });
+    expect(positions).toEqual([
+      ['src', 1, 2],
+      ['components', 1, 2],
+      ['button', 1, 2],
+      ['input', 2, 2],
+      ['utils', 2, 2],
+      ['readme', 2, 2],
+    ]);
+  });
+
+  it('counts the whole sibling group while the rows are collapsed', () => {
+    const {result} = renderHook(() =>
+      useTableTreeState({data: fileTree, idKey: 'id'}),
+    );
+
+    const positions = result.current.visibleData.map(item => {
+      const meta = result.current.treeConfig.getRowMeta(item);
+      return [item.id, meta?.posInSet, meta?.setSize];
+    });
+    expect(positions).toEqual([
+      ['src', 1, 2],
+      ['readme', 2, 2],
+    ]);
   });
 
   it('treats an empty children array as a leaf', () => {
@@ -431,6 +477,33 @@ describe('useTableTreeState — sortSiblings', () => {
       'readme',
     ]);
   });
+
+  it("counts each row's position after its sibling group is sorted", () => {
+    const byNameDesc = (siblings: FileRow[]) =>
+      [...siblings].sort((a, b) => b.name.localeCompare(a.name));
+
+    const {result} = renderHook(() =>
+      useTableTreeState({
+        data: fileTree,
+        idKey: 'id',
+        defaultExpandedIds: ['src', 'components'],
+        sortSiblings: byNameDesc,
+      }),
+    );
+
+    const positions = result.current.visibleData.map(item => {
+      const meta = result.current.treeConfig.getRowMeta(item);
+      return [item.id, meta?.posInSet, meta?.setSize];
+    });
+    expect(positions).toEqual([
+      ['src', 1, 2],
+      ['utils', 1, 2],
+      ['components', 2, 2],
+      ['input', 1, 2],
+      ['button', 2, 2],
+      ['readme', 2, 2],
+    ]);
+  });
 });
 
 // =============================================================================
@@ -510,6 +583,23 @@ describe('useTableTreeState — hostile data', () => {
 
     // The cyclic edge is skipped: 'a' renders exactly once.
     expect(ids(result.current.visibleData)).toEqual(['a']);
+  });
+
+  it("leaves a skipped cyclic edge out of its sibling group's size", () => {
+    const a: FileRow = {id: 'a', name: 'a', size: 0};
+    const b: FileRow = {id: 'b', name: 'b', size: 0};
+    a.children = [a, b]; // the first child is 'a' itself
+    const {result} = renderHook(() =>
+      useTableTreeState({
+        data: [a],
+        idKey: 'id',
+        defaultExpandedIds: ['a'],
+      }),
+    );
+
+    expect(ids(result.current.visibleData)).toEqual(['a', 'b']);
+    const meta = result.current.treeConfig.getRowMeta(b);
+    expect([meta?.posInSet, meta?.setSize]).toEqual([1, 1]);
   });
 
   it('does not blow the stack when a descendant points back at an ancestor', () => {
@@ -636,6 +726,8 @@ describe('useTableTreeState — semantics edges', () => {
       level: 0,
       hasChildren: false,
       isExpanded: false,
+      posInSet: 2,
+      setSize: 2,
     });
     expect(ids(result.current.visibleData)).toEqual(['src', 'readme']);
   });

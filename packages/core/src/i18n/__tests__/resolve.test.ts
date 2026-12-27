@@ -294,7 +294,7 @@ describe('resolve — ICU MessageFormat', () => {
       undefined,
     );
     // We don't have a de catalog so falls back to en's PATTERN, but the
-    // number formatting uses the locale passed to IntlMessageFormat.
+    // number formatting uses the provider locale.
     expect(out).toContain('1.000');
   });
 
@@ -316,6 +316,64 @@ describe('resolve — ICU MessageFormat', () => {
     expect(resolve('test.items', {count: 5}, 'en', messages, undefined)).toBe(
       '5 items',
     );
+  });
+});
+
+describe('resolve — apostrophe quoting with no values', () => {
+  test('a doubled apostrophe reads as one, though the call passes no values', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Don''t save"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe("Don't save");
+  });
+
+  test('a quoted brace reads as the brace, though the call passes no values', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Use '{'braces'}' here"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe('Use {braces} here');
+  });
+
+  test('a lone apostrophe stays as written', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Don't save"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe("Don't save");
+  });
+
+  test('a message with an argument and no values stays as written', () => {
+    const overrides: Overrides = {
+      en: {'@astryx.pagination.next': "Page {page}'s list"},
+    };
+    const out = resolve(
+      '@astryx.pagination.next',
+      undefined,
+      'en',
+      {},
+      overrides,
+    );
+    expect(out).toBe("Page {page}'s list");
   });
 });
 

@@ -114,7 +114,6 @@ export function useTableSelectionState<T extends Record<string, unknown>>(
     [getIsItemSelectable, getIsItemEnabled],
   );
 
-  // IDs of all actionable items
   const selectableIDs = useMemo(
     () => new Set(data.filter(getIsItemSelectableAndEnabled).map(getId)),
     [data, getIsItemSelectableAndEnabled, getId],

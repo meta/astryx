@@ -17,6 +17,13 @@ updates:
       # serialization. Revisit when jsdom fixes it upstream.
       - dependency-name: "jsdom"
         update-types: ["version-update:semver-major"]
+      # The CLI pins recast exactly, to the version shadcn 4.19.0 resolves, so
+      # the JavaScript that `astryx` writes for a ShadCN registry matches the
+      # bytes stock ShadCN writes (packages/cli/authoring/shadcn/
+      # source-variants.test.mjs; the `shadcn@4.19.0>recast` override in
+      # pnpm-workspace.yaml). recast 0.24 writes a different shape. Drop this
+      # entry when the CLI's ShadCN pin moves to a release on another recast.
+      - dependency-name: "recast"
     groups:
       # Group all patch/minor updates together to reduce PR noise
       dev-dependencies:

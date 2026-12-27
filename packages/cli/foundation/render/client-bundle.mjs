@@ -2,10 +2,11 @@
 
 /**
  * @file The page's script in a rendered file: the page's modules and the
- * modules they use, bundled by esbuild (a dependency of the CLI, loaded only
- * here) into one script that draws the page in the browser over its server
- * markup, so state, effects and event handlers work. No network, no `eval`,
- * no other file.
+ * modules they use, bundled by esbuild (a native esbuild in the CLI's
+ * esbuild-wasm range that the project or the CLI's folder resolves, else that
+ * esbuild-wasm; only a render loads it) into one script that draws the page in
+ * the browser over its server markup, so state, effects and event handlers
+ * work. No network, no `eval`, no other file.
  * @input The page's entry file, esbuild, and how the server compiled and
  *   resolved the page's modules
  * @output One script's text, safe inside an HTML `<script>` element

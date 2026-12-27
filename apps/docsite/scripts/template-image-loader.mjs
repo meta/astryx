@@ -13,7 +13,7 @@
 
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
-import {mapFixtureRefs} from '../../../packages/cli/foundation/discovery/template-adapter.mjs';
+import {mapFixtureRefs} from '../../../packages/cli/foundation/discovery/fixture-refs.mjs';
 import {
   OPTIMIZED_IMAGE_QUALITY,
   isOptimizedFormat,

@@ -1,14 +1,14 @@
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 
-# Keeps the recorded Node test times (scripts/vitest-node-durations.json)
-# fresh from main's own runs. A missing or low entry costs leg balance and can
-# make a leg run long until the next refresh; no pull request fails on the
-# record. After each successful full unit run of main, this compares the
-# record with that run's measured times. When more than one in twenty of the
+# Keeps the recorded Node and UI test times (scripts/vitest-node-durations.json,
+# scripts/vitest-ui-durations.json) fresh from main's own runs. A missing or
+# low entry costs leg balance and can make a leg run long until the next
+# refresh; no pull request fails on a record. After each successful full unit
+# run of main, this compares each record with that run's measured times. When more than one in twenty of the
 # Node project's test files have no recorded time (an early warning, named in
 # the job summary and the pull request), or a recorded file ran far
-# past its entry, it regenerates the record from that run's Node legs (each
-# leg's slowdown taken out; new and far-off entries only) and
+# past its entry, it regenerates the records from that run's Node and UI legs
+# (each leg's slowdown taken out; new and far-off entries only) and
 # opens one durations-only pull request on a fixed branch, or force-updates
 # that branch and refreshes the open one
 # (.github/scripts/node-record-refresh.mjs). It never pushes to main.
@@ -16,7 +16,7 @@
 # A push or pull request made with the workflow token starts no workflow, so
 # CI on the refresh pull request starts when someone with write access
 # reopens it.
-name: Node test record refresh
+name: Test record refresh
 
 on:
   workflow_run:
@@ -60,9 +60,10 @@ jobs:
       - uses: ./.github/actions/setup
 
       # The completed run that started this one, else main's latest
-      # successful full unit run. Its Node legs are named `test-node (N)`,
-      # which the recorder reads; it ignores every other job's lines.
-      - name: Read the Node leg logs of main's full unit run
+      # successful full unit run. Its Node legs are named `test-node (N)` and
+      # its UI legs `test-ui (N)`, which the recorder reads; it ignores every
+      # other job's lines.
+      - name: Read the Node and UI leg logs of main's full unit run
         id: run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,7 +85,7 @@ jobs:
           # --allow-escape-sequences.
           : > "$RUNNER_TEMP/main-run.log"
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest&per_page=100" \
-            --jq '.jobs[] | select(.name | test("^test-node \\([0-9]+\\)$")) | "\(.id)\t\(.name)"' > "$RUNNER_TEMP/node-legs.tsv"
+            --jq '.jobs[] | select(.name | test("^test-(node|ui) \\([0-9]+\\)$")) | "\(.id)\t\(.name)"' > "$RUNNER_TEMP/node-legs.tsv"
           if [ ! -s "$RUNNER_TEMP/node-legs.tsv" ]; then
             echo "::error title=No Node legs::Run $run has no test-node job."
             exit 1
@@ -104,7 +105,7 @@ jobs:
         if: steps.check.outputs.refresh == 'true'
         run: |
           node .github/scripts/node-record-refresh.mjs regenerate --log "$RUNNER_TEMP/main-run.log"
-          if git diff --quiet -- scripts/vitest-node-durations.json; then
+          if git diff --quiet -- scripts/vitest-node-durations.json scripts/vitest-ui-durations.json; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -119,11 +120,11 @@ jobs:
           # A branch that already carries this record keeps its commit, so a
           # CI run on the open pull request stays current.
           if git fetch --quiet origin refs/heads/ci/node-durations-refresh &&
-            git diff --quiet FETCH_HEAD -- scripts/vitest-node-durations.json; then
-            echo "The refresh branch already carries this record."
+            git diff --quiet FETCH_HEAD -- scripts/vitest-node-durations.json scripts/vitest-ui-durations.json; then
+            echo "The refresh branch already carries these records."
           else
-            git add scripts/vitest-node-durations.json
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'ci: refresh the recorded Node test times'
+            git add scripts/vitest-node-durations.json scripts/vitest-ui-durations.json
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'ci: refresh the recorded Node and UI test times'
             git push --force origin HEAD:refs/heads/ci/node-durations-refresh
           fi
           node .github/scripts/node-record-refresh.mjs pr --run-url "$RUN_URL" --reasons "$RUNNER_TEMP/refresh-reasons.json"

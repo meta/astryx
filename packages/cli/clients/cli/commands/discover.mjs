@@ -44,6 +44,7 @@ import {defineCommand} from '../lib/define-command.mjs';
 import {resultSet} from '../../../foundation/debug/index.mjs';
 import {doc as discoverCommand} from './discover.doc.mjs';
 import {doc as discoverFn} from '../../../api/discover/discover.doc.mjs';
+import {limitArg} from '../lib/limit-arg.mjs';
 
 // Max items to list inline per package before summarizing with "+N more".
 const MAX_ITEMS_SHOWN = 10;
@@ -414,8 +415,7 @@ export function registerDiscover(program) {
             type: /** @type {any} */ (options.type),
             installed: options.installed,
             available: options.available,
-            // Number(), not parseInt(): the API refuses `1.5` and `5abc` itself.
-            limit: options.limit != null ? Number(options.limit) : undefined,
+            limit: options.limit != null ? limitArg(options.limit) : undefined,
           });
         } catch (e) {
           const err =

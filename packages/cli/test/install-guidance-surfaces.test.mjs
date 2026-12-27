@@ -17,12 +17,11 @@ import {
   addMatchingCore,
   projectAddCommand,
 } from '../foundation/release/notices.mjs';
-import {installLine} from '../api/theme-edit/_project.mjs';
+import {installLine} from '../api/doctor/font-packages.mjs';
 import {addCommand} from '../api/discover/_adapter.mjs';
 import {coreAddCommand} from '../api/doctor/_adapter.mjs';
 import {forkNeeds} from '../api/theme/_adapter.mjs';
 import {analyzeTemplateNeeds} from '../foundation/discovery/template-needs.mjs';
-import {pageNeeds} from '../api/theme-edit/_preview-app.mjs';
 import {checkCoreInstalled} from '../api/doctor/doctor.mjs';
 import {coreUnavailableMessage} from '../api/theme/build/build.mjs';
 
@@ -146,13 +145,12 @@ describe('install guidance on every add step', () => {
     ).toBe(GUIDANCE.replace('{packages}', 'recharts@3.1.0'));
   });
 
-  it("puts it in template readiness and the theme editor's page notes", () => {
+  it('puts it in template readiness', () => {
     const source =
       "import {LineChart} from 'recharts';\nexport default LineChart;\n";
     expect(analyzeTemplateNeeds(source, dir).notes[0]).toMatch(
       /^Install missing dependencies: pnpm add recharts/,
     );
-    expect(pageNeeds(dir, source).installCommand).toMatch(/^pnpm add recharts/);
     recordDeclaredSettings(dir, [
       {name: '@acme/platform', installGuidance: GUIDANCE},
     ]);
@@ -160,12 +158,5 @@ describe('install guidance on every add step', () => {
     const needs = analyzeTemplateNeeds(source, dir);
     expect(needs.notes[0]).toBe(`Install missing dependencies: ${line}`);
     expect(needs.installGuidance).toBe(line);
-    // The receipt keeps the package-manager command and carries the line
-    // beside it.
-    expect(pageNeeds(dir, source)).toMatchObject({
-      installGuidance: line,
-      noCommand: false,
-    });
-    expect(pageNeeds(dir, source).installCommand).toMatch(/^pnpm add recharts/);
   });
 });

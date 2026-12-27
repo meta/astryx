@@ -60,6 +60,10 @@ import {
 } from 'react';
 import {flushSync} from 'react-dom';
 import {moveFocusLeftBehind, noteFocusWithin} from '../utils/focusReturn';
+import {
+  fieldBoxProps,
+  fieldEditorProps,
+} from '../privateAttributes/focusOwner.stylex';
 import * as stylex from '@stylexjs/stylex';
 import {inputRowSizeStyles} from '../Field/inputStyles.stylex';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
@@ -76,15 +80,21 @@ import {
   inputStatusFocusWithinStyles,
 } from '../Field';
 import {useInputStatusIcon, useMergedRefs} from '../hooks';
+import {
+  PRESSABLE_CONTAINER_ATTRIBUTE,
+  useClickableContainerProxy,
+} from '../hooks/useClickableContainer';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useToday} from '../hooks/useToday';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {Icon} from '../Icon';
 import {IconButton} from '../IconButton';
 import {useLocale} from '../i18n';
+import {getLocaleDirection} from '../i18n/getLocaleDirection';
+import {localeTextStyles} from '../utils/textDirection';
 import {useInputGroup} from '../InputGroup';
 import {useFieldInputStyling} from '../Field/fieldParts';
-import {joinAriaIDs} from '../utils/inputAria';
+import {joinAriaIDs, getInputARIA} from '../utils/inputAria';
 import {groupStyles, inputGroupItemProps} from '../InputGroup/groupStyles';
 import {useSize} from '../SizeContext';
 import {Spinner} from '../Spinner';
@@ -102,19 +112,17 @@ import {
 } from '../theme/tokens.stylex';
 import {useTooltip} from '../Tooltip';
 import {VisuallyHidden} from '../VisuallyHidden';
+import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {isImeKeyEvent} from '../utils/ime';
+import {mergeProps} from '../utils/mergeProps';
+import {rtlStyles} from '../utils/rtlStyles';
+import {themeProps} from '../utils/themeProps';
 import {
-  focusOutlineStyles,
-  getInputARIA,
-  isImeKeyEvent,
-  mergeProps,
-  rtlStyles,
-  themeProps,
   plainDateFromISO,
   plainDateIsEqual,
   plainDateToISO,
   plainDateToday,
-  type ISODateString,
-} from '../utils';
+} from '../utils/plainDate';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
 import {
   calendarDayOfMonth,
@@ -122,12 +130,14 @@ import {
 } from '../utils/calendarSystem';
 import {formatCalendarDateText} from '../utils/calendarDateParser';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
+import {withholdCallerHandlers} from '../utils/disabledInteraction';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {normalizeDayOfWeek} from '../utils/dateTypes';
+import {normalizeDayOfWeek, type ISODateString} from '../utils/dateTypes';
 import {getWeekdayHeaders} from '../Calendar/getWeekdayHeaderNames';
-import {useTouchPresentation} from '../utils/touchPresentation';
+import {MonthPager} from './datePickerTouch';
 import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
+import {useTouchPresentation} from '../utils/touchPresentation';
 import {MonthYearWheels} from './MonthYearWheels';
 import {
   DEFAULT_MONTH_REACH,
@@ -135,12 +145,15 @@ import {
   createMonthModel,
   dateInMonth,
 } from './monthGeometry';
+import {useBrowsedMonth} from './useBrowsedMonth';
 import {dateInputTouchSizes, dateInputTouchGeometry} from './tokens.stylex';
 import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/DateInput/TouchDateField.generated';
+import {fieldFrameProps} from '../privateAttributes/fieldFrame.stylex';
+import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 // The month math needs a date before today is known (server render,
 // hydration). The sheet's content, which shows the month, waits for today.
@@ -186,7 +199,6 @@ const sizeStyles = stylex.create({
 });
 
 const styles = stylex.create({
-  // ---- the closed field ----
   wrapper: {
     gap: spacingVars['--spacing-2'],
   },
@@ -245,7 +257,6 @@ const styles = stylex.create({
     cursor: 'default',
   },
 
-  // ---- the picker surface ----
   surface: {
     display: 'flex',
     flexDirection: 'column',
@@ -397,7 +408,7 @@ const styles = stylex.create({
     // fast-out-slow-in is what that curve is for. Same duration as the
     // surface it announces, so the two land together.
     transitionProperty: 'transform',
-    transitionDuration: SWAP_DURATION,
+    transitionDuration: `calc(${SWAP_DURATION} * ${reducedMotionTransform.factor} + ${reducedMotionTransform.settle})`,
     transitionTimingFunction: easeVars['--ease-standard'],
     '@media (prefers-reduced-motion: reduce)': {
       transitionDuration: '0.01s',
@@ -616,10 +627,12 @@ export function TouchDateField({
     onClick: onClickProp,
     onKeyDown: onKeyDownProp,
     ...controlProps
-  } = rest;
+  } = withholdCallerHandlers(rest, isDisabled);
   const pressable = usePressFeedback();
   const t = useComponentTranslator();
   const locale = useLocale();
+  // A date the locale formats reads in the locale's direction.
+  const textDirection = getLocaleDirection(locale);
   const isEffectivelyRequired = useResolvedRequired({isRequired, isOptional});
   const placeholder =
     placeholderFromProps ?? t('@astryx.dateInput.placeholder');
@@ -644,7 +657,7 @@ export function TouchDateField({
   const isEffectivelyDisabled = isDisabled || isBusy;
 
   // Same contract as DateInput: a disabled or busy field never renders native
-  // `disabled` (spec:AST-085 FR1); the input stays focusable via
+  // `disabled`; the input stays focusable via
   // aria-disabled. The disabled-reason tooltip's listeners attach to the
   // wrapper. Only the persistent disabled state surfaces a reason, never the
   // transient busy one.
@@ -678,8 +691,8 @@ export function TouchDateField({
 
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const sheetBodyRef = useRef<HTMLDivElement | null>(null);
-  // The busy Spinner is decorative; this control announces its busy start
-  // (spec:AST-086 FR8). A date picked under a pending changeAction starts it
+  // The busy Spinner is decorative; this control announces its busy start.
+  // A date picked under a pending changeAction starts it
   // while the modal sheet is open, so it is announced from inside the sheet.
   useBusyAnnouncement(
     isBusy,
@@ -687,6 +700,8 @@ export function TouchDateField({
     isSheetOpen ? sheetBodyRef : inputRef,
   );
   const [isWheelOpen, setIsWheelOpen] = useState(false);
+  const {isTouch} = useTouchPresentation();
+  const MonthGrid = isTouch ? MonthPager : MonthScroller;
   const scrollerHandleRef = useRef<MonthScrollerHandle | null>(null);
   const previousArrowRef = useRef<HTMLButtonElement | null>(null);
   const nextArrowRef = useRef<HTMLButtonElement | null>(null);
@@ -746,15 +761,15 @@ export function TouchDateField({
       ? monthModel.indexOf(plainDateFromISO(max))
       : anchorMonthIndex + DEFAULT_MONTH_REACH;
 
-  // Set once the person moves the month; until then the opening month.
-  const [chosenMonthIndex, setMonthIndex] = useState<number | null>(() =>
-    anchoredMonthIndex == null
-      ? null
-      : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
+  // The opening month until the person moves it, kept in range.
+  const [monthIndex, setMonthIndex] = useBrowsedMonth(
+    anchoredMonthIndex,
+    anchorMonthIndex,
+    minMonthIndex,
+    maxMonthIndex,
   );
-  const monthIndex =
-    chosenMonthIndex ??
-    clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
+  // Each open remounts the month grid on its anchor month.
+  const [openCount, setOpenCount] = useState(0);
 
   const weekdayHeaders = useMemo(
     () => getWeekdayHeaders(locale, weekStartsOn),
@@ -810,6 +825,17 @@ export function TouchDateField({
 
   const openSheet = useCallback(() => {
     if (!isEffectivelyDisabled) {
+      // Each open starts on the value's month, else today's, clamped to min
+      // and max. A value change does not move the open sheet.
+      const opening =
+        value != null && /^\d{4}-\d{2}-\d{2}$/.test(value)
+          ? plainDateFromISO(value)
+          : today;
+      if (opening != null) {
+        setAnchoredMonthIndex(monthModel.indexOf(opening));
+      }
+      setMonthIndex(null);
+      setOpenCount(count => count + 1);
       // Always onto the calendar, whatever was showing last time. The wheels
       // are a detour taken to reach a far month, not a mode to be left in:
       // reopening into them would answer a question the user has not asked
@@ -817,7 +843,36 @@ export function TouchDateField({
       setIsWheelOpen(false);
       setIsSheetOpen(true);
     }
-  }, [isEffectivelyDisabled]);
+  }, [isEffectivelyDisabled, value, today, monthModel, setMonthIndex]);
+
+  // An open the sheet reports goes through openSheet, so it starts on the
+  // same month as any other open.
+  const handleSheetOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      if (nextOpen) {
+        openSheet();
+      } else {
+        setIsSheetOpen(false);
+      }
+    },
+    [openSheet],
+  );
+
+  // The whole control box opens the sheet, its border and padding included,
+  // so a tap anywhere on the closed field reaches the picker. A press on a
+  // control inside it (the input, the calendar button, the clear button)
+  // keeps its own action. While the sheet is open the box opens nothing. The
+  // marker stops a ClickableCard or a clickable row around the field from
+  // also acting on the same press.
+  const controlBoxRef = useRef<HTMLDivElement | null>(null);
+  const {
+    onClick: handleControlBoxClick,
+    onPointerDownCapture: handleControlBoxPointerDownCapture,
+  } = useClickableContainerProxy({
+    containerRef: controlBoxRef,
+    onClick: openSheet,
+    disabled: isEffectivelyDisabled || isSheetOpen,
+  });
 
   const handleClear = useCallback(() => {
     fireChange(undefined);
@@ -885,6 +940,7 @@ export function TouchDateField({
     monthIndex,
     minMonthIndex,
     maxMonthIndex,
+    setMonthIndex,
   ]);
 
   // Selection commits on the tap and leaves the sheet up, so a mistake can be
@@ -922,7 +978,7 @@ export function TouchDateField({
       setMonthIndex(target);
       scrollerHandleRef.current?.scrollToMonth(target, 'smooth');
     },
-    [monthIndex, minMonthIndex, maxMonthIndex],
+    [monthIndex, minMonthIndex, maxMonthIndex, setMonthIndex],
   );
 
   // An arrow at the range end hides, and a hidden element loses focus. So
@@ -962,6 +1018,41 @@ export function TouchDateField({
     [minMonthIndex, maxMonthIndex],
   );
 
+  // A range that narrows under the open sheet can hide the focused arrow.
+  // As in moveMonth, focus then moves to the other arrow, or to the
+  // month-and-year button when both hide. The ref callback changes when an
+  // arrow shows or hides. So it runs in the commit that hides the arrow,
+  // before the browser blurs it.
+  const keepArrowFocus = useCallback(
+    (arrows: HTMLElement | null) => {
+      if (arrows == null) {
+        return;
+      }
+      const previousArrow = previousArrowRef.current;
+      const nextArrow = nextArrowRef.current;
+      const onPrevious = canStepBack ? null : noteFocusWithin(previousArrow);
+      const onNext = canStepForward ? null : noteFocusWithin(nextArrow);
+      const left = onPrevious ?? onNext;
+      if (left == null) {
+        return;
+      }
+      const otherArrow =
+        onPrevious != null
+          ? canStepForward
+            ? nextArrow
+            : null
+          : canStepBack
+            ? previousArrow
+            : null;
+      moveFocusLeftBehind(
+        left,
+        otherArrow ?? monthYearButtonRef.current,
+        left.container,
+      );
+    },
+    [canStepBack, canStepForward],
+  );
+
   const stepMonthFromArrow = useCallback(
     (delta: -1 | 1) => {
       const target = clampIndex(
@@ -979,7 +1070,6 @@ export function TouchDateField({
   // wheels close it is already resting on the new month. Under a finger,
   // UIDatePicker moves a chosen date with these wheels
   // (datePicker.calendar.monthYearWheels.changesDate).
-  const {isTouch} = useTouchPresentation();
   const handleWheelChange = useCallback(
     (next: number) => {
       setMonthIndex(next);
@@ -998,7 +1088,16 @@ export function TouchDateField({
         fireChange(plainDateToISO(moved));
       }
     },
-    [isTouch, selectedDate, monthModel, min, max, isDateDisabled, fireChange],
+    [
+      isTouch,
+      selectedDate,
+      monthModel,
+      min,
+      max,
+      isDateDisabled,
+      fireChange,
+      setMonthIndex,
+    ],
   );
 
   /**
@@ -1027,7 +1126,7 @@ export function TouchDateField({
       // A swipe to the range end hides an arrow, as a press does.
       moveMonth(next, () => setMonthIndex(next));
     },
-    [isWheelOpen, moveMonth],
+    [isWheelOpen, moveMonth, setMonthIndex],
   );
 
   /**
@@ -1131,6 +1230,7 @@ export function TouchDateField({
             month, which sits on the right when the inline axis runs that way,
             and the panes mirror with it. */}
         <span
+          ref={keepArrowFocus}
           data-arrows="months"
           // `inert` as well as the hidden styling: the fade keeps them
           // `visible` until it finishes, and a control that is on its way out
@@ -1227,8 +1327,8 @@ export function TouchDateField({
             styles.panelBeneath,
             isWheelOpen && styles.panelBeneathHidden,
           )}>
-          <MonthScroller
-            key={`${minMonthIndex}:${maxMonthIndex}`}
+          <MonthGrid
+            key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
             handleRef={scrollerHandleRef}
             monthModel={monthModel}
             minMonthIndex={minMonthIndex}
@@ -1328,11 +1428,17 @@ export function TouchDateField({
 
   const inputWrapper = (
     <div
+      {...fieldBoxProps}
+      {...fieldFrameProps}
       ref={el => {
+        controlBoxRef.current = el;
         // Anchor + hover/focus listeners for the disabled-message tooltip.
         // Gated internally by isEnabled, so attaching unconditionally is safe.
         disabledMessageTooltip.ref(el);
       }}
+      {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
+      onClick={handleControlBoxClick}
+      onPointerDownCapture={handleControlBoxPointerDownCapture}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
         themeProps('date-input', {
@@ -1347,8 +1453,7 @@ export function TouchDateField({
           inputRowSizeStyles[size],
           styles.wrapper,
           // Disabled paint belongs to the disabled state only; a busy field
-          // keeps its ordinary paint and shows the Spinner (spec:AST-085
-          // FR6, family:buttons FR4).
+          // keeps its ordinary paint and shows the Spinner.
           isDisabled && inputWrapperStyles.disabled,
           isEffectivelyDisabled && inputDisabledFocusStyles.inputFocusRing,
           status && inputStatusBorderStyles[status.type],
@@ -1384,6 +1489,7 @@ export function TouchDateField({
         />
       </button>
       <input
+        {...fieldEditorProps}
         {...controlProps}
         ref={mergedInputRef}
         id={id}
@@ -1418,8 +1524,10 @@ export function TouchDateField({
         aria-haspopup="dialog"
         aria-autocomplete="none"
         autoComplete="off"
+        dir={controlProps.dir ?? textDirection}
         {...stylex.props(
           styles.input,
+          localeTextStyles.pageAlign,
           isEffectivelyDisabled && styles.inputDisabled,
         )}
       />
@@ -1433,7 +1541,7 @@ export function TouchDateField({
       {statusIcon}
       <BottomSheet
         isOpen={isSheetOpen}
-        onOpenChange={setIsSheetOpen}
+        onOpenChange={handleSheetOpenChange}
         label={t('@astryx.dateInput.dialogLabel')}
         // The picker is a fixed height by construction, so the sheet should be
         // exactly as tall as it is rather than claiming a viewport budget.

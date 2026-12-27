@@ -15,6 +15,7 @@ import {
   compareCaptures,
   compareReleaseCaptures,
   partitionComparisonKeys,
+  thresholdFor,
 } from './compare.mjs';
 import {createReleasePlan} from './plan.mjs';
 
@@ -304,6 +305,69 @@ describe('compareCaptures', () => {
     const after = manifest({small: {sha256: '3'}, big: {sha256: '4'}});
     const result = await compare(before, after);
     expect(result.changes[0].key).toBe('big');
+  });
+});
+
+// A recolour pixelmatch's default threshold passes as unchanged: 0.1 lets a
+// YIQ delta up to about 352 through, about 26 grey levels. Theme stories take
+// a tighter threshold so such a recolour is reported.
+describe('per-story thresholds', () => {
+  /** Grey `level` and grey `level + step`: a YIQ delta of about 0.5053 * step². */
+  const greyPair = (level, step) => [
+    png(10, 10, [level, level, level]),
+    png(10, 10, [level + step, level + step, level + step]),
+  ];
+  const storyThresholds = {
+    'core-themes-*': 0.02,
+    'core-card--theme-added-variant': 0.02,
+    'core-themes-colorscheme--cases': 0.5,
+  };
+  const scoped = (baseline, current, story) =>
+    compareCaptures({
+      baselineDir: path.join(root, 'baseline'),
+      currentDir: path.join(root, 'current'),
+      baselineManifest: manifest({a: {sha256: 'old', storyId: story}}),
+      currentManifest: manifest({a: {sha256: 'new', storyId: story}}),
+      diffDir: path.join(root, 'diff'),
+      threshold: 0.1,
+      maxDiffPixels: 0,
+      storyThresholds,
+    });
+
+  it('reports a recolour just under the global threshold in a scoped story', async () => {
+    // 25 grey levels: a YIQ delta of about 316, under 0.1's 352.
+    const [before, after] = greyPair(100, 25);
+    write('baseline', 'a', before);
+    write('current', 'a', after);
+    const result = await scoped(before, after, 'core-themes-mediatheme--on-dark');
+    expect(result.changes.map(change => change.key)).toEqual(['a']);
+    expect(result.changes[0].diffPixels).toBe(100);
+  });
+
+  it('reports a measured 97.5 YIQ theme recolour in a scoped story', async () => {
+    // 14 grey levels: a YIQ delta of about 99.
+    const [before, after] = greyPair(120, 14);
+    write('baseline', 'a', before);
+    write('current', 'a', after);
+    const result = await scoped(before, after, 'core-card--theme-added-variant');
+    expect(result.changes.map(change => change.key)).toEqual(['a']);
+  });
+
+  it('keeps the global threshold for a story no pattern names', async () => {
+    const [before, after] = greyPair(100, 25);
+    write('baseline', 'a', before);
+    write('current', 'a', after);
+    const result = await scoped(before, after, 'core-button--default');
+    expect(result.changes).toEqual([]);
+    expect(result.unchanged).toEqual(['a']);
+  });
+
+  it('takes the first pattern that matches', () => {
+    expect(thresholdFor('core-themes-colorscheme--cases', storyThresholds, 0.1)).toBe(0.02);
+    expect(thresholdFor('core-card--theme-added-variant', storyThresholds, 0.1)).toBe(0.02);
+    expect(thresholdFor('core-card--theme-added-variant-2', storyThresholds, 0.1)).toBe(0.1);
+    expect(thresholdFor('core-button--default', storyThresholds, 0.1)).toBe(0.1);
+    expect(thresholdFor('core-themes-x', {}, 0.1)).toBe(0.1);
   });
 });
 

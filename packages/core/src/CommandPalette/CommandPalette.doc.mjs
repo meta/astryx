@@ -234,6 +234,14 @@ export const docs = {
   },
   usage: {
     anatomy,
+    accessibility: [
+      {
+        name: 'Keyboard in the query field',
+        category: 'Keyboard',
+        description:
+          'Focus stays in the query field. ArrowDown and ArrowUp move the highlight through the results. PageUp and PageDown move it to the first and last enabled result. Home and End move the text caret, and Space types a space. Enter selects the highlighted result and closes the palette. Escape closes the palette; when a layer is open above it, Escape closes that layer first.',
+      },
+    ],
     description:
       'CommandPalette is a searchable dialog for quick access to commands, navigation, and actions. Use it as a keyboard-driven launcher powered by SearchSource for filtering and selection.',
     bestPractices: [
@@ -280,6 +288,14 @@ export const docs = {
 export const docsZh = {
   usage: {
     anatomy,
+    accessibility: [
+      {
+        name: '查询字段中的键盘操作',
+        category: 'Keyboard',
+        description:
+          '焦点始终留在查询字段中。ArrowDown 和 ArrowUp 在结果中移动高亮。PageUp 和 PageDown 将高亮移到第一个和最后一个可用结果。Home 和 End 移动文本光标，空格键输入空格。Enter 选择高亮的结果并关闭面板。Escape 关闭面板；若其上方还有打开的浮层，Escape 先关闭该浮层。',
+      },
+    ],
     description:
       'CommandPalette is a searchable dialog for quick access to commands, navigation, and actions. Use it as a keyboard-driven launcher powered by SearchSource for filtering and selection.',
     bestPractices: [

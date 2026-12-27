@@ -41,15 +41,23 @@ import type {
   TextDisplay,
 } from '../theme/types';
 import {useLinkComponent} from './useLinkComponent';
+import {
+  focusTargetWithin,
+  useFocusAcrossSwap,
+} from '../utils/useFocusAcrossSwap';
 import type {LinkComponentType} from './types';
 import {mergeProps} from '../utils';
 import {computeTargetAndRel} from './computeTargetAndRel';
 import {useInteractiveRole} from '../hooks/useInteractiveRole';
+import {InteractiveHostContext} from '../internal/interactiveHost';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -131,7 +139,6 @@ const styles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: 0.5,
-    pointerEvents: 'none',
   },
   standalone: {
     fontSize: typeScaleVars['--text-body-size'],
@@ -320,6 +327,8 @@ function disabledAnchorProps(onKeyDown?: LinkKeyDownHandler) {
   } as const;
 }
 
+const getLinkFocusTarget = focusTargetWithin('.astryx-link');
+
 // The native button keeps its own role.
 function disabledButtonProps(onKeyDown?: LinkKeyDownHandler) {
   return {
@@ -377,10 +386,17 @@ export function Link({
   // document controller once, so the link's output stays a pure function of
   // its props.
   const pressable = usePressFeedback();
+  // A disabled Link runs no caller pointer or mouse handler, as a disabled
+  // Button runs none. Its key handler is passed on below, so other keys still
+  // reach it.
+  const callerProps = withholdCallerHandlers(props, isDisabled);
   const t = useComponentTranslator();
   const newTabLabel = newTabLabelFromProps ?? t('@astryx.link.newTab');
   const LinkComponent = useLinkComponent(as);
   const role = useInteractiveRole({href, onClick, isDisabled});
+  const contentRef = useFocusAcrossSwap<HTMLElement>(undefined, {
+    getFocusTarget: getLinkFocusTarget,
+  });
   // Determine target and rel based on isExternalLink
   const {target, rel} = computeTargetAndRel(
     isExternalLink ? '_blank' : targetFromProps,
@@ -398,7 +414,7 @@ export function Link({
     use(TextClampContext) && display === 'inline' && maxLines === 0;
 
   // The reflected theme attributes win over a caller's same-named `data-*`, so
-  // theme targeting always sees the real value (public-component-api INV5).
+  // theme targeting always sees the real value.
   const reflectedAttributes = themeDataAttributes({color});
   // For a color the root paints, the label inherits it, so the label, the
   // underline, and the icon keep one color at rest and on hover, whatever a
@@ -408,6 +424,7 @@ export function Link({
   const sharedContent = (
     <>
       <Text
+        ref={contentRef}
         type={type}
         size={size}
         weight={weight}
@@ -429,6 +446,13 @@ export function Link({
         </>
       )}
     </>
+  );
+  // Every Link renders a control (an anchor or a button), so content inside it
+  // is inside that control.
+  const hostedContent = (
+    <InteractiveHostContext value={true}>
+      {sharedContent}
+    </InteractiveHostContext>
   );
 
   let linkElement: React.ReactElement;
@@ -459,10 +483,10 @@ export function Link({
           className,
           style,
         )}
-        {...props}
+        {...callerProps}
         {...reflectedAttributes}
         {...(isDisabled ? disabledButtonProps(props.onKeyDown) : null)}>
-        {sharedContent}
+        {hostedContent}
       </button>
     );
   } else if (isDisabled) {
@@ -476,7 +500,6 @@ export function Link({
       <a
         ref={ref as React.Ref<HTMLAnchorElement>}
         aria-label={label || undefined}
-        tabIndex={0}
         {...mergeProps(
           themeProps('link', {color}),
           focusOutlineProps.focusVisible(
@@ -492,10 +515,11 @@ export function Link({
           className,
           style,
         )}
-        {...props}
+        {...callerProps}
+        tabIndex={props.tabIndex ?? 0}
         {...reflectedAttributes}
         {...disabledAnchorProps(props.onKeyDown)}>
-        {sharedContent}
+        {hostedContent}
       </a>
     );
   } else {
@@ -528,7 +552,7 @@ export function Link({
         )}
         {...props}
         {...reflectedAttributes}>
-        {sharedContent}
+        {hostedContent}
       </LinkComponent>
     );
   }

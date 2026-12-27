@@ -37,8 +37,11 @@ const PAGER_CODE = new RegExp(
     'motion/uikit/(gestures|paging|scroll)\\.ts',
     'Layer/inputHold\\.ts',
     // primaryClick and isApplePlatform are the press controller's too.
-    'utils/(clickGuard|selectionLock)\\.ts',
-    'privateAttributes/(hapticSwitch|reducedMotion)\\.stylex\\.ts',
+    // The selection lock reads the caret with caretAt, a module of its own.
+    'utils/(caretAt|clickGuard|selectionLock)\\.ts',
+    // The reduced-motion mark's owner module is every script reader's rule
+    // (spec:AST-108 FR6), so Carousel's own scrolls load it too.
+    'privateAttributes/hapticSwitch\\.stylex\\.ts',
   ].join('|')})`,
 );
 

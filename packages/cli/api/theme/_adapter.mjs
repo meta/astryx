@@ -50,6 +50,10 @@ import {
   themePackageDir,
 } from '../../foundation/discovery/theme-imports.mjs';
 import {
+  fontFallbackWayOut,
+  themeModuleFontStylesheets,
+} from '../../foundation/discovery/theme-module-fonts.mjs';
+import {
   findThemeProject,
   editorThemeRecord,
   isLocalThemeOwner,
@@ -923,9 +927,12 @@ function enclosingEditorFolder(dir, projectDir) {
  * @param {string} outputDir fork folder, relative to cwd
  * @param {string[]} files
  * @param {string} cwd
+ * @param {{astryxPackages?: boolean}} [options] `astryxPackages: false`
+ *   leaves `@astryxdesign/*` packages out of `missingPackages`, for a shared
+ *   `theme add`, which installs those itself from `missingAstryx`
  * @returns {{missingPackages: string[], installCommand: string | null, installGuidance: string | null, missingAstryx: string[]}}
  */
-export function forkNeeds(outputDir, files, cwd) {
+export function forkNeeds(outputDir, files, cwd, {astryxPackages = true} = {}) {
   const source = files
     .filter(
       name => /\.(?:[cm]?[jt]sx?)$/.test(name) && !/\.d\.[cm]?ts$/.test(name),
@@ -940,7 +947,7 @@ export function forkNeeds(outputDir, files, cwd) {
     .join('\n');
   const projectDir = findPackageRoot(cwd) ?? path.resolve(cwd);
   const {missingPackages, installCommand, installGuidance} =
-    analyzeTemplateNeeds(source, projectDir);
+    analyzeTemplateNeeds(source, projectDir, projectDir, {astryxPackages});
   /** @type {Record<string, string>} */
   let declared = {};
   try {
@@ -1148,6 +1155,10 @@ export function resolveRecordedThemes(state, available) {
       return resolveThemeImports(theme, {
         cwd: state.projectDir,
         ownerThemeCount: ownerCounts.get(owner) ?? 1,
+        sharedSlug: available.some(
+          candidate =>
+            candidate.slug === slug && themeImportPackage(candidate) !== owner,
+        ),
       });
     } catch (error) {
       if (error instanceof ThemeImportError) throw asThemeError(error);
@@ -1203,13 +1214,37 @@ async function writeThemeApp(
     )
       continue;
     delete kept[recorded];
+    // A bare add of a slug that another theme shares picks the local theme,
+    // or refuses between packages. So the note names the package.
+    const select =
+      !isLocalThemeOwner(owner) &&
+      available.some(theme => theme.slug === recorded)
+        ? ` --package ${quoteCommandArgument(owner)}`
+        : '';
     notes.push(
-      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}`, state.projectDir)}\` to add it again.`,
+      `Removed "${recorded}" from the app themes: ${owner} no longer provides it. Restore it, then run \`${formatCliCommand(`theme add ${recorded}${select}`, state.projectDir)}\` to add it again.`,
     );
   }
+  // Leaving a theme out changes the record, even when the command's own change did not.
+  if (Object.keys(kept).length < Object.keys(themes).length) changed = true;
   themes = kept;
-  const finalState = {...state, themes, defaultSlug, configured: true};
+  const noFonts = (state.noFonts ?? []).filter(slug =>
+    Object.hasOwn(themes, slug),
+  );
+  const finalState = {
+    ...state,
+    themes,
+    defaultSlug,
+    noFonts,
+    configured: true,
+  };
   const resolved = resolveRecordedThemes(finalState, available);
+  // Only an add of the slug that records the fallback checks it: `theme
+  // use`, `theme remove` and adding another theme stay open, so the way out
+  // is never blocked; doctor fails the fallback meanwhile.
+  if (action === 'add') {
+    refuseSelfLoadingFontFallbacks(resolved, noFonts, slug, state, available);
+  }
   let prepared;
   try {
     prepared = planThemeAppWrite(finalState, themes, defaultSlug, resolved);
@@ -1243,7 +1278,9 @@ async function writeThemeApp(
         owner: theme.owner,
         module: theme.module,
         stylesheet: theme.stylesheet,
-        ...(theme.fontStylesheet ? {fontStylesheet: theme.fontStylesheet} : {}),
+        ...(theme.fontStylesheet && !noFonts.includes(theme.slug)
+          ? {fontStylesheet: theme.fontStylesheet}
+          : {}),
         source: theme.source,
         ...(theme.mode ? {mode: theme.mode} : {}),
       })),
@@ -1427,9 +1464,53 @@ function unknownThemeSuggestions(slug, available, cwd, pkg) {
 }
 
 /**
+ * Refuse a record that keeps a system-font fallback for a theme whose own
+ * module imports a stylesheet that loads a font: leaving the font stylesheet
+ * out of the app module would not stop those fonts loading, and doctor
+ * would report the fallback. Every add of that slug runs it, so a re-add
+ * from another package, or a re-add after the package was upgraded, is
+ * checked too.
+ * @param {ReturnType<typeof resolveRecordedThemes>} resolved
+ * @param {string[]} noFonts
+ * @param {string} slug the theme this add names
+ * @param {ReturnType<typeof readAppThemeState>} state the record before the write
+ * @param {import('../../foundation/discovery/theme-discovery.mjs').DiscoveredTheme[]} available
+ */
+function refuseSelfLoadingFontFallbacks(
+  resolved,
+  noFonts,
+  slug,
+  state,
+  available,
+) {
+  const theme = resolved.find(entry => entry.slug === slug);
+  if (!theme || !noFonts.includes(slug) || !theme.moduleFile) return;
+  const loaded = themeModuleFontStylesheets(theme.moduleFile);
+  if (loaded.length === 0) return;
+  const wayOut = fontFallbackWayOut(state, slug, {
+    owner: theme.owner,
+    sharedSlug: available.some(
+      candidate =>
+        candidate.slug === slug &&
+        themeImportPackage(candidate) !== theme.owner,
+    ),
+  });
+  const local = isLocalThemeOwner(theme.owner);
+  throw new AstryxError(
+    `Theme "${slug}" from ${theme.owner} loads its own fonts: its module ${local ? path.relative(state.projectDir, theme.moduleFile) : theme.module} imports ${loaded.map(entry => entry.specifier).join(', ')}, which loads ${[...new Set(loaded.flatMap(entry => entry.families))].join(', ')}. --no-fonts cannot leave those fonts out, so the system-font fallback is refused. Add the theme with its fonts (${wayOut}), or ${local ? "change the theme's module so it does not import its fonts" : `ask the maintainers of ${theme.owner} for a module that does not import its fonts`}.`,
+    undefined,
+    ERROR_CODES.ERR_THEME_INVALID,
+  );
+}
+
+/** The refusal of `--no-fonts` without a theme's name (`theme add`). */
+export const NO_FONTS_NEEDS_SLUG =
+  "`--no-fonts` works with a theme's name; add this theme without it.";
+
+/**
  * Add one available built theme to the app record.
  * @param {string} slug
- * @param {{cwd?: string, package?: string, makeDefault?: boolean}} [options]
+ * @param {{cwd?: string, package?: string, makeDefault?: boolean, noFonts?: boolean}} [options]
  * @returns {Promise<import('./theme.type.mjs').ThemeAppResponse>}
  */
 export async function addThemeToApp(slug, options = {}) {
@@ -1440,7 +1521,7 @@ export async function addThemeToApp(slug, options = {}) {
 /**
  * @param {string} slug
  * @param {string} cwd
- * @param {{package?: string, makeDefault?: boolean}} options
+ * @param {{package?: string, makeDefault?: boolean, noFonts?: boolean}} options
  *   `makeDefault`: the added theme becomes the default (a shared theme added
  *   from a folder or an archive is added to be shown)
  */
@@ -1480,14 +1561,38 @@ async function addThemeToAppLocked(slug, cwd, options) {
       );
     }
   }
+  // `theme remove` deletes an unchanged shared copy, so the way back to its
+  // fonts could not add it again by name: a shared copy never keeps the
+  // fallback.
+  const sharedCopy =
+    match.source === 'local' && readSharedReceipt(match.sourceDir) != null;
+  if (options.noFonts && sharedCopy) {
+    throw new AstryxError(
+      NO_FONTS_NEEDS_SLUG,
+      undefined,
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
   const themes = {...state.themes, [match.slug]: owner};
-  const changed = previous !== owner;
+  const noFonts = new Set(state.noFonts ?? []);
+  const hadNoFonts = noFonts.has(match.slug);
+  if (options.noFonts) noFonts.add(match.slug);
+  if (sharedCopy && hadNoFonts) {
+    noFonts.delete(match.slug);
+    notes.push(
+      `The system-font fallback recorded for "${match.slug}" does not carry over to a shared theme, so its fonts load.`,
+    );
+  }
+  const changed =
+    previous !== owner ||
+    (options.noFonts === true && !hadNoFonts) ||
+    (sharedCopy && hadNoFonts);
   const defaultSlug =
     state.configured && state.defaultSlug != null && !options.makeDefault
       ? state.defaultSlug
       : match.slug;
   return writeThemeApp(
-    state,
+    {...state, noFonts: [...noFonts]},
     themes,
     defaultSlug,
     'add',
@@ -1961,7 +2066,7 @@ export async function addSharedThemeToApp(source, options) {
       if (!previous || changed.length > 0) {
         throw new AstryxError(
           previous
-            ? `The ${name} theme is already in this app (${relFrom(cwd, target)}), added from a shared theme, and ${changed.join(', ')} changed since; adding it again would replace those changes, so nothing was written.`
+            ? `The ${name} theme is already in this app (${relFrom(cwd, target)}), added from a shared theme, and ${changed.join(', ')} changed since; adding it again would replace those changes, so nothing was written. To take the shared theme's files again, delete ${changed.length > 1 ? 'those files' : 'that file'} (or move your changes out of ${changed.length > 1 ? 'them' : 'it'}), then add it again.`
             : `A theme named "${name}" is already in this app (${relFrom(cwd, target)}), and theme add did not write it; adding this one would replace it, so nothing was written.`,
           previous
             ? undefined
@@ -2008,7 +2113,7 @@ export async function addSharedThemeToApp(source, options) {
         takenSlugs: new Set(),
       });
       const install = installSharedThemeNeeds(
-        forkNeeds(outputDir, files, cwd),
+        forkNeeds(outputDir, files, cwd, {astryxPackages: false}),
         projectDir,
       );
       newlyInstalled = install.installed
@@ -2226,9 +2331,10 @@ function scriptsOff(pm, action, projectDir) {
 /**
  * Undo what `theme add` did for a shared theme whose record was just
  * removed: delete each file its copy wrote that still holds what it wrote,
- * keep (and name) any the builder changed, and uninstall the packages it
- * installed that no theme still in the record is owned by or imports. A
- * local theme with no
+ * and uninstall the packages it installed that no theme still in the record
+ * is owned by or imports. When a file of the copy changed, the whole copy
+ * stays instead, with its receipt and packages, and the changed files are
+ * named. A local theme with no
  * receipt (one the app wrote or ejected itself) is left as it is.
  * @param {string} projectDir
  * @param {string} slug
@@ -2242,13 +2348,17 @@ function undoSharedTheme(projectDir, slug, remaining) {
   const kept = changedSharedFiles(dir, receipt);
   /** @type {string[]} */
   const removed = [];
-  for (const file of Object.keys(receipt.files)) {
-    if (kept.includes(file) || !fs.existsSync(path.join(dir, file))) continue;
-    fs.rmSync(path.join(dir, file), {force: true});
-    removed.push(relFrom(projectDir, path.join(dir, file)));
+  // (A copy with a file kept stays whole, its receipt too, so the folder is
+  // a copy a re-add of the same theme recognizes, never a part of one.)
+  if (!kept.length) {
+    for (const file of Object.keys(receipt.files)) {
+      if (!fs.existsSync(path.join(dir, file))) continue;
+      fs.rmSync(path.join(dir, file), {force: true});
+      removed.push(relFrom(projectDir, path.join(dir, file)));
+    }
+    fs.rmSync(path.join(dir, SHARED_RECEIPT), {force: true});
+    removeEmptyFolder(dir, {deep: true});
   }
-  fs.rmSync(path.join(dir, SHARED_RECEIPT), {force: true});
-  removeEmptyFolder(dir, {deep: true});
   const root = path.join(projectDir, LOCAL_THEME_ROOT);
   if (receipt.madeRoot) removeEmptyFolder(root);
   // A package a theme still in the record is owned by or imports stays,
@@ -2284,7 +2394,10 @@ function undoSharedTheme(projectDir, slug, remaining) {
         importsOf(path.join(otherDir, file));
   }
   for (const file of themeModuleCandidates(projectDir)) importsOf(file);
-  const uninstall = receipt.installed.filter(name => !stillUsed.has(name));
+  // (A copy kept whole still imports what the add installed: those stay.)
+  const uninstall = kept.length
+    ? []
+    : receipt.installed.filter(name => !stillUsed.has(name));
   if (uninstall.length === 0) return {removed, kept, uninstalled: []};
   const run = runPackageManager(projectDir, 'remove', uninstall);
   if (run.ok) return {removed, kept, uninstalled: uninstall};

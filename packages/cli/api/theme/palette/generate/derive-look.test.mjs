@@ -18,6 +18,7 @@ import {
   CHART_SERIES,
   HUE_SEEDS,
   cvdClashes,
+  deriveCodeColors,
   deriveLookColors,
   deriveStatusColors,
   isLookFamily,
@@ -59,12 +60,14 @@ const ink = {light: ['#1b1b1b', '#474747'], dark: ['#f2f2f2', '#b9b9b9']};
 const page = {light: ['#f2f2f2', '#ffffff'], dark: ['#1a1a1a', '#242424']};
 
 describe('derived look colors', () => {
-  it('grows from the official neutral palette’s own category seeds', () => {
+  it('uses exactly the official Neutral palette’s chromatic seeds', () => {
     const config = JSON.parse(
       fs.readFileSync(path.join(THEMES, 'neutral/palette.config.json'), 'utf8'),
     );
-    for (const f of config.families)
-      if (f.id !== 'neutral') expect(HUE_SEEDS[f.id], f.id).toBe(f.seed);
+    const expected = Object.fromEntries(
+      config.families.filter(f => f.id !== 'neutral').map(f => [f.id, f.seed]),
+    );
+    expect(HUE_SEEDS).toEqual(expected);
   });
 
   it('starts each token where the official neutral theme maps it', () => {
@@ -525,5 +528,59 @@ describe("code colors on the theme's own code background", () => {
     const keyword = tokens['--color-syntax-keyword'];
     expect(keyword).toBeDefined();
     expect(contrastRatio(keyword.dark.color, dark)).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe('a derivation asked for one mode', () => {
+  // A derived token types both modes as present, so a mode the caller does
+  // not draw takes the drawn mode's stop.
+  const white = {stop: 100, color: '#ffffff', family: 'white'};
+  const black = {stop: 0, color: '#000000', family: 'black'};
+
+  it('fills both modes of every code color from the drawn mode', () => {
+    const {palette, stops} = grow(lookSeeds('#5b3cc4'));
+    for (const mode of ['light', 'dark']) {
+      const {tokens} = deriveCodeColors({
+        palette,
+        stops,
+        modes: [mode],
+        grounds: m => page[m],
+        codeGround: () => null,
+      });
+      expect(Object.keys(tokens).length).toBeGreaterThan(0);
+      for (const token of Object.values(tokens)) {
+        expect(token[mode]).toBeDefined();
+        expect(token.light).toEqual(token.dark);
+      }
+    }
+  });
+
+  it('fills both modes of every status color from the drawn mode', () => {
+    const seeds = statusSeeds(
+      {
+        info: '#0074e2',
+        success: '#198100',
+        warning: '#ffce2f',
+        danger: '#c9303a',
+      },
+      '#0052cc',
+    );
+    const {palette, stops} = grow(seeds);
+    for (const mode of ['light', 'dark']) {
+      const {tokens} = deriveStatusColors({
+        palette,
+        stops,
+        modes: [mode],
+        roles: ['info', 'success', 'warning', 'danger'],
+        grounds: m => page[m],
+        inks: () => [white, black],
+        accent: () => '#0052cc',
+      });
+      expect(tokens['--color-on-warning']).toBeDefined();
+      for (const token of Object.values(tokens)) {
+        expect(token[mode]).toBeDefined();
+        expect(token.light).toEqual(token.dark);
+      }
+    }
   });
 });

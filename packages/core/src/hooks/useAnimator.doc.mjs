@@ -32,7 +32,7 @@ export const docs = {
       name: 'animator',
       type: 'AnimatorHandle',
       description:
-        "The element's animator, the same object on every render: `animate(target, {velocity?})` springs channels to a target on the state-change motion Astryx's components use, `decay(velocity)` coasts them from a release velocity, `set(values)` jumps them, `get()` and `getVelocity()` read them, and `stop()` halts them. The channels are `x` and `y` (px), `scale` (1 at the element's size), `rotate` (degrees) and `opacity` (0 to 1). `animate` and `decay` return a promise that resolves when the motion ends. Calling it never re-renders the component. Calls before the ref attaches do nothing and resolve at once.",
+        "The element's animator, the same object on every render: `animate(target, {velocity?})` springs channels to a target on the state-change motion Astryx's components use, `decay(velocity)` coasts them from a release velocity, `set(values)` jumps them, `shift(offsets)` moves them by these amounts as a layout change does while their motion goes on, `get()` and `getVelocity()` read them, and `stop()` halts them. The channels are `x` and `y` (px), `scale` (1 at the element's size), `rotate` (degrees) and `opacity` (0 to 1). `animate` and `decay` return a promise that resolves when the motion ends. Calling it never re-renders the component. Calls before the ref attaches do nothing and resolve at once.",
     },
   ],
   usage: {
@@ -72,7 +72,7 @@ export const docs = {
         category: 'Content',
         criterion: '2.3.3 Animation from Interactions',
         description:
-          'When the person asks for reduced motion, every call is planned for them. On a touch screen a move or a scale becomes a short opacity cross-fade: the element fades out where it was and fades back in where it lands. With a mouse it lands at once. A decay of `x` and `y` keeps its momentum, as it continues the throw the person made; a decay of `scale`, `rotate` or `opacity` is planned like a move. No option turns this off.',
+          'When the person asks for reduced motion, every call is planned for them. On every pointer a move or a scale becomes a short opacity cross-fade: the element fades out where it was and fades back in where it lands. A decay of `x` and `y` keeps its momentum, as it continues the throw the person made; a decay of `scale`, `rotate` or `opacity` is planned like a move. No option turns this off.',
       },
     ],
   },
@@ -90,11 +90,11 @@ export const docsDense = {
   },
   returnDescriptions: {
     animator:
-      'animate(target, {velocity?}), decay(velocity), set, get, getVelocity, stop; stable, never re-renders.',
+      'animate(target, {velocity?}), decay(velocity), set, shift, get, getVelocity, stop; stable, never re-renders.',
   },
   usage: {
     description:
-      'Spring with animate, fling with decay, follow a finger with set. Reduce Motion: a cross-fade on touch, at once with a mouse; decay keeps its momentum.',
+      'Spring with animate, fling with decay, follow a finger with set. Reduce Motion: a cross-fade on every pointer; decay keeps its momentum.',
     bestPractices: [
       {
         guidance: true,

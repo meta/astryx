@@ -10,6 +10,7 @@ import {Avatar} from './Avatar';
 import {AvatarStatusDot} from './AvatarStatusDot';
 import {AvatarGroup} from '../AvatarGroup';
 import {rulesDeclaredFor} from '../__tests__/pressState';
+import {getTooltip} from '../__tests__/tooltipDescription';
 
 /**
  * The initials an avatar draws: the plain CSS string in the fallback's private
@@ -67,18 +68,30 @@ describe('Avatar', () => {
     expect(innerImg).toHaveAttribute('alt', '');
   });
 
-  it('renders fallback initials at the proportional size via a StyleX class, not an inline property', () => {
-    render(<Avatar name="Ada Lovelace" size="sm" data-testid="a" />);
+  // StyleX compiles these values into atomic classes, so they are only visible
+  // in the injected stylesheet: read the declaration the element's own classes
+  // carry.
+  function declaredValue(el: HTMLElement, property: string): string | null {
+    const classes = el.className.split(/\s+/).filter(Boolean);
+    const pattern = new RegExp(
+      String.raw`^\.([\w-]+)[^{]*\{\s*${property}:\s*([^;]+);`,
+    );
+    for (const sheet of Array.from(document.styleSheets)) {
+      for (const rule of Array.from(sheet.cssRules)) {
+        const match = rule.cssText.match(pattern);
+        if (match != null && classes.includes(match[1])) {
+          return match[2].trim();
+        }
+      }
+    }
+    return null;
+  }
+
+  it('sizes initials at 40% of the rendered box, through a class and not an inline property', () => {
+    render(<Avatar name="Ada Lovelace" size="md" />);
     const initials = initialsElement('AL');
-    // The default proportional size (sm = 24 × 0.4 = 9.6px) is fed to StyleX as
-    // a dynamic value: StyleX applies `font-size` through a class and sets only
-    // the computed value inline (as a custom property). Because the property
-    // lands via a class, a theme's `.astryx-avatar-fallback.<size>` rule in the
-    // theme layer overrides it per size tier — no internal var seam needed.
-    const style = initials.getAttribute('style') ?? '';
-    expect(style).toMatch(/9\.6\d*px/);
-    // Regression guard: the seam must NOT reintroduce the removed internal var.
-    expect(style).not.toContain('--_avatar-fallback-font-size');
+    expect(declaredValue(initials, 'font-size')).toBe('40cqi');
+    expect(initials.getAttribute('style') ?? '').not.toMatch(/font-size/);
   });
 
   it('marks the fallback surface with the stable theming class (initials and icon)', () => {
@@ -713,13 +726,13 @@ describe('Avatar', () => {
 
     it('shows the name in a tooltip by default', () => {
       render(<Avatar name="Ada Lovelace" />);
-      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent('Ada Lovelace');
     });
 
     it('shows a custom string tooltip instead of the name', () => {
       render(<Avatar name="alovelace" tooltip="Ada Lovelace, Mathematician" />);
-      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent('Ada Lovelace, Mathematician');
       expect(tooltip).not.toHaveTextContent('alovelace');
     });
@@ -747,7 +760,7 @@ describe('Avatar', () => {
 
     it('still shows a custom string tooltip when there is no name', () => {
       render(<Avatar tooltip="Anonymous user" data-testid="a" />);
-      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      const tooltip = getTooltip();
       expect(tooltip).toHaveTextContent('Anonymous user');
     });
 
@@ -801,7 +814,7 @@ describe('Avatar', () => {
       const describedBy = root.getAttribute('aria-describedby');
       expect(describedBy).toBeTruthy();
       // aria-describedby points at the rendered tooltip layer.
-      const tooltip = screen.getByRole('tooltip', {hidden: true});
+      const tooltip = getTooltip();
       expect(tooltip.id).toBeTruthy();
       expect(describedBy).toContain(tooltip.id);
     });

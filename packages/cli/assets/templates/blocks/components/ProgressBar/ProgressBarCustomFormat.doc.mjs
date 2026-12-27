@@ -10,5 +10,5 @@ export const doc = {
     'Progress bar with a custom value label showing disk usage in GB.',
   isReady: true,
   aspectRatio: 16 / 9,
-  componentsUsed: ['ProgressBar', 'Center', 'VStack', 'Text'],
+  componentsUsed: ['ProgressBar', 'VStack', 'Text'],
 };

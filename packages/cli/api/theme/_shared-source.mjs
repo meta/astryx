@@ -16,7 +16,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {AstryxError} from '../error.mjs';
-import {assertWithin} from '../../foundation/fs/path-safety.mjs';
+import {assertWithin, PathSafetyError} from '../../foundation/fs/path-safety.mjs';
 import {ERROR_CODES} from '../../foundation/response/error-codes.mjs';
 import {
   THEME_DOC_SUFFIX,
@@ -276,7 +276,10 @@ export function extractTgz(packed, dest, arg) {
     try {
       if (/^[a-z]:/i.test(name)) throw new Error('drive');
       target = assertWithin(name, root, {label: 'archive entry'});
-    } catch {
+    } catch (err) {
+      if (err instanceof PathSafetyError && err.unresolvableSymlink) {
+        throw bad(`${name} could not be checked (${err.reason ?? err.message})`);
+      }
       throw bad(`${name} would land outside the archive's folder`);
     }
     if (type === '5') fs.mkdirSync(target, {recursive: true});

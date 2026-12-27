@@ -136,7 +136,7 @@ export const doc = {
   throws: [
     {
       code: 'ERR_INVALID_ARGUMENT',
-      when: '--cdn is combined with <name>, --list, --skeleton, --type, or --package; --list is combined with <name>, <path>, --skeleton, or --overwrite; --skeleton is combined with <path> or --overwrite; or options.list is set with a type outside page or block, or with a package that provides no templates (a valid filter that matches nothing returns an empty list instead)',
+      when: '--cdn is combined with <name>, --list, --skeleton, --type, or --package; --list is combined with <name>, <path>, --skeleton, or --overwrite; --skeleton is combined with <path> or --overwrite; options.type is outside page or block, or options.list is set with a package that provides no templates (a valid filter that matches nothing returns an empty list instead)',
     },
     {
       code: 'ERR_UNKNOWN_TEMPLATE',
@@ -152,7 +152,7 @@ export const doc = {
     },
     {
       code: 'ERR_PATH_TRAVERSAL',
-      when: 'the copy target path is outside the project root and the system temp folder, or a link carries it out of either',
+      when: 'the copy target path is outside the project root and the system temp folder, or a link carries it out of either; or its location cannot be checked (a looping link, a folder that cannot be entered, or a name that is too long in a folder that exists)',
     },
     {
       code: 'ERR_FILE_EXISTS',
@@ -160,7 +160,7 @@ export const doc = {
     },
     {
       code: 'ERR_WRITE_FAILED',
-      when: 'the copy target could not be written (no permission, read-only mount, full disk); nothing is written',
+      when: 'the copy target could not be written (no write permission in a folder that can be entered, read-only mount, full disk); nothing is written',
     },
   ],
   examples: [

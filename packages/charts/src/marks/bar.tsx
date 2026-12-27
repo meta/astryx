@@ -10,9 +10,15 @@
  * are clamped to a non-negative value). Negative values grow downward from zero.
  */
 
-import type {SeriesDef, ResolvedPoint, ColorAccessor} from '../types';
+import type {
+  SeriesDef,
+  ResolvedPoint,
+  ColorAccessor,
+  ChartValueFormat,
+} from '../types';
 import type {ScaleBand} from 'd3-scale';
 import {pointFill} from '../markColor';
+import {barSlot} from '../utils';
 
 export type {ColorAccessor};
 
@@ -23,6 +29,12 @@ export interface BarOptions {
   stack?: string;
   group?: string;
   label?: string;
+  /**
+   * How this series' values read in the tooltip and the hidden data table.
+   * It receives each value, empty values included, with the provider locale
+   * and calendar. A `null` or `undefined` result reads "No data".
+   */
+  formatValue?: ChartValueFormat;
 }
 
 /** Clamp a user opacity into [0,1], falling back when it isn't a finite number. */
@@ -117,6 +129,7 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
     dataKeys: [dataKey],
     color: typeof color === 'string' ? color : undefined,
     label: options.label ?? dataKey,
+    formatValue: options.formatValue,
     layout: {
       stack: options.stack,
       group: options.group,
@@ -132,17 +145,9 @@ export function bar(dataKey: string, options: BarOptions = {}): SeriesDef {
       const bandScale = xScale as ScaleBand<string>;
       const bw = bandScale.bandwidth();
 
-      if (groupInfo && groupInfo.count > 0) {
-        const gutter = bw * 0.05;
-        const totalGutters = gutter * (groupInfo.count - 1);
-        // Clamp: with many groups in a narrow band, gutters can exceed the band
-        // and drive the raw width negative — a negative width mirrors the path.
-        barWidth = Math.max(0, (bw - totalGutters) / groupInfo.count);
-        barOffset = groupInfo.index * (barWidth + gutter);
-      } else {
-        barWidth = bw;
-        barOffset = 0;
-      }
+      const slot = barSlot(bw, groupInfo?.index ?? 0, groupInfo?.count ?? 1);
+      barWidth = slot.width;
+      barOffset = slot.start;
 
       const points: ResolvedPoint[] = [];
       for (let i = 0; i < data.length; i++) {

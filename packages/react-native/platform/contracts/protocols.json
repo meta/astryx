@@ -1,0 +1,16 @@
+{
+  "description": "The protocol contracts of contracts.json: JavaScript-level contracts an emulator of the native side implements (no codegen spec). One row per protocol: `source` is the module (package-relative) that exports the protocol, `revisionConstant` the exported number constant that is its behaviour revision, `methods` the exported functions that form it. A row's source must exist (the generator fails on a missing or moved path); the row yields no entry until that source exports the constant (no placeholders); the generator fails when a listed method is not exported from the source.",
+  "protocols": [
+    {
+      "name": "AstryxRouter",
+      "source": "src/navigation/routerState.ts",
+      "revisionConstant": "RouterStateRevision",
+      "methods": [
+        "canOpenPath",
+        "getRouterState",
+        "navigateToPath",
+        "subscribeRouterState"
+      ]
+    }
+  ]
+}

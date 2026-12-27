@@ -7,36 +7,56 @@ import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Stack} from '@astryxdesign/core/Layout';
 import {Text, Heading} from '@astryxdesign/core/Text';
 
-const plans = [
-  {id: 'basic', name: 'Basic', price: '$9/mo', desc: 'For individuals'},
-  {id: 'pro', name: 'Pro', price: '$29/mo', desc: 'For small teams'},
+const addOns = [
   {
-    id: 'enterprise',
-    name: 'Enterprise',
-    price: '$99/mo',
-    desc: 'For organizations',
+    id: 'storage',
+    name: 'Extra storage',
+    price: '+$5/mo',
+    desc: '100 GB more space',
+  },
+  {
+    id: 'support',
+    name: 'Priority support',
+    price: '+$15/mo',
+    desc: 'Replies within an hour',
+  },
+  {
+    id: 'backups',
+    name: 'Daily backups',
+    price: '+$10/mo',
+    desc: 'Kept for 30 days',
   },
 ];
 
 export default function SelectableCardShowcase() {
-  const [selected, setSelected] = useState<string | null>('pro');
+  const [selected, setSelected] = useState(new Set(['backups']));
 
   return (
     <Stack direction="horizontal" gap={3}>
-      {plans.map(plan => (
+      {addOns.map(addOn => (
         <SelectableCard
-          key={plan.id}
-          label={plan.name}
-          isSelected={selected === plan.id}
-          onChange={() => setSelected(plan.id)}
+          key={addOn.id}
+          label={addOn.name}
+          isSelected={selected.has(addOn.id)}
+          onChange={isNow => {
+            setSelected(prev => {
+              const next = new Set(prev);
+              if (isNow) {
+                next.add(addOn.id);
+              } else {
+                next.delete(addOn.id);
+              }
+              return next;
+            });
+          }}
           width={180}>
           <Stack direction="vertical" gap={1}>
-            <Heading level={4}>{plan.name}</Heading>
+            <Heading level={4}>{addOn.name}</Heading>
             <Text type="large" weight="bold">
-              {plan.price}
+              {addOn.price}
             </Text>
             <Text type="supporting" color="secondary">
-              {plan.desc}
+              {addOn.desc}
             </Text>
           </Stack>
         </SelectableCard>

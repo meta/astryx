@@ -23,7 +23,7 @@
 
 import {devWarn} from '../utils/devWarning';
 import {dateTimeFormatFor} from '../utils/plainDate';
-import {formatInstant, formatZoneName} from './formatInstant';
+import {formatInstant, formatZoneName, textDirection} from './formatInstant';
 import type {InstantFormat} from './formatInstant';
 import type {Locale} from '../i18n/types';
 import type {CalendarSystem} from '../utils/calendarSystem';
@@ -97,6 +97,8 @@ export interface TimestampTooltipLine {
   /** The long name of the line's zone; it names a line without a label. */
   zoneName: string;
   value: string;
+  /** The value's direction, so its characters keep their order on any page. */
+  dir: 'ltr' | 'rtl';
   isCopyable: boolean;
 }
 
@@ -252,6 +254,7 @@ export function formatTooltipLines(
           timeZone !== undefined,
         ),
       }),
+      dir: textDirection(format, locale),
     };
   });
 }

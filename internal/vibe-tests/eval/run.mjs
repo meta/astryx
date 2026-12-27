@@ -14,7 +14,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {parseArgs} from 'node:util';
-import {killAllAgents, runClaudeCode} from './lib/agent-claude-code.mjs';
+import {safeFetchError} from './lib/fetch-error.mjs';
+import {runClaudeCode} from './lib/agent-claude-code.mjs';
 import {resolveArms} from './lib/arms.mjs';
 import {gradeWorkspace, launchBrowser} from './lib/grade.mjs';
 import {writeReport} from './lib/report.mjs';
@@ -24,7 +25,11 @@ import {
   assertOutsideRepo,
   createWorkspace,
   defaultRunDir,
+  givenAndRealPaths,
+  killAllGroups,
   prepareArmBase,
+  removeTemporary,
+  temporaryFolders,
 } from './lib/workspace.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -162,9 +167,10 @@ function readRecords(runDir) {
     .map(file => JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8')));
 }
 
-async function prepareBases(arms, runDir) {
+async function prepareBases(arms, runDir, {temporary = false} = {}) {
   const bases = {};
   for (const arm of arms) {
+    if (temporary) temporaryFolders.add(path.join(runDir, 'bases', arm.id));
     bases[arm.id] = await prepareArmBase(arm, runDir, log);
     log(`${arm.id}: controls passed (${JSON.stringify(bases[arm.id].versions)})`);
   }
@@ -176,7 +182,9 @@ async function selfTest(options) {
   const tasks = selectTasks(options);
   const arms = resolveArms(options.arms);
   const runDir = assertOutsideRepo(options.out ?? defaultRunDir());
-  const bases = await prepareBases(arms, runDir);
+  const selfTestDir = path.join(runDir, 'self-test');
+  // No regrade reads the arms that a self-test installs.
+  const bases = await prepareBases(arms, selfTestDir, {temporary: true});
   const browser = await launchBrowser();
   const problems = [];
   try {
@@ -189,9 +197,13 @@ async function selfTest(options) {
           ['reference', fs.readFileSync(reference, 'utf8'), true],
         ];
         for (const [label, source, shouldPass] of cases) {
-          const workspace = createWorkspace(bases[arm.id].base, path.join(runDir, 'self-test', arm.id, task.id, label));
+          const dest = path.join(selfTestDir, arm.id, task.id, label);
+          const modules = path.join(dest, 'node_modules');
+          temporaryFolders.add(modules);
+          const workspace = createWorkspace(bases[arm.id].base, dest);
           fs.writeFileSync(path.join(workspace, arm.entry), source);
           const grade = await gradeWorkspace({workspace, arm, task, browser, outDir: path.join(workspace, '.grade')});
+          removeTemporary(modules);
           const ok = grade.passed === shouldPass;
           log(`${ok ? 'ok  ' : 'FAIL'} ${arm.id} ${task.id} ${label}: ${grade.passed ? 'passed' : `failed (${grade.failure})`}`);
           if (!ok) problems.push({arm: arm.id, task: task.id, label, grade});
@@ -226,7 +238,7 @@ export function modelMismatch(agent, model) {
 
 /** Audits the transcript, grades the workspace, and sets the record's verdict. */
 async function judge({record, lines, workspace, runRoot, arm, task, browser, model, sensitiveRoots, agent}) {
-  record.audit = auditTranscript(lines, workspace, sensitiveRoots);
+  record.audit = auditTranscript(lines, workspace, sensitiveRoots, undefined, {ownTemp: path.join(runRoot, 'tmp')});
   const outDir = path.join(runRoot, 'grade');
   fs.rmSync(outDir, {recursive: true, force: true});
   record.grade = await gradeWorkspace({workspace, arm, task, browser, outDir});
@@ -244,12 +256,21 @@ async function judge({record, lines, workspace, runRoot, arm, task, browser, mod
  * (for example the macOS temp folder) gives one folder two names.
  */
 export function sensitiveRootsFor(runDir) {
-  const roots = [runDir, path.dirname(defaultRunDir()), REPO_ROOT, os.homedir()];
-  const realOrSame = root => (fs.existsSync(root) ? fs.realpathSync(root) : root);
-  return [...new Set(roots.flatMap(root => [path.resolve(root), realOrSame(root)]))];
+  return givenAndRealPaths([runDir, path.dirname(defaultRunDir()), REPO_ROOT, os.homedir()]);
 }
 
 /** The agent facts a regrade needs, from a saved record. A run that timed out has no result. */
+/**
+ * Marks `record` as a harness error and returns the log line for it. Both keep
+ * the error without Playwright's call log, which can list request headers.
+ */
+export function recordHarnessError(record, error, label) {
+  const text = String(safeFetchError(error));
+  record.status = 'harness-error';
+  record.error = text;
+  return `${label}: harness error ${text}`;
+}
+
 export function agentFromRecord(record) {
   const agent = record.agent ?? {};
   return {initModel: agent.initModel ?? null, result: Array.isArray(agent.models) ? {models: agent.models} : null};
@@ -278,6 +299,7 @@ async function regrade(dir) {
       const workspace = fs.realpathSync(path.join(runRoot, 'workspace'));
       const modules = path.join(workspace, 'node_modules');
       fs.cpSync(path.join(runDir, 'bases', arm.id, 'node_modules'), modules, {recursive: true, verbatimSymlinks: true});
+      temporaryFolders.add(modules);
       const lines = fs.readFileSync(path.join(runRoot, 'transcript.jsonl'), 'utf8').split('\n').filter(Boolean);
       const before = record.failure;
       try {
@@ -295,6 +317,7 @@ async function regrade(dir) {
         });
       } finally {
         fs.rmSync(modules, {recursive: true, force: true});
+        temporaryFolders.delete(modules);
       }
       record.regradedAt = new Date().toISOString();
       fs.writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
@@ -349,13 +372,6 @@ async function evaluate(options) {
   const browser = await launchBrowser();
   const queue = planJobs(tasks, arms, options.reps);
   log(`${queue.length} runs planned, cap $${options.budgetUsd}`);
-  const stop = signal => {
-    log(`${signal}: stopping every agent`);
-    killAllAgents();
-    process.exit(130);
-  };
-  process.once('SIGINT', stop);
-  process.once('SIGTERM', stop);
 
   const work = async ({task, arm, rep}, record) => {
     const name = `${task.id}__${arm.id}__r${rep}`;
@@ -365,6 +381,8 @@ async function evaluate(options) {
       return;
     }
     const runRoot = path.join(runDir, 'runs', name);
+    const modules = path.join(runRoot, 'workspace/node_modules');
+    temporaryFolders.add(modules);
     let agent;
     try {
       const workspace = createWorkspace(bases[arm.id].base, path.join(runRoot, 'workspace'));
@@ -377,6 +395,7 @@ async function evaluate(options) {
         maxBudgetUsd: options.runBudgetUsd,
         timeoutMs: options.timeoutMs,
         transcriptPath: path.join(runRoot, 'transcript.jsonl'),
+        tempDir: path.join(runRoot, 'tmp'),
       });
       record.agent = {
         exitCode: agent.exitCode,
@@ -395,9 +414,12 @@ async function evaluate(options) {
       await judge({record, lines: agent.lines, workspace, runRoot, arm, task, browser, model: options.model, sensitiveRoots, agent});
       const entry = path.join(workspace, arm.entry);
       if (fs.existsSync(entry)) fs.copyFileSync(entry, path.join(runRoot, path.basename(arm.entry)));
+      // Not removeTemporary(): a removal that fails here makes the run a harness error.
       fs.rmSync(path.join(workspace, 'node_modules'), {recursive: true, force: true});
       log(`${name}: ${record.passed ? 'pass' : `fail (${record.failure})`} $${record.agent.costUsd?.toFixed(2) ?? '?'} · spent $${budget.spentUsd.toFixed(2)}`);
     } finally {
+      removeTemporary(modules);
+      fs.rmSync(path.join(runRoot, 'tmp'), {recursive: true, force: true});
       // A run that never started an agent spent nothing.
       budget.settle(agent ? agent.result?.costUsd : 0);
     }
@@ -410,9 +432,7 @@ async function evaluate(options) {
         try {
           await work(job, record);
         } catch (error) {
-          log(`${job.task.id}/${job.arm.id}/r${job.rep}: harness error ${error}`);
-          record.status = 'harness-error';
-          record.error = String(error);
+          log(recordHarnessError(record, error, `${job.task.id}/${job.arm.id}/r${job.rep}`));
         }
         const recordPath = path.join(runDir, 'records', `${job.task.id}__${job.arm.id}__r${job.rep}.json`);
         fs.writeFileSync(recordPath, `${JSON.stringify(record, null, 2)}\n`);
@@ -421,8 +441,6 @@ async function evaluate(options) {
     await Promise.all(workers);
   } finally {
     await browser.close();
-    process.removeListener('SIGINT', stop);
-    process.removeListener('SIGTERM', stop);
   }
   meta.finishedAt = new Date().toISOString();
   meta.spentUsd = budget.spentUsd;
@@ -432,7 +450,24 @@ async function evaluate(options) {
   process.stdout.write(fs.readFileSync(path.join(runDir, 'report.md'), 'utf8'));
 }
 
+/** Removes the temporary folders when the process ends or a signal stops it. */
+function cleanUpOnExit() {
+  process.on('exit', () => {
+    for (const folder of temporaryFolders) removeTemporary(folder);
+    for (const folder of temporaryFolders) log(`could not remove ${folder}`);
+  });
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    // `on`, not `once`: pnpm forwards a second signal, which would end the process before it cleans up.
+    process.on(signal, () => {
+      log(`${signal}: stopping every agent and removing the installed packages`);
+      killAllGroups();
+      process.exit(130);
+    });
+  }
+}
+
 async function main() {
+  cleanUpOnExit();
   const options = parseOptions(process.argv.slice(2));
   if (options.help) {
     process.stdout.write(`${USAGE}\n`);
@@ -450,7 +485,11 @@ async function main() {
   else await evaluate(options);
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])) {
+if (
+  process.argv[1] &&
+  fs.existsSync(process.argv[1]) &&
+  fileURLToPath(import.meta.url) === fs.realpathSync(process.argv[1])
+) {
   main().catch(error => {
     process.stderr.write(`${error instanceof Error ? error.message : error}\n${USAGE}\n`);
     process.exitCode = 1;

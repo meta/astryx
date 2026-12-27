@@ -9,6 +9,7 @@
  */
 
 import {DEFAULT_SERIES_COLOR, isUtilityMarkType, type SeriesDef} from './types';
+import {formatValueText, type ValueTextContext} from './valueText';
 
 /**
  * One row of tooltip data — represents a single series' value at the
@@ -25,11 +26,17 @@ export interface TooltipSeriesValue {
   type: string;
   /** Raw value at the hovered x for this series */
   value: unknown;
+  /**
+   * The text the default tooltip shows for `value`: the series' `formatValue`
+   * result, or the chart's default text.
+   */
+  formattedValue: string;
 }
 
 /**
  * Build the ordered list of tooltip rows for a given hovered datum.
- * Skips utility marks and any series the layout couldn't resolve.
+ * Skips utility marks, series that read no data key, and any series the
+ * layout couldn't resolve. Each row's text uses its own series' format.
  *
  * Pure / synchronous — safe to memoize on the caller.
  */
@@ -37,19 +44,21 @@ export function deriveTooltipSeriesValues(
   series: readonly SeriesDef[],
   datum: Record<string, unknown> | undefined,
   resolvedKeys: ReadonlySet<string>,
+  textContext: ValueTextContext,
 ): TooltipSeriesValue[] {
   if (!datum) {
     return [];
   }
   const out: TooltipSeriesValue[] = [];
   for (const s of series) {
-    if (isUtilityMarkType(s.type)) {
+    if (isUtilityMarkType(s.type) || s.dataKeys.length === 0) {
       continue;
     }
     // resolvedKeys holds layout-assigned _uids (collision-free), not `key`.
     if (!s._uid || !resolvedKeys.has(s._uid)) {
       continue;
     }
+    const value = datum[s.dataKeys[0]];
     out.push({
       key: s.key,
       label: s.label ?? s.key,
@@ -57,10 +66,21 @@ export function deriveTooltipSeriesValues(
       // swatch and legend swatch always match.
       color: s.color ?? s._resolvedColor ?? DEFAULT_SERIES_COLOR,
       type: s.type,
-      value: datum[s.dataKeys[0]],
+      value,
+      formattedValue: formatValueText(value, s.formatValue, textContext),
     });
   }
   return out;
+}
+
+/**
+ * Whether the chart draws more than one primary series. The default card then
+ * labels every row, also when only one row resolves at the hovered x.
+ */
+export function hasMultiplePrimarySeries(
+  series: readonly SeriesDef[],
+): boolean {
+  return series.filter(s => !isUtilityMarkType(s.type)).length > 1;
 }
 
 /**

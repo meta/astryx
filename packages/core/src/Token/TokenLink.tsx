@@ -35,10 +35,14 @@ import type {
 import {useRef} from 'react';
 import {useClickableContainer} from '../hooks/useClickableContainer';
 import type {LinkComponentType} from '../Link/types';
-import {composeEventHandlers} from '../utils';
+import {composeEventHandlers} from '../utils/composeEventHandlers';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  stopDisabledClick,
+} from '../utils/disabledInteraction';
+import {isSafeDestination} from '../utils/safeUrl';
 import type {focusOwnerProps} from '../privateAttributes/focusOwner.stylex';
 export interface TokenLinkProps extends HTMLAttributes<HTMLElement> {
   /** Ref forwarded to the container element. */
@@ -111,7 +115,9 @@ export function TokenLink({
       ref={useMergedRefs(ref, containerRef)}
       {...containerProps}
       onClick={
-        isDisabled ? onClickProp : composeEventHandlers(onClickProp, onClick)
+        isDisabled
+          ? composeEventHandlers(onClickProp, stopDisabledClick)
+          : composeEventHandlers(onClickProp, onClick)
       }
       onMouseUp={
         isDisabled
@@ -131,7 +137,10 @@ export function TokenLink({
           ref={linkRef as Ref<HTMLAnchorElement>}
           role="link"
           aria-disabled={true}
-          tabIndex={0}
+          // Disabling keeps the tab order. A destination the shared link
+          // component rejects has no tab stop, so the anchor stays focusable
+          // but out of the tab order.
+          tabIndex={isSafeDestination(href) ? 0 : -1}
           {...linkStyleProps}
           {...disabledInteractionProps()}>
           {labelContent}

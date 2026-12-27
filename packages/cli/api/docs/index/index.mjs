@@ -24,11 +24,13 @@ import {resolveTopicDocs, sectionPackageOf, topicLinks} from '../_adapter.mjs';
  * @param {boolean} [options.zh]
  * @param {boolean} [options.dense]
  * @param {string} [options.cwd]
+ * @param {boolean} [options.swatches] keep each summary's swatch tags as
+ *   written
  * @returns {Promise<import('../docs.type.mjs').DocsIndexResponse>}
  */
 export async function index(topic, options = {}) {
   const {node, entry, catalog} = await resolveTopicDocs(topic, options);
-  const view = indexView(node);
+  const view = indexView(node, {swatches: options.swatches === true});
   const sectionPackage = sectionPackageOf(entry, node);
   /** @type {import('../docs.type.mjs').DocsIndex} */
   const data = {

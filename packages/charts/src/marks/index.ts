@@ -5,9 +5,11 @@ export {line, type LineOptions} from './line';
 export {dot, type DotOptions} from './dot';
 export {area, type AreaOptions} from './area';
 export {band, type BandOptions} from './band';
+export {follow, type FollowedSeries} from './follow';
 export {candlestick, type CandlestickOptions} from './candlestick';
 export {errorBar, type ErrorBarOptions} from './errorBar';
 export {referenceLine, type ReferenceLineOptions} from './referenceLine';
+export {trendLine, type TrendLineOptions} from './trendLine';
 export {dotGL, type DotGLOptions} from './dotGL';
 export {
   dotGLInteractive,

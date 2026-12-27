@@ -23,6 +23,7 @@
  * - /internal/a11y-spec/README.md
  * - /packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.test.tsx (the jsdom binding)
  * - /packages/core/src/CheckboxInput/__tests__/Checkbox.a11y.chromium.spec.ts (Chromium)
+ * - /packages/core/src/CheckboxInput/__tests__/Checkbox.inventory.a11y.chromium.spec.ts (Chromium, the state inventory)
  */
 
 import {

@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * @file Arm bases, their controls, and per-run workspaces outside the repo.
+ * @file Arm bases, their controls, and per-run workspaces outside the repo,
+ *   with the processes to stop and the folders to remove when the eval ends.
  * @input an arm descriptor and a run directory
  * @output an installed, control-checked base and fresh copies of it
  * @position Called by run.mjs before any agent starts
@@ -20,6 +21,30 @@ const REPO_ROOT = path.resolve(
   '../../../..',
 );
 
+/** Process groups that are still running: agents, installs and checks. */
+export const liveGroups = new Set();
+
+/** Kills every running group, so nothing writes to a folder that is about to go. */
+export function killAllGroups() {
+  for (const child of liveGroups) killGroup(child);
+  liveGroups.clear();
+}
+
+/** Folders that no step reads after this process ends. */
+export const temporaryFolders = new Set();
+
+/** Removes a temporary folder. One that cannot go yet stays in the set, for the next try. */
+export function removeTemporary(folder) {
+  try {
+    // An agent can put a link in place of its workspace. The target of that link must stay.
+    const parent = fs.lstatSync(path.dirname(folder), {throwIfNoEntry: false});
+    if (parent?.isDirectory()) fs.rmSync(folder, {recursive: true, force: true});
+    temporaryFolders.delete(folder);
+  } catch {
+    // A process that was just killed can still finish a write in the folder.
+  }
+}
+
 /**
  * Runs a command without a shell, in its own process group. npx starts the
  * real tool as a grandchild, so a timeout kills the whole group.
@@ -34,6 +59,7 @@ export function run(command, {cwd, timeoutMs = 300_000, env} = {}) {
       stdio: ['ignore', 'pipe', 'pipe'],
       detached: true,
     });
+    liveGroups.add(child);
     let output = '';
     const append = chunk => {
       output += chunk;
@@ -47,6 +73,7 @@ export function run(command, {cwd, timeoutMs = 300_000, env} = {}) {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      liveGroups.delete(child);
       resolve({code, output, timedOut, ms: Date.now() - started});
     };
     const timer = setTimeout(() => {
@@ -69,6 +96,14 @@ export function killGroup(child) {
   } catch {
     child.kill('SIGKILL');
   }
+}
+
+/**
+ * Each folder by its given path and its real path, because a symlink (for
+ * example the macOS temp folder) gives one folder two names.
+ */
+export function givenAndRealPaths(roots) {
+  return [...new Set(roots.flatMap(root => [path.resolve(root), fs.existsSync(root) ? fs.realpathSync(root) : root]))];
 }
 
 export function isInside(candidate, root) {

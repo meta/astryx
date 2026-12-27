@@ -40,9 +40,9 @@ import {Button} from '@astryxdesign/core/Button';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Card} from '@astryxdesign/core/Card';
 
-<Stack gap="md">
+<Stack gap={4}>
   <Card>
-    <Button variant="primary">Save</Button>
+    <Button variant="primary" label="Save" />
   </Card>
 </Stack>;
 ```

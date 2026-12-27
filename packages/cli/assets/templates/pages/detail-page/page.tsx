@@ -289,7 +289,7 @@ function PageHeader({
               value={activeTab}
               onChange={onTabChange}
               size="lg"
-              isFullBleed>
+              edge="bleed">
               <Tab value="details" label="Details" />
               <Tab value="invoices" label="Invoices" />
               <Tab value="timeline" label="Timeline" />

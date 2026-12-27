@@ -106,6 +106,8 @@ function createHarness({
     status: 'added',
   },
   changedFiles,
+  // The pull request's changed-file count when GitHub lists fewer files.
+  changedFileCount,
   headContent = 'kind: architecture\nauthority: current\n',
   baseContent = '',
   // Spec text by commit, for heads before the current one.
@@ -146,7 +148,7 @@ function createHarness({
         sha: '2222222222222222222222222222222222222222',
         repo: {full_name: repository},
       },
-      changed_files: files.length,
+      changed_files: changedFileCount ?? files.length,
       labels: [],
       auto_merge: autoMerge,
       draft,
@@ -2203,6 +2205,69 @@ describe('a head that changes no knowledge record', () => {
       state: 'success',
       description: 'Mirrors review-required · spec ok',
     });
+  });
+});
+
+describe("a pull request above GitHub's 3,000-file limit", () => {
+  // GitHub lists 3,000 of its 5,118 files, none of them a knowledge record.
+  const listed = Array.from({length: 3000}, (_, i) => ({
+    filename: `packages/core/src/F${i}.tsx`,
+    status: 'modified',
+  }));
+
+  it('keeps the spec half pending without an exact-head /approve-spec, though no listed file is a record', async () => {
+    const harness = createHarness({
+      changedFiles: listed,
+      changedFileCount: 5118,
+    });
+    await run(harness, fullPrContext(harness, 100n));
+    expect(latestGateStatus(harness.state)?.state).toBe('pending');
+    expect(latestGateStatus(harness.state)?.description).not.toBe(
+      'No knowledge records changed.',
+    );
+  });
+
+  it("keeps review-required pending on a decider's /approve-spec while review-signal holds the code half above the limit", async () => {
+    const harness = createHarness({
+      author: 'contributor',
+      changedFiles: listed,
+      changedFileCount: 5118,
+      comments: [
+        {
+          user: {login: 'imdreamrunner'},
+          body: `/approve-spec ${head}`,
+          created_at: '2026-08-30T10:01:00Z',
+        },
+      ],
+      codeGate: {
+        sha: head,
+        context: 'review-required',
+        state: 'pending',
+        description:
+          "Waiting on code review: above GitHub's 3,000-file limit; not classified. (+ spec approval)",
+        creator: {login: 'github-actions[bot]'},
+        created_at: '2026-08-30T09:00:00Z',
+      },
+    });
+    await run(harness, fullPrContext(harness, 100n));
+    expect(latestGateStatus(harness.state)?.state).toBe('success');
+    expect(latestReviewGate(harness.state)).toMatchObject({state: 'pending'});
+  });
+
+  it("clears the spec half on a decider's exact-head /approve-spec (a non-author engineering owner)", async () => {
+    const harness = createHarness({
+      changedFiles: listed,
+      changedFileCount: 5118,
+      comments: [
+        {
+          user: {login: 'imdreamrunner'},
+          body: `/approve-spec ${head}`,
+          created_at: '2026-08-30T10:01:00Z',
+        },
+      ],
+    });
+    await run(harness, fullPrContext(harness, 100n));
+    expect(latestGateStatus(harness.state)?.state).toBe('success');
   });
 });
 

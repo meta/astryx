@@ -11,14 +11,13 @@ import {MonthScroller, type MonthScrollerHandle} from './MonthScroller';
 import {createMonthModel} from './monthGeometry';
 
 /**
- * A touch screen with Reduced Motion on: the policy's combined query
- * (motion/reducedMotion.ts) and the coarse pointer both match.
+ * Reduced Motion with a mouse: the policy's query (motion/reducedMotion.ts)
+ * matches, and the primary pointer is fine. MonthScroller renders only under
+ * a fine primary pointer: a coarse one pages with MonthPager.
  */
-function stubReducedMotionTouch(): void {
+function stubReducedMotionMouse(): void {
   vi.stubGlobal('matchMedia', (query: string) => ({
-    matches:
-      query.includes('prefers-reduced-motion: reduce') ||
-      /pointer:\s*coarse/.test(query),
+    matches: query.includes('prefers-reduced-motion: reduce'),
     media: query,
     onchange: null,
     addListener: () => {},
@@ -38,7 +37,7 @@ class FakeResizeObserver {
   disconnect() {}
 }
 
-describe('MonthScroller under Reduced Motion on a touch screen', () => {
+describe('MonthScroller under Reduced Motion with a mouse', () => {
   const scrollTo = vi.fn();
   // The dips' animations, in order. A fade-out ends only when a test ends it.
   let animations: FakeAnimation[] = [];
@@ -48,7 +47,7 @@ describe('MonthScroller under Reduced Motion on a touch screen', () => {
   }
   beforeEach(() => {
     vi.useFakeTimers();
-    stubReducedMotionTouch();
+    stubReducedMotionMouse();
     vi.stubGlobal('ResizeObserver', FakeResizeObserver);
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
     vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(300);

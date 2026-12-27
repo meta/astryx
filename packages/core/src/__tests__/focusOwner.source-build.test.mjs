@@ -5,8 +5,9 @@
  * @input Uses Babel, the core StyleX build config, the StyleX rule processor,
  *   and privateAttributes/focusOwner.stylex.ts
  * @output Verifies the shared focus-owner ring compiles to a ring on the
- *   wrapper itself, keyed to its marked control's `:focus-visible`, and never
- *   to a rule that reaches every descendant (`:has(...) *`)
+ *   wrapper itself, keyed to its marked control's `:focus-visible` (or, for
+ *   focusVisibleOrWithinOwner only, to the wrapper's own), and never to a
+ *   rule that reaches every descendant (`:has(...) *`)
  * @position Regression test for the focus-owner wrapper ring
  *   (`architecture:interaction-modality` INV3)
  */
@@ -29,22 +30,50 @@ async function compile(relative) {
     configFile: path.join(CORE_ROOT, 'babel.config.json'),
     filename,
   });
-  return stylexBabelPlugin.processStylexRules(
-    result?.metadata?.stylex ?? [],
-    false,
+  return {
+    code: result?.code ?? '',
+    css: stylexBabelPlugin.processStylexRules(
+      result?.metadata?.stylex ?? [],
+      false,
+    ),
+  };
+}
+
+// The class names one compiled style object applies.
+function classesOf(code, name) {
+  const body = code.match(new RegExp(`${name}: \\{([^}]*)\\}`))?.[1] ?? '';
+  return new Set(
+    [...body.matchAll(/"([^"]+)"/g)].flatMap(match => match[1].split(' ')),
   );
 }
 
 describe('focus-owner wrapper ring', () => {
   it('rings the wrapper for its own marked control only', async () => {
-    const css = await compile('privateAttributes/focusOwner.stylex.ts');
+    const {code, css} = await compile('privateAttributes/focusOwner.stylex.ts');
+    // A link-root row is its own focus owner (INV3), so
+    // focusVisibleOrWithinOwner also rings on the wrapper's own focus.
+    const withinOwner = classesOf(code, 'focusWithinOwner');
+    const selfFocus = [...classesOf(code, 'focusVisibleOrWithinOwner')].filter(
+      className => !withinOwner.has(className),
+    );
+    expect(selfFocus.length).toBeGreaterThan(0);
     const ringRules = css
       .split('}')
       .filter(rule => rule.includes('var(--focus-outline-'));
     expect(ringRules.length).toBeGreaterThan(0);
     for (const rule of ringRules) {
-      // On the wrapper, while its marked control shows keyboard focus.
-      expect(rule).toMatch(/:has\(> \[data-astryx-focus-owner\]:focus-visible/);
+      // StyleX may add `:not(#\#)` to raise a rule's specificity.
+      const isSelfFocus = selfFocus.some(className =>
+        new RegExp(
+          `\\.${className}:focus-visible(?::not\\(#\\\\#\\))*\\{`,
+        ).test(rule),
+      );
+      if (!isSelfFocus) {
+        // On the wrapper, while its marked control shows keyboard focus.
+        expect(rule).toMatch(
+          /:has\(> \[data-astryx-focus-owner\]:focus-visible/,
+        );
+      }
       // Or while a marked cell's marked control shows it.
       if (/data-astryx-focus-owner=["']?group/.test(rule)) {
         expect(rule).toMatch(
