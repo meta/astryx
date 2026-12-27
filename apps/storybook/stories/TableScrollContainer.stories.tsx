@@ -316,3 +316,42 @@ export const StickyBelowToolbar: StoryObj = {
     </div>
   ),
 };
+
+/**
+ * An app's own sticky toolbar directly under the AppShell header sticks at
+ * the header's height, and sets the offset once to the header's height plus
+ * its own, so the Table header sticks below both.
+ */
+export const StickyBelowToolbarInAppShell: StoryObj = {
+  render: () => (
+    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
+      {intro}
+      <div
+        style={
+          {
+            '--astryx-sticky-offset':
+              'calc(var(--astryx-app-shell-header-height, 0px) + 48px)',
+          } as CSSProperties
+        }>
+        <div
+          style={{
+            position: 'sticky',
+            top: 'var(--astryx-app-shell-header-height, 0px)',
+            zIndex: 4,
+            height: 48,
+            display: 'flex',
+            alignItems: 'center',
+            background: 'var(--color-background-body)',
+          }}>
+          <Button label="Add service" size="sm" />
+        </div>
+        <Table
+          aria-label="Services below a toolbar in the shell"
+          data={services}
+          columns={narrowColumns}
+          idKey="id"
+        />
+      </div>
+    </AppShell>
+  ),
+};

@@ -164,6 +164,33 @@ test("below an app's own sticky toolbar, the header sticks at the offset the app
   expect(fromScrollerTop).toBe(48);
 });
 
+test("below an app's toolbar under the AppShell header, the toolbar sticks under the header and the Table header under both", async ({
+  page,
+}) => {
+  await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-below-toolbar-in-app-shell',
+    'Services below a toolbar in the shell',
+  );
+  const {fromScrollerTop, barBottom} = await headerOffsetAfterScroll(
+    page,
+    'Services below a toolbar in the shell',
+    null,
+  );
+  expect(barBottom).toBeGreaterThan(0);
+  expect(fromScrollerTop).toBe((barBottom ?? 0) + 48);
+  const toolbarTop = await page
+    .getByRole('button', {name: 'Add service'})
+    .evaluate(button => {
+      let el: HTMLElement | null = button.parentElement;
+      while (el && getComputedStyle(el).position !== 'sticky') {
+        el = el.parentElement;
+      }
+      return Math.round(el?.getBoundingClientRect().top ?? -1);
+    });
+  expect(toolbarTop).toBe(barBottom);
+});
+
 test('with isScrollable, the rows scroll inside the panel under a stuck header', async ({
   page,
 }) => {

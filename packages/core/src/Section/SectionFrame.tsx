@@ -126,6 +126,7 @@ const scrollableStyles = stylex.create({
     overflow: 'auto',
     // Sticky parts inside stick to this region's top (TableHeader).
     '--astryx-sticky-offset': '0px',
+    '--astryx-app-shell-header-height': '0px',
   },
 });
 

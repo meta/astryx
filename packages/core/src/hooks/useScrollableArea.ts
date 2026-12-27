@@ -140,6 +140,7 @@ const styles = stylex.create({
   // and an app's toolbar sit outside it.
   stickyReset: {
     '--astryx-sticky-offset': '0px',
+    '--astryx-app-shell-header-height': '0px',
   },
 });
 
