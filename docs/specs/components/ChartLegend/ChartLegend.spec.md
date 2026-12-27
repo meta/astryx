@@ -15,7 +15,7 @@ verified_by:
     packages/charts/src/ChartLegend.test.tsx,
     apps/storybook/stories/charts/Legend.stories.tsx,
   ]
-modules: [module:ChartLegend/itemLayout]
+modules: [module:ChartLegend/highlightInput, module:ChartLegend/itemLayout]
 families: []
 design_specs: []
 architecture:
@@ -73,7 +73,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - Series derivation, palette assignment, plot placement, or chart render order — owned by `component:Chart` and its series utilities.
 - The chart's accessible name, data alternative, or product summary — owned by `component:Chart` and the product callsite.
-- Custom legend interactions, selection, filtering, or visibility controls.
+- Hover and keyboard input that highlights a series inside Chart — owned by `module:ChartLegend/highlightInput`.
+- Selection, filtering, or visibility controls, such as a click that toggles a series' visibility.
 - A guarantee that arbitrary caller-supplied colors alone distinguish every series.
 
 ## Public concepts
@@ -124,7 +125,7 @@ intentional decision.
 
 ### Performance and resources
 
-- **PR1 — Derived output.** ChartLegend remains render-derived. It owns no state, Effect, listener, observer, timer, request, or persistent resource.
+- **PR1 — Derived output.** ChartLegend remains render-derived. It owns no state, Effect, listener, observer, timer, request, or persistent resource beyond the item callbacks and roving tab stop that `module:ChartLegend/highlightInput` adds inside Chart.
 
 ## Accessibility contract
 

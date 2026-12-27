@@ -96,6 +96,10 @@ const STRUCTURAL_VARS = new Set([
   // cell's or a detail panel's own divider reads (Table/rowDivider.ts).
   // Private runtime plumbing, never authored by a theme.
   '--_table-row-divider-width',
+  // The width a cell's column divider draws (0 on the last column), which a
+  // pinned cell's own divider reads (sticky-columns plugin). Private runtime
+  // plumbing, never authored by a theme.
+  '--_table-column-divider-width',
   // A header cell's inline inset, the room its content may grow into before
   // its label truncates, and the last column's container edge inset that the
   // room reads (Table/TableHeaderCell.tsx, Table/table.stylex.ts). Private

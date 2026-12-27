@@ -26,7 +26,7 @@ import type {ElementSize} from '../SizeContext/SizeContext';
 import * as stylex from '@stylexjs/stylex';
 import {spacingVars, sizeVars} from '../theme/tokens.stylex';
 import {mergeProps} from '../utils/mergeProps';
-import {Section} from '../Section/Section';
+import {SectionFrame} from '../Section/SectionFrame';
 import {oneTabStopAmong, useInternalListFocus} from '../hooks/useListFocus';
 import {useKeyboardHint} from '../hooks/useKeyboardHint';
 import {SizeProvider} from '../SizeContext/SizeContext';
@@ -445,7 +445,7 @@ export function Toolbar({
 
   return (
     <SizeProvider value={size}>
-      <Section
+      <SectionFrame
         ref={ref}
         variant={variant}
         paddingBlock={defaultBlockPaddingForSize[size]}
@@ -546,7 +546,7 @@ export function Toolbar({
           )}
           {hintElement}
         </div>
-      </Section>
+      </SectionFrame>
     </SizeProvider>
   );
 }

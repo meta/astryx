@@ -781,7 +781,14 @@
   {
     "component": "richtext/RichTextEditorLinkPopoverPlugin",
     "storyId": "richtext-richtexteditor--with-link-popover-plugin",
-    "dims": []
+    "dims": ["D4"],
+    "setup": {
+      "click": "[contenteditable=\"true\"] a:has-text(\"the release notes\")"
+    },
+    "selectors": {
+      "overlay": "[role=\"group\"][aria-label=\"Link\"]",
+      "overlayRoot": "[contenteditable=\"true\"] a:has-text(\"the release notes\")"
+    }
   },
   {
     "component": "richtext/RichTextEditorLinkPopoverPlugin",

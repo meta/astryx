@@ -366,6 +366,9 @@ importers:
       '@stylexjs/stylex':
         specifier: 0.19.2
         version: 0.19.2
+      pathkit-wasm:
+        specifier: 1.0.0
+        version: 1.0.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -766,7 +769,7 @@ importers:
   packages/charts:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../core
       '@stylexjs/stylex':
         specifier: 0.19.2
@@ -982,7 +985,7 @@ importers:
   packages/lab:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../core
       '@stylexjs/stylex':
         specifier: 0.19.2
@@ -1142,7 +1145,7 @@ importers:
   packages/richtext:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../core
       '@stylexjs/stylex':
         specifier: 0.19.2
@@ -1230,7 +1233,7 @@ importers:
   packages/themes/butter:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1240,13 +1243,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/themes/chocolate:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1256,13 +1259,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/themes/gothic:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1272,13 +1275,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/themes/matcha:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1288,13 +1291,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/themes/neutral:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1304,20 +1307,20 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/themes/probe:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       react:
         specifier: '>=19'
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
       tsup:
         specifier: ^8.3.0
@@ -1326,7 +1329,7 @@ importers:
   packages/themes/stone:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1336,13 +1339,13 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/themes/y2k:
     dependencies:
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../core
       lucide-react:
         specifier: ^1.91.0
@@ -1352,7 +1355,7 @@ importers:
         version: 19.3.1
     devDependencies:
       '@astryxdesign/cli':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../../cli
 
   packages/vega:
@@ -1361,7 +1364,7 @@ importers:
         specifier: 0.1.9
         version: link:../charts
       '@astryxdesign/core':
-        specifier: 0.7.35
+        specifier: 0.7.37
         version: link:../core
       react:
         specifier: '>=19.2.0'
@@ -8528,6 +8531,9 @@ packages:
 
   pathe@2.0.3:
     resolution: {integrity: sha512-WUjGcAqP1gQacoQe+OBJsFA7Ld4DyXuUIjZ5cc75cLHvJ7dtNsTugphxIADwspS+AraAUePCKrSVtPLFj/F88w==}
+
+  pathkit-wasm@1.0.0:
+    resolution: {integrity: sha512-oREIcGpwnBBto6PfB3C20aIw9jBPLcSNVF1AlL5tGlXsoL2zqWVuD0mi8WMJQHHNemm6aR1hHH2lz+TO551Fgw==}
 
   pathval@2.0.1:
     resolution: {integrity: sha512-//nshmD55c46FuFw26xV/xFAaB5HF9Xdap7HJBBnrKdAd6/GxDBaNA1870O79+9ueg61cZLSVc+OaFlfmObYVQ==}
@@ -18541,6 +18547,8 @@ snapshots:
   path-type@4.0.0: {}
 
   pathe@2.0.3: {}
+
+  pathkit-wasm@1.0.0: {}
 
   pathval@2.0.1: {}
 

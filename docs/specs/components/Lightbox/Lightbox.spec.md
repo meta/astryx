@@ -37,7 +37,7 @@ system_specs: [spec:AST-017, spec:AST-020, spec:AST-086, spec:AST-094]
 
 ## Intent
 
-Lightbox presents one active image or video in a full-viewport viewer and may
+Lightbox presents one active image, video, or custom item in a full-viewport viewer and may
 add gallery navigation, a caption, and a position counter. On a touch screen it
 behaves like a native photo viewer: a person pinches and double-taps to zoom,
 swipes between items, drags a photo down or pinches it in to close, and taps to
@@ -57,7 +57,8 @@ same actions.
   click on the photo keeps the controls, the viewer opens at once under every
   pointer and closes at once under a fine pointer, keyboard zoom stays 2× about
   the centre, and video playback and controls are unchanged; a drag on a video
-  item's frame pages (FR7)
+  item's frame pages (FR7). Changed: a caller's `onKeyDown` now runs before
+  Lightbox's shortcuts (FR22)
 - Compatibility class: additive behavior, released in three kinds under
   `spec:AST-017`. `[fix]` under FR53, as accessibility conformance: Tab
   containment (FR4), the double-click about the clicked point (AR2), the `0`
@@ -66,7 +67,8 @@ same actions.
   exit (FR5–FR10, FR16) and the fine-pointer gestures (FR11), which are named
   cross-device consistency under FR59 and need fine-pointer evidence before and
   after. `[experimental]`: the thumbnail transition and `experimental.sourceFor`
-  (FR12, FR21)
+  (FR12, FR21). `[feat]` (a patch in 0.x): custom items (FR20) and the
+  `onKeyDown` order (FR22)
 - Controlled/uncontrolled behavior: unchanged; a swipe reports through
   `onIndexChange`, and a controlled `index` the caller refuses springs back
 - Migration decision: none required. `hasZoom={false}` turns off FR6, FR9, and
@@ -131,7 +133,7 @@ the requirement it misses and the person it affects.
 
 ## Public concepts
 
-No new stable public concept is introduced. `experimental.sourceFor` is an
+`media` items are a stable public concept: an image or video item, or a custom item, `{type: 'custom', content, label, caption?}` (FR20, DEC-6). Both item types are exported, and `useLightbox` takes the same items. `experimental.sourceFor` is an
 experimental option inside the `experimental` prop object (`spec:AST-017`
 FR21). Consumer props and usage remain documented in `Lightbox.doc.mjs`.
 
@@ -159,6 +161,8 @@ FR21). Consumer props and usage remain documented in `Lightbox.doc.mjs`.
 | FR17 | For any `index`, controlled or default, the viewer opens on the nearest valid item: below 0 the first, past the last the last. A fraction rounds to the nearest item, and NaN opens the first.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | Current source and tests                     | settled                     |
 | FR18 | In a gallery, a video on a neighbouring page stays mounted and paused while another item shows. Paging back to it shows it where it stopped, as the platform photo viewer does: paused, or playing on from there with `hasAutoPlay`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Current source and tests                     | settled                     |
 | FR19 | The viewer is a media surface: it renders inside `MediaTheme` (dark), so its controls and caption take the theme's dark surface tokens and the active theme's component rules (`architecture:theme-application` INV8), with no Lightbox-owned colors beyond AR9's backing, the caption's backing and the on-dark color.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Specs decision, Nov 5 2026                   | settled                     |
+| FR20 | `media` takes image and video items and custom items, `{type: 'custom', content, label, caption?}`, in one gallery. A custom item's `content` renders on its page; its required `label` names it as `alt` names an image (AR4); its `caption` shows in the caption band (FR1). The content keeps its own keys and drags: a key that starts inside it runs none of Lightbox's shortcuts, and a drag that starts on it neither pages (FR7) nor closes (FR8). Zoom, pan and drag to close apply only to images (FR6, FR8–FR10). The buttons, arrow keys from outside the content, and swipes off the content still page.                                                                                                                                                                                                  | DEC-6                                        |
+| FR22 | A caller's `onKeyDown` runs before Lightbox's shortcuts; when it calls `preventDefault()`, Lightbox skips that shortcut. Escape closes the viewer as the dialog's cancel, outside the shortcut handling.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | DEC-6                                        |
 
 ### Motion
 
@@ -175,9 +179,10 @@ return included, plays `springs.settle`.
 
 ### Allowed variation
 
-- **AV1 — Media mode.** Media may be an image or video; zoom, pan, drag down to
-  close, pinch to close, and the tap that hides the controls are available only
-  on images. Paging applies to both (FR7).
+- **AV1 — Media mode.** Media may be an image, a video, or a custom item
+  (FR20); zoom, pan, drag down to close, pinch to close, and the tap that hides
+  the controls are available only on images. Every item can be paged to and
+  from (FR7); a drag that starts on custom content stays the content's (FR20).
 - **AV2 — Gallery mode.** Previous, Next, and Counter are absent for a single
   item. Navigation button disabled state follows the current gallery boundary.
 - **AV3 — Caption content.** Caller-provided Caption content may vary without
@@ -239,10 +244,11 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
   to the element that opened the viewer when that element is still connected and
   can receive focus (`family:overlay-dismissal` AV1). Paging away from a
   focused "more" or "less" moves focus to the new page's photo, or to Close
-  when the photo has no zoom.
+  when the photo has no zoom. A key that starts inside a custom item's content
+  runs none of these shortcuts; Escape still closes the viewer (FR20, FR22).
 - **AR4 — Screen-reader semantics and announcements (WCAG 2.2 1.1.1, 4.1.2,
-  4.1.3).** The viewer is a modal dialog named by the active item's `alt`, or a
-  localized "Media viewer" when it has none. Every item requires `alt`, which
+  4.1.3).** The viewer is a modal dialog named by the active item's `alt`, or a custom item's `label`, or a
+  localized "Media viewer" when it has none. Every image and video requires `alt`, and every custom item `label`, which
   reaches the image's alternative text or the video's accessible name. Moving to
   another item in an open viewer, by button, key, or swipe, announces the item
   and its position ("<alt>, 3 of 12") once, through the `spec:AST-086` FR14
@@ -275,7 +281,7 @@ under `spec:AST-020` FR1; reduced motion cites `design:reduced-motion`.
 | Anatomy or state | Design requirement                                                   | Representation authority       | Hierarchy role    | Component contract |
 | ---------------- | -------------------------------------------------------------------- | ------------------------------ | ----------------- | ------------------ |
 | Viewer overlay   | Presents the full-viewport dialog and surrounding overlay treatment. | Current source and public docs | Supporting        | FR1, FR2           |
-| Media            | Presents the active image or video.                                  | Current source and public docs | Prominent         | FR1, FR2           |
+| Media            | Presents the active image, video, or custom item.                    | Current source and public docs | Prominent         | FR1, FR2           |
 | Close button     | Provides the persistent viewer dismissal action.                     | `component:Button`             | Supporting        | FR1, FR3, AR1      |
 | Previous button  | Moves gallery presentation to the preceding item.                    | `component:Button`             | Supporting        | FR1, FR3, AR1      |
 | Next button      | Moves gallery presentation to the following item.                    | `component:Button`             | Supporting        | FR1, FR3, AR1      |
@@ -362,6 +368,8 @@ a decision that they must remain unthemeable.
 | FR17                | `Lightbox.test.tsx` index cases                                                                                                                                                                                                                   | An index below 0 and past the end, NaN, and an in-range fraction (1.5, 0.4, 1.2), controlled and default                                                | An index that opens an empty viewer, or any item but the nearest, fails.                                                                                                                                                                              | `audit:Lightbox/anatomy`       |
 | FR18                | `Lightbox.test.tsx` video paging cases (pause, keep, autoplay)                                                                                                                                                                                    | A playing video paged away from and back to                                                                                                             | A neighbouring video that unmounts, keeps playing, or starts again from its beginning fails.                                                                                                                                                          | `audit:Lightbox/anatomy`       |
 | FR19                | Unit: `Lightbox.test.tsx` media surface cases; browser: `LightboxPaging` and `LightboxZoom` interaction specs, Chromium and WebKit                                                                                                                | Gallery with captions, with and without zoom; a single photo's caption; over a white, a mid-grey and a black photo (body 14.7:1 over white)             | A viewer outside `MediaTheme`, a Lightbox-set text color, a caption or counter that is not `Text`, a toggle that is not Link's button form, two start edges, or a caption under 4.5:1 fails.                                                          | `audit:Lightbox/theming`       |
+| FR20                | `Lightbox.test.tsx` "custom content" and "mixed media + custom galleries" cases; `LightboxPaging` browser spec "a drag that starts on custom content stays the content's; a drag beside it pages"                                                 | A gallery mixing images and custom items; keys and drags inside the content; buttons and outside arrows                                                 | A shortcut that runs inside custom content, a drag on it that pages or closes, a missing name, or a custom item that zooms fails.                                                                                                                     | `audit:Lightbox/touch`         |
+| FR22                | `Lightbox.test.tsx` "runs the consumer's onKeyDown before the gallery shortcut, which still runs when not prevented" and "lets the consumer prevent dialog-level gallery navigation"                                                              | A caller `onKeyDown` with and without `preventDefault()`; Escape                                                                                        | A shortcut that runs before the caller's handler, or after a prevented key, fails.                                                                                                                                                                    | `audit:Lightbox/accessibility` |
 | FR12                | Opener and `sourceFor` tests, with and without `experimental`                                                                                                                                                                                     | Image opener, text-button opener, mid-entrance close                                                                                                    | Any change to opening or closing without `experimental` fails.                                                                                                                                                                                        | `audit:Lightbox/touch`         |
 | FR13                | `hasZoom={false}` tests under a coarse pointer                                                                                                                                                                                                    | Gallery, single image                                                                                                                                   | A zoom, a pinch close, or a tap that hides the controls with `hasZoom={false}` fails.                                                                                                                                                                 | `audit:Lightbox/touch`         |
 | FR14                | Source boundary check and bundle analysis                                                                                                                                                                                                         | A page with Lightbox and another touch component                                                                                                        | A second copy of a touch module or a Lightbox-owned gesture listener fails.                                                                                                                                                                           | `audit:Lightbox/touch`         |
@@ -426,6 +434,16 @@ apply in every viewer, for consistency and to remove the code that forked on
 `hasZoom`.
 
 Rejected: a backing only when the photo can zoom.
+
+### DEC-6 — Lightbox hosts custom items
+
+**Reference:** `component:Lightbox/DEC-6`
+**Decider:** `cixzhang`, `2026-12-25` (review of this pull request)
+
+`media` takes custom items, `{type: 'custom', content, label, caption?}`,
+beside images and videos, with a required `label` that names the item. Custom
+content keeps its own keys and drags, and the app's `onKeyDown` runs before
+Lightbox's shortcuts, which changes the order for existing callers.
 
 ## Open questions
 

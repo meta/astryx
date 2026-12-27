@@ -363,6 +363,12 @@ passes (INV6).
   MobileNav alone. It is an unused optional feature, and the owner,
   `cixzhang`, accepts its cost over the allowance.
 
+  Named entry: NumberInput's `isLoading` and `changeAction` cost under 1.1 KB
+  gzip on a page that renders only NumberInput, and under 0.2 KB on a page that
+  also renders TextInput. They are unused optional features, and the owner,
+  `cixzhang`, accepts their cost over the allowance (`component:NumberInput`
+  DEC-3).
+
   Named entry: BottomSheet's asking before a close (`renderConfirmation`, its
   wait at the peek and its confirmation layer) costs under 1.6 KB gzip on a
   page that renders only BottomSheet. It is a core BottomSheet capability that
@@ -393,6 +399,15 @@ passes (INV6).
   page that renders TextInput without a `labelField`. It is an unused optional
   feature, and an engineering owner accepts its cost over the allowance
   (`module:SelectableCard/labelField` DEC-1).
+
+  Named entry: Section's scroll region (`isScrollable`: the client component
+  StackItem shares and its shared overflow observer) costs at most 3 KB
+  gzip on a page whose only Core component is Section. Toolbar and the
+  Selector sheet render Section's frame without it (a Toolbar page grows
+  115 B), and the four reference pages render no Section. A server-rendered page that never sets
+  `isScrollable` ships none of it. It is an unused optional feature, and the
+  owner, `cixzhang`, accepts its cost over the allowance, 2026-12-24
+  (`component:Section` DEC-1).
 
 - **INV11 — Core defers no load outside INV1's list.** Outside INV1's list, a Core
   module reaches every module it uses through a static import. Core has no

@@ -625,6 +625,12 @@
       "verdict": "fits",
       "reason": "The words describe text only; they offer no element, number or other node."
     },
+    "EmptyState.description": {
+      "type": "string",
+      "digest": "46b366a4",
+      "verdict": "fits",
+      "reason": "The words describe text only; they offer no element, number or other node."
+    },
     "EmptyState.icon": {
       "type": "IconName",
       "digest": "24aa84b3",
@@ -1329,7 +1335,7 @@
     },
     "Theme.theme": {
       "type": "ThemeDefinition",
-      "digest": "720eebd3",
+      "digest": "0bc2955d",
       "verdict": "rewritten",
       "reason": "The motion tempo and character sentence is removed: this package's MotionTokens has neither."
     },

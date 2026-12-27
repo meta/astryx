@@ -22,6 +22,7 @@ import {useCallback, useRef} from 'react';
 import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {focusForLastInput} from '../utils/focusReturn';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 /**
  * Navigation orientation for a linear list.
@@ -61,7 +62,11 @@ export interface UseListFocusOptions {
   boundarySelector?: string;
 
   /**
-   * Whether arrow navigation wraps around at the ends.
+   * Whether arrow navigation wraps around at the ends. A list in a
+   * `role="toolbar"`'s row (not one in a popover or dialog the toolbar holds)
+   * does not wrap on the toolbar's arrow keys: at its first and last item it
+   * leaves the key unconsumed, so the toolbar moves focus to its next control.
+   * The element with `role="toolbar"` is expected to handle its own arrow keys.
    * @default true
    */
   wrap?: boolean;
@@ -412,6 +417,24 @@ export function oneTabStopAmong(
       candidates[0];
     return stop == null ? items : [stop, ...items.filter(el => el !== stop)];
   };
+}
+
+/**
+ * Whether `key` moves focus along a toolbar that holds `list` among its own
+ * controls. A list in a popover or a dialog, or a toolbar itself, is not in
+ * that row.
+ */
+function isToolbarKey(list: HTMLElement | null, key: string): boolean {
+  if (list == null || list.matches('[role="toolbar"]')) {
+    return false;
+  }
+  const owner = enclosingToolbar(list);
+  if (owner == null) {
+    return false;
+  }
+  return owner.getAttribute('aria-orientation') === 'vertical'
+    ? key === 'ArrowDown' || key === 'ArrowUp'
+    : key === 'ArrowLeft' || key === 'ArrowRight';
 }
 
 /**
@@ -857,10 +880,27 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
         focusPage(-1);
       } else {
         let target: number;
+        // A list in a toolbar's row (not in a popover or dialog the toolbar
+        // opened) yields the toolbar's arrow key at its edge: it neither wraps
+        // nor consumes the key, so the toolbar moves focus to its next control.
+        const isInToolbarRow = isToolbarKey(listRef.current, e.key);
+        const wrapsHere = wrap && !isInToolbarRow;
         if (isNext) {
-          target = findItemIndex(items, nextFrom, 1, wrap, isSkippedByKeys);
+          target = findItemIndex(
+            items,
+            nextFrom,
+            1,
+            wrapsHere,
+            isSkippedByKeys,
+          );
         } else if (isPrev) {
-          target = findItemIndex(items, prevFrom, -1, wrap, isSkippedByKeys);
+          target = findItemIndex(
+            items,
+            prevFrom,
+            -1,
+            wrapsHere,
+            isSkippedByKeys,
+          );
         } else if (isHome) {
           target = findItemIndex(items, 0, 1, false, isSkippedByKeys);
         } else {
@@ -874,6 +914,8 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
         }
         if (target !== -1) {
           focusIndex(items, target);
+        } else if ((isNext || isPrev) && isInToolbarRow) {
+          return;
         }
       }
 

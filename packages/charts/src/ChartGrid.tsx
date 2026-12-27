@@ -9,7 +9,7 @@
 
 import {useMemo} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {colorVars} from '@astryxdesign/core/theme/tokens.stylex';
+import {borderVars, colorVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {useChart} from './ChartContext';
 import {isBandScale} from './utils';
 import type {ScaleLinear, ScaleTime} from 'd3-scale';
@@ -29,8 +29,8 @@ export interface ChartGridProps {
 
 const styles = stylex.create({
   gridLine: {
-    stroke: colorVars['--color-border-emphasized'],
-    strokeWidth: 1,
+    stroke: colorVars['--color-border'],
+    strokeWidth: borderVars['--border-width'],
   },
 });
 

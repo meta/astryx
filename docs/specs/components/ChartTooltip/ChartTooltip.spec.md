@@ -23,6 +23,7 @@ modules:
     module:ChartTooltip/touchInput,
     module:ChartTooltip/hoverTint,
     module:ChartTooltip/cardStyle,
+    module:ChartTooltip/stackSections,
   ]
 families: []
 design_specs: []
@@ -133,7 +134,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 | Initial / pointer leave      | Card is closed and no stale card content is exposed; a kept touch selection stays after a lift (`module:ChartTooltip/touchInput` FR3).                                     | SVG indicators are absent unless a touch selection is kept.  |
 | Stale index                  | Layer does not open for a pointer index absent from current data.                                                                                                          | Prior valid content may already have been closed.            |
 | Single series                | Card shows x value plus one value.                                                                                                                                         | Caller label, color, and value vary.                         |
-| Multiple series              | Card preserves the derived visible-series order and labels each row.                                                                                                       | Number and type of rows vary.                                |
+| Multiple series              | Card preserves the derived visible-series order and labels each row; only a grouped stack's default card orders by section (`module:ChartTooltip/stackSections` FR4, FR6). | Number and type of rows vary.                                |
 | Custom content               | Renderer receives the current x value and rows.                                                                                                                            | Any non-interactive React content may be returned.           |
 | Custom `null`                | Layer never opens while enabled plot indicators remain.                                                                                                                    | Indicator and dot options remain independently configurable. |
 | Bar on band scale            | Band highlight replaces the crosshair, except on a chart that holds a heatmap, which shows no band (`module:ChartTooltip/cellMode` FR8); bars receive no hover dot.        | Band geometry follows the scale.                             |

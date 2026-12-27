@@ -9,7 +9,7 @@
  * @output Assertions that the built stylesheet matches the marked surface
  *   with the side its inverted fill takes, and leaves it out for a theme
  *   that colors the tooltip itself
- * @position Build evidence for `architecture:theme-compilation` INV23
+ * @position Build evidence for `architecture:theme-compilation` INV24
  */
 
 import {describe, it, expect, beforeAll, beforeEach, afterEach} from 'vitest';

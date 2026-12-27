@@ -47,6 +47,7 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -396,15 +397,6 @@ export function SegmentedControl({
         return;
       }
       hint.onKeyDown(e);
-      // A vertical toolbar moves between its controls with ArrowDown and
-      // ArrowUp, so inside one those keys stay with the toolbar.
-      if (
-        (e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-        enclosingToolbar(e.currentTarget)?.getAttribute('aria-orientation') ===
-          'vertical'
-      ) {
-        return;
-      }
       handleKeyDown(e);
     },
     [selection, isDisabled, onKeyDownProp, hint, handleKeyDown],
@@ -419,10 +411,13 @@ export function SegmentedControl({
   // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
-      setIsFocusInToolbar(enclosingToolbar(e.currentTarget) != null);
+      const isInToolbar = enclosingToolbar(e.currentTarget) != null;
+      setIsFocusInToolbar(isInToolbar);
       hint.onFocus(e);
       handleFocus(e);
-      if (isDisabled) {
+      // In a toolbar the arrow keys only move focus, through the segments and
+      // out to the toolbar's next control. Space, Enter or a click selects.
+      if (isDisabled || isInToolbar) {
         return;
       }
       // Only select when focus moved WITHIN the group (arrow/Home/End — APG
@@ -545,13 +540,4 @@ function orderTabStop(list: HTMLElement): ReadonlyArray<HTMLElement> {
   return stop == null
     ? []
     : [stop, ...segments.filter(segment => segment !== stop)];
-}
-
-/**
- * The nearest toolbar around the control. A popover ends the search, as it does
- * for Toolbar's own navigation.
- */
-function enclosingToolbar(group: HTMLElement): Element | null {
-  const boundary = group.parentElement?.closest('[role="toolbar"], [popover]');
-  return boundary?.getAttribute('role') === 'toolbar' ? boundary : null;
 }
