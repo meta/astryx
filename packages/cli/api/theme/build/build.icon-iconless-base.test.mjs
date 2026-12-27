@@ -77,7 +77,8 @@ export const childTheme = defineTheme({name: 'child', extends: ${base}, tokens: 
     );
     const js = await build();
     expect(js).not.toMatch(/^import .*@fixture\/base/mu);
-    expect(js).toContain('icons: childIcons');
+    expect(js).toContain('export { themeIcons };');
+    expect(js).toContain('icons: themeIcons');
   },
 );
 

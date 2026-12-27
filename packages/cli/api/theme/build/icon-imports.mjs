@@ -5,8 +5,9 @@
  * selected theme export.
  *
  * @input Loaded theme export identity, the theme field to carry (`icons` or
- *   `componentIcons`), plus the caller's source reader and the theme loader's
- *   resolver (this module performs no environment access).
+ *   `componentIcons`), plus the caller's source reader, the theme loader's
+ *   resolver and its module loader (this module performs no environment access
+ *   of its own).
  * @output Import bindings and an expression preserving inherited values.
  * @position Private theme-build packaging helper; never evaluates authored source.
  */
@@ -502,8 +503,10 @@ export async function resolveIconImports(
   }
 
   /**
-   * Whether a base plan has entries to merge: false only for a package theme
-   * that loads and has none. One that cannot be loaded keeps its import.
+   * Whether a base plan has entries to merge: false only for a base read
+   * through its export (a package theme, or a built theme module for
+   * componentIcons) that loads and has none. One that cannot be loaded keeps
+   * its import.
    * @param {RegistryPlan} plan
    */
   async function hasEntries(plan) {
@@ -918,7 +921,11 @@ export async function resolveIconImports(
         ? iconField.plan
         : await registry(iconField.module, iconField.node)
       : null;
-    if (base && own && !(await hasEntries(base))) base = null;
+    if (base && own && !(await hasEntries(base))) {
+      // The registry's export keeps the name it has over any base.
+      if (!staticSlots) return {...own, preferredName: defaultName};
+      base = null;
+    }
     // A root's own slot values pass through the theme merge too, so an
     // `undefined` slot is dropped as `defineTheme` drops it.
     if (staticSlots && own && !base)
