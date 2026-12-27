@@ -6,9 +6,8 @@
  * @input The Table "ScrollContainer" stories in a built Storybook, and the
  *   default Table story
  * @output Real-browser evidence for `component:Table` FR36, FR38 and FR39:
- *   a Table without `scrollContainer` keeps its header in flow; with
- *   `"page"` the header sticks to the window while the columns fit and stays
- *   in flow while they scroll sideways; with `"table"` the rows scroll inside
+ *   a Table without `isScrollable` keeps its header in flow; with
+ *   `isScrollable` the rows scroll inside
  *   the parent's space, the header sticks to the Table's top, and the pinned
  *   header cell stays above the pinned body cells, resizable columns'
  *   headers stick too, the region still hands wheel scrolling on to the
@@ -53,7 +52,7 @@ async function headerTop(page: Page, tableName: string) {
     .evaluate(cell => cell.getBoundingClientRect().top);
 }
 
-test('a Table without scrollContainer keeps its header in flow', async ({
+test('a Table without isScrollable keeps its header in flow', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1024, height: 600});
@@ -70,43 +69,7 @@ test('a Table without scrollContainer keeps its header in flow', async ({
   expect(position).toBe('static');
 });
 
-test('with "page", the header sticks to the window while the columns fit', async ({
-  page,
-}) => {
-  const table = await openStory(
-    page,
-    'core-tablescrollcontainer--page',
-    'Services',
-  );
-  const tableTop = await table.evaluate(
-    element => element.getBoundingClientRect().top + window.scrollY,
-  );
-  await page.evaluate(top => window.scrollTo(0, top + 300), tableTop);
-  expect(await headerTop(page, 'Services')).toBeCloseTo(0, 0);
-  // Past the last row, the header leaves with the Table.
-  const tableBottom = await table.evaluate(
-    element => element.getBoundingClientRect().bottom + window.scrollY,
-  );
-  await page.evaluate(bottom => window.scrollTo(0, bottom + 50), tableBottom);
-  expect(await headerTop(page, 'Services')).toBeLessThan(0);
-});
-
-test('with "page", the header stays in flow while the columns scroll sideways', async ({
-  page,
-}) => {
-  const table = await openStory(
-    page,
-    'core-tablescrollcontainer--page-wide-columns',
-    'Services, every column',
-  );
-  const tableTop = await table.evaluate(
-    element => element.getBoundingClientRect().top + window.scrollY,
-  );
-  await page.evaluate(top => window.scrollTo(0, top + 300), tableTop);
-  expect(await headerTop(page, 'Services, every column')).toBeLessThan(-200);
-});
-
-test('with "table", the rows scroll inside the panel under a stuck header', async ({
+test('with isScrollable, the rows scroll inside the panel under a stuck header', async ({
   page,
 }) => {
   await openStory(
@@ -142,7 +105,7 @@ test('with "table", the rows scroll inside the panel under a stuck header', asyn
   expect(hit).toBe('TH');
 });
 
-test('with "table", resizable columns\' headers stick as well', async ({
+test("with isScrollable, resizable columns' headers stick as well", async ({
   page,
 }) => {
   await openStory(
@@ -174,7 +137,7 @@ test('with "table", resizable columns\' headers stick as well', async ({
   ).toBe('auto');
 });
 
-test('a composed Table with "table" sticks its header and footer', async ({
+test('a composed Table with isScrollable sticks its header and footer', async ({
   page,
 }) => {
   await openStory(
@@ -202,44 +165,36 @@ test('a composed Table with "table" sticks its header and footer', async ({
   expect(Math.abs(footerBottom - (box.y + box.height))).toBeLessThanOrEqual(20);
 });
 
-for (const [id, name, scroller] of [
-  ['core-tablescrollcontainer--page', 'Services', 'page'],
-  ['core-tablescrollcontainer--in-panel', 'Services in a panel', 'table'],
-] as const) {
-  test(`with "${scroller}", focus that lands under the stuck header scrolls clear of it`, async ({
-    page,
-  }) => {
-    await openStory(page, id, name);
-    const target = page.getByRole('button', {name: 'Open Service 10'});
-    // Put Service 10's row under the header's place at the top.
-    await target.evaluate((element, onPage) => {
-      const offset = element.getBoundingClientRect().top;
-      if (onPage) {
-        window.scrollBy(0, offset - 8);
-        return;
-      }
-      const region = element.closest('[role="group"]');
-      if (region == null) {
-        throw new Error('No Scroll region');
-      }
-      region.scrollTop += offset - region.getBoundingClientRect().top - 8;
-    }, scroller === 'page');
-    await page.getByRole('button', {name: 'Open Service 11'}).focus();
-    await page.keyboard.press('Shift+Tab');
-    await expect(target).toBeFocused();
-    const headerBottom = await page
-      .getByRole('table', {name})
-      .getByRole('columnheader')
-      .first()
-      .evaluate(cell => cell.getBoundingClientRect().bottom);
-    const focusedTop = await target.evaluate(
-      element => element.getBoundingClientRect().top,
-    );
-    expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
+test('with isScrollable, focus that lands under the stuck header scrolls clear of it', async ({
+  page,
+}) => {
+  const name = 'Services in a panel';
+  await openStory(page, 'core-tablescrollcontainer--in-panel', name);
+  const target = page.getByRole('button', {name: 'Open Service 10'});
+  // Put Service 10's row under the header's place at the top.
+  await target.evaluate(element => {
+    const offset = element.getBoundingClientRect().top;
+    const region = element.closest('[role="group"]');
+    if (region == null) {
+      throw new Error('No Scroll region');
+    }
+    region.scrollTop += offset - region.getBoundingClientRect().top - 8;
   });
-}
+  await page.getByRole('button', {name: 'Open Service 11'}).focus();
+  await page.keyboard.press('Shift+Tab');
+  await expect(target).toBeFocused();
+  const headerBottom = await page
+    .getByRole('table', {name})
+    .getByRole('columnheader')
+    .first()
+    .evaluate(cell => cell.getBoundingClientRect().bottom);
+  const focusedTop = await target.evaluate(
+    element => element.getBoundingClientRect().top,
+  );
+  expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
+});
 
-test('with "table", focus that lands under the stuck footer scrolls clear of it', async ({
+test('with isScrollable, focus that lands under the stuck footer scrolls clear of it', async ({
   page,
 }) => {
   await openStory(
@@ -273,7 +228,7 @@ test('with "table", focus that lands under the stuck footer scrolls clear of it'
   expect(focusedBottom).toBeLessThanOrEqual(footerTop + 1);
 });
 
-test('with "table" inside a dialog, focus under the stuck header still scrolls clear of it', async ({
+test('with isScrollable inside a dialog, focus under the stuck header still scrolls clear of it', async ({
   page,
 }) => {
   await page.setViewportSize({width: 1024, height: 700});

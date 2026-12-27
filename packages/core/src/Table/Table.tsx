@@ -137,16 +137,15 @@ export interface TableProps<
    */
   virtualization?: BaseTableProps<T>['virtualization'];
   /**
-   * Where the rows scroll on the block axis. Omit it and the Table scrolls as
-   * before, with its header in flow. `'table'`: the Table scrolls its rows
-   * inside the height its parent's layout gives it. `'page'`: the page
-   * scrolls the rows; a Table with a rows capability then renders every row.
-   * With either, the header (and a footer) sticks to that container while it
-   * scrolls. With `'page'`, while the columns overflow sideways, the header
-   * and footer stay in flow.
-   * @default undefined
+   * Makes the Table scroll its own rows inside the height its parent's layout
+   * gives it (a flex or grid child, or a parent with a definite height), so a
+   * toolbar or pager beside it stays in view. Its header (and a footer) stick
+   * to the Table's own scroll area while the rows scroll under them. Without a
+   * definite height from its parent, the Table grows with its rows, as
+   * without this prop.
+   * @default false
    */
-  scrollContainer?: 'table' | 'page';
+  isScrollable?: boolean;
 }
 
 // =============================================================================
@@ -264,12 +263,8 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const scrollContainer = tableName?.scrollContainer;
-  // With 'page' the page scrolls the rows, so a rows capability measures no
-  // viewport of its own and renders every row.
-  const hasBlockViewport =
-    scrollContainer === 'table' ||
-    (runtime?.isBlockViewport === true && scrollContainer !== 'page');
+  const isScrollable = tableName?.isScrollable === true;
+  const hasBlockViewport = isScrollable || runtime?.isBlockViewport === true;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -298,13 +293,12 @@ function TableScrollWrapper({
     // Reads the corner its container publishes (scrollWrapperStyles).
     'data-container-corner': '',
     ...restHtmlProps,
-    onFocus:
-      scrollContainer == null
-        ? restHtmlProps.onFocus
-        : (event: React.FocusEvent<HTMLDivElement>) => {
-            restHtmlProps.onFocus?.(event);
-            keepClearOfStuckHeader(event);
-          },
+    onFocus: !isScrollable
+      ? restHtmlProps.onFocus
+      : (event: React.FocusEvent<HTMLDivElement>) => {
+          restHtmlProps.onFocus?.(event);
+          keepClearOfStuckHeader(event);
+        },
     ref: wrapperRef,
     ...mergeProps(
       themeProps('table-scroll-wrapper'),
@@ -394,7 +388,7 @@ function TableInner<T extends Record<string, unknown>>({
   verticalAlign = 'middle',
   textOverflow: textOverflowProp,
   virtualization,
-  scrollContainer,
+  isScrollable,
   plugins: userPlugins,
   columns,
   data,
@@ -423,8 +417,8 @@ function TableInner<T extends Record<string, unknown>>({
   const tableLabel = rest['aria-label'];
   const tableLabelledBy = rest['aria-labelledby'];
   const tableName = useMemo(
-    () => ({label: tableLabel, labelledBy: tableLabelledBy, scrollContainer}),
-    [tableLabel, tableLabelledBy, scrollContainer],
+    () => ({label: tableLabel, labelledBy: tableLabelledBy, isScrollable}),
+    [tableLabel, tableLabelledBy, isScrollable],
   );
 
   return (
