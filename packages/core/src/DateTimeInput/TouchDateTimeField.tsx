@@ -190,13 +190,6 @@ const sizeStyles = inputRowSizeStyles;
 
 const HORIZONTAL_SEGMENT_BASIS = 196;
 
-/**
- * The month/year toggle, as in DateInput, under every pointer: the theme
- * duration token nearest UIDatePicker's measured 0.25 s in the Storybook
- * theme. A part that arrives eases on the entrance curve, and the hidden styles
- * carry the exit curve. The chevron's turn takes the move curve. Under Reduced
- * Motion the toggle cross-fades on the policy's fade.
- */
 const styles = stylex.create({
   iconButton: {
     display: 'flex',
@@ -1087,7 +1080,7 @@ export function TouchDateTimeField({
                 icon="chevronDown"
                 size="sm"
                 color="secondary"
-                // StyleX's types do not model the touch key's nested RTL
+                // StyleX's types do not model the nested RTL
                 // condition, so the styles are cast; they compile as written.
                 xstyle={
                   [

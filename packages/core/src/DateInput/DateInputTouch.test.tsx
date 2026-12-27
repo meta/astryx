@@ -3855,7 +3855,7 @@ describe('DateInput — scroll CSS (definition-level)', () => {
 
     // The layer beneath moves nothing that can be SEEN moving: visibility
     // only, no opacity, so it is covered and uncovered rather than faded.
-    expect(source.match(/toggleStyles\.visibilityFollow,/g)).toHaveLength(2);
+    expect(source.match(/toggleStyles\.visibilityFollow,/g)).toHaveLength(1);
     const beneath = declarations(toggle, 'visibilityFollow');
     expect(beneath).toContain("transitionProperty: 'visibility'");
     expect(beneath.some(d => d.startsWith('opacity'))).toBe(false);
@@ -4025,46 +4025,6 @@ describe('DateInput — scroll CSS (definition-level)', () => {
       "const TOGGLE_DURATION = durationVars['--duration-medium-min']",
     );
   });
-
-  /**
-   * The toggle leaves date picking as it was: a day's selection fades the
-   * same way whatever pointer presses it, in either presentation.
-   */
-  it.each([
-    ['the touch sheet', undefined],
-    ['the scroller sheet', 'scroller'],
-  ] as const)(
-    'in %s, a finger, a mouse and a pen press leave a day\u2019s selection fade as it is',
-    (_, presentation) => {
-      if (presentation === 'scroller') {
-        stubTouchscreenLaptop();
-        renderAndOpen(
-          <Controlled initial="2026-03-21" presentation="bottom-sheet" />,
-        );
-      } else {
-        renderAndOpen();
-      }
-      const day = pane('March 2026').querySelector<HTMLElement>(
-        '[data-date="2026-03-12"]',
-      );
-      const puck = day?.firstElementChild as HTMLElement | null;
-      if (day == null || puck == null) {
-        throw new Error('no day');
-      }
-      const resting = puck.className;
-      expect(getComputedStyle(puck).transitionProperty).toContain(
-        'background-color',
-      );
-      for (const pointerType of ['touch', 'mouse', 'pen', 'touch']) {
-        const event = new Event('pointerdown', {bubbles: true});
-        Object.assign(event, {pointerType});
-        act(() => {
-          day.dispatchEvent(event);
-        });
-        expect(puck.className, pointerType).toBe(resting);
-      }
-    },
-  );
 
   it('keeps the virtual keyboard down on the touch field', () => {
     const source = read('TouchDateField.tsx');

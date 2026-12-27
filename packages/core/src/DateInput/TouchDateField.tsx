@@ -400,7 +400,8 @@ const styles = stylex.create({
     minWidth: 0,
   },
   /**
-   * The layer underneath — the calendar, and the calendar's footer actions.
+   * The layer underneath: the calendar's footer actions. The calendar itself
+   * stays drawn and `inert` under the opaque wheels.
    *
    * It has no opacity and never fades. `visibility` is the only thing that
    * moves, and giving it the layer's own duration is what times it: CSS
@@ -451,14 +452,7 @@ const styles = stylex.create({
    * beneath: it stays `visible` for the whole transition, so fading out is
    * seen rather than cut on the first frame, and the layer still leaves the
    * a11y tree and the hit testing at the end of it.
-   *
-   * Easing is `linear`, not `--ease-standard`. That token is
-   * `cubic-bezier(0.24, 1, 0.4, 1)`, which is right for something travelling
-   * a distance and wrong for a fade: measured, it put the opacity at 50% in
-   * 91ms and 95% in 241ms of a 410ms transition, so the fade was over long
-   * before the duration was, and lengthening the duration bought an
-   * imperceptible tail rather than a slower fade. A fade has no distance to
-   * cover, so its progress should be its progress.
+
    */
   panelOverlay: {
     backgroundColor: colorVars['--color-background-surface'],
@@ -1146,7 +1140,7 @@ export function TouchDateField({
             color="secondary"
             // The transform rides on the Icon itself, not a wrapper span, so
             // the element a theme can target is the element that moves.
-            // StyleX's types do not model the touch key's nested RTL
+            // StyleX's types do not model the nested RTL
             // condition, so the styles are cast; they compile as written.
             xstyle={
               [
@@ -1259,17 +1253,12 @@ export function TouchDateField({
       <div {...stylex.props(styles.body)}>
         <div
           data-panel="calendar"
-          // `inert` as well as the hidden styling: the panel keeps its layout
-          // box (so the scroller holds its position and the wheels can steer
+          // `inert`, because the panel stays drawn under the wheels: it keeps
+          // its layout box (so the scroller holds its position and the wheels can steer
           // it), which means without this it would still be tabbable behind
           // the layer on top.
           inert={isWheelOpen ? true : undefined}
-          {...stylex.props(
-            styles.panel,
-            // The calendar stays drawn beneath the opaque wheels; `inert`
-            // keeps it out of reach.
-            toggleStyles.visibilityFollow,
-          )}>
+          {...stylex.props(styles.panel)}>
           <MonthGrid
             key={`${minMonthIndex}:${maxMonthIndex}:${anchorMonthIndex}:${openCount}`}
             handleRef={scrollerHandleRef}
