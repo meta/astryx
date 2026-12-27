@@ -5201,6 +5201,7 @@ async function themeBuildInternal(
         ? themeSource
         : fs.readFileSync(file, 'utf8'),
     resolveModule: resolveThemeModule,
+    loadModule: loadBuiltThemeModule,
     reservedNames: [...reservedNames(functionEntries), ...componentIconNames],
     functionEntries,
     rawInput: 'extends' in themeDef,
