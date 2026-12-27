@@ -431,15 +431,15 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
     }
   });
 
-  it('holds nothing under Reduce Motion with a fine pointer, without a handle, or outside the area', () => {
+  it('holds nothing without a handle or outside the area, and holds under Reduce Motion with a fine pointer', () => {
     const {handle, content} = setup();
     expect(holdLayoutSwap(null, content)).toBeNull();
     const outside = document.createElement('div');
     document.body.append(outside);
     expect(holdLayoutSwap(handle, outside)).toBeNull();
-    media['(prefers-reduced-motion: reduce)'] = true;
-    expect(holdLayoutSwap(handle, content)).toBeNull();
     expect(played).toEqual([]);
+    media['(prefers-reduced-motion: reduce)'] = true;
+    expect(holdLayoutSwap(handle, content)).not.toBeNull();
   });
 });
 
@@ -707,9 +707,10 @@ describe('more swap layout cases', () => {
     playLayoutFrames(handle, [{element: title, frames: () => ({scale: '2'})}]);
     expect(played[0].keyframes).toEqual([{opacity: 0}, {opacity: 1}]);
     played = [];
+    // A fine pointer cross-fades the same way (design:reduced-motion DR3).
     media['(pointer: coarse)'] = false;
     playLayoutFrames(handle, [{element: title, frames: () => ({scale: '2'})}]);
-    expect(played).toEqual([]);
+    expect(played[0].keyframes).toEqual([{opacity: 0}, {opacity: 1}]);
   });
 });
 

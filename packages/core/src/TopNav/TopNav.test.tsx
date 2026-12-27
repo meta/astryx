@@ -616,6 +616,34 @@ describe('TopNavHeading', () => {
       );
     });
 
+    it.each([
+      {links: 'without links', headingHref: undefined},
+      {links: 'with a heading link', headingHref: '/home'},
+    ])(
+      'opens and focuses the first item on ArrowDown from the menu button ($links)',
+      ({headingHref}) => {
+        render(
+          <TopNavHeading
+            heading="My App"
+            headingHref={headingHref}
+            menu={
+              <NavHeadingMenu>
+                <NavHeadingMenuItem label="One" onClick={() => {}} />
+                <NavHeadingMenuItem label="Two" onClick={() => {}} />
+              </NavHeadingMenu>
+            }
+          />,
+        );
+        const trigger = screen.getByRole('button', {name: /Open menu/});
+        trigger.focus();
+        fireEvent.keyDown(trigger, {key: 'ArrowDown'});
+        expect(trigger).toHaveAttribute('aria-expanded', 'true');
+        expect(
+          screen.getByRole('menuitem', {name: 'One', hidden: true}),
+        ).toHaveFocus();
+      },
+    );
+
     it('moves focus one item per arrow key in a NavHeadingMenu (APG menu)', async () => {
       __resetMenuPressForTest();
       const user = userEvent.setup();

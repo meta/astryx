@@ -4,7 +4,8 @@
  * @file TruncationTooltip.test.tsx
  * @input useTruncationTooltipInterest with a measure, and mouse moves
  * @output Proof that a hover measures the text once, on its first move, and
- *   again only after the pointer leaves and a new hover starts; and that the
+ *   again only after the pointer leaves and a new hover starts; that a mouse
+ *   press ends the hover across a re-render; and that the
  *   Tooltip module loads on the first hover over cut text, not at mount
  * @position Unit tests for Text/TruncationTooltip.tsx.
  */
@@ -48,6 +49,32 @@ describe('useTruncationTooltipInterest: hover', () => {
       result.current.onPointerMove(mouseMove());
     });
     expect(measure).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('useTruncationTooltipInterest: a press ends the hover', () => {
+  it("keeps a mouse press's end of the hover when the tooltip turns on", () => {
+    // The press's own measurement turns the tooltip on, which renders the
+    // hook again; a later move over the text still records no hover.
+    const measure = vi.fn(() => true);
+    const {result, rerender} = renderHook(
+      ({isEnabled}) => useTruncationTooltipInterest(isEnabled, measure),
+      {initialProps: {isEnabled: false}},
+    );
+    act(() => {
+      result.current.onPointerDown({
+        pointerType: 'mouse',
+        nativeEvent: new PointerEvent('pointerdown', {pointerType: 'mouse'}),
+        currentTarget: document.body,
+      } as unknown as PointerEvent<HTMLElement>);
+    });
+    rerender({isEnabled: true});
+    measure.mockClear();
+    act(() => {
+      result.current.onPointerMove(mouseMove());
+    });
+    expect(measure).not.toHaveBeenCalled();
+    expect(result.current.isWanted).toBe(false);
   });
 });
 

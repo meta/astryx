@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {
   $createNodeSelection,
   $createParagraphNode,
@@ -18,7 +18,7 @@ import {
 
 describe('$selectedExtensionNodesOnly', () => {
   it('returns the plugin nodes a range selects when it selects no text', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;
@@ -65,7 +65,7 @@ describe('$selectedExtensionNodesOnly', () => {
   });
 
   it('returns the plugin nodes a node selection holds when it holds nothing else', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;

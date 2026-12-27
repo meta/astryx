@@ -43,7 +43,7 @@ minimumReleaseAgeExclude:
 # ranges in packages/* stay loose on purpose; those are consumer contracts,
 # not workspace pins.
 catalog:
-  vite: ^8.4.2
+  vite: ^8.4.4
   '@stylexjs/stylex': ^0.19.2
   '@stylexjs/babel-plugin': ^0.19.2
   '@stylexjs/postcss-plugin': ^0.19.2
@@ -57,7 +57,7 @@ catalog:
   '@babel/preset-typescript': ^7.29.7
   '@testing-library/react': ^16.3.3
   '@testing-library/jest-dom': ^6.6.0
-  prettier: ^3.10.2
+  prettier: ^3.10.3
   esbuild: ^0.28.2
   # The CLI's `experimental export` builds with a native esbuild in this
   # range, the project's own or one beside the CLI, else with this one, which
@@ -100,6 +100,10 @@ overrides:
   # one: drop the line, run `pnpm install --lockfile-only`, then `pnpm audit`.
   # Entries the graph now reaches on its own get pruned — no alignment or dedup
   # forces.
+  # monaco-editor 0.58 pins dompurify exactly at 3.4.17, below the 3.5.0
+  # security fix; the docsite's code editor ships it to visitors. Drop when
+  # monaco-editor pins 3.5.0 or later.
+  'monaco-editor>dompurify': 3.5.1
   # next@15 pins postcss 8.4.31. Drop when Next raises its postcss dep.
   postcss: ^8.5.35
   # tsup@8.5 resolves esbuild 0.27.7. Drop when tsup raises its range.
@@ -122,11 +126,6 @@ overrides:
   # (^7.1.3 to ^7.7.4) that admit 7.8.6. semver 5.x and 6.x are not affected.
   # Drop when no lockfile entry resolves semver 7.8.5 without it.
   'semver@^7': '>=7.8.6 <8'
-  # @lexical/headless 0.52 keeps happy-dom ^20.9.0 below the fix. Only the
-  # repository's own installs resolve it (Storybook and richtext's development
-  # copy); a consumer's install follows Lexical's own range. Drop when the
-  # Lexical dependencies move to 0.54 or later, which take ^21.0.4.
-  '@lexical/headless>happy-dom': ^21.0.4
 
 # pnpm 11 replaced the onlyBuiltDependencies allowlist with an allowBuilds map
 # (managed via `pnpm approve-builds`). These are the same packages previously

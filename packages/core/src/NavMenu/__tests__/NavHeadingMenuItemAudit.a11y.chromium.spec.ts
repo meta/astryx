@@ -15,14 +15,16 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const OUTPUT = path.resolve('nav-heading-menu-item-audit-evidence');
 
@@ -90,30 +92,6 @@ async function pageSensors(page: Page) {
       document.querySelector('.sb-show-errordisplay') != null ||
       document.body.classList.contains('sb-show-errordisplay'),
   }));
-}
-
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.length > 0, 'axe checked nothing');
 }
 
 /**
@@ -375,8 +353,7 @@ for (const mode of ['light', 'dark'] as const) {
           rest.rows[2]?.tag === 'div' && rest.rows[2]?.href == null,
           `action row ${rest.rows[2]?.tag}`,
         );
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, axe: result});
 
         // Hover: a translucent overlay over the row's own transparent base.
@@ -436,8 +413,7 @@ for (const mode of ['light', 'dark'] as const) {
     run: async (page, check, frame) => {
       const small = await readRows(page);
       checkRows(check, small, 'sm');
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('sm', {small, axe: result});
       const url = page.url();
       await page.goto(
@@ -507,8 +483,7 @@ for (const mode of ['light', 'dark'] as const) {
         check(row?.opacity === 0.5, `${name}: opacity ${row?.opacity}`);
         check(row?.cursor === 'default', `${name}: cursor ${row?.cursor}`);
       }
-      const result = await axe(page);
-      checkAxe(check, result);
+      const result = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {rest, axe: result});
 
       const disabledRow = page
@@ -644,8 +619,7 @@ for (const mode of ['light', 'dark'] as const) {
           scroll.scrollWidth <= scroll.clientWidth,
           `horizontal scroll: ${JSON.stringify(scroll)}`,
         );
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {rest, scroll, axe: result});
       },
     });

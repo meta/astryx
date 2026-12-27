@@ -411,6 +411,7 @@ export function TopNavHeading({
     contentProps,
     menuRef,
     setTriggerEl,
+    onTriggerKeyDown,
     confirmHoverOpen,
     focusMenu,
     close: closeMenu,
@@ -657,6 +658,7 @@ export function TopNavHeading({
                 e.stopPropagation();
                 triggerProps.onClick();
               }}
+              onKeyDown={onTriggerKeyDown}
               {...popover.triggerProps}
               {...stylex.props(styles.chevron, styles.interactive)}>
               <Icon
@@ -746,6 +748,7 @@ export function TopNavHeading({
                   e.stopPropagation();
                   triggerProps.onClick();
                 }}
+                onKeyDown={onTriggerKeyDown}
                 {...popover.triggerProps}
                 {...stylex.props(styles.chevron, styles.interactive)}>
                 <Icon

@@ -320,13 +320,17 @@ export const GroupNarrowLongLabel: Story = {
   },
 };
 
-/** Notification toggle — icon swap between bell and bell-slash. */
+/**
+ * Notification toggle — icon swap between bell and bell-slash. The label
+ * stays the same in both states; the pressed state and the icon say whether
+ * notifications are muted.
+ */
 export const NotificationToggle: Story = {
   render: function Render() {
     const [isMuted, setIsMuted] = useState(false);
     return (
       <ToggleButton
-        label={isMuted ? 'Unmute notifications' : 'Mute notifications'}
+        label="Mute notifications"
         icon={<BellIcon style={iconSize} />}
         pressedIcon={<BellSlashIcon style={iconSize} />}
         isPressed={isMuted}

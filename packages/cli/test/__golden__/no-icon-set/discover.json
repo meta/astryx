@@ -21,6 +21,8 @@
         "components": [
           "RichTextEditor",
           "RichTextEditorAutoLinkPlugin",
+          "RichTextEditorLinkPopoverPlugin",
+          "RichTextEditorSelectionToolbar",
           "RichTextEditorTablePlugin",
           "RichTextEditorToolbar",
           "RichTextView"

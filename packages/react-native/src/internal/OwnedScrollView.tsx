@@ -9,8 +9,14 @@
  */
 import React from 'react';
 import {ScrollView} from 'react-native';
-import type {ScrollViewProps} from 'react-native';
+import type {
+  NativeScrollEvent,
+  NativeSyntheticEvent,
+  ScrollViewProps,
+} from 'react-native';
+import {AnchorSettleContext, useScrollSettleSource} from './anchorSettle';
 import {useScrollGestureOwner} from '../platform/dragOwner';
+import {CHROME_SCROLL_REST_MS} from '../platform/internal/chromeScrollRest';
 import {useAstryx} from '../theme/useAstryx';
 import {KEYBOARD_PERSIST_TAPS} from './scroll/keyboardTaps';
 
@@ -22,6 +28,21 @@ export function OwnedScrollView({
 }): React.JSX.Element {
   const a = useAstryx();
   const horizontal = props.horizontal === true;
+  // An anchored surface in the content (an open Popover or menu) measures its trigger again once a scroll has come to
+  // rest. The scroll view takes a scroll handler for it only while such a surface listens.
+  const settle = useScrollSettleSource(CHROME_SCROLL_REST_MS);
+  const ownOnScroll = props.onScroll;
+  const settleOnScroll = settle.onScroll;
+  const onScroll = React.useMemo(
+    () =>
+      settle.isWatched
+        ? (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            settleOnScroll();
+            ownOnScroll?.(event);
+          }
+        : ownOnScroll,
+    [settle.isWatched, settleOnScroll, ownOnScroll],
+  );
   const owner = useScrollGestureOwner({
     isRTL: a.isRTL,
     enabled: horizontal && props.scrollEnabled !== false,
@@ -31,9 +52,7 @@ export function OwnedScrollView({
       ...(props.onTouchStart ? {onTouchStart: props.onTouchStart} : null),
       ...(props.onTouchEnd ? {onTouchEnd: props.onTouchEnd} : null),
       ...(props.onTouchCancel ? {onTouchCancel: props.onTouchCancel} : null),
-      ...(props.onScroll
-        ? {onScroll: props.onScroll as (event: never) => void}
-        : null),
+      ...(onScroll ? {onScroll: onScroll as (event: never) => void} : null),
       ...(props.onLayout
         ? {onLayout: props.onLayout as (event: never) => void}
         : null),
@@ -43,16 +62,30 @@ export function OwnedScrollView({
     },
   });
   if (!horizontal) {
-    return <ScrollView ref={ref} {...KEYBOARD_PERSIST_TAPS} {...props} />;
+    return (
+      <AnchorSettleContext.Provider value={settle.source}>
+        <ScrollView
+          ref={ref}
+          {...KEYBOARD_PERSIST_TAPS}
+          {...props}
+          {...(onScroll ? {onScroll} : null)}
+          {...(settle.isWatched && props.scrollEventThrottle === undefined
+            ? {scrollEventThrottle: 16}
+            : null)}
+        />
+      </AnchorSettleContext.Provider>
+    );
   }
   // The owner needs the offset: a scroll event at least every frame (a caller's throttle, if any, is kept).
   return (
-    <ScrollView
-      ref={ref}
-      scrollEventThrottle={16}
-      {...KEYBOARD_PERSIST_TAPS}
-      {...props}
-      {...(owner.scrollProps as Partial<ScrollViewProps>)}
-    />
+    <AnchorSettleContext.Provider value={settle.source}>
+      <ScrollView
+        ref={ref}
+        scrollEventThrottle={16}
+        {...KEYBOARD_PERSIST_TAPS}
+        {...props}
+        {...(owner.scrollProps as Partial<ScrollViewProps>)}
+      />
+    </AnchorSettleContext.Provider>
   );
 }

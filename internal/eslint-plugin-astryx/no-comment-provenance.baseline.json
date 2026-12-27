@@ -13,7 +13,6 @@
     "FR18",
     "FR4",
     "FR4",
-    "FR4",
     "FR6",
     "FR8",
     "FR8",
@@ -22,7 +21,6 @@
     "component:SideNav",
     "design:reduced-motion",
     "design:reduced-motion",
-    "spec quote",
     "spec:AST-105"
   ],
   "packages/core/src/AppShell/observeMainOverflow.ts": [
@@ -517,22 +515,11 @@
     "FR4",
     "FR4",
     "FR4",
-    "FR4",
-    "FR4",
-    "FR5",
-    "FR5",
     "FR6",
     "FR6",
-    "FR8",
-    "FR8",
     "INV12",
     "spec quote",
     "spec quote",
-    "spec quote",
-    "spec quote",
-    "spec:AST-059",
-    "spec:AST-059",
-    "spec:AST-059",
     "spec:AST-059",
     "spec:AST-059",
     "spec:AST-059"
@@ -798,13 +785,11 @@
     "AST-004",
     "FR1",
     "FR2",
-    "FR3",
     "FR8",
     "FR9",
     "spec quote",
     "spec:AST-056",
     "spec:AST-058",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
@@ -906,9 +891,7 @@
     "spec:AST-085"
   ],
   "packages/core/src/Switch/Switch.tsx": [
-    "FR2",
     "FR6",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
   ],
@@ -1181,7 +1164,6 @@
     "component:Tokenizer",
     "spec quote"
   ],
-  "packages/core/src/Tooltip/useTooltip.tsx": ["FR11", "FR4", "spec:AST-059"],
   "packages/core/src/TopNav/TopNavHeading.tsx": [
     "FR1",
     "FR5",
@@ -1782,7 +1764,6 @@
     "DR2",
     "DR3",
     "DR3",
-    "DR3",
     "FR2",
     "FR4",
     "FR4",
@@ -1862,8 +1843,6 @@
     "DR2",
     "DR2",
     "DR2",
-    "DR2",
-    "DR3",
     "DR3",
     "DR3",
     "DR4",
@@ -1874,7 +1853,6 @@
     "FR6",
     "INV5",
     "architecture:react-component-runtime",
-    "design:reduced-motion",
     "design:reduced-motion",
     "design:reduced-motion",
     "design:reduced-motion",
@@ -1917,7 +1895,6 @@
     "spec quote"
   ],
   "packages/core/src/motion/reducedMotion.ts": [
-    "DR2",
     "DR2",
     "DR3",
     "DR4",
@@ -2154,12 +2131,6 @@
     "FR1",
     "FR2",
     "spec:AST-085"
-  ],
-  "packages/core/src/utils/hitArea.ts": [
-    "AST-094",
-    "AST-103",
-    "FR5",
-    "spec quote"
   ],
   "packages/core/src/utils/inputPresentation.ts": ["AST-043"],
   "packages/core/src/utils/plainDate.ts": [

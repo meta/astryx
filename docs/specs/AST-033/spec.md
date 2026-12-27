@@ -25,6 +25,8 @@ affects_consumer_docs: [docsite]
   "scope": "global",
   "triggers": {
     "docsite": [
+      "FR1",
+      "FR2",
       "DEC-1",
       "DEC-2",
       "DEC-3",

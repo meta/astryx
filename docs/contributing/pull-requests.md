@@ -147,8 +147,12 @@ The report reads only the local repository. It prints:
   read at the merge base;
 - the churn: the files, added lines and removed lines a person wrote, as an
   observation, and whether the change merges into the base;
-- the findings for items i to l, each with its file and line, the rule, and
-  the fix;
+- whether the comment-provenance baseline still matches, checked as the lint
+  job checks it when the change touches a file the baseline lists, the
+  baseline, the rule or its tooling, the ESLint config, or an ignore file (in
+  the working tree only, not with `--head`);
+- the findings for items f and i to l, each with its file (and line, where it
+  has one), the rule, and the fix;
 - the checklist items that apply to this change, each with its reason.
 
 The report is a lookup. The records decide acceptance, not the report. A
@@ -214,7 +218,9 @@ CI's checks; it does not reproduce a reviewer's judgment.
 First apply the protocol above: one primary intent, no tagalongs, and
 specifications last. Then check each item that the report lists. Item d applies
 to every pull request. The report checks items i to l automatically (item j
-in part, as it says) and lists each finding at its file and line.
+in part, as it says), runs the comment-provenance baseline check for item f
+when the change can make it stale, and lists each finding at its file and
+line.
 
 - **a. API delta.** A current record decides each added or changed row of the
   pull request's API delta, which the review bot posts at the start of its
@@ -271,7 +277,10 @@ in part, as it says) and lists each finding at its file and line.
   INV29).
 - **g. Records.** A change to an owner-gated path waits on `review-required`
   until a spec owner approves its spec content, with `/approve-spec <sha>` or an
-  approving review. Base merges, rebases, and commits to other paths keep that
+  approving review. An engineering owner may approve their own pull request
+  with `/approve-spec`
+  ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-27--an-engineering-owners-own-approval-settles-their-spec)
+  DEC-27). Base merges, rebases, and commits to other paths keep that
   approval. A later change to the approved spec text resets it
   ([`architecture:knowledge-contracts`](../architecture/knowledge-contracts.md#dec-14--one-owner-approval-binds-a-pull-requests-spec-content)
   DEC-14). The description also reports `## Writing rubric results`

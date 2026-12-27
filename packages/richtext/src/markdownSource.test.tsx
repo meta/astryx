@@ -3,7 +3,7 @@
 import {describe, it, expect} from 'vitest';
 import {render, waitFor} from '@testing-library/react';
 import {createRef} from 'react';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {
   $convertFromMarkdownString,
   BOLD_STAR,
@@ -127,7 +127,7 @@ function editAndExport(
   edit: () => void,
   transformers?: Array<Transformer>,
 ): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     namespace: 'astryx-markdown-source-test',
     nodes: [...DEFAULT_NODES],
     onError(error: Error) {
@@ -449,7 +449,7 @@ describe('Markdown source preservation (spec:AST-062)', () => {
         key === '$' ? undefined : value,
       );
     const wholeDocument = (markdown: string): string => {
-      const editor = createHeadlessEditor({
+      const editor = createEditor({
         namespace: 'astryx-markdown-source-whole',
         nodes: [...DEFAULT_NODES],
         onError(error: Error) {
@@ -652,7 +652,7 @@ describe('Markdown source preservation (spec:AST-062)', () => {
     const lf = 'One\n\nTwo\n';
     const crlf = 'Uno\r\n\r\nDos\r\nmismo\r\n';
     const moveFirstBlock = (from: string, to: string): string => {
-      const source = createHeadlessEditor({
+      const source = createEditor({
         namespace: 'astryx-markdown-source-from',
         nodes: [...DEFAULT_NODES],
         onError(error: Error) {

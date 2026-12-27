@@ -118,8 +118,7 @@ const fadeIn = stylex.keyframes({
 const animationBase = {
   animationDuration: {
     default: durationVars['--duration-fast-max'],
-    '@media (prefers-reduced-motion: reduce) and (pointer: coarse)':
-      reducedMotionFadeConsts.duration,
+    '@media (prefers-reduced-motion: reduce)': reducedMotionFadeConsts.duration,
   },
   animationTimingFunction: easeVars['--ease-standard'],
   animationFillMode: 'backwards' as const,
@@ -135,27 +134,22 @@ const animationBase = {
  * for easy lookup: `layerAnimations[placement]`.
  *
  * Under `prefers-reduced-motion: reduce` each entry drops its travel and
- * scale. Under a finger (the primary pointer is coarse) the layer fades in,
- * opacity only, in 200 ms on easeInOut: on a touch screen Reduce Motion
- * replaces motion with a cross-fade rather than a jump; under any other
- * pointer it appears at once.
+ * scale. The layer fades in, opacity only, in 200 ms on easeInOut, on every
+ * pointer: Reduce Motion replaces motion with a cross-fade rather than a
+ * jump.
  */
 export const layerAnimations = stylex.create({
   below: {
     animationName: {
       default: enterBelow,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },
   above: {
     animationName: {
       default: enterAbove,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },
@@ -163,9 +157,7 @@ export const layerAnimations = stylex.create({
     animationName: {
       default: enterEnd,
       ':is([dir="rtl"] *)': enterEndRtl,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },
@@ -173,9 +165,7 @@ export const layerAnimations = stylex.create({
     animationName: {
       default: enterStart,
       ':is([dir="rtl"] *)': enterStartRtl,
-      '@media (prefers-reduced-motion: reduce) and (not (pointer: coarse))':
-        'none',
-      '@media (prefers-reduced-motion: reduce) and (pointer: coarse)': fadeIn,
+      '@media (prefers-reduced-motion: reduce)': fadeIn,
     },
     ...animationBase,
   },

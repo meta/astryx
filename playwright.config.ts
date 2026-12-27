@@ -87,6 +87,11 @@ export default defineConfig({
   // 25-29 s with four workers sharing four cores, against Playwright's 30 s
   // default; a test that sets its own budget keeps it.
   timeout: 60_000,
+  // A story's modules load after the page's load event, and a slow runner
+  // can take longer than Playwright's 5 s default to render it. A retrying
+  // assertion passes as soon as it holds, so the longer wait only slows an
+  // assertion that fails; an assertion with its own timeout keeps it.
+  expect: {timeout: 15_000},
   forbidOnly: isCI,
   reporter: isCI
     ? [
@@ -95,21 +100,26 @@ export default defineConfig({
         ['json', {outputFile: 'test-results/a11y-report.json'}],
       ]
     : [['list']],
+  // A failing test keeps a screenshot of its page beside error-context.md,
+  // and the base test (internal/a11y-spec/src/playwright.ts) its browser log.
   // One `use` block, on the project. Motion is NOT held here: neither
   // `use.reducedMotion` nor Chromium's `--force-prefers-reduced-motion` reaches
   // `matchMedia` in this Playwright version — both were measured returning
   // false. The specs call `holdMotionStill(page)` instead, which does work.
   projects: [
-    {name: 'chromium', use: {...devices['Desktop Chrome']}},
+    {
+      name: 'chromium',
+      use: {...devices['Desktop Chrome'], screenshot: 'only-on-failure'},
+    },
     {
       name: 'webkit',
       testMatch: [...WEBKIT_A11Y_SPEC_GLOBS],
-      use: {...devices['Desktop Safari']},
+      use: {...devices['Desktop Safari'], screenshot: 'only-on-failure'},
     },
     {
       name: 'firefox',
       testMatch: [...FIREFOX_A11Y_SPECS],
-      use: {...devices['Desktop Firefox']},
+      use: {...devices['Desktop Firefox'], screenshot: 'only-on-failure'},
     },
   ],
 });

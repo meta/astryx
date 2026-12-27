@@ -11,7 +11,6 @@
  *   __tests__/ToggleButtonGroupTracking.interaction.browser.spec.ts
  */
 
-import * as stylex from '@stylexjs/stylex';
 import {createRef, type Ref} from 'react';
 import {act, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -20,7 +19,6 @@ import {
   pointerQuery,
 } from '../gestures/__tests__/pointerQuery';
 import {isPressGroupItem} from '../privateAttributes/pressGroupItem.stylex';
-import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {Button} from '../Button/Button';
 import {ToggleButton} from './ToggleButton';
 import {ToggleButtonGroup} from './ToggleButtonGroup';
@@ -196,56 +194,6 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
     for (const toggle of [disabled.a, disabled.b, disabled.c]) {
       expect(isPressGroupItem(toggle)).toBe(false);
     }
-  });
-
-  it("draws each tracked toggle's touch band on the group's hit layer: a tracked toggle draws none of its own, and a toggle without a value keeps its own", () => {
-    const band = (stylex.props(touchHitAreaStyles.layer).className ?? '')
-      .split(' ')
-      .filter(Boolean);
-    expect(band.length).toBeGreaterThan(0);
-    const hasOwnBand = (toggle: Element) =>
-      [...toggle.querySelectorAll('*')].some(element =>
-        band.every(name => element.classList.contains(name)),
-      );
-    const view = render(
-      <ToggleButtonGroup
-        type="multiple"
-        label="Formatting"
-        value={[]}
-        onChange={vi.fn()}
-        data-testid="group">
-        <ToggleButton label="Bold" value="bold" data-testid="bold" />
-        <ToggleButton label="Italic" value="italic" data-testid="italic" />
-        <ToggleButton
-          label="Wrap"
-          isPressed={false}
-          onPressedChange={vi.fn()}
-          data-testid="wrap"
-        />
-      </ToggleButtonGroup>,
-    );
-    expect(hasOwnBand(view.getByTestId('bold'))).toBe(false);
-    expect(hasOwnBand(view.getByTestId('italic'))).toBe(false);
-    expect(hasOwnBand(view.getByTestId('wrap'))).toBe(true);
-  });
-
-  it('gives the root its hit layer only under a coarse primary pointer, so a desktop root keeps its stacking', () => {
-    const layer = (
-      stylex.props(touchHitAreaStyles.layerBelowChildren).className ?? ''
-    )
-      .split(' ')
-      .filter(Boolean);
-    expect(layer.length).toBeGreaterThan(0);
-    const coarse = mount();
-    expect(layer.filter(name => coarse.group.classList.contains(name))).toEqual(
-      layer,
-    );
-    coarse.unmount();
-    finePrimaryPointer();
-    const fine = mount();
-    expect(layer.filter(name => fine.group.classList.contains(name))).toEqual(
-      [],
-    );
   });
 
   it('a finger slid from Bold across Italic to Underline toggles only Underline (FR4)', () => {
@@ -560,7 +508,7 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
       ['finger', 'toggle', [1, 3, 0]],
       ['finger', 'layer', [1, 4, 0]],
       ['finger', 'beside', [1, 1, 0]],
-      ['pen', 'toggle', [1, 2, 0]],
+      ['pen', 'toggle', [1, 3, 0]],
     ] as const) {
       const view = render(
         <div>
@@ -596,9 +544,11 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
       );
       const counts = () => reads.map(read => read.mock.calls.length);
       const [onGroup, onEachToggle, onLink] = atStart;
+      // A press that lands on a toggle reads that toggle once more, to check
+      // that its band lies over no control outside the group.
       const expected = [
         onGroup,
-        onEachToggle,
+        landsOn === 'toggle' ? onEachToggle + 1 : onEachToggle,
         onEachToggle,
         onEachToggle,
         onLink,
@@ -637,16 +587,65 @@ describe('ToggleButtonGroup tracks a held pointer across its toggles (family:act
     }
   });
 
-  it("passes a caller's ref to the group root, beside the group's own hit layer", () => {
+  it("reads, apart from the group, only the controls under a press on a toggle's band (PR1)", () => {
+    const view = render(
+      <div>
+        <a href="#elsewhere" data-testid="link">
+          Elsewhere
+        </a>
+        <ToggleButtonGroup
+          type="multiple"
+          label="Formatting"
+          value={[]}
+          onChange={() => {}}
+          data-testid="group">
+          <ToggleButton label="Bold" value="bold" data-testid="a" />
+          <ToggleButton label="Italic" value="italic" data-testid="b" />
+          <ToggleButton label="Underline" value="underline" data-testid="c" />
+        </ToggleButtonGroup>
+        <button type="button" data-testid="below">
+          Below
+        </button>
+      </div>,
+    );
+    const group = view.getByTestId('group');
+    const link = view.getByTestId('link');
+    const below = view.getByTestId('below');
+    const toggles = (['a', 'b', 'c'] as const).map(id => view.getByTestId(id));
+    place(group, GROUP);
+    [A, B, C].forEach((box, i) => place(toggles[i], box));
+    place(link, {left: 0, top: 0, width: 80, height: 20});
+    // A control outside the group whose band, not its box, reaches the point.
+    place(below, {left: 0, top: 140, width: 80, height: 24});
+    Object.defineProperty(document, 'elementsFromPoint', {
+      configurable: true,
+      value: vi.fn(() => [toggles[0], below]),
+    });
+    try {
+      act(() => {
+        vi.advanceTimersToNextFrame();
+      });
+      const readLink = vi.spyOn(link, 'getBoundingClientRect');
+      const readBelow = vi.spyOn(below, 'getBoundingClientRect');
+      // 3 px below Bold's box, inside its band.
+      const point = {x: 40, y: 135};
+      const f = finger();
+      pointer('touch', 'pointerdown', toggles[0], point);
+      f.down(toggles[0], point);
+      expect(readBelow.mock.calls.length).toBeGreaterThan(0);
+      expect(readLink).not.toHaveBeenCalled();
+      pointer('touch', 'pointerup', toggles[0], point);
+      f.up(toggles[0], point);
+    } finally {
+      Reflect.deleteProperty(document, 'elementsFromPoint');
+      view.unmount();
+    }
+  });
+
+  it("passes a caller's ref to the group root", () => {
     const ref = createRef<HTMLDivElement>();
     const {group} = mount({ref});
     expect(ref.current).toBe(group);
-    const layer = (
-      stylex.props(touchHitAreaStyles.layerBelowChildren).className ?? ''
-    )
-      .split(' ')
-      .filter(Boolean);
-    expect(layer.filter(name => group.classList.contains(name))).toEqual(layer);
   });
 
   it('a finger just past a small toggle, inside its 44 px target, toggles it (FR5)', () => {

@@ -6,7 +6,7 @@
  * mocks never call measureInWindow back, so the layer tests stub it.
  */
 import React from 'react';
-import {BackHandler, Text} from 'react-native';
+import {BackHandler, ScrollView, Text} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {expectAccessible, focusableNodes} from '../../test/a11y';
@@ -25,6 +25,12 @@ import {MIN_TOUCH_TARGET} from '../platform/constants';
 import {selectingPlatform} from '../../test/platform';
 import {neutralTheme} from '../theme/generated/neutralTheme';
 import {Popover, type PopoverProps} from './Popover';
+import {ScrollableArea} from '../ScrollableArea/ScrollableArea';
+import {
+  ChromeScrollProvider,
+  createChromeScroll,
+} from '../platform/chromeScroll';
+import {CHROME_SCROLL_REST_MS} from '../platform/internal/chromeScrollRest';
 import {POPOVER_CONTRACT} from './Popover.contract';
 import {examples} from './Popover.examples';
 
@@ -235,6 +241,73 @@ describe('Popover', () => {
     );
     expect(surface(tree)).toBeNull();
     expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
+  });
+
+  describe('an open popover follows its trigger once the scroll around it comes to rest (a mouse wheel included)', () => {
+    const popoverIn = (
+      wrap: (popover: React.ReactElement) => React.ReactElement,
+    ) =>
+      track(
+        renderThemed(
+          <LayerProvider id="layers">
+            {wrap(
+              <Popover
+                id="p"
+                label="Recent files"
+                content={<Text>Inside</Text>}>
+                <Button label="Recent" variant="secondary" />
+              </Popover>,
+            )}
+          </LayerProvider>,
+        ),
+      );
+    const top = (tree: ReactTestRenderer) =>
+      flattenedStyle(surface(tree) as ReactTestInstance).top as number;
+
+    it("a screen's scroll (a ChromeScrollProvider's source): the popover moves by what the trigger moved, at the source's rest", () => {
+      const source = createChromeScroll();
+      const tree = popoverIn(popover => (
+        <ChromeScrollProvider source={source}>{popover}</ChromeScrollProvider>
+      ));
+      tap(wrapper(tree));
+      measureInLayer(tree);
+      const opened = top(tree);
+      expect(typeof opened).toBe('number');
+      // Three wheel notches scroll the page 100 up: the trigger is now 100 higher.
+      stubMeasure(wrapper(tree), 40, 0, 80, 44);
+      act(() => source.scrollY.setValue(40));
+      act(() => source.scrollY.setValue(100));
+      act(() => jest.advanceTimersByTime(CHROME_SCROLL_REST_MS - 1));
+      expect(top(tree)).toBe(opened);
+      act(() => jest.advanceTimersByTime(1));
+      expect(top(tree)).toBe(opened - 100);
+    });
+
+    it("a ScrollableArea: the popover moves at the scroll view's rest; the scroll view takes a scroll handler only while it is open", () => {
+      const tree = popoverIn(popover => (
+        <ScrollableArea label="Results">{popover}</ScrollableArea>
+      ));
+      const scroller = () => tree.root.findAllByType(ScrollView)[0]!;
+      expect(scroller().props.onScroll).toBeUndefined();
+      tap(wrapper(tree));
+      measureInLayer(tree);
+      const opened = top(tree);
+      stubMeasure(wrapper(tree), 40, 0, 80, 44);
+      for (const y of [40, 80, 100]) {
+        act(() =>
+          scroller().props.onScroll({nativeEvent: {contentOffset: {x: 0, y}}}),
+        );
+        act(() => jest.advanceTimersByTime(16));
+      }
+      expect(top(tree)).toBe(opened);
+      act(() => jest.advanceTimersByTime(CHROME_SCROLL_REST_MS));
+      expect(top(tree)).toBe(opened - 100);
+      act(() =>
+        findByTestID(tree.root, 'layers').props.onTouchStart({nativeEvent: {}}),
+      );
+      expect(surface(tree)).toBeNull();
+      expect(scroller().props.onScroll).toBeUndefined();
+    });
   });
 
   it('after a tap-open, the first touch outside closes it (the opening touch leaves no inside mark)', () => {

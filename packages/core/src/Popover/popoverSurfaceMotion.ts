@@ -159,7 +159,7 @@ const MOTION_STYLE_PROPERTIES = [
  * `showPopover()` lays it out. A touch that starts in the frame before the
  * hold reaches the page.
  *
- * Under Reduce Motion the animator's policy applies. On a coarse pointer the
+ * Under Reduce Motion the animator's policy applies. On every pointer the
  * popover lands at its full size and cross-fades in, and it cross-fades out
  * where it stands.
  */

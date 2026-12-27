@@ -14,7 +14,7 @@ import {
   renderWithTheme,
   themedElement,
 } from '../../../test/render';
-import {findAllByRole} from '../../../test/tree';
+import {findAllByRole, pointWithMouse} from '../../../test/tree';
 import {Calendar} from '../../Calendar/Calendar';
 import {DateInput} from '../../DateInput/DateInput';
 import {DateRangeInput} from '../../DateRangeInput/DateRangeInput';
@@ -54,6 +54,15 @@ const button = (root: ReactTestInstance, label: RegExp) => {
   return hit;
 };
 const noop = () => undefined;
+/** The typed field (a mouse or trackpad seen on the field): the date family's touch field holds no TextInput. */
+const typed = (
+  element: React.ReactElement,
+  options?: Parameters<typeof renderWithTheme>[1],
+) => {
+  const tree = renderWithTheme(element, options);
+  pointWithMouse(tree.root);
+  return tree;
+};
 const PHYSICAL_EDGES = [
   'left',
   'right',
@@ -89,12 +98,12 @@ describe('D1: single-line inputs carry no lineHeight on iOS', () => {
     '%s: no lineHeight on iOS, the body leading on Android',
     (_name, element) => {
       withOS('ios', () => {
-        const [input] = textInputs(renderWithTheme(element).root);
+        const [input] = textInputs(typed(element).root);
         expect(flattenedStyle(input!).lineHeight).toBeUndefined();
         expect(flattenedStyle(input!).fontSize).toBeGreaterThan(0);
       });
       withOS('android', () => {
-        const [input] = textInputs(renderWithTheme(element).root);
+        const [input] = textInputs(typed(element).root);
         expect(flattenedStyle(input!).lineHeight).toBeGreaterThan(0);
       });
     },
@@ -112,8 +121,8 @@ describe('D1: single-line inputs carry no lineHeight on iOS', () => {
 });
 
 describe('D2/D4/D5/D8: the date toggle is a leading bare glyph, centred in the box', () => {
-  it('DateInput: the toggle precedes the text field and has no size of its own (16 pt glyph, hit slop to the floor)', () => {
-    const tree = renderWithTheme(
+  it('DateInput typed field: the toggle precedes the text field and has no size of its own (16 pt glyph, hit slop to the floor)', () => {
+    const tree = typed(
       <DateInput label="Due" value="2026-03-21" onChange={noop} size="sm" />,
     );
     const toggle = button(tree.root, /^Choose date/);
@@ -139,8 +148,25 @@ describe('D2/D4/D5/D8: the date toggle is a leading bare glyph, centred in the b
     });
   });
 
-  it('DateTimeInput: the calendar and the clock both lead their segments', () => {
+  it('DateInput on touch: the glyph leads the words inside the one press target', () => {
     const tree = renderWithTheme(
+      <DateInput label="Due" value="2026-03-21" onChange={noop} />,
+    );
+    expect(textInputs(tree.root)).toHaveLength(0);
+    const trigger = findAllByRole(tree.root, 'button').find(
+      node => node.props.accessibilityLabel === 'Due',
+    )!;
+    const children = hosts(trigger).filter(node => node !== trigger);
+    const glyph = children.findIndex(
+      node => node.props.accessibilityElementsHidden === true,
+    );
+    const words = children.findIndex(node => (node.type as unknown) === 'Text');
+    expect(glyph).toBeGreaterThanOrEqual(0);
+    expect(glyph).toBeLessThan(words);
+  });
+
+  it('DateTimeInput: the calendar and the clock both lead their segments', () => {
+    const tree = typed(
       <DateTimeInput label="Starts" value="2026-03-21T08:00" onChange={noop} />,
     );
     const order = hosts(tree.root);
@@ -191,8 +217,8 @@ describe('D2/D4/D5/D8: the date toggle is a leading bare glyph, centred in the b
     expect(flattenedStyle(clear.parent!).marginEnd).toBeUndefined();
   });
 
-  it('RTL: the box uses logical edges only, so the leading toggle mirrors with the row', () => {
-    const tree = renderWithTheme(
+  it('RTL (typed field): the box uses logical edges only, so the leading toggle mirrors with the row', () => {
+    const tree = typed(
       <DateInput label="Due" value="2026-03-21" onChange={noop} hasClear />,
       {strings: {locale: 'ar'}},
     );

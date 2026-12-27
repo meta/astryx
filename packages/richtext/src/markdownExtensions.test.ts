@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {dirname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {describe, expect, it} from 'vitest';
-import {createHeadlessEditor} from '@lexical/headless';
+import {createEditor} from 'lexical';
 import {$generateHtmlFromNodes, $generateNodesFromDOM} from '@lexical/html';
 import {$getRoot, $insertNodes, $isTextNode} from 'lexical';
 import {
@@ -449,7 +449,7 @@ describe('source authority (spec:AST-064 FR10, FR11)', () => {
   });
 
   it('rewrites nothing in a node when the text beside it changes, and moves its bytes with it', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;
@@ -484,7 +484,7 @@ function editAndExport(
   find: string,
   replace: string,
 ): string {
-  const editor = createHeadlessEditor({
+  const editor = createEditor({
     nodes: [...DEFAULT_NODES],
     onError(error) {
       throw error;
@@ -614,7 +614,7 @@ describe('nodes inside marks (spec:AST-064 FR5, FR10)', () => {
 
 describe('a mark on a node alone (spec:AST-064 FR10)', () => {
   it('exports when only the node changes, and reads back inside the mark', () => {
-    const editor = createHeadlessEditor({
+    const editor = createEditor({
       nodes: [...DEFAULT_NODES],
       onError(error) {
         throw error;
@@ -702,7 +702,7 @@ describe('placement cost', () => {
 describe('plugin nodes as HTML (spec:AST-064 FR7)', () => {
   it('come back as the same nodes, with the same source, from the HTML they copy as', () => {
     const editorWith = () =>
-      createHeadlessEditor({
+      createEditor({
         nodes: [...DEFAULT_NODES],
         onError(error) {
           throw error;

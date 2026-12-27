@@ -22,6 +22,7 @@ verified_by:
     packages/core/src/ContextMenu/ContextMenu.test.tsx,
     packages/core/src/CommandPalette/CommandPalette.test.tsx,
     packages/core/src/Popover/Popover.test.tsx,
+    packages/core/src/hooks/useHotkeys.layers.test.tsx,
     packages/core/src/Popover/__tests__/PopoverSecondDocument.a11y.chromium.spec.ts,
     packages/core/src/DropdownMenu/__tests__/DropdownMenuSecondDocument.a11y.chromium.spec.ts,
     packages/core/src/Dialog/__tests__/DialogSecondDocument.a11y.browser.spec.ts,
@@ -155,7 +156,8 @@ this record's current membership snapshot must be updated with it.
   that provide it to their descendants. Members without that provider do not
   guarantee nested ordering after descendant content leaves DOM containment.
 - `useHotkeys` owns page and in-layer shortcuts under FR12. It registers no
-  member, and FR12's gap line records what it does today.
+  member; it reads the stack for the topmost modal layer, and FR12's limit line
+  records the one known exception.
 - `useFocusTrap` joins the same stack when it is active and receives an
   `onEscape` callback. A focus trap without `onEscape` is not a dismissible
   surface and does not register.
@@ -264,15 +266,17 @@ this record's current membership snapshot must be updated with it.
   that closes only the layer leaves focus inside the host: where the closed
   layer returns it, or else on the host itself. The rule is the same for a
   mouse, a pen, and a finger.
-- **FR12 — Page shortcuts stand down while a layer is open.** A shortcut that
-  `useHotkeys` registers outside every member does not fire while a member is
-  present in its document (presence follows FR2). A shortcut registered inside
-  a member, in the member's React subtree, fires only while that member is the
-  topmost present member. This holds for modal and non-modal members alike:
-  Dialog, Drawer, BottomSheet, CommandPalette, menus, and popovers. A Tooltip,
-  and a HoverCard shown by hover or by focus on its trigger, does not stop a
-  page shortcut other than an Escape the stack routes to it, because the person
-  keeps working in the page while it shows.
+- **FR12 — Page shortcuts stand down while a modal layer is open.** A modal
+  layer is a present member that is a `<dialog>` the browser shows as modal
+  (`:modal`), so the page behind it is inert. A shortcut that `useHotkeys`
+  registers outside it does not fire while it is present in its document. A
+  shortcut registered inside a modal member, in its React subtree, fires only
+  while that member is the topmost present modal member. A non-modal member (a
+  menu or Popover in its anchored presentation, a Popover even with `isModal`,
+  a HoverCard, a Tooltip, or a Drawer or BottomSheet without a scrim) leaves
+  page shortcuts working, so a menu item's own shortcut works while an anchored
+  menu is open; a key the member handles itself,
+  such as a menu's type-to-find, is not passed on.
   An Escape that the stack routes to a member is consumed there first (FR2,
   FR5), so a page `escape` shortcut does not also run. A shortcut's
   `isDisabled` and `allowInInputs` work as before, and browser and operating
@@ -283,9 +287,8 @@ FR3 gap: a platform close request does not reach a `usePopover` popover with
 FR9 gap: an anchored Popover or ContextMenu returns focus to an element that
 takes focus on its own, such as a control or a region with `tabindex`, with a
 plain focus, which the browser scrolls into view as it chooses.
-FR12 gap: `useHotkeys` listens on the window and does not read the dismissal
-stack, so a page shortcut such as `mod+k` or `/` fires behind an open Dialog,
-menu, or popover; its docs show `isDisabled: isModalOpen` as the workaround.
+FR12 limit: Lab's Tour step with a backdrop is not a `:modal` dialog, so page
+shortcuts keep working behind it.
 
 ## Allowed component variation
 
@@ -367,7 +370,7 @@ modality, positioning, outside-dismissal, and open-state contracts.
 | FR8                | Source check over Drawer and MobileNav                                                                          | Drawer and MobileNav rendered from a control in a second document                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | A page-level surface moves into the second document                                                                                                                 |
 | FR10               | `useBackdropPress.test.tsx`; `BackdropPress.a11y.chromium.spec.ts`                                              | Dialog (`purpose="info"`), Drawer scrim, CommandPalette, BottomSheet (`purpose="info"`), and BottomSheetSwitcher step scrim, with a mouse and a finger: a press that starts and ends on the backdrop, one that starts inside and ends on it, one that starts on it and ends inside, a cancelled pointer, and a backdrop start followed by a press inside                                                                                                                                                                                                                                                        | A press that crosses the edge either way dismisses, a cancelled or earlier press carries over, or a press on the backdrop alone does not dismiss                    |
 | FR11               | `useBackdropPress.test.tsx`; `BackdropPress.a11y.chromium.spec.ts`                                              | Dialog (`purpose="info"`), Drawer scrim, BottomSheet (`purpose="info"`), and BottomSheetSwitcher step scrim with a menu open inside, with a mouse and a finger: a backdrop press, then a second one; a Dialog with a Typeahead list, a DateInput calendar, a pinned InfoTip, or a ContextMenu open inside, with a mouse; a DateTimeInput time list whose field blurs at mousedown; a press while a tooltip hides on its own; a press that closes no layer above                                                                                                                                                 | A press that closes the menu also closes the host, or the second press leaves the host open                                                                         |
-| FR12               | Evidence gap: no test registers a `useHotkeys` shortcut with a member present                                   | a page shortcut with a Dialog, a DropdownMenu and a Popover open, and with none; a shortcut inside a Dialog with a menu over it; a page `escape` shortcut with a Dialog open                                                                                                                                                                                                                                                                                                                                                                                                                                    | A page shortcut fires while a member is present, or a shortcut in a covered member fires, or a page `escape` shortcut also runs                                     |
+| FR12               | `useHotkeys.layers.test.tsx`                                                                                    | ⌘K with a Dialog open; a page ⌘K with an anchored DropdownMenu open; a page "?" that toggles a plain Popover; a DropdownMenu inside a Dialog; a shortcut set up inside the Dialog; a page `escape` shortcut with a Dialog open; a DropdownMenu in its bottom-sheet presentation holds a page shortcut, and a shortcut set up in a bottom-sheet Popover runs                                                                                                                                                                                                                                                     | A page shortcut fires under a modal layer, a page shortcut stops under a menu or popover, or a shortcut in a covered modal layer fires                              |
 
 ## Decision links
 
@@ -419,7 +422,7 @@ to.
 Rejected: never scrolling on return (a keyboard user lands on a control they
 cannot see), and revealing every return target (WebKit's region jump).
 
-### DEC-4 — Page shortcuts stand down while a layer is open
+### DEC-4 — Page shortcuts stand down while a modal layer is open
 
 **Decider:** `cixzhang`, `2026-12-21`
 
@@ -429,13 +432,15 @@ focus to the page's search, takes the person out of the surface they are using
 and opens something they cannot see. The family already sends Escape, platform
 close requests, and outside presses to the topmost member (FR2, FR3, FR11), so
 shortcuts registered through `useHotkeys` follow the same topmost rule (FR12),
-with no new prop. A Tooltip, and a HoverCard shown by hover or by focus on its
-trigger, hold no page shortcut other than an Escape the stack routes to them,
-because a person reads them while still working in the page.
+with no new prop.
 
-Rejected: standing down only while a modal member is open, which lets an open
-menu or popover pass `mod+k` to the page behind it. Rejected: a per-shortcut
-`scope` option, which is new API with one report and leaves the default wrong.
+Amended: `cixzhang`, `2026-12-22`: only a modal layer, a `<dialog>` the browser
+shows as modal, holds page shortcuts. An anchored menu or popover leaves them working, so
+a page shortcut that a menu item shows works while the menu is open, and a key
+the menu handles itself is not passed on. Rejected: standing down under every
+open layer, which stops a menu bar's own shortcuts, a Popover that a page key
+toggles, and a tour's arrow keys. Rejected: a per-shortcut `scope` option, which
+is new API with one report and leaves the default wrong.
 
 ## Open questions
 

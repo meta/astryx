@@ -385,7 +385,7 @@ jobs:
           MERGE_SHA: ${{ github.sha }}
         run: |
           set -eu
-          git diff --name-only --diff-filter=ACMR -z "$MERGE_SHA^1" "$MERGE_SHA" -- '*.ts' '*.tsx' '*.md' \
+          git diff --name-only --diff-filter=ACMR -z "$MERGE_SHA^1" "$MERGE_SHA" -- '*.ts' '*.tsx' '*.md' 'vitest.config.mts' 'apps/docsite/vitest.config.mts' \
             > "$RUNNER_TEMP/changed-files"
           if [ ! -s "$RUNNER_TEMP/changed-files" ]; then
             echo 'No changed TypeScript or Markdown files.'

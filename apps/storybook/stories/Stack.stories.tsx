@@ -3,6 +3,10 @@
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
 import {Stack, StackItem} from '@astryxdesign/core/Layout';
+import {Card} from '@astryxdesign/core/Card';
+import {Center} from '@astryxdesign/core/Center';
+import {Divider} from '@astryxdesign/core/Divider';
+import {Text} from '@astryxdesign/core/Text';
 import {
   colorVars,
   spacingVars,
@@ -765,5 +769,32 @@ export const Scrollable: Story = {
         <Box key={i}>Item {i + 1}</Box>
       ))}
     </Stack>
+  ),
+};
+
+/**
+ * A full-bleed Divider inside a padded Stack inside a Card, and one inside a
+ * padded Center inside a Card. Neither publishes its padding, so each Divider
+ * spans its container's content box and does not pull by the Card's padding.
+ */
+export const FullBleedInPaddedStack: Story = {
+  name: 'Full-bleed child in a padded Stack',
+  render: () => (
+    <div style={{width: 360, display: 'grid', gap: 16}}>
+      <Card>
+        <Stack direction="vertical" gap={3} padding={4} data-testid="stack">
+          <Text>Above the divider.</Text>
+          <Divider isFullBleed data-testid="divider" />
+          <Text>Below the divider.</Text>
+        </Stack>
+      </Card>
+      <Card>
+        <Center padding={4} data-testid="center">
+          <div style={{width: '100%'}}>
+            <Divider isFullBleed data-testid="center-divider" />
+          </div>
+        </Center>
+      </Card>
+    </div>
   ),
 };

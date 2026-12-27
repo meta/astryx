@@ -2,11 +2,7 @@
 
 import type {Meta, StoryObj} from '@storybook/react';
 import {useMemo} from 'react';
-import {
-  ThreeDChart,
-  ThreeDScatter,
-  ThreeDScatterGL,
-} from '@astryxdesign/lab';
+import {ThreeDChart, ThreeDScatter, ThreeDScatterGL} from '@astryxdesign/lab';
 import {MediaTheme} from '@astryxdesign/core/theme';
 
 const meta: Meta = {title: 'Lab/3DChart/PopArt'};

@@ -112,9 +112,21 @@ Link cards, the selection format bar, and block moves also hold these:
   supplies the preview, and the plain link otherwise (FR5). The card is reached
   and acted on by keyboard as a link is, and its preview text is exposed to
   assistive technology (FR7).
-- **Selection format bar.** Every control on the bar is reachable by keyboard
-  from the selection and named for assistive technology (FR7). It adds no
-  content, so `RichTextView` shows nothing for it.
+- **Selection format bar.** `RichTextEditorSelectionToolbar`, passed through
+  `plugins`, shows a bar beside a selection with visible text in an editable,
+  focused editor: above a one-line or upward selection, below a downward one,
+  flipping for room. It never takes focus when it appears. Alt+F10 moves focus into it,
+  arrow keys move between its controls, and Escape returns focus to the text
+  with the selection kept. It holds the format buttons and Link. Link is always
+  on; in a table cell selection it shows the format buttons without Link.
+  Cmd/Ctrl+K opens its link popover when no top toolbar took the key. A
+  read-only or disabled editor shows no bar. Its one option is
+  `hasNewTabLinks` (default `true`), as on the link popover. It has no other
+  switch: a product that needs it off leaves the plugin out, and Link follows
+  the built-in `link` key (`spec:AST-061/DEC-8`). Every control on the bar is
+  reachable by keyboard from the selection and named for assistive technology
+  (FR7). Under a coarse pointer each control takes Button's shared 44 px touch
+  target. It adds no content, so `RichTextView` shows nothing for it.
 - **Block move.** A keyboard command enters `spec:AST-103` reorder mode for the
   block holding the caret (its FR4a `start`), so reorder mode is the one path
   without a drag, and each move is announced to assistive technology (FR7). The
@@ -131,6 +143,11 @@ Link cards, the selection format bar, and block moves also hold these:
   and the `spec:AST-061` reading and editing geometry with each affordance on,
   at phone and desktop widths.
 
+### Shared code
+
+- `packages/richtext/src/internal/caretLineMarker.tsx` (owner: RichText, `spec:AST-106`): the one-pixel anchor at the caret's or selection's line that RichText's anchored layers (the link popover plugin's popover and the selection format bar) follow through CSS anchor positioning; its ref attaches the shared reposition scheduler, so it moves only after an editor update or a resize.
+- `packages/richtext/src/editorReposition.ts` (owner: RichText, `spec:AST-106`): `registerEditorReposition`, the once-per-frame scheduler that moves chrome beside the editable text after an editor update or a resize. Code block headers, task checkboxes and `internal/caretLineMarker.tsx` use it, in place of the copy each of the first two kept.
+
 ## Current-state impact
 
 - `spec:AST-061/DEC-7` names this record as the owner of RichText's opt-in
@@ -141,18 +158,23 @@ Link cards, the selection format bar, and block moves also hold these:
 
 ## Verification
 
-| Contract   | Verification                                                                                                                   | Representative states                                                                                      | Mutation or failure expectation                                                          |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| FR1        | The `spec:AST-061` parity fixture and `spec:AST-062` corpus, all off                                                           | Default editor and view                                                                                    | An affordance that is on by default fails                                                |
-| FR2, FR3   | Serialized-state tests per affordance                                                                                          | A mention, an image, a folded section                                                                      | A stored name, image bytes, or fold state fails                                          |
-| FR4        | Export tests per affordance                                                                                                    | Each row of the affordance table                                                                           | An export that drops more than the table states fails                                    |
-| FR5        | Parity fixture rows per affordance                                                                                             | Light and dark, left-to-right and right-to-left                                                            | A view that draws the content differently fails                                          |
-| FR6        | Reading and editing geometry with the affordance's chrome open                                                                 | Phone and desktop widths                                                                                   | A reflowed block fails                                                                   |
-| FR7        | Keyboard-only runs and accessibility-tree assertions                                                                           | An open menu, a resize, a fold                                                                             | An action reachable only by pointer fails                                                |
-| FR8        | Tests with caller services replaced by fakes                                                                                   | Slow, failing, and empty sources                                                                           | A network request made by RichText fails                                                 |
-| FR9        | The `spec:AST-099` verification states with the keyboard bar shown                                                             | On-screen keyboards opening, resizing, and closing                                                         | A second keyboard measurement fails                                                      |
-| DEC-1 rows | Per added affordance: export tests, view parity rows, and keyboard-only runs with accessibility-tree assertions                | A link card with and without a preview, a format bar on a selection, a block moved by keyboard and by drag | A stored preview, a bar control unreachable by keyboard, or a drag-only block move fails |
-| FR10       | The exhaustive props-list tests of both components, and each affordance's tests mounting it through `plugins` and `nodes` only | Every affordance on, one at a time and together                                                            | A new component prop for an affordance fails                                             |
+| Contract                | Verification                                                                                                                                                                                     | Representative states                                                                                      | Mutation or failure expectation                                                          |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| FR1                     | The `spec:AST-061` parity fixture and `spec:AST-062` corpus, all off                                                                                                                             | Default editor and view                                                                                    | An affordance that is on by default fails                                                |
+| FR2, FR3                | Serialized-state tests per affordance                                                                                                                                                            | A mention, an image, a folded section                                                                      | A stored name, image bytes, or fold state fails                                          |
+| FR4                     | Export tests per affordance                                                                                                                                                                      | Each row of the affordance table                                                                           | An export that drops more than the table states fails                                    |
+| FR5                     | Parity fixture rows per affordance                                                                                                                                                               | Light and dark, left-to-right and right-to-left                                                            | A view that draws the content differently fails                                          |
+| FR6                     | Reading and editing geometry with the affordance's chrome open                                                                                                                                   | Phone and desktop widths                                                                                   | A reflowed block fails                                                                   |
+| FR7                     | Keyboard-only runs and accessibility-tree assertions                                                                                                                                             | An open menu, a resize, a fold                                                                             | An action reachable only by pointer fails                                                |
+| FR8                     | Tests with caller services replaced by fakes                                                                                                                                                     | Slow, failing, and empty sources                                                                           | A network request made by RichText fails                                                 |
+| FR9                     | The `spec:AST-099` verification states with the keyboard bar shown                                                                                                                               | On-screen keyboards opening, resizing, and closing                                                         | A second keyboard measurement fails                                                      |
+| DEC-1 rows              | Per added affordance: export tests, view parity rows, and keyboard-only runs with accessibility-tree assertions                                                                                  | A link card with and without a preview, a format bar on a selection, a block moved by keyboard and by drag | A stored preview, a bar control unreachable by keyboard, or a drag-only block move fails |
+| FR10                    | The exhaustive props-list tests of both components, and each affordance's tests mounting it through `plugins` and `nodes` only                                                                   | Every affordance on, one at a time and together                                                            | A new component prop for an affordance fails                                             |
+| Link popover: FR1, FR10 | `RichTextEditorLinkPopoverPlugin.test.tsx` "shows nothing and follows no Cmd/Ctrl-click without the plugin", every case mounting it through `plugins`; `publicSurface.test.ts`                   | Toolbar alone; plugin on                                                                                   | A popover or a followed click without the plugin fails                                   |
+| Link popover: FR4, FR5  | Links only: the plugin adds no node, so the `spec:AST-062` link export and the view's links hold                                                                                                 | A link edited or removed through the popover                                                               | An edited link that exports other than a link fails                                      |
+| Link popover: FR6       | `RichTextEditorLinkPopoverPlugin.test.tsx` placement and wrapped-link anchor cases (a layer beside the editable text, anchored to the caret-line marker); real-browser stills at 1280 and 390 px | Caret in a link; left-to-right, right-to-left; wide popover                                                | A popover inside the editable text or in its flow fails                                  |
+| Link popover: FR7       | `RichTextEditorLinkPopoverPlugin.test.tsx` caret (click and arrowing in), Cmd/Ctrl+K, Escape, Edit, Remove and named-control cases                                                               | Caret in a link; form open; dismissed                                                                      | A pointer-only action or an unnamed control fails                                        |
+| Link popover: FR8       | None needed: the popover uses no caller service and makes no request                                                                                                                             | —                                                                                                          | —                                                                                        |
 
 ## Decision log
 
