@@ -350,6 +350,29 @@ another implementation helper.
   is complete. FileInput's rejections are of picked files, which it drops from
   its value, and stay outside this rule.
 
+- **FR16 — Every input box carries the `field-box` theme target.** The family
+  owns `field-box`, a public theme target that styles the box of every input
+  with one rule.
+  1. In each member, the visual control box of FR10 MUST carry `field-box`
+     beside the member's own target, standalone and inside InputGroup, in every
+     presentation, and in FileInput's input and dropzone modes. PowerSearch's
+     filter box carries it too.
+  2. A control that paints no input box MUST NOT carry it: a Selector,
+     MultiSelector, or ComplexSelector with the `secondary` or `ghost` variant,
+     a trigger the caller renders, and a member inside a choice's `labelField`.
+     The InputGroup row, InputGroupText, FieldLabel, search rows inside a menu
+     or popover, and ChatComposer do not carry it.
+  3. `field-box` MUST reflect the field's `size` and, while one is shown, its
+     status type as `status`. Other props and states stay on the member's own
+     target.
+  4. On each box, `field-box` guarantees `backgroundColor`, `borderColor`,
+     `borderStyle`, `borderWidth`, `borderRadius`, and `boxShadow`.
+  5. A theme's rule on the member's own target wins over its `field-box` rule
+     for the same property under equally specific conditions, whatever order
+     the theme lists them in. A `field-box` state rule, such as `status:error`,
+     wins over the member's unconditional rule. The same order holds when one
+     of the rules comes from a theme that the theme extends.
+
 ## Allowed component variation
 
 - **AV1 — Native versus composed control.** Text fields may use native inputs;
@@ -469,6 +492,8 @@ DEC-6 does not require unrelated components to add a new floor.
 - **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
   the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
+- **Shared box target (FR16):** FR16 gap: no input box carries `field-box`, and
+  the web compiler orders component rules only as the theme lists them.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
   inline-size/end-overlap matrix below. This current record names those
@@ -497,6 +522,7 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                             | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
 | FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name; `InputGroup.memberRejection.test.tsx` for the grouped cases                                                                   | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part.                                                                                                                                                                                                                           |
+| FR16     | A rendered test over every member, presentation, and exclusion for the target and its reflected `size` and `status`; compiled-theme tests for both rule orders and for an extended theme; real-Chromium computed styles for each guaranteed property                                                                     | every member standalone and grouped; both FileInput modes; each Selector-family variant; PowerSearch in both presentations        | An input box lacks the target, an excluded control has it, or a shared rule wins over an equally specific member rule                                                                                                                                                                                                                      |
 
 ## Decision links
 
@@ -662,6 +688,24 @@ keyed on the focus-owner attribute that marks each member's editor. It adds no
 public theme variable and no prop, and every theme keeps its focus paint.
 Rejected: wiring three members one by one with a theme variable for the
 focused border, which left the other members with two indicators.
+
+### DEC-12 — One family target styles every input box
+
+**Decider:** pending `cixzhang`
+
+A theme treats inputs as one material: one fill, one edge, one depth. Naming
+each member's target repeats that rule for every input and misses any member
+the theme does not name. The family already defines the box (FR10), so it owns
+one target there, and each member's own target stays for exceptions. A member's
+own rule wins because it is the more exact statement. A shared state rule still
+wins over a member's unconditional rule, so an error stays visible on a member
+that a theme restyles.
+
+`secondary` and `ghost` triggers are left out because they look like buttons,
+and an input's fill and edge would be wrong on them.
+
+Rejected: making the private frame and focus attributes public; they mark click and focus owners, not painted boxes.
+Rejected: a target on Field; Field also holds the label, description, and message.
 
 ## Open questions
 

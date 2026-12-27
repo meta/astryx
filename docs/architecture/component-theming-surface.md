@@ -212,7 +212,9 @@ but acceptance alone is best effort, not a compatibility promise.
   let a theme select, include or exclude elements is not a target. Themes reach
   such elements through existing targets: an ancestor's part target, the
   composed target and its reflected states (for example
-  `.astryx-checkbox-list .astryx-item[data-selected]`). Changing an entry from
+  `.astryx-checkbox-list .astryx-item[data-selected]`). A shared part target
+  that a family record owns under INV13 is not such a name, and (a) and (b) do
+  not apply to it. Changing an entry from
   `delegatesTo` to `target` adds a target and must meet (a), and (b) unless
   the entry becomes the component's own root target.
 
@@ -255,7 +257,11 @@ but acceptance alone is best effort, not a compatibility promise.
   and migration path below under `spec:AST-017`.
 - **INV13 — Family ownership is explicit.** A family document may own a shared
   target for several components, but local docs link to that owner rather than
-  leaving ownership to inference.
+  leaving ownership to inference. A shared target MAY sit beside each member's
+  own target on one element when the family record defines the painted part they
+  share, names the elements that carry the target and those that do not, and
+  states which rule wins. The member's anatomy entry keeps mapping to the
+  member's own target. `family:input-fields` FR16 owns `field-box`.
 - **INV14 — Extensible axes need a theme-independent fallback.** A prop axis may
   be theme-extensible only when it is visual and an unavailable custom value has
   one safe, deterministic baseline that does not depend on the active theme.
