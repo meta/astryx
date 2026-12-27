@@ -49,13 +49,10 @@ export interface UseTableStickySectionsConfig {
 }
 
 // The header and pinned cells stack inside the Table, so a shell's bar and an
-// app's own layers keep their place above a stuck section. The region drops
-// its scroll-edge fade: a mask makes it a backdrop root, and the stuck
-// cells' blur then no longer sees the rows that pass under them.
+// app's own layers keep their place above a stuck section.
 const wrapperStyles = stylex.create({
   isolated: {
     isolation: 'isolate',
-    mask: 'none',
   },
 });
 

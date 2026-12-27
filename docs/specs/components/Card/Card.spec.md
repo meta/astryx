@@ -87,6 +87,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The Container: surface paint, border, radius, elevation, sizing, and
   clipping.
 - Resolving and publishing card padding as a container publisher.
+- Marking itself as a scroll host when it has a set height, so a stuck Table
+  header or footer inside it sits at its scroll edge
+  (`module:Table/useTableStickySections` FR4); this changes nothing visible.
 
 **Does not own / non-goals**
 

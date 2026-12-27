@@ -354,3 +354,48 @@ test('a wide Table without the plugin in a Stack with a set height reaches its l
   await page.keyboard.press('End');
   await expect(lastRow).toBeInViewport();
 });
+
+test('a themed header colors every header cell, the pinned one included, and stays solid', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-themed-header-with-pinned-column',
+    'Sticky services with a themed header',
+  );
+  const colors = await table.evaluate(element => {
+    const head = (element as HTMLTableElement).tHead!;
+    const cells = Array.from(head.querySelectorAll('th'));
+    return {
+      head: getComputedStyle(head).backgroundColor,
+      cells: cells.map(cell => getComputedStyle(cell).backgroundColor),
+      filter: getComputedStyle(head).backdropFilter,
+    };
+  });
+  expect(colors.head).not.toBe('rgba(0, 0, 0, 0)');
+  expect(new Set(colors.cells)).toEqual(new Set([colors.head]));
+  expect(colors.filter).toBe('none');
+});
+
+test('a wide Table with isScrollable={false} in a scrolling pane keeps its header stuck', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-wide-unscrolled-in-pane',
+    'Sticky wide services in a pane',
+  );
+  const offset = await table.evaluate(async element => {
+    const pane = element.closest<HTMLElement>('div[style*="overflow"]')!;
+    pane.scrollTop = 300;
+    pane.scrollLeft = 200;
+    await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    return Math.round(
+      (element as HTMLTableElement).tHead!.getBoundingClientRect().top -
+        pane.getBoundingClientRect().top,
+    );
+  });
+  expect(offset).toBe(0);
+});

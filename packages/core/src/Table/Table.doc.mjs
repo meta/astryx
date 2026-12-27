@@ -149,6 +149,12 @@ export const docs = {
     ],
     vars: [
       {
+        name: '--table-sticky-background',
+        description:
+          "Set `--table-sticky-background` to the solid color of the surface a Table sits on, so its pinned columns (useTableStickyColumns) and stuck header and footer (useTableStickySections) match it and hide the rows that scroll under them; a theme's `table-header` or `table-footer` background wins over it.",
+        default: 'the card background',
+      },
+      {
         name: '--table-row-overlay',
         description:
           "The row's current fill (its stripe, hover or selection wash), which a pinned column's cells replay over their opaque base. A theme's background on `table-row` sets it too, so a themed stripe or hover reaches pinned columns.",
@@ -274,6 +280,18 @@ export const docs = {
       default: 'true',
       description:
         'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it. When a Stack, flex or grid layout gives a Table with wide columns less height than its rows need, the Table scrolls its rows; with useTableStickySections, a Table whose columns fit does too (a Table with three or more rows keeps at least 96px). false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table whose sticky header must stay stuck to the page or pane in Safari and Firefox. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers and footers stick only with useTableStickySections.',
+    },
+    {
+      name: 'plugins',
+      type: 'Record<string, TablePlugin<T>>',
+      description:
+        "Named plugins: the objects that the useTable* hooks return, or your own TablePlugin<T> (import the type from @astryxdesign/core/Table), an object of optional transform functions. When the table renders, Table calls transformColumns, transformTable, transformHeaderCell for each header cell, transformHeaderRow, transformScrollWrapper, and then transformTableContext in reverse plugin order, so the first plugin wraps outermost. With column virtualization, transformHeaderCell and transformHeaderRow run after transformScrollWrapper and transformTableContext, because the header renders inside the column window. Then, as each body row renders, Table calls transformBodyRow for that row and then transformBodyCell for each of its cells. Their arguments and results: transformColumns(columns) adds, removes, or reorders columns; transformTable(props) changes the <table> props; transformHeaderCell(props, column, columnIndex, columns) changes a <th>, with slots before, content, after, overlay, and below; transformHeaderRow(props) changes the header <tr>; transformBodyCell(props, column, item, columnIndex, columns, context) changes a <td>; transformBodyRow(props, item, index, context) changes a body <tr>, and can add afterRow content below the row; transformScrollWrapper(props, context) changes the scroll region and can add beforeTable or afterTable content; transformTableContext(children) wraps the table in providers. The element transforms (table, header row, header cell, body row, body cell, scroll wrapper) receive {htmlProps, xstyle, ...} and must return the same shape, with the earlier values kept. Header and body cell transforms can also append contextMenuActions for a right-click menu. A plugin that has transformBodyRow or transformBodyCell and keeps one row per data item must set rowModel: 'flat'; without it, row virtualization uses full rendering and Table ignores plugin loading state (renderState). Keep each plugin object stable (create it in useMemo): a new object on each render renders all rows again. Plugins with the first-party names columnSettings, sort, tree, selection, and pagination run in that order; other names run after them, in record order.",
+    },
+    {
+      name: 'accessibility',
+      type: 'TableAccessibilityModule | null',
+      description:
+        "The table's accessibility mode. tableAccessibilityGrid makes a flat data table one grid: the body rows share one Tab stop, and the arrow keys move between rows and into a row's controls. A grid needs an aria-label or aria-labelledby and an idKey that gives every row a unique key. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. The module does nothing, and the table stays native, in children mode, without unique keys, with tree rows, row expansion, grouped rows, row windowing or a role of your own. Changing the module to another mode or runtime remounts the table.",
     },
     {
       name: 'rowIndexStart',

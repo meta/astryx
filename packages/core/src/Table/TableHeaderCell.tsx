@@ -15,7 +15,7 @@
  */
 
 import {use, useRef, type ReactNode} from 'react';
-import {TableStickySectionsContext} from './TableStickySectionsContext';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -119,12 +119,16 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a sticky Header section (TableHeader), the section's blurred surface
-// shows through each cell. Under collapsed borders a stuck cell's border
-// stays behind with the grid, so an inset shadow on the cell draws the
+// With a sticky Header section (TableHeader), each cell takes the section's
+// surface through its row, so one theme rule on `table-header` colors every
+// header cell, a pinned one too. Under collapsed borders a stuck cell's
+// border stays behind with the grid, so an inset shadow on the cell draws the
 // divider. The border keeps its width, so the layout does not move. A pinned
 // cell draws no second divider.
 const stickyHeaderStyles = stylex.create({
+  surface: {
+    backgroundColor: 'inherit',
+  },
   cell: {
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
@@ -192,8 +196,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
-  const isHeaderSticky =
-    use(TableStickySectionsContext)?.isHeaderSticky === true;
+  const isHeaderSticky = use(TableStickyHeaderContext);
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -260,7 +263,11 @@ export function TableHeaderCell({
       {...props}
       {...mergeProps(
         themeProps('table-header-cell', {density: ctx?.density}),
-        stylex.props(...mergeXStyle(cellStyles, xstyle)),
+        stylex.props(
+          ...mergeXStyle(cellStyles, xstyle),
+          // After a plugin's styles, so a pinned cell takes the surface too.
+          ctx != null && isHeaderSticky && stickyHeaderStyles.surface,
+        ),
         incomingClassName,
         incomingStyle,
       )}

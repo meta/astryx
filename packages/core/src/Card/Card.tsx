@@ -14,6 +14,7 @@
  */
 
 import {scrollHostMarker} from '../Layout/scrollHost.stylex';
+import {scrollHostProps} from '../privateAttributes/scrollHost.stylex';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
@@ -347,7 +348,7 @@ export function Card({
         className,
         style,
       )}
-      data-astryx-scroll-host={hasFixedHeight ? '' : undefined}
+      {...(hasFixedHeight ? scrollHostProps : null)}
       {...props}>
       <LayoutContainerScope container="card">{children}</LayoutContainerScope>
     </div>

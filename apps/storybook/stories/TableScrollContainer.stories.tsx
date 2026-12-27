@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState} from 'react';
+import {useState, type CSSProperties} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
@@ -26,6 +26,7 @@ import {ScrollableArea} from '@astryxdesign/core/ScrollableArea';
 import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
 import {Heading} from '@astryxdesign/core/Heading';
 import {Text} from '@astryxdesign/core/Text';
+import {Theme, defineTheme} from '@astryxdesign/core/theme';
 
 interface Service extends Record<string, unknown> {
   id: string;
@@ -490,7 +491,7 @@ export const StickyOnPage: StoryObj = {
     const sticky = useTableStickySections<Service>();
     return (
       <div style={{padding: 16}}>
-        <Text>Scroll the page: the header sticks, and rows blur under it.</Text>
+        <Text>Scroll the page: the header sticks to its top.</Text>
         <Table
           aria-label="Sticky services on the page"
           data={fortyRows}
@@ -504,9 +505,10 @@ export const StickyOnPage: StoryObj = {
 };
 
 /**
- * The plugin with wide columns on a page: in Chromium the header still sticks
- * to the page while the columns scroll inside the Table. Safari and Firefox
- * keep it in flow.
+ * The plugin with wide columns on a page: in Chromium the header sticks to the
+ * page while the columns scroll inside the Table. In Safari and Firefox the
+ * header scrolls away with the rows; see StickyWideUnscrolledInPane for a
+ * wide Table whose header sticks in every browser.
  */
 export const StickyWideOnPage: StoryObj = {
   render: function StickyWideOnPageStory() {
@@ -627,14 +629,22 @@ export const StickyInAppShellAuto: StoryObj = {
 
 /**
  * The plugin in a muted Card with a set height: the header sticks to the
- * Card's top edge, and the blur takes the Card's color.
+ * Card's top edge. `--table-sticky-background` set to the Card's color makes
+ * the stuck header match it.
  */
 export const StickyInMutedCard: StoryObj = {
   render: function StickyInMutedCardStory() {
     const sticky = useTableStickySections<Service>();
     return (
       <div style={{padding: 16}}>
-        <Card height={400} variant="muted">
+        <Card
+          height={400}
+          variant="muted"
+          style={
+            {
+              '--table-sticky-background': 'var(--color-background-muted)',
+            } as CSSProperties
+          }>
           <Table
             aria-label="Sticky services in a muted card"
             data={fortyRows}
@@ -648,7 +658,11 @@ export const StickyInMutedCard: StoryObj = {
   },
 };
 
-/** The plugin on a translucent surface over a pattern. */
+/**
+ * The plugin on a translucent surface over a pattern: `--table-sticky-background`
+ * takes a solid color close to the surface, so the stuck header hides the rows
+ * under it.
+ */
 export const StickyOnTranslucentSurface: StoryObj = {
   render: function StickyOnTranslucentSurfaceStory() {
     const sticky = useTableStickySections<Service>();
@@ -665,6 +679,8 @@ export const StickyOnTranslucentSurface: StoryObj = {
             overflow: 'auto',
             background:
               'color-mix(in srgb, var(--color-background-card) 60%, transparent)',
+            ['--table-sticky-background' as string]:
+              'var(--color-background-card)',
           }}>
           <Table
             aria-label="Sticky services on a translucent surface"
@@ -828,6 +844,68 @@ export const StickySqueezedInCard: StoryObj = {
           </VStack>
         </Card>
       </div>
+    );
+  },
+};
+
+/**
+ * The plugin with wide columns and `isScrollable={false}` in a scrolling pane:
+ * the pane scrolls both ways, and the header sticks to its top in every
+ * browser.
+ */
+export const StickyWideUnscrolledInPane: StoryObj = {
+  render: function StickyWideUnscrolledInPaneStory() {
+    const sticky = useTableStickySections<Service>();
+    return (
+      <div style={{padding: 16}}>
+        <div style={{height: 400, overflow: 'auto'}}>
+          <Table
+            aria-label="Sticky wide services in a pane"
+            data={fortyRows}
+            columns={wideColumns}
+            idKey="id"
+            isScrollable={false}
+            plugins={{sticky}}
+          />
+        </div>
+      </div>
+    );
+  },
+};
+
+const themedHeaderTheme = defineTheme({
+  name: 'table-themed-sticky-header',
+  components: {
+    'table-header': {
+      base: {
+        backgroundColor: 'var(--color-background-blue)',
+      },
+    },
+  },
+});
+
+/**
+ * A theme colors the stuck header with one `backgroundColor` rule on
+ * `table-header`; the pinned header cells take the same color.
+ */
+export const StickyThemedHeaderWithPinnedColumn: StoryObj = {
+  render: function StickyThemedHeaderWithPinnedColumnStory() {
+    const sticky = useTableStickySections<Service>();
+    const pinned = useTableStickyColumns<Service>({startKeys: ['name']});
+    return (
+      <Theme theme={themedHeaderTheme}>
+        <div style={{padding: 16}}>
+          <VStack gap={3} height={400}>
+            <Table
+              aria-label="Sticky services with a themed header"
+              data={fortyRows}
+              columns={wideColumns}
+              idKey="id"
+              plugins={{pinned, sticky}}
+            />
+          </VStack>
+        </div>
+      </Theme>
     );
   },
 };

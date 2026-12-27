@@ -14,6 +14,8 @@ applies_to:
     packages/core/src/Layout/container.stylex.ts,
     packages/core/src/Layout/containerCorners.stylex.ts,
     packages/core/src/Layout/containerBlockBleed.stylex.ts,
+    packages/core/src/privateAttributes/scrollHost.stylex.ts,
+    packages/core/src/Layout/scrollHost.stylex.ts,
     packages/core/src/theme/derivedVarRegistry.ts,
     packages/core/src/theme/generateThemeRules.ts,
     packages/core/src/Layout/padding.stylex.ts,
@@ -551,6 +553,14 @@ unit rather than as individually compensated buttons; it uses
 - `packages/core/src/Layout/paddedEdgeReset.stylex.ts` — the reset Stack and
   Center apply on each padded edge, which ends the container padding their
   descendants inherit (INV8); the package does not export it.
+- `packages/core/src/privateAttributes/scrollHost.stylex.ts` — owns the private
+  scroll-host attribute a Card with a set height carries (`scrollHostProps`)
+  and the sticky-edge styles TableHeader and TableFooter read from it
+  (`stickyEdgeStyles`), which take back the host's container padding at a
+  stuck section's edge (`module:Table/useTableStickySections` FR4); the package
+  does not export it.
+- `packages/core/src/Layout/scrollHost.stylex.ts` — the scroll host's marker;
+  the package does not export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.
 - `packages/core/src/Layout/edgeCompensation.internal.stylex.ts` — every

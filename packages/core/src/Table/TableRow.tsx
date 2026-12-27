@@ -27,6 +27,7 @@ import {TableContext} from './TableContext';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {TableRowPlacementContext} from './TableRowPlacementContext';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 
 /** Props for TableRow — thin `<tr>` wrapper */
 export interface TableRowProps extends BaseProps<HTMLTableRowElement> {
@@ -96,6 +97,14 @@ const stripedRowStyles = stylex.create({
       default: null,
       [NOT_PANEL_ROW]: colorVars['--color-background-muted'],
     },
+  },
+});
+
+// In a sticky Header section the row carries the section's surface down to
+// its cells (TableHeaderCell).
+const stickyHeaderRowStyles = stylex.create({
+  surface: {
+    backgroundColor: 'inherit',
   },
 });
 
@@ -191,6 +200,7 @@ export function TableRow({
 }: TableRowProps) {
   const ctx = use(TableContext);
   const placement = use(TableRowPlacementContext);
+  const isInStickyHeader = use(TableStickyHeaderContext);
 
   if (!ctx) {
     return (
@@ -247,6 +257,9 @@ export function TableRow({
 
   if (xstyle) {
     rowStyles.push(...xstyle);
+  }
+  if (isInStickyHeader) {
+    rowStyles.push(stickyHeaderRowStyles.surface);
   }
 
   // Every row Core may stripe carries `striped`, footer rows included. Only

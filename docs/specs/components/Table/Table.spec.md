@@ -867,7 +867,7 @@ scrolling div and a pane whose rows fit at that moment.
 
 Amended 2026-12-27 (**Decider:** `cixzhang`, `2026-12-27`): `isScrollable`, a boolean, replaces `scrollContainer` before it is released, with no alias. `isScrollable` is the former `'table'`, and `'page'` and the ref form are removed. Section, StackItem, LayoutContent and LayoutPanel already name this choice `isScrollable`. `architecture:public-component-api` INV29 has no exception for it.
 
-Amended 2026-12-27 (**Decider:** `cixzhang`, `2026-12-27`): `isScrollable` is kept with default `true`: wide columns scroll inside the Table and rows scroll with the page or pane, and with the sticky-sections plugin a Table its layout squeezes scrolls its rows. `false` removes the Table's own scrolling on both axes, which keeps a wide Table's header stuck to the page or pane in browsers without `overflow: clip` on one axis. No custom property sets a header's offset; the plugin takes it in pixels.
+Amended 2026-12-27 (**Decider:** `cixzhang`, `2026-12-27`): `isScrollable` is kept with default `true`: wide columns scroll inside the Table; a Table that a Stack, flex or grid layout gives less height than its rows need scrolls them, a Table whose columns fit only with the sticky-sections plugin; otherwise rows scroll with the page or pane. `false` removes the Table's own scrolling on both axes, which keeps a wide Table's header stuck to the page or pane in browsers without `overflow: clip` on one axis. No custom property sets a header's offset; the plugin takes it in pixels.
 
 ## Open questions
 
