@@ -100,14 +100,6 @@ const stripedRowStyles = stylex.create({
   },
 });
 
-// In a sticky Header section the row carries the section's surface down to
-// its cells (TableHeaderCell).
-const stickyHeaderRowStyles = stylex.create({
-  surface: {
-    backgroundColor: 'inherit',
-  },
-});
-
 const openRowDividerStyles = stylex.create({
   row: {
     // Private plumbing for plugins/rowExpansion, read by TableCell's divider.
@@ -200,7 +192,7 @@ export function TableRow({
 }: TableRowProps) {
   const ctx = use(TableContext);
   const placement = use(TableRowPlacementContext);
-  const isInStickyHeader = use(TableStickyHeaderContext);
+  const stickyHeader = use(TableStickyHeaderContext);
 
   if (!ctx) {
     return (
@@ -258,8 +250,10 @@ export function TableRow({
   if (xstyle) {
     rowStyles.push(...xstyle);
   }
-  if (isInStickyHeader) {
-    rowStyles.push(stickyHeaderRowStyles.surface);
+  // In a sticky Header section the row carries the section's surface down
+  // to its cells.
+  if (stickyHeader != null) {
+    rowStyles.push(stickyHeader.row);
   }
 
   // Every row Core may stripe carries `striped`, footer rows included. Only

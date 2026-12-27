@@ -16,6 +16,9 @@
 import {useMemo, type FocusEvent, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {ScrollWrapperRenderProps, TablePlugin} from '../../types';
+import {borderVars, colorVars} from '../../../theme/tokens.stylex';
+import {stickyEdgeStyles} from '../../../privateAttributes/scrollHost.stylex';
+import {tableRowMarker} from '../../table.stylex';
 import {
   TableStickySectionsContext,
   type TableStickySections,
@@ -55,6 +58,67 @@ const wrapperStyles = stylex.create({
     isolation: 'isolate',
   },
 });
+
+// A stuck section sits on a solid surface: the sticky background pinned
+// columns use, else the card color. A theme restyles it with
+// `backgroundColor` on `table-header` or `table-footer`. Header rows and
+// cells, pinned ones included, take the header's surface. Under collapsed
+// borders a stuck cell's border stays behind with the grid, so an inset
+// shadow on the cell, and a line in the footer's own background, draw the
+// dividers. The border keeps its width, so the layout does not move.
+const sectionStyles = stylex.create({
+  header: {
+    position: 'sticky',
+    zIndex: 3,
+    backgroundColor: {
+      default: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
+      '@media (forced-colors: active)': 'Canvas',
+    },
+  },
+  footer: {
+    position: 'sticky',
+    zIndex: 2,
+    backgroundColor: {
+      default: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
+      '@media (forced-colors: active)': 'Canvas',
+    },
+    backgroundImage: `linear-gradient(${colorVars['--color-border']}, ${colorVars['--color-border']})`,
+    backgroundSize: `100% ${borderVars['--border-width']}`,
+    backgroundRepeat: 'no-repeat',
+  },
+  surface: {
+    backgroundColor: 'inherit',
+  },
+  headerCell: {
+    boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
+    borderBottomColor: 'transparent',
+    '--_table-row-divider-width': '0px',
+    // A table paints a row group's surface only under its cells, so at a
+    // fractional row edge the rows under a stuck header could show through
+    // between two header rows. A layer in the cell's own surface reaches
+    // over that edge. A pinned cell paints its own layer there.
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      insetInline: 0,
+      insetBlockStart: 0,
+      insetBlockEnd: {
+        default: 0,
+        [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]:
+          `calc(-2 * ${borderVars['--border-width']})`,
+      },
+      zIndex: -1,
+      backgroundColor: 'inherit',
+      pointerEvents: 'none',
+    },
+  },
+});
+
+const HEADER_PARTS = {
+  row: sectionStyles.surface,
+  cell: sectionStyles.headerCell,
+  cellSurface: sectionStyles.surface,
+};
 
 /**
  * Focus that lands under a stuck header or footer scrolls until the focused
@@ -115,6 +179,25 @@ export function useTableStickySections<
       isFooterSticky,
       headerOffset,
       footerOffset,
+      header: isHeaderSticky
+        ? [
+            sectionStyles.header,
+            stickyEdgeStyles.top(
+              `${headerOffset}px`,
+              `calc(${headerOffset}px - var(--container-padding-block-start, 0px))`,
+            ),
+          ]
+        : null,
+      footer: isFooterSticky
+        ? [
+            sectionStyles.footer,
+            stickyEdgeStyles.bottom(
+              `${footerOffset}px`,
+              `calc(${footerOffset}px - var(--container-padding-block-end, 0px))`,
+            ),
+          ]
+        : null,
+      headerParts: isHeaderSticky ? HEADER_PARTS : null,
     };
     const isActive = isHeaderSticky || isFooterSticky;
     return {

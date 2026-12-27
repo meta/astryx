@@ -2,8 +2,6 @@
 
 'use client';
 import {TableStickyHeaderContext} from './TableStickyHeaderContext';
-import {colorVars} from '../theme/tokens.stylex';
-import {stickyEdgeStyles} from '../privateAttributes/scrollHost.stylex';
 import type React from 'react';
 import type {ReactNode} from 'react';
 import {use} from 'react';
@@ -17,23 +15,6 @@ export interface TableHeaderProps extends BaseProps<HTMLTableSectionElement> {
   ref?: React.Ref<HTMLTableSectionElement>;
   children: ReactNode;
 }
-
-// With useTableStickySections every header row sticks as one Header section,
-// on top of the body rows and pinned body cells, on a solid surface: the
-// sticky background pinned columns use, else the card color. A theme
-// restyles it with `backgroundColor` on `table-header`; the header row and
-// its cells, pinned ones included, take the same color (TableRow,
-// TableHeaderCell).
-const stickyHeaderStyles = stylex.create({
-  section: {
-    position: 'sticky',
-    zIndex: 3,
-    backgroundColor: {
-      default: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
-      '@media (forced-colors: active)': 'Canvas',
-    },
-  },
-});
 
 export function TableHeader({
   ref,
@@ -50,19 +31,15 @@ export function TableHeader({
       {...mergeProps(
         themeProps('table-header'),
         stylex.props(
-          sticky?.isHeaderSticky === true && stickyHeaderStyles.section,
-          sticky?.isHeaderSticky === true &&
-            stickyEdgeStyles.top(
-              `${sticky.headerOffset}px`,
-              `calc(${sticky.headerOffset}px - var(--container-padding-block-start, 0px))`,
-            ),
+          // useTableStickySections brings the stuck section's styles.
+          sticky?.header,
           xstyle,
         ),
         className,
         style,
       )}
       {...rest}>
-      <TableStickyHeaderContext value={sticky?.isHeaderSticky === true}>
+      <TableStickyHeaderContext value={sticky?.headerParts ?? null}>
         {children}
       </TableStickyHeaderContext>
     </thead>

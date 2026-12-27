@@ -119,23 +119,6 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a sticky Header section (TableHeader), each cell takes the section's
-// surface through its row, so one theme rule on `table-header` colors every
-// header cell, a pinned one too. Under collapsed borders a stuck cell's
-// border stays behind with the grid, so an inset shadow on the cell draws the
-// divider. The border keeps its width, so the layout does not move. A pinned
-// cell draws no second divider.
-const stickyHeaderStyles = stylex.create({
-  surface: {
-    backgroundColor: 'inherit',
-  },
-  cell: {
-    boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
-    borderBottomColor: 'transparent',
-    '--_table-row-divider-width': '0px',
-  },
-});
-
 const headerTriggerStyles = stylex.create({
   unpositioned: {
     position: 'static',
@@ -196,7 +179,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
-  const isHeaderSticky = use(TableStickyHeaderContext);
+  const stickyHeader = use(TableStickyHeaderContext);
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -228,8 +211,8 @@ export function TableHeaderCell({
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
-    if (isHeaderSticky) {
-      cellStyles.push(stickyHeaderStyles.cell);
+    if (stickyHeader != null) {
+      cellStyles.push(stickyHeader.cell);
     }
   }
 
@@ -266,7 +249,7 @@ export function TableHeaderCell({
         stylex.props(
           ...mergeXStyle(cellStyles, xstyle),
           // After a plugin's styles, so a pinned cell takes the surface too.
-          ctx != null && isHeaderSticky && stickyHeaderStyles.surface,
+          ctx != null && stickyHeader?.cellSurface,
         ),
         incomingClassName,
         incomingStyle,
