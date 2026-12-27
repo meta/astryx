@@ -278,6 +278,54 @@ describe('NavigationStack', () => {
     await waitFor(() => expect(general).toHaveFocus(), {timeout: 3000});
   });
 
+  // A button in the screen on view, not one in a covered or leaving screen.
+  const shownButton = (name: string) =>
+    screen
+      .getAllByRole('button', {name})
+      .find(button => button.closest('[inert]') == null) as HTMLElement;
+
+  async function openGeneralThenAbout() {
+    const general = screen.getByRole('button', {name: 'General'});
+    general.focus();
+    fireEvent.click(general);
+    await waitFor(
+      () =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('heading', {name: 'General'}),
+        ),
+      {timeout: 3000},
+    );
+    const about = shownButton('About');
+    about.focus();
+    fireEvent.click(about);
+    await waitFor(
+      () =>
+        expect(document.activeElement).toBe(
+          screen.getByRole('heading', {name: 'General › About'}),
+        ),
+      {timeout: 3000},
+    );
+    return {general, about};
+  }
+
+  it('returns focus to the root control that started the path after a popToRoot from two screens deep', async () => {
+    render(<Harness />);
+    const {general} = await openGeneralThenAbout();
+
+    const done = shownButton('Done');
+    done.focus();
+    fireEvent.click(done);
+    await waitFor(() => expect(general).toHaveFocus(), {timeout: 3000});
+  });
+
+  it('returns focus to the control that pushed the screen after a single pop two screens deep', async () => {
+    render(<Harness />);
+    const {about} = await openGeneralThenAbout();
+
+    fireEvent.click(backButton('General') as HTMLElement);
+    await waitFor(() => expect(about).toHaveFocus(), {timeout: 3000});
+  });
+
   it('keeps focus a person moved into the new screen before the push settles', async () => {
     function Composer() {
       return <input aria-label="Message" />;

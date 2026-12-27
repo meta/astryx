@@ -1480,8 +1480,11 @@ export function NavigationStack<T>({
       const focus = (element: HTMLElement) =>
         focusForLastInput(element, {preventScroll: true}, modality);
       if (kind === 'pop') {
-        const source = sourcesRef.current.get(key);
-        sourcesRef.current.delete(key);
+        // The control on the revealed screen that pushed the screen above it,
+        // however many screens the pop removed.
+        const from = revealed ?? key;
+        const source = sourcesRef.current.get(from);
+        sourcesRef.current.delete(from);
         if (isHTMLElement(source) && source.isConnected) {
           focus(source);
           // A control that can no longer take focus falls through to the
@@ -1702,16 +1705,26 @@ export function NavigationStack<T>({
     [depth],
   );
 
-  // Record the source of a push on the screen it pushed.
+  // Record the source of a push on the screen it was pushed from. A pop drops
+  // the sources recorded on the screens it removed.
   useLayoutEffect(() => {
-    if (view.transition.kind !== 'push') {
+    if (view.transition.kind === 'pop') {
+      const kept = new Set(view.models.map(model => model.key));
+      for (const from of [...sourcesRef.current.keys()]) {
+        if (!kept.has(from)) {
+          sourcesRef.current.delete(from);
+        }
+      }
+      return;
+    }
+    if (view.transition.kind !== 'push' || view.transition.under == null) {
       return;
     }
     if (pendingSourceRef.current !== undefined) {
-      sourcesRef.current.set(view.transition.top, pendingSourceRef.current);
+      sourcesRef.current.set(view.transition.under, pendingSourceRef.current);
       pendingSourceRef.current = undefined;
     }
-  }, [view.transition]);
+  }, [view.transition, view.models]);
 
   // The control a push starts from: the last click or key press in the stack,
   // from the container's own capture handlers. A press on a control's label or
