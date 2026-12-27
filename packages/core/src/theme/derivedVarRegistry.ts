@@ -43,8 +43,7 @@ export interface DerivedVarEntry {
   /**
    * Write the property as `var(<under>, <value>)`. The component sets this
    * variable while it draws paint a theme value must not cover, such as a
-   * field's focus ring, and leaves it `initial` otherwise. A rule for a focus
-   * pseudo-class is written as authored.
+   * field's focus ring, and leaves it `initial` otherwise.
    */
   under?: string;
 }

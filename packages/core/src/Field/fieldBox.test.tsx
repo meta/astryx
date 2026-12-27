@@ -348,12 +348,13 @@ describe('field-box focus paint (FR16)', () => {
     'border-color: var(--_field-focus-border, pink)',
     'box-shadow: var(--_field-focus-ring, none)',
     'box-shadow: var(--_field-focus-ring, 0 0 1px red)',
+    'border-color: var(--_field-focus-border, green)',
   ])('puts it over the shared rule: %s', declaration => {
     expect(css).toContain(declaration);
   });
 
-  it.each(['border-width: 2px', 'border-color: green', 'border-color: blue'])(
-    "leaves other properties, focus rules and an input's own rule as written: %s",
+  it.each(['border-width: 2px', 'border-color: blue'])(
+    "leaves other properties and an input's own rule as written: %s",
     declaration => {
       expect(css).toContain(declaration);
     },
