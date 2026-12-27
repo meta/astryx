@@ -789,7 +789,7 @@
     },
     "Lightbox.media": {
       "type": "ReadonlyArray<LightboxMedia>",
-      "digest": "97e7dff4",
+      "digest": "d1dac1bc",
       "verdict": "fits",
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },
