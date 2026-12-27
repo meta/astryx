@@ -2,6 +2,6 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] `CodeBlock`: in HTML, XML and SVG code, an apostrophe or quote inside text, as in `Don't`, no longer colors the rest of the line as a string.
+[fix] `CodeBlock`: in HTML, XML and SVG code, an apostrophe or quote right after a letter or digit, as in `Don't` or `5'10"`, no longer colors the rest of the line as a string.
 
 @rudycelekli

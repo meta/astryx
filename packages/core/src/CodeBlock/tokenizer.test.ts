@@ -55,6 +55,15 @@ describe('tokenize', () => {
     expect(strings).toEqual([[], ["'x'", '"y"']]);
   });
 
+  it('ends a quotation that opens an HTML paragraph at its own quote', () => {
+    const line = '<p>"Stop!" he said.</p>';
+    const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+    const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+    expect(painted).toContainEqual(['string', '"Stop!"']);
+    expect(painted).toContainEqual(['tag', '</p>']);
+    expect(painted.filter(([type]) => type === 'string')).toHaveLength(1);
+  });
+
   it('omits default-type tokens (variable for JS)', () => {
     const code = 'const foo = bar;';
     const result = tokenize(code, 'typescript');

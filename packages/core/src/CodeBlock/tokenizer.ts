@@ -205,14 +205,14 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'tag', regex: /<\/[a-zA-Z][\w-]*\s*>/},
           {type: 'tag', regex: /<[a-zA-Z][\w-]*/},
           {type: 'tag', regex: /\/?>/},
-          // A quote after a letter, a digit or a tag is text, as in "don't".
+          // A quote after a letter or a digit is text, as in "don't".
           {
             type: 'string',
-            regex: /(?<![\p{L}\p{N}_>])"(?:[^"\\]|\\.)*"/u,
+            regex: /(?<![\p{L}\p{N}_])"(?:[^"\\]|\\.)*"/u,
           },
           {
             type: 'string',
-            regex: /(?<![\p{L}\p{N}_>])'(?:[^'\\]|\\.)*'/u,
+            regex: /(?<![\p{L}\p{N}_])'(?:[^'\\]|\\.)*'/u,
           },
           {type: 'attribute', regex: /\b[a-zA-Z_:][\w:.-]*(?=\s*=)/},
           {type: 'operator', regex: /=/},
