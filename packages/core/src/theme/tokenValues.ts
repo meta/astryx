@@ -79,7 +79,7 @@ export function resolveXDSTokenValue(
 // evaluate the CSS color functions used by the theme generator against those
 // values.
 
-const PERCENTAGE_TOKEN = '([+-]?(?:\\d+\\.?\\d*|\\.\\d+)(?:e[+-]?\\d+)?)%';
+const PERCENTAGE_TOKEN = '([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:e[+-]?\\d+)?)%';
 const TRAILING_PERCENTAGE = new RegExp(`\\s+${PERCENTAGE_TOKEN}$`, 'i');
 const LEADING_PERCENTAGE = new RegExp(`^${PERCENTAGE_TOKEN}\\s+`, 'i');
 
