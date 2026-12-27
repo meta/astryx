@@ -132,6 +132,7 @@ import {
   createMonthModel,
   dateInMonth,
 } from '../DateInput/monthGeometry';
+import {useBrowsedMonth} from '../DateInput/useBrowsedMonth';
 import type {DateTimeInputProps, ISODateTimeString} from './DateTimeInput';
 import {
   registerEnglishFallback,
@@ -643,29 +644,15 @@ export function TouchDateTimeField({
     calendarMax != null
       ? monthModel.indexOf(plainDateFromISO(calendarMax))
       : anchorMonthIndex + DEFAULT_MONTH_REACH;
-  // Set once the person moves the month; until then the opening month.
-  const [chosenMonthIndex, setMonthIndex] = useState<number | null>(() =>
-    anchoredMonthIndex == null
-      ? null
-      : clampIndex(anchoredMonthIndex, minMonthIndex, maxMonthIndex),
+  // The opening month until the person moves it, kept in range.
+  const [monthIndex, setMonthIndex] = useBrowsedMonth(
+    anchoredMonthIndex,
+    anchorMonthIndex,
+    minMonthIndex,
+    maxMonthIndex,
   );
   // Each open remounts the month grid on its anchor month.
   const [openCount, setOpenCount] = useState(0);
-  // min/max can narrow underneath the mounted sheet. Keep the visible month in
-  // range during render, so no commit shows an out-of-range month; the month
-  // scroller is keyed on the range and remounts at the clamped month.
-  const clampedChosenMonthIndex =
-    chosenMonthIndex == null
-      ? null
-      : clampIndex(chosenMonthIndex, minMonthIndex, maxMonthIndex);
-  // Object.is, matching the dependency comparison of the effect this replaces
-  // (a NaN index would otherwise never compare equal and re-render forever).
-  if (!Object.is(clampedChosenMonthIndex, chosenMonthIndex)) {
-    setMonthIndex(clampedChosenMonthIndex);
-  }
-  const monthIndex =
-    clampedChosenMonthIndex ??
-    clampIndex(anchorMonthIndex, minMonthIndex, maxMonthIndex);
   const canStepBack = monthIndex > minMonthIndex;
   const canStepForward = monthIndex < maxMonthIndex;
 
@@ -758,7 +745,7 @@ export function TouchDateTimeField({
         setIsSheetOpen(true);
       }
     },
-    [isEffectivelyDisabled, selectedDate, today, monthModel],
+    [isEffectivelyDisabled, selectedDate, today, monthModel, setMonthIndex],
   );
 
   const closeSheet = useCallback(() => {
@@ -802,7 +789,7 @@ export function TouchDateTimeField({
       setMonthIndex(target);
       scrollerHandleRef.current?.scrollToMonth(target, 'smooth');
     },
-    [monthIndex, minMonthIndex, maxMonthIndex],
+    [monthIndex, minMonthIndex, maxMonthIndex, setMonthIndex],
   );
 
   const handleResetInSheet = useCallback(() => {
@@ -814,7 +801,7 @@ export function TouchDateTimeField({
     }
     setMonthIndex(currentMonth);
     scrollerHandleRef.current?.scrollToMonth(currentMonth, 'smooth');
-  }, [fireChange, monthModel, minMonthIndex, maxMonthIndex]);
+  }, [fireChange, monthModel, minMonthIndex, maxMonthIndex, setMonthIndex]);
 
   const handleDateSelect = useCallback(
     (nextDate: ISODateString) => {
@@ -856,6 +843,7 @@ export function TouchDateTimeField({
       calendarMax,
       isDateDisabled,
       handleDateSelect,
+      setMonthIndex,
     ],
   );
 
@@ -944,7 +932,7 @@ export function TouchDateTimeField({
         setMonthIndex(next);
       }
     },
-    [activePanel, isWheelOpen],
+    [activePanel, isWheelOpen, setMonthIndex],
   );
 
   const monthIndexRef = useRef(monthIndex);

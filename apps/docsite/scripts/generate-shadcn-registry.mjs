@@ -116,7 +116,12 @@ function dependencySpec(
 
 function precompileStylexSource(source, fileName) {
   if (!source.includes('stylex.create')) {
-    return {source, extension: 'tsx', precompiledStylex: false};
+    return {
+      source,
+      extension: 'tsx',
+      fileType: 'registry:block',
+      precompiledStylex: false,
+    };
   }
 
   const result = babel.transformSync(source, {
@@ -149,12 +154,14 @@ function precompileStylexSource(source, fileName) {
   }
   const precompiled = `${result.code}\n`;
   return {
-    // Normalize once through the pinned client's JavaScript printer. That
-    // transform is idempotent, so tsx=true and tsx=false write identical JSX.
+    // Keep the same printer output as earlier precompiled receipts.
     source: transformShadcnJavaScriptSource(precompiled),
     // Babel strips the source's types while precompiling StyleX, so publish the
     // result honestly as JSX and add a narrow declaration beside the catalog.
     extension: 'jsx',
+    // ShadCN's TypeScript install drops leading comments from transformed
+    // sources. This JSX is ready to copy without another transform.
+    fileType: 'registry:file',
     precompiledStylex: true,
   };
 }
@@ -451,7 +458,7 @@ function blockItem(
       files: [
         {
           path: `registry/${itemName}/${block.dirName}.${compiled.extension}`,
-          type: 'registry:block',
+          type: compiled.fileType,
           target: sourceTarget,
           content: compiled.source,
         },
@@ -521,9 +528,8 @@ function pageItem(
       files: [
         {
           path: `registry/${itemName}/page.${compiled.extension}`,
-          // shadcn 4.19.0 silently skips files typed registry:page. The item
-          // remains registry:page while its source file uses the working type.
-          type: 'registry:block',
+          // ShadCN skips files typed registry:page. Only the item uses that type.
+          type: compiled.fileType,
           target: sourceTarget,
           content: compiled.source,
         },
