@@ -256,6 +256,51 @@ export default defineTheme({
     });
   });
 
+  it('leaves out a package theme without slots and keeps its own', async () => {
+    const pkg = 'node_modules/@fixture/slot-free';
+    write(
+      `${pkg}/package.json`,
+      JSON.stringify({
+        name: '@fixture/slot-free',
+        type: 'module',
+        exports: './index.mjs',
+      }),
+    );
+    write(
+      `${pkg}/index.mjs`,
+      `import {defineTheme} from '@astryxdesign/core/theme';
+export const packageTheme = defineTheme({name: 'slot-free', tokens: {}});
+`,
+    );
+    write('slots.mjs', SLOT_FUNCTIONS);
+    write(
+      'free-child.mjs',
+      `import {defineTheme} from '@astryxdesign/core/theme';
+import {packageTheme} from '@fixture/slot-free';
+import {baseSlots} from './slots.mjs';
+export default defineTheme({
+  name: 'slot-free-child', extends: packageTheme, tokens: {}, componentIcons: baseSlots,
+});
+`,
+    );
+    await buildAndCheck('free-child.mjs');
+    expect(
+      fs.readFileSync(path.join(tmpDir, 'slot-free-child.js'), 'utf8'),
+    ).not.toMatch(/^import .*@fixture\/slot-free/mu);
+
+    const {freeChild} = inspect([
+      {
+        label: 'freeChild',
+        built: './slot-free-child.js#slotFreeChildTheme',
+        runtime: './free-child.mjs#default',
+      },
+    ]);
+    expect(freeChild.built).toEqual(freeChild.runtime);
+    expect(freeChild.built.resolved['code-block-copy|{"copied":true}']).toEqual(
+      {icon: 'checkDouble', size: 'lg'},
+    );
+  });
+
   it('keeps the slot functions of a package theme it extends', async () => {
     const pkg = 'node_modules/@fixture/slot-functions';
     write(
