@@ -75,12 +75,54 @@ describe('tokenize', () => {
     expect(result[1]).toEqual([]); // empty line
   });
 
-  it('handles multi-line strings in Python', () => {
-    const code = 'x = """hello\nworld"""';
-    const result = tokenize(code, 'python');
-    // The multi-line string spans lines, but our line tokenizer works per-line
-    // so the first line gets the start of the string
-    expect(result.length).toBeGreaterThanOrEqual(1);
+  it('splits a multi-line block comment into one in-bounds token per line', () => {
+    const code = '/*\nconst x = 1;\n*/\nconst y = 2;';
+    expect(tokenize(code, 'typescript')).toEqual([
+      [{type: 'comment', start: 0, end: 2}],
+      [{type: 'comment', start: 0, end: 12}],
+      [{type: 'comment', start: 0, end: 2}],
+      [
+        {type: 'keyword', start: 0, end: 5},
+        {type: 'operator', start: 8, end: 9},
+        {type: 'number', start: 10, end: 11},
+        {type: 'punctuation', start: 11, end: 12},
+      ],
+    ]);
+  });
+
+  it('keeps the lines inside a multi-line string or comment in its token', () => {
+    const code = 'const s = `a\nconst x = 1;\n`;';
+    expect(tokenize(code, 'typescript')).toEqual([
+      [
+        {type: 'keyword', start: 0, end: 5},
+        {type: 'operator', start: 8, end: 9},
+        {type: 'string', start: 10, end: 12},
+      ],
+      [{type: 'string', start: 0, end: 12}],
+      [
+        {type: 'string', start: 0, end: 1},
+        {type: 'punctuation', start: 1, end: 2},
+      ],
+    ]);
+
+    for (const [language, sample, type] of [
+      ['python', 'x = """a\nconst = 1\n"""\ny = 2', 'string'],
+      ['css', '/* a\ncolor: red;\n*/\na { width: 1px; }', 'comment'],
+      ['html', '<!--\n<div>x</div>\n-->\n<p>after</p>', 'comment'],
+      ['go', 's := `a\nfunc x() {}\n`\nn := 1', 'string'],
+    ] as const) {
+      const lines = sample.split('\n');
+      const tokens = tokenize(sample, language);
+      tokens.forEach((lineTokens, index) => {
+        for (const token of lineTokens) {
+          expect(token.start).toBeGreaterThanOrEqual(0);
+          expect(token.end).toBeGreaterThan(token.start);
+          expect(token.end).toBeLessThanOrEqual(lines[index].length);
+        }
+      });
+      expect(tokens[1]).toEqual([{type, start: 0, end: lines[1].length}]);
+      expect(tokens[3].length).toBeGreaterThan(0);
+    }
   });
 
   it('tokenizes CSS properties', () => {
@@ -128,6 +170,18 @@ describe('tokenizeAsync', () => {
     const async_ = await tokenizeAsync(code, 'typescript');
 
     expect(async_).toEqual(sync);
+  });
+
+  it('splits a multi-line token as sync tokenize does', async () => {
+    const code = '/*\nconst x = 1;\n*/\nconst y = 2;';
+    expect(await tokenizeAsync(code, 'typescript')).toEqual(
+      tokenize(code, 'typescript'),
+    );
+    const batches: TokenLine[][] = [];
+    await tokenizeStreaming(code, 'typescript', lines => {
+      batches.push(lines);
+    });
+    expect(batches.flat()).toEqual(tokenize(code, 'typescript'));
   });
 
   it('respects abort signal', async () => {

@@ -9,11 +9,11 @@
  * @position Used by CodeSyntaxPlugin. Its tokens always equal what `tokenize`
  *   returns for the whole code. An edit re-tokenizes only its own line, and
  *   at most the line above it, for the built-in TypeScript, JavaScript,
- *   Python, and shell grammars while every line passes `standsAlone`;
- *   anything else re-tokenizes all of it. The checks follow those grammars'
- *   patterns in core CodeBlock's tokenizer.ts, and codeLineTokens.test.ts
- *   compares edits against a full `tokenize`, so a grammar change that
- *   breaks them fails there.
+ *   Python, and shell grammars while every line's tokens match a tokenize of
+ *   that line alone (`standsAlone` and `maySpan`); anything else re-tokenizes
+ *   all of it. The checks follow those grammars' patterns in core CodeBlock's
+ *   tokenizer.ts, and codeLineTokens.test.ts compares edits against a full
+ *   `tokenize`, so a grammar change that breaks them fails there.
  */
 
 import {
@@ -100,6 +100,38 @@ function standsAlone(text: string, tokens: TokenLine, family: Family): boolean {
     }
   }
   return !opener.test(text.slice(position));
+}
+
+/** Token types whose pattern can run past the end of a line. */
+const SPANNING_TYPES = new Set(['string', 'comment', 'variable', 'keyword']);
+
+/**
+ * Whether a line's whole-code tokens can differ from tokens of the line on
+ * its own: a spanning token reaches a line edge, or a trailing name looks
+ * past the line for `(`.
+ */
+function maySpan(text: string, tokens: TokenLine): boolean {
+  return (
+    NAME_END.test(text) ||
+    tokens.some(
+      token =>
+        SPANNING_TYPES.has(token.type) &&
+        (token.start === 0 || token.end === text.length),
+    )
+  );
+}
+
+/** Whether two token lines are equal. */
+function sameTokens(a: TokenLine, b: TokenLine): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (token, i) =>
+        token.type === b[i].type &&
+        token.start === b[i].start &&
+        token.end === b[i].end,
+    )
+  );
 }
 
 /**
@@ -234,8 +266,12 @@ export class CodeLineTokens {
     const family = this.family;
     this.linesStandAlone =
       family != null &&
-      this.lines.every((line, i) =>
-        standsAlone(line, this.tokens[i] ?? [], family),
-      );
+      this.lines.every((line, i) => {
+        const tokens = this.tokens[i] ?? [];
+        return (
+          standsAlone(line, tokens, family) &&
+          (!maySpan(line, tokens) || sameTokens(tokens, this.tokenizeLine(i)))
+        );
+      });
   }
 }

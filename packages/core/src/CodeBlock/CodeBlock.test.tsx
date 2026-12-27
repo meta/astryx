@@ -69,6 +69,24 @@ describe('CodeBlock', () => {
     expect(screen.getByText(/const/)).toBeInTheDocument();
   });
 
+  it('paints every line of a multi-line comment as a comment', () => {
+    const code = '/*\nconst x = 1;\n*/\nconst y = 2;';
+    const {container} = render(<CodeBlock code={code} language="typescript" />);
+    const rows = Array.from(container.querySelectorAll('[data-line]'));
+    expect(rows).toHaveLength(4);
+    for (const row of rows.slice(0, 3)) {
+      expect(row.querySelectorAll('.astryx-token-keyword')).toHaveLength(0);
+      expect(row.querySelectorAll('.astryx-token-operator')).toHaveLength(0);
+      expect(row.querySelectorAll('.astryx-token-number')).toHaveLength(0);
+      expect(row.querySelector('.astryx-token-comment')?.textContent).toBe(
+        row.textContent,
+      );
+    }
+    expect(rows[3].querySelector('.astryx-token-keyword')?.textContent).toBe(
+      'const',
+    );
+  });
+
   it('forwards the public ref and composes supported root props', () => {
     const ref = createRef<HTMLPreElement>();
     render(

@@ -590,47 +590,62 @@ async function yieldToMain(): Promise<void> {
 }
 
 /**
- * Tokenize a single line. Tokens whose type matches `defaultType`
- * are omitted — the element's base color handles them.
- * Returns tokens with line-relative offsets (0 = start of line).
+ * Scan the code once, in order, yielding each line's tokens with
+ * line-relative offsets. A match that spans line breaks — a block comment,
+ * template literal, or triple-quoted string — is split into one piece per
+ * line, so the text inside it keeps its token type on every line. Tokens
+ * whose type matches `defaultType` are omitted.
  */
-function tokenizeLine(
+function* scanLines(
   code: string,
   langDef: LangDef,
-  lineStart: number,
-  lineEnd: number,
-): SyntaxToken[] {
-  const tokens: SyntaxToken[] = [];
-  let pos = lineStart;
-  const limit = Math.min(lineEnd, code.length);
+): Generator<TokenLine, void, void> {
+  let tokens: TokenLine = [];
+  let lineStart = 0;
+  let pos = 0;
 
-  while (pos < limit) {
-    let matched = false;
-
+  while (pos < code.length) {
+    let match: RegExpExecArray | null = null;
+    let type = '';
     for (const pattern of langDef.patterns) {
       pattern.anchored.lastIndex = pos;
-      const match = pattern.anchored.exec(code);
-
-      if (match && match.index === pos && match[0].length > 0) {
-        if (pattern.type !== langDef.defaultType) {
-          tokens.push({
-            type: pattern.type,
-            start: pos - lineStart,
-            end: pos - lineStart + match[0].length,
-          });
-        }
-        pos += match[0].length;
-        matched = true;
+      const candidate = pattern.anchored.exec(code);
+      if (candidate && candidate.index === pos && candidate[0].length > 0) {
+        match = candidate;
+        type = pattern.type;
         break;
       }
     }
 
-    if (!matched) {
+    if (match == null) {
+      if (code[pos] === '\n') {
+        yield tokens;
+        tokens = [];
+        lineStart = pos + 1;
+      }
       pos++;
+      continue;
     }
+
+    const end = pos + match[0].length;
+    let from = pos;
+    let lineEnd = code.indexOf('\n', from);
+    while (lineEnd !== -1 && lineEnd < end) {
+      if (type !== langDef.defaultType && from < lineEnd) {
+        tokens.push({type, start: from - lineStart, end: lineEnd - lineStart});
+      }
+      yield tokens;
+      tokens = [];
+      from = lineStart = lineEnd + 1;
+      lineEnd = code.indexOf('\n', from);
+    }
+    if (type !== langDef.defaultType && from < end) {
+      tokens.push({type, start: from - lineStart, end: end - lineStart});
+    }
+    pos = end;
   }
 
-  return tokens;
+  yield tokens;
 }
 
 /**
@@ -656,17 +671,7 @@ export function tokenize(
     return [];
   }
 
-  const result: TokenLine[] = [];
-  let lineStart = 0;
-
-  for (let i = 0; i <= code.length; i++) {
-    if (i === code.length || code[i] === '\n') {
-      result.push(tokenizeLine(code, langDef, lineStart, i));
-      lineStart = i + 1;
-    }
-  }
-
-  return result;
+  return [...scanLines(code, langDef)];
 }
 
 /**
@@ -692,19 +697,18 @@ export async function tokenizeAsync(
   let lineStart = 0;
   let charsInChunk = 0;
 
-  for (let i = 0; i <= code.length; i++) {
-    if (i === code.length || code[i] === '\n') {
-      result.push(tokenizeLine(code, langDef, lineStart, i));
-      charsInChunk += i - lineStart + 1;
-      lineStart = i + 1;
+  for (const line of scanLines(code, langDef)) {
+    result.push(line);
+    const nl = code.indexOf('\n', lineStart);
+    charsInChunk += (nl === -1 ? code.length : nl) - lineStart + 1;
+    lineStart = nl === -1 ? code.length : nl + 1;
 
-      if (charsInChunk >= ASYNC_CHUNK_SIZE && i < code.length) {
-        if (signal?.aborted) {
-          return result;
-        }
-        charsInChunk = 0;
-        await yieldToMain();
+    if (charsInChunk >= ASYNC_CHUNK_SIZE && nl !== -1) {
+      if (signal?.aborted) {
+        return result;
       }
+      charsInChunk = 0;
+      await yieldToMain();
     }
   }
 
@@ -738,23 +742,22 @@ export async function tokenizeStreaming(
   let batch: TokenLine[] = [];
   let batchStartLine = 0;
 
-  for (let i = 0; i <= code.length; i++) {
-    if (i === code.length || code[i] === '\n') {
-      batch.push(tokenizeLine(code, langDef, lineStart, i));
-      charsInChunk += i - lineStart + 1;
-      lineIndex++;
-      lineStart = i + 1;
+  for (const line of scanLines(code, langDef)) {
+    batch.push(line);
+    const nl = code.indexOf('\n', lineStart);
+    charsInChunk += (nl === -1 ? code.length : nl) - lineStart + 1;
+    lineStart = nl === -1 ? code.length : nl + 1;
+    lineIndex++;
 
-      if (charsInChunk >= ASYNC_CHUNK_SIZE && i < code.length) {
-        if (signal?.aborted) {
-          return;
-        }
-        onBatch(batch, batchStartLine);
-        batch = [];
-        batchStartLine = lineIndex;
-        charsInChunk = 0;
-        await yieldToMain();
+    if (charsInChunk >= ASYNC_CHUNK_SIZE && nl !== -1) {
+      if (signal?.aborted) {
+        return;
       }
+      onBatch(batch, batchStartLine);
+      batch = [];
+      batchStartLine = lineIndex;
+      charsInChunk = 0;
+      await yieldToMain();
     }
   }
 
