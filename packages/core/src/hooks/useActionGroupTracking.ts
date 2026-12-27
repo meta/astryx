@@ -7,8 +7,8 @@
  * @input A ref to a group of sibling actions, the actions' selector, and the
  *   component's tracking constants
  * @output Exports useActionGroupTracking, ActionGroupTrackingOptions,
- *   resolveNearestAction, the finger resolution of a group whose targets grow,
- *   and measureNeighbours, the members that resolution must not reach into
+ *   resolveNearestAction, the finger and pen resolution of a group whose
+ *   targets grow, and measureNeighbours, the members it must not reach into
  * @position Internal hook, not exported from the hooks entry. A long press
  *   drives the shared action-group tracker (hooks/actionGroupTracker.ts) for
  *   a group that a held pointer slides across. AlertDialog and
@@ -47,10 +47,10 @@ export interface ActionGroupTrackingOptions {
    */
   highlightExpansion: number;
   /**
-   * Picks the action under a finger, in place of the flat expansion. It gets
-   * the actions measured when the press begins, and their neighbours: the
-   * disabled actions and the members the group does not track. A mouse or a
-   * pen hit-tests the exact rects.
+   * Picks the action under a finger or a pen, in place of the flat expansion.
+   * It gets the actions measured when the press begins, and their neighbours:
+   * the disabled actions and the members the group does not track. A mouse
+   * hit-tests the exact rects.
    */
   resolveTarget?: (
     x: number,
@@ -181,8 +181,8 @@ export function useActionGroupTracking(
   useIsomorphicLayoutEffect(() => {
     optionsRef.current = options;
   });
-  // The pointer that started the current press. Only a finger gets the hit
-  // expansion; a mouse or a pen hit-tests the actions' exact rects.
+  // The pointer that started the current press. A finger or a pen picks the
+  // action through resolveTarget; a mouse hits the actions' exact rects.
   const pointerRef = useRef<PointerKind>('touch');
   const landedRef = useRef<Node | null>(null);
   // A finger press's neighbours, read once when it begins, for the caller's
@@ -197,7 +197,7 @@ export function useActionGroupTracking(
         pointerRef.current === 'touch'
           ? optionsRef.current.highlightExpansion
           : 0,
-      ...fingerResolver(
+      ...touchResolver(
         pointerRef.current,
         optionsRef.current.resolveTarget,
         neighboursRef.current,
@@ -256,7 +256,7 @@ export function useActionGroupTracking(
         case 'began': {
           const {x, y} = recognizer.location();
           neighboursRef.current =
-            pointerRef.current === 'touch' &&
+            pointerRef.current !== 'mouse' &&
             optionsRef.current.resolveTarget != null
               ? measureNeighbours(ref.current, optionsRef.current)
               : NO_TARGETS;
@@ -321,11 +321,11 @@ export function useActionGroupTracking(
 }
 
 /**
- * A finger's resolver: the caller's `resolveTarget` with the press's
- * neighbours. Without one, and for a mouse or a pen, the tracker's own hit
+ * A finger's or a pen's resolver: the caller's `resolveTarget` with the
+ * press's neighbours. Without one, and for a mouse, the tracker's own hit
  * test applies.
  */
-function fingerResolver(
+function touchResolver(
   pointer: PointerKind,
   resolve: ActionGroupTrackingOptions['resolveTarget'],
   neighbours: ReadonlyArray<ActionGroupTarget>,
@@ -336,7 +336,7 @@ function fingerResolver(
     targets: ReadonlyArray<ActionGroupTarget>,
   ) => HTMLElement | null;
 } {
-  if (pointer !== 'touch' || resolve == null) {
+  if (pointer === 'mouse' || resolve == null) {
     return {};
   }
   return {resolveTarget: (x, y, targets) => resolve(x, y, targets, neighbours)};

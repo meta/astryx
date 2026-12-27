@@ -15,8 +15,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -24,6 +24,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve('test-results/input-clear-button-audit-evidence');
 
@@ -110,19 +112,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   });
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(node => `${violation.id} ${node.target.join(' ')}`),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /**
@@ -419,7 +408,7 @@ async function interact(
     outline >= NON_TEXT_CONTRAST,
     `outline contrast ${outline.toFixed(2)} (${focus.outline.color} on ${focus.surface})`,
   );
-  const axe = await checkAxe(page, check);
+  const axe = await checkAxe(page, check, AXE_OPTIONS);
   await frame('focus', {
     ...focus,
     outlineContrast: Number(outline.toFixed(2)),
@@ -528,20 +517,6 @@ for (const story of ['textinput', 'selector'] as const) {
       const button = page
         .locator('#storybook-root .astryx-input-clear-button')
         .first();
-      // Button writes the touch band's insets from script after layout; the
-      // scan waits for them, and a missing band then fails the size check.
-      await expect
-        .poll(
-          async () =>
-            button.evaluate(element =>
-              (element as HTMLElement).style.getPropertyValue(
-                '--astryx-hit-inset-top',
-              ),
-            ),
-          {timeout: 5_000},
-        )
-        .not.toBe('')
-        .catch(() => {});
       const band = await button.evaluate(element => {
         const box = element.getBoundingClientRect();
         const hits = (x: number, y: number) => {

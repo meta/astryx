@@ -235,8 +235,7 @@ export function ensureTsxFiles(codeDir: string): string[] {
 
     try {
       const data = JSON.parse(fs.readFileSync(jsonPath, 'utf-8')) as
-        | JsonResultEntry
-        | JsonResultEntry[];
+        JsonResultEntry | JsonResultEntry[];
 
       // Find the depth-0 entry (initial generation, before follow-ups)
       const entries = Array.isArray(data) ? data : [data];

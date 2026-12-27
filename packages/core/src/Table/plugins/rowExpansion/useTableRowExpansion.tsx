@@ -205,7 +205,12 @@ const expansionStyles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    color: colorVars['--color-icon-secondary'],
+    color: {
+      default: colorVars['--color-icon-secondary'],
+      ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
+        '@media (hover: hover)': colorVars['--color-icon-primary'],
+      },
+    },
     // Colour only. The rotation belongs to the glyph, not to the button: the
     // button is the hit target and carries the hover chip, and turning that
     // swings the rounded rectangle and its highlight around with the arrow.
@@ -222,9 +227,6 @@ const expansionStyles = stylex.create({
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
         '@media (hover: hover)': `linear-gradient(${colorVars['--color-overlay-hover']}, ${colorVars['--color-overlay-hover']})`,
       },
-    },
-    ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-      color: colorVars['--color-icon-primary'],
     },
   },
   // The button takes its baseline from this fixed box. A theme's glyph size

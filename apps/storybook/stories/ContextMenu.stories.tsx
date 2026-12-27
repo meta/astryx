@@ -20,6 +20,7 @@ import {
   ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline';
 import * as stylex from '@stylexjs/stylex';
+import {openContextMenuInPlay} from './openContextMenuInPlay';
 
 const triggerStyles = stylex.create({
   area: {
@@ -119,12 +120,10 @@ export const PointerPresentation: Story = {
       '[data-testid="pointer-context-menu"]',
     );
     const box = trigger?.getBoundingClientRect();
-    trigger?.dispatchEvent(
-      new MouseEvent('contextmenu', {
-        bubbles: true,
-        clientX: (box?.left ?? 0) + 40,
-        clientY: (box?.top ?? 0) + 40,
-      }),
+    await openContextMenuInPlay(
+      trigger,
+      (box?.left ?? 0) + 40,
+      (box?.top ?? 0) + 40,
     );
   },
 };
@@ -527,7 +526,7 @@ export const InlineTrigger: Story = {
     docs: {
       description: {
         story:
-          'A reference inside running text owns a context menu without breaking the flow: `triggerAs="span"` wraps it inline. Right-click, a held press or Shift+F10 on the reference opens the menu at the pointer.',
+          'A reference inside running text owns a context menu without breaking the flow: `triggerAs="span"` wraps it inline. Right-click or a held press on the reference opens the menu at the pointer; Shift+F10 opens it at the bottom start corner of the reference.',
       },
     },
   },

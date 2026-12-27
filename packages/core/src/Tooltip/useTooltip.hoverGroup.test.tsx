@@ -20,7 +20,8 @@ import {
   vi,
 } from 'vitest';
 import {act, fireEvent, render, screen} from '@testing-library/react';
-import {useTooltip, type TooltipOptions} from './useTooltip';
+import {useTooltip} from './tooltipTrigger';
+import type {TooltipOptions} from './useTooltip';
 
 const originalMatches = HTMLElement.prototype.matches;
 const popoverOpenState = new WeakMap<HTMLElement, boolean>();

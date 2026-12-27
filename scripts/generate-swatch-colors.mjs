@@ -13,7 +13,7 @@
  *   packages/core/src/theme/tokens.stylex.ts, and
  *   packages/themes/neutral/src/neutralTheme.ts
  * @output packages/cli/foundation/doc-compiler/swatch-colors.generated.mjs
- * @position Repository maintenance command and the drift guard for the table
+ * @position Install (prepare) and CLI pack step. The table is never committed.
  */
 
 import {build} from 'esbuild';

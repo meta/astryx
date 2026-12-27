@@ -120,8 +120,8 @@ function now(): number {
  *
  * A release's coast and its bounce at an end are momentum (`decay`), so they
  * keep their motion under Reduce Motion. Every other curve is a transition
- * (`play`). Under Reduce Motion the animator cross-fades it after a touch or
- * on a coarse pointer. Otherwise it lands at once.
+ * (`play`). Under Reduce Motion the animator cross-fades it on every
+ * pointer.
  *
  * @example
  * ```

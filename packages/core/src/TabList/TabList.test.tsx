@@ -9,7 +9,8 @@
  * SYNC: When TabList components change, update tests to match new behavior
  */
 
-import {useLayoutEffect, useState, type ReactNode} from 'react';
+import {createRef, useLayoutEffect, useState, type ReactNode} from 'react';
+import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeAll, afterAll} from 'vitest';
 import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
@@ -24,6 +25,7 @@ import type {TabListProps} from './TabList';
 import {Tab} from './Tab';
 import {TabMenu} from './TabMenu';
 import {LinkProvider} from '../Link/LinkProvider';
+import {SizeProvider} from '../SizeContext/SizeContext';
 
 function CustomLink({
   children,
@@ -1951,6 +1953,58 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     expect(screen.getByRole('tablist', {name: 'Project views'})).not.toBeNull();
   });
 
+  it('lets the consumer describe the tablist from another element', () => {
+    render(
+      <>
+        <p id="views-help">Each view filters the same projects.</p>
+        <TabList
+          value="a"
+          onChange={() => {}}
+          role="tablist"
+          aria-label="Project views"
+          aria-describedby="views-help">
+          <Tab value="a" label="Alpha" panelId="panel-a" />
+        </TabList>
+      </>,
+    );
+
+    expect(screen.getByRole('tablist')).toHaveAccessibleDescription(
+      'Each view filters the same projects.',
+    );
+  });
+
+  it('gives the tablist every other ARIA attribute, and keeps aria-hidden on the root', () => {
+    const widgetAria = {
+      'aria-description': 'Each view filters the same projects.',
+      'aria-details': 'views-details',
+      'aria-owns': 'views-extra',
+      'aria-roledescription': 'view switcher',
+      'aria-keyshortcuts': 'Alt+V',
+      'aria-busy': 'true',
+      'aria-controls': 'views-panel',
+    } as const;
+    const {container} = render(
+      <TabList
+        value="a"
+        onChange={() => {}}
+        role="tablist"
+        aria-label="Project views"
+        aria-hidden="true"
+        {...widgetAria}>
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+      </TabList>,
+    );
+
+    const tablist = container.querySelector('[role="tablist"]');
+    const root = container.querySelector('.astryx-tab-list');
+    for (const [name, value] of Object.entries(widgetAria)) {
+      expect(tablist).toHaveAttribute(name, value);
+      expect(root).not.toHaveAttribute(name);
+    }
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(tablist).not.toHaveAttribute('aria-hidden');
+  });
+
   it('renders no navigation landmark around the tabs', () => {
     const {container} = render(
       <TabList value="a" onChange={() => {}} role="tablist">
@@ -2032,6 +2086,34 @@ describe('TabList ARIA pattern — role="tablist"', () => {
     warn.mockRestore();
   });
 
+  it('warns about a stranger a child adds to the strip after mount, with no TabList render', async () => {
+    const warn = warnSpy();
+    let showStranger: () => void = () => {};
+    function LateStranger() {
+      const [isShown, setIsShown] = useState(false);
+      showStranger = () => setIsShown(true);
+      return isShown ? <div>Not a tab</div> : null;
+    }
+    render(
+      <TabList value="a" onChange={() => {}} role="tablist">
+        <Tab value="a" label="Alpha" panelId="panel-a" />
+        <LateStranger />
+      </TabList>,
+    );
+    expect(warn).not.toHaveBeenCalled();
+
+    act(() => {
+      showStranger();
+    });
+
+    await waitFor(() =>
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('TabList: role="tablist" owns only tabs'),
+      ),
+    );
+    warn.mockRestore();
+  });
+
   it('says nothing when the strip holds only tabs with panels', () => {
     const warn = warnSpy();
     render(
@@ -2100,6 +2182,101 @@ describe('TabList ARIA pattern — no role', () => {
       ),
     );
     warn.mockRestore();
+  });
+});
+
+describe('TabList root', () => {
+  const callerStyles = stylex.create({
+    root: {verticalAlign: 'top'},
+  });
+
+  it('names the navigation landmark "Tabs" when the caller gives no name', () => {
+    render(
+      <TabList value="a" onChange={() => {}}>
+        <Tab value="a" label="Alpha" />
+      </TabList>,
+    );
+
+    expect(screen.getByRole('navigation', {name: 'Tabs'})).toBeInTheDocument();
+  });
+
+  it('takes its size from the enclosing size context when no size is given', () => {
+    render(
+      <SizeProvider value="sm">
+        <TabList value="a" onChange={() => {}} aria-label="Views">
+          <Tab value="a" label="Alpha" />
+        </TabList>
+      </SizeProvider>,
+    );
+
+    expect(screen.getByRole('navigation', {name: 'Views'})).toHaveAttribute(
+      'data-size',
+      'sm',
+    );
+  });
+
+  it('lets the consumer describe the navigation landmark from another element', () => {
+    render(
+      <>
+        <p id="views-help">Each view filters the same projects.</p>
+        <TabList
+          value="a"
+          onChange={() => {}}
+          aria-label="Views"
+          aria-describedby="views-help">
+          <Tab value="a" label="Alpha" />
+        </TabList>
+      </>,
+    );
+
+    expect(screen.getByRole('navigation')).toHaveAccessibleDescription(
+      'Each view filters the same projects.',
+    );
+  });
+
+  it('connects the ref and passes DOM props to the root that carries tab-list', () => {
+    const ref = createRef<HTMLElement>();
+    render(
+      <TabList
+        ref={ref}
+        value="a"
+        onChange={() => {}}
+        id="views"
+        data-view="board"
+        aria-label="Views">
+        <Tab value="a" label="Alpha" />
+      </TabList>,
+    );
+
+    const root = screen.getByRole('navigation', {name: 'Views'});
+    expect(ref.current).toBe(root);
+    expect(root).toHaveClass('astryx-tab-list');
+    expect(root).toHaveAttribute('id', 'views');
+    expect(root).toHaveAttribute('data-view', 'board');
+  });
+
+  it('composes className, style and xstyle with the tab-list target', () => {
+    render(
+      <TabList
+        value="a"
+        onChange={() => {}}
+        aria-label="Views"
+        className="caller-tabs"
+        style={{opacity: 0.5}}
+        xstyle={callerStyles.root}>
+        <Tab value="a" label="Alpha" />
+      </TabList>,
+    );
+
+    const root = screen.getByRole('navigation', {name: 'Views'});
+    expect(root).toHaveClass('astryx-tab-list', 'caller-tabs');
+    const xstyleClasses =
+      stylex.props(callerStyles.root).className?.split(' ') ?? [];
+    expect(xstyleClasses.length).toBeGreaterThan(0);
+    for (const name of xstyleClasses) {
+      expect(root).toHaveClass(name);
+    }
+    expect(root.style.opacity).toBe('0.5');
   });
 });
 
