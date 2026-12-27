@@ -1705,26 +1705,19 @@ export function NavigationStack<T>({
     [depth],
   );
 
-  // Record the source of a push on the screen it was pushed from. A pop drops
-  // the sources recorded on the screens it removed.
+  // Record the source of a push on the screen it was pushed from.
   useLayoutEffect(() => {
-    if (view.transition.kind === 'pop') {
-      const kept = new Set(view.models.map(model => model.key));
-      for (const from of [...sourcesRef.current.keys()]) {
-        if (!kept.has(from)) {
-          sourcesRef.current.delete(from);
-        }
-      }
-      return;
-    }
-    if (view.transition.kind !== 'push' || view.transition.under == null) {
+    if (view.transition.kind !== 'push') {
       return;
     }
     if (pendingSourceRef.current !== undefined) {
-      sourcesRef.current.set(view.transition.under, pendingSourceRef.current);
+      sourcesRef.current.set(
+        view.transition.under ?? view.transition.top,
+        pendingSourceRef.current,
+      );
       pendingSourceRef.current = undefined;
     }
-  }, [view.transition, view.models]);
+  }, [view.transition]);
 
   // The control a push starts from: the last click or key press in the stack,
   // from the container's own capture handlers. A press on a control's label or
