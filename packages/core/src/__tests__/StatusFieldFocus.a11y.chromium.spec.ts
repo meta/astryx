@@ -1,5 +1,5 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-// @pr-a11y scope ^packages/core/src/(TextInput|TextArea|NumberInput|FileInput|Typeahead|Selector|MultiSelector|Tokenizer|PowerSearch|DateInput|DateRangeInput|DateTimeInput|TimeInput)/ ^packages/richtext/src/RichTextEditor ^packages/core/src/Field/(inputStyles|fieldBox) ^packages/core/src/privateAttributes/focusOwner ^packages/core/src/theme/derivedVarRegistry ^apps/storybook/stories/StatusFieldFocusA11y
+// @pr-a11y scope ^packages/core/src/(TextInput|TextArea|NumberInput|FileInput|ComplexSelector|InputGroup|Typeahead|Selector|MultiSelector|Tokenizer|PowerSearch|DateInput|DateRangeInput|DateTimeInput|TimeInput)/ ^packages/richtext/src/RichTextEditor ^packages/core/src/Field/(inputStyles|fieldBox) ^packages/core/src/privateAttributes/focusOwner ^packages/core/src/theme/derivedVarRegistry ^apps/storybook/stories/StatusFieldFocusA11y
 
 /**
  * @file StatusFieldFocus.a11y.chromium.spec.ts
@@ -13,7 +13,8 @@
  *   status button, or a token inside it, has focus; and every one of those
  *   controls keeps a visible indicator of its own; and for FR16, that all of
  *   it holds under a theme that sets a border and shadow on `field-box`, and
- *   under one that removes the border, which boxes without a status keep too
+ *   under one that removes the border, which boxes without a status keep too;
+ *   and that each property `field-box` guarantees reaches every box at rest
  * @position Regression proof for fieldStatusFocusStyles in
  *   privateAttributes/focusOwner
  */
@@ -87,7 +88,7 @@ const STORIES = [
   'themed-status-fields',
   'borderless-status-fields',
 ] as const;
-type Story = (typeof STORIES)[number] | 'borderless-boxes';
+type Story = (typeof STORIES)[number] | 'borderless-boxes' | 'every-property';
 
 /** Boxes without a status, under the theme that removes the border. */
 const BORDERLESS_BOXES = [
@@ -441,3 +442,42 @@ for (const field of BORDERLESS_BOXES) {
     });
   }
 }
+
+test('every-property: each guaranteed property reaches every box at rest', async ({
+  page,
+}) => {
+  await open(page, 'every-property');
+  const fields = await page
+    .locator('[data-testid^="status-field:"]')
+    .evaluateAll(roots =>
+      roots.map(root => ({
+        name: root.getAttribute('data-testid'),
+        boxes: [...root.querySelectorAll('.astryx-field-box')].map(box => {
+          const style = getComputedStyle(box);
+          return {
+            backgroundColor: style.backgroundColor,
+            borderColor: style.borderColor,
+            borderStyle: style.borderStyle,
+            borderWidth: style.borderWidth,
+            borderRadius: style.borderRadius,
+            boxShadow: style.boxShadow,
+          };
+        }),
+      })),
+    );
+
+  expect(fields).toHaveLength(FIELDS.length + UNMARKED_FIELDS.length + 24);
+  for (const {name, boxes} of fields) {
+    expect(boxes.length, `boxes in ${name}`).toBeGreaterThan(0);
+    for (const box of boxes) {
+      expect.soft(box, String(name)).toEqual({
+        backgroundColor: 'rgb(255, 248, 230)',
+        borderColor: 'rgb(138, 90, 0)',
+        borderStyle: 'dotted',
+        borderWidth: '3px',
+        borderRadius: '14px',
+        boxShadow: 'rgb(90, 50, 0) 0px 2px 5px 0px inset',
+      });
+    }
+  }
+});
