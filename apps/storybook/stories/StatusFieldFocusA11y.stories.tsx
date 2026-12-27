@@ -81,7 +81,7 @@ const boxTheme = defineTheme({
 
 const borderlessTheme = defineTheme({
   name: 'field-box-borderless',
-  components: {'field-box': {base: {borderWidth: 0}}},
+  components: {'field-box': {base: {borderWidth: '0'}}},
 });
 
 const everyPropertyTheme = defineTheme({
