@@ -163,7 +163,9 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'comment', regex: /\/\/[^\n]*/},
           {type: 'string', regex: /`(?:[^`\\]|\\.)*`/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          // A single-quoted string ends on its line, so an apostrophe in JSX
+          // text does not reach the next one.
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'constant', regex: /@[\w]+/},
           {type: 'number', regex: /\b0[xX][0-9a-fA-F_]+\b/},
           {type: 'number', regex: /\b0[bB][01_]+\b/},

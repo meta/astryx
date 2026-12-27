@@ -44,6 +44,17 @@ describe('tokenize', () => {
     expect(variableTokens).toEqual([]);
   });
 
+  it('ends a single-quoted JavaScript string on its line', () => {
+    const code = "<p>Don't</p>\nconst s = 'x';\n<p>It's</p>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'tsx').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ["'x'"], []]);
+  });
+
   it('returns empty array for unknown languages', () => {
     expect(tokenize('hello', 'unknown')).toEqual([]);
   });
