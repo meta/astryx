@@ -384,6 +384,16 @@ const styles = stylex.create({
   track: {
     position: 'absolute',
     backgroundColor: colorVars['--color-track'],
+    // Forced colors replace every fill with Canvas. The outline keeps the
+    // rail visible, and hollow beside the solid filled range. A theme that
+    // sets its own background keeps the outline.
+    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
+    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'CanvasText',
+    },
+    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
     borderRadius: radiusVars['--radius-full'],
   },
   trackHorizontal: {
@@ -449,7 +459,10 @@ const styles = stylex.create({
   filledTrack: {
     position: 'absolute',
     inset: 0,
-    backgroundColor: colorVars['--color-accent'],
+    backgroundColor: {
+      default: colorVars['--color-accent'],
+      '@media (forced-colors: active)': 'Highlight',
+    },
   },
   // The fill's end is round too, under the thumb.
   filledTrackHorizontal: {
@@ -494,6 +507,15 @@ const styles = stylex.create({
     },
     transitionTimingFunction: easeVars['--ease-standard'],
     outline: 'none',
+    // The thumb's edge in forced colors, as on the track. The focus ring
+    // replaces it.
+    outlineWidth: {default: null, '@media (forced-colors: active)': '1px'},
+    outlineStyle: {default: null, '@media (forced-colors: active)': 'solid'},
+    outlineColor: {
+      default: null,
+      '@media (forced-colors: active)': 'CanvasText',
+    },
+    outlineOffset: {default: null, '@media (forced-colors: active)': '-1px'},
     cursor: {
       default: 'grab',
       ':is(:disabled,[aria-disabled="true"])': 'default',
@@ -540,8 +562,10 @@ const styles = stylex.create({
   thumbHover: {
     backgroundColor: {
       default: colorVars['--color-accent'],
+      '@media (forced-colors: active)': 'Highlight',
+      // The tint is no system color, so forced colors would empty the thumb.
       ':hover:where(:not(:disabled,[aria-disabled="true"]))': {
-        '@media (hover: hover)': `color-mix(in srgb, ${colorVars['--color-accent']}, ${colorVars['--color-tint-hover']} 15%)`,
+        '@media (hover: hover) and (forced-colors: none)': `color-mix(in srgb, ${colorVars['--color-accent']}, ${colorVars['--color-tint-hover']} 15%)`,
       },
     },
   },
@@ -585,14 +609,20 @@ const styles = stylex.create({
   },
   mark: {
     position: 'absolute',
-    backgroundColor: colorVars['--color-track'],
+    backgroundColor: {
+      default: colorVars['--color-track'],
+      '@media (forced-colors: active)': 'CanvasText',
+    },
     borderRadius: radiusVars['--radius-full'],
   },
   // Marks over the filled region (at or behind the thumb in single mode,
   // between the thumbs in range mode) take the fill color so they read as
   // part of the filled track rather than the unfilled rail.
   markFilled: {
-    backgroundColor: colorVars['--color-accent'],
+    backgroundColor: {
+      default: colorVars['--color-accent'],
+      '@media (forced-colors: active)': 'Highlight',
+    },
   },
   markHorizontal: {
     width: 2,
