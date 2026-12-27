@@ -31,13 +31,13 @@ import {
   readHeadCommit,
   readPackageVersion,
 } from './TableVirtualization.release.receipt';
-import {medianSeriesP95} from './TableVirtualization.release.timing';
-// Range steps come in seven series of 15, each over new rows. The incremental
-// supported-plugin gate holds the median of the series' p95s, so one series a
-// busy runner slowed cannot decide it on its own.
-const RANGE_SERIES = 7;
-const RANGE_SERIES_STEPS = 15;
-const SAMPLES = RANGE_SERIES * RANGE_SERIES_STEPS;
+import {
+  medianSeriesIncrement,
+  medianSeriesP95,
+  ROW_TIMING,
+  rowTimingSteps,
+} from './TableVirtualization.release.timing';
+const SAMPLES = 100;
 // Measure 30 seconds at 60 Hz; a 1% rate is unstable over only 100 intervals.
 const CADENCE_SAMPLES = 60 * 30;
 const SIZES = [1000, 10000, 100000];
@@ -103,17 +103,14 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         }));
         const changed: number[] = [],
           noop: number[] = [];
-        const rangeSeries: number[][] = [];
+        await page.evaluate(() =>
+          window.__rowRelease.startRangeProbe({includesLayout: true}),
+        );
         let noOpCells = 0,
           scrollIdentity = 0,
           maxMountedRows = 0,
           maxScrollCells = 0;
         for (let sample = 0; sample < SAMPLES; sample++) {
-          if (sample % RANGE_SERIES_STEPS === 0) {
-            await page.evaluate(() =>
-              window.__rowRelease.startRangeProbe({includesLayout: true}),
-            );
-          }
           const before = await page.evaluate(() => ({
             ...window.__rowRelease.counts,
           }));
@@ -135,13 +132,39 @@ test('records release timing, bounded work and controlled-GC lifetime without re
           noOpCells +=
             (await page.evaluate(() => window.__rowRelease.counts.cells)) -
             preNoop;
-          if (sample % RANGE_SERIES_STEPS === RANGE_SERIES_STEPS - 1) {
-            rangeSeries.push(
-              await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
-            );
-          }
         }
-        const rangeCommit = rangeSeries.flat();
+        const rangeCommit = await page.evaluate(() =>
+          window.__rowRelease.stopRangeProbe(),
+        );
+        // The incremental supported-plugin gate re-times the same rows in
+        // every series, after a warm-up it does not count, so a slowdown on
+        // some rows reaches every series and the median removes only runner
+        // noise. Each series starts one step before its first timed row.
+        const timedRows = rowTimingSteps();
+        const warmupStart =
+          ROW_TIMING.firstRow - ROW_TIMING.warmupSteps * ROW_TIMING.rowsPerStep;
+        for (let step = 0; step < ROW_TIMING.warmupSteps; step++) {
+          await scrollRows(
+            page,
+            (warmupStart + step * ROW_TIMING.rowsPerStep) * 56,
+          );
+        }
+        const rangeSeries: number[][] = [];
+        for (let run = 0; run < ROW_TIMING.series; run++) {
+          await scrollRows(
+            page,
+            (ROW_TIMING.firstRow - ROW_TIMING.rowsPerStep) * 56,
+          );
+          await page.evaluate(() =>
+            window.__rowRelease.startRangeProbe({includesLayout: true}),
+          );
+          for (const row of timedRows) {
+            await scrollRows(page, row * 56);
+          }
+          rangeSeries.push(
+            await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
+          );
+        }
         if (count > 1000) {
           // Row numbers past 999 have four digits and must stay windowed.
           await scrollRows(page, 1500 * 56);
@@ -255,6 +278,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
           rangeCommitMs: distribution(rangeCommit),
           rangeCommitSamples: rangeCommit.length,
           rangeCommitSeriesMs: rangeSeries.map(distribution),
+          rangeCommitSeriesSamples: rangeSeries.flat().length,
           rangeCommitMedianSeriesP95Ms: medianSeriesP95(rangeSeries),
           mainThreadTaskMsUpperBound: distribution(changed),
           noopCommitMs: distribution(noop),
@@ -284,6 +308,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
             cold,
             remount,
             rangeCommit,
+            rangeCommitSeries: rangeSeries,
             changed,
             noop,
             frameIntervals: cadence.intervals,
@@ -325,8 +350,12 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       gates: GATES_TIMING,
       runner: GATES_TIMING ? '4-core-ubuntu' : 'reported only',
       budgets: TIMING_BUDGETS,
-      incrementGatedOn:
-        "the supported median series p95 minus the core median series p95, each the median of seven series' p95s",
+      incrementTiming: {
+        ...ROW_TIMING,
+        timedRows: `${rowTimingSteps()[0]} through ${rowTimingSteps().at(-1)}`,
+        gatedOn:
+          "the supported median series p95 minus the core median series p95, each the median of the series' p95s over the same rows",
+      },
     },
     limitations: [
       'The timing proof owns its contract shard; other shards retain parallel workers.',
@@ -338,7 +367,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       'Mounted heap increment includes all Table allocations; it upper-bounds identity bookkeeping but does not attribute individual allocations.',
       'Public remount replaces the viewport; no private viewport-ref mutation is used.',
       'Cold mount has one fresh-context sample per corpus; the 20 lifecycle remounts are separately labelled warm remounts.',
-      'Scroll timing samples cover logical rows 10 through 218, in seven series of 15 steps; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
+      'Scroll timing samples cover logical rows 10 through 208; the incremental supported-plugin gate re-times rows 60 through 158 in each of its seven series; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
     ],
     results,
   };
@@ -358,7 +387,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
     const {p50, p95} = result.rangeCommitMs;
     const increment =
       result.combination === 'supported' && core != null
-        ? `, increment ${round(p95 - core.rangeCommitMs.p95)}, median series increment ${round(result.rangeCommitMedianSeriesP95Ms - core.rangeCommitMedianSeriesP95Ms)}`
+        ? `, increment ${round(p95 - core.rangeCommitMs.p95)}, median series increment ${round(medianSeriesIncrement(result.raw.rangeCommitSeries, core.raw.rangeCommitSeries))}`
         : '';
     process.stdout.write(
       `${label} rangeCommitMs p50 ${round(p50)}, p95 ${round(p95)}${increment}\n`,
@@ -366,6 +395,14 @@ test('records release timing, bounded work and controlled-GC lifetime without re
     expect
       .soft(result.rangeCommitSamples, `${label} range-plus-commit samples`)
       .toBeGreaterThanOrEqual(SAMPLES * 0.9);
+    expect
+      .soft(
+        result.rangeCommitSeriesSamples,
+        `${label} incremental-gate range samples`,
+      )
+      .toBeGreaterThanOrEqual(
+        ROW_TIMING.series * ROW_TIMING.stepsPerSeries * 0.9,
+      );
     expectTiming(
       result.rangeCommitMs.p95,
       TIMING_BUDGETS.rangeCommitP95Ms,
@@ -451,7 +488,10 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         throw new Error(`No core result at ${result.count} rows`);
       }
       expectTiming(
-        result.rangeCommitMedianSeriesP95Ms - core.rangeCommitMedianSeriesP95Ms,
+        medianSeriesIncrement(
+          result.raw.rangeCommitSeries,
+          core.raw.rangeCommitSeries,
+        ),
         TIMING_BUDGETS.supportedIncrementP95Ms,
         `${label} incremental supported-plugin p95`,
       );

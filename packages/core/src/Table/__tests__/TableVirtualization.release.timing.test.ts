@@ -1,7 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, expect, it} from 'vitest';
-import {medianSeriesP95, p95} from './TableVirtualization.release.timing';
+import {
+  medianSeriesIncrement,
+  medianSeriesP95,
+  p95,
+  ROW_TIMING,
+  rowTimingSteps,
+} from './TableVirtualization.release.timing';
 
 const BUDGET_MS = 4;
 
@@ -91,5 +97,80 @@ describe('the column release proof timing', () => {
 
   it('refuses an even series count, which has no measured median', () => {
     expect(() => medianSeriesP95(run([3.4, 3.5]))).toThrow(/odd number/);
+  });
+});
+
+describe('the row release proof incremental gate', () => {
+  // The gate's own budget does not decide these cases: a healthy run reads
+  // about 1 ms of increment, and each case is far from 2 ms either way.
+  const INCREMENT_BUDGET_MS = 2;
+  const rows = rowTimingSteps();
+
+  /** Seven series over the plan's rows, with a reading for each step. */
+  function rowRun(
+    base: number,
+    slow: (run: number, row: number, step: number) => number = () => 0,
+  ): number[][] {
+    return Array.from({length: ROW_TIMING.series}, (_, run) =>
+      rows.map(
+        (row, step) =>
+          Math.round((base + (step % 6) / 10 + slow(run, row, step)) * 10) / 10,
+      ),
+    );
+  }
+
+  it('re-times the same rows in every series, rows 70 through 158 included, after a warm-up', () => {
+    expect(ROW_TIMING.series % 2).toBe(1);
+    expect(ROW_TIMING.warmupSteps).toBeGreaterThan(0);
+    expect(rows).toHaveLength(ROW_TIMING.stepsPerSeries);
+    expect(rows[0]).toBeLessThanOrEqual(70);
+    expect(rows.at(-1)).toBeGreaterThanOrEqual(158);
+    // A series' p95 is not its slowest step, so one slow step cannot decide it.
+    expect(Math.ceil(ROW_TIMING.stepsPerSeries * 0.95)).toBeLessThan(
+      ROW_TIMING.stepsPerSeries,
+    );
+  });
+
+  it('passes a healthy run', () => {
+    expect(medianSeriesIncrement(rowRun(2), rowRun(1))).toBeLessThanOrEqual(
+      INCREMENT_BUDGET_MS,
+    );
+  });
+
+  it('fails 3 ms more work on the supported rows 70 through 158 in every series', () => {
+    const slowRows = (_run: number, row: number) =>
+      row >= 70 && row <= 158 ? 3 : 0;
+    expect(
+      medianSeriesIncrement(rowRun(2, slowRows), rowRun(1)),
+    ).toBeGreaterThan(INCREMENT_BUDGET_MS);
+  });
+
+  it('passes one slow step', () => {
+    const oneStep = (run: number, _row: number, step: number) =>
+      run === 3 && step === 20 ? 10 : 0;
+    expect(
+      medianSeriesIncrement(rowRun(2, oneStep), rowRun(1)),
+    ).toBeLessThanOrEqual(INCREMENT_BUDGET_MS);
+  });
+
+  it('passes one slow series', () => {
+    const oneSeries = (run: number) => (run === 2 ? 3 : 0);
+    expect(
+      medianSeriesIncrement(rowRun(2, oneSeries), rowRun(1)),
+    ).toBeLessThanOrEqual(INCREMENT_BUDGET_MS);
+  });
+});
+
+describe("main's pooled row gate, for comparison", () => {
+  it('also fails 3 ms more work on rows 70 through 158: one pass of 100 steps over rows 10 through 208', () => {
+    const steps = Array.from({length: 100}, (_, step) => 10 + step * 2);
+    const read = (base: number, slow: (row: number) => number) =>
+      steps.map(
+        (row, step) =>
+          Math.round((base + (step % 6) / 10 + slow(row)) * 10) / 10,
+      );
+    const supported = read(2, row => (row >= 70 && row <= 158 ? 3 : 0));
+    const core = read(1, () => 0);
+    expect((p95(supported) ?? 0) - (p95(core) ?? 0)).toBeGreaterThan(2);
   });
 });
