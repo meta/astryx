@@ -321,6 +321,12 @@ export function Slider({
     ended.current = {step: sent};
     renderEnd();
   };
+  // What the native slider is reporting, from its first event to its commit. Only a touch slides, and its slide ends just
+  // before its commit, so the commit clears this. A screen-reader step sends a change, then a commit.
+  const nativeChange = React.useRef<{
+    from: SliderValues;
+    isTouch: boolean;
+  } | null>(null);
   // Reports to the owner, which is outside this component. Only the commit knows the value the owner renders, so no event
   // handler can report it.
   React.useLayoutEffect(() => {
@@ -570,16 +576,27 @@ export function Slider({
           min={min}
           max={max}
           step={step}
+          onSlidingChange={isSliding => {
+            if (isSliding) {
+              nativeChange.current = {from: values, isTouch: true};
+            }
+          }}
           onChange={next => {
+            nativeChange.current ??= {from: values, isTouch: false};
             if (next !== values[0]) {
               emit([next]);
             }
           }}
           onChangeEnd={next => {
+            const {from, isTouch} = nativeChange.current ?? {
+              from: values,
+              isTouch: false,
+            };
+            nativeChange.current = null;
             if (next !== values[0]) {
               emit([next]);
             }
-            endInteraction();
+            endInteraction(isTouch ? null : {from, to: [next]});
           }}
           isDisabled={isDisabled}
           isRTL={a.isRTL}

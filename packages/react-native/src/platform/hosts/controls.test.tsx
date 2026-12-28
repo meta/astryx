@@ -532,14 +532,112 @@ describe('native Slider (iOS UISlider)', () => {
     const onChangeEnd = jest.fn();
     const tree = mount(inApp(volume({onChange, onChangeEnd})));
     const [host] = hosts(tree, NATIVE_SLIDER_NAME);
+    act(() => host!.props.onSlidingChange({nativeEvent: {sliding: true}}));
     act(() => host!.props.onValueChange({nativeEvent: {value: 45}}));
     expect(onChange).toHaveBeenLastCalledWith(45);
+    act(() => host!.props.onSlidingChange({nativeEvent: {sliding: false}}));
     act(() => host!.props.onValueCommit({nativeEvent: {value: 50}}));
     // The caller kept 30: the end reports it and the thumb goes back.
     expect(onChangeEnd.mock.calls).toEqual([[30]]);
     expect(sliderCommands.restoreValue).toHaveBeenCalledTimes(1);
     expect(sliderCommands.restoreValue.mock.calls[0]![1]).toBe(30);
   });
+
+  type Apply = (update: () => void) => void;
+  const atOnce: Apply = update => update();
+  const inTransition: Apply = update => React.startTransition(update);
+  const afterPromise: Apply = update => {
+    Promise.resolve().then(update);
+  };
+
+  /** A native slider at 30 whose owner answers with `answer`, when `apply` says. */
+  function owned(
+    apply: Apply,
+    answer: (next: number, kept: number) => number = next => next,
+  ) {
+    const onChangeEnd = jest.fn();
+    function Owner() {
+      const [value, setValue] = React.useState(30);
+      return volume({
+        value,
+        onChange: next => apply(() => setValue(kept => answer(next, kept))),
+        onChangeEnd,
+      });
+    }
+    const tree = mount(inApp(<Owner />));
+    const host = () => hosts(tree, NATIVE_SLIDER_NAME)[0]!.props;
+    const settle = () => act(async () => {});
+    const change = (value: number) =>
+      host().onValueChange({nativeEvent: {value}});
+    const commit = (value: number) =>
+      host().onValueCommit({nativeEvent: {value}});
+    const slide = (sliding: boolean) =>
+      host().onSlidingChange({nativeEvent: {sliding}});
+    return {
+      onChangeEnd,
+      host,
+      settle,
+      /** The events of one VoiceOver step, with a render after each, or with both before the next render. */
+      step: (value: number, isBatched = false) => {
+        if (isBatched) {
+          act(() => {
+            change(value);
+            commit(value);
+          });
+        } else {
+          act(() => change(value));
+          act(() => commit(value));
+        }
+      },
+      /** The events of one touch (a cancelled one sends the same), all but the first before the next render. */
+      touch: (value: number) => {
+        act(() => slide(true));
+        act(() => {
+          change(value);
+          slide(false);
+          commit(value);
+        });
+      },
+    };
+  }
+
+  it.each([
+    ['in a transition', inTransition],
+    ['after a promise', afterPromise],
+  ])(
+    'a VoiceOver step reports the value it sent when the owner updates it %s; a touch reports the value shown',
+    async (_name, apply) => {
+      const {onChangeEnd, host, settle, step, touch} = owned(apply);
+      step(50, true);
+      await settle();
+      expect(host().value).toBe(50);
+      expect(onChangeEnd.mock.calls).toEqual([[50]]);
+      touch(70);
+      await settle();
+      expect(host().value).toBe(70);
+      expect(onChangeEnd.mock.calls).toEqual([[50], [50]]);
+      step(75, true);
+      await settle();
+      expect(onChangeEnd.mock.calls).toEqual([[50], [50], [75]]);
+    },
+  );
+
+  it.each([
+    ['with a render after each event', false],
+    ['with one render for both events', true],
+  ])(
+    'a VoiceOver step reports the clamped value, or the value sent when the owner rejects it: %s',
+    (_name, isBatched) => {
+      const clamped = owned(atOnce, next => Math.min(next, 40));
+      clamped.step(50, isBatched);
+      expect(clamped.host().value).toBe(40);
+      expect(clamped.onChangeEnd.mock.calls).toEqual([[40]]);
+      const rejected = owned(atOnce, (_next, kept) => kept);
+      rejected.step(50, isBatched);
+      expect(rejected.host().value).toBe(30);
+      expect(rejected.onChangeEnd.mock.calls).toEqual([[50]]);
+    },
+  );
 
   it("the tooltip value: native with no bubble under iOS Default, the drawn bubble under an Astryx theme, Material's value indicator on Android", () => {
     const iosDefault = mount(
