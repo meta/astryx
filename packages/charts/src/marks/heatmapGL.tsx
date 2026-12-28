@@ -23,7 +23,28 @@ import {
   registerContextLossHandlers,
   loseContext,
 } from '../webgl';
-import {heatmapHook} from './heatmapHook';
+import {
+  heatmapHook,
+  installHeatmapTables,
+  readHeatmapCells,
+  type HeatmapCells,
+  type HeatmapTablesProps,
+} from './heatmapHook';
+import {VisuallyHidden} from '@astryxdesign/core';
+import {
+  registerEnglishFallback,
+  useComponentTranslator,
+} from '@astryxdesign/core/internal/component-translator';
+import {
+  formatValueText,
+  MAX_TABLE_CELLS,
+  type ValueTextContext,
+} from '../valueText';
+import {isBandScale} from '../utils';
+import {chartsSlot} from '../sharedSlot';
+import english from '../i18n/generated-english/marks/heatmapGL.generated';
+
+registerEnglishFallback(english);
 
 export interface HeatmapGLOptions {
   xKey: string;
@@ -32,6 +53,147 @@ export interface HeatmapGLOptions {
   colorRange: string[];
   domain?: [number, number];
   cellGap?: number;
+}
+
+export interface HeatmapPair {
+  readonly value: number;
+  /** The data index of the row that supplies the value. */
+  readonly index: number;
+}
+
+type ResolvedHeatmapPairs = {
+  /** The pair's value, or undefined for a pair without one. */
+  readonly valueAt: (x: string, row: string) => number | undefined;
+  /** Visits each pair that has a value. */
+  readonly forEachPair: (
+    visit: (x: string, row: string, value: number, index: number) => void,
+  ) => void;
+  readonly firstRow: ReadonlyMap<string, number>;
+};
+
+interface HeatmapPairCaches {
+  /**
+   * The pairs of each data array, per layout and key set. A table resolves
+   * the rows once per layout, also when two charts draw the same array. A new
+   * layout resolves again, as Chart's layout reads the rows again, so rows
+   * changed in place show once the chart lays out again.
+   */
+  readonly byData: WeakMap<
+    readonly Record<string, unknown>[],
+    WeakMap<object, Map<string, ResolvedHeatmapPairs>>
+  >;
+  /**
+   * A summary per resolved pairs, which belong to one layout, so a render
+   * with the same data and layout does not walk the pairs again.
+   */
+  readonly summaries: WeakMap<ResolvedHeatmapPairs, PairSummary>;
+}
+
+// Copies of Charts in one page share the caches, as they share the heatmap
+// records.
+const pairCaches: HeatmapPairCaches = chartsSlot(
+  'heatmap/pairs',
+  1,
+  (): HeatmapPairCaches => ({byData: new WeakMap(), summaries: new WeakMap()}),
+  (value): value is HeatmapPairCaches =>
+    typeof value === 'object' &&
+    value !== null &&
+    (value as HeatmapPairCaches).byData instanceof WeakMap &&
+    (value as HeatmapPairCaches).summaries instanceof WeakMap,
+);
+
+/**
+ * Each pair's value: the last finite value in data order among the rows that
+ * name it, so a later missing row never erases it. Also the first row of each
+ * x category, whose x value the row header formats. One resolution per data
+ * array, key set and `scope` (the chart's x scale, which every layout makes
+ * anew); it reads each data row once.
+ */
+export function resolveHeatmapPairs(
+  data: readonly Record<string, unknown>[],
+  {xKey, yKey, valueKey}: HeatmapCells,
+  scope: object,
+): ResolvedHeatmapPairs {
+  const key = `${xKey}\u0000${yKey}\u0000${valueKey}`;
+  let byScope = pairCaches.byData.get(data);
+  if (!byScope) {
+    byScope = new WeakMap();
+    pairCaches.byData.set(data, byScope);
+  }
+  let byKeys = byScope.get(scope);
+  if (!byKeys) {
+    byKeys = new Map();
+    byScope.set(scope, byKeys);
+  }
+  const cached = byKeys.get(key);
+  if (cached) {
+    return cached;
+  }
+  // Each pair is a numeric slot that holds the data index of its value, so a
+  // large grid makes no object or string per cell.
+  const columns = new Map<string, number>();
+  const rows = new Map<string, number>();
+  const firstRow = new Map<string, number>();
+  const columnOf = new Int32Array(data.length);
+  const rowOf = new Int32Array(data.length);
+  // The row's value, or NaN when it has no finite one.
+  const values = new Float64Array(data.length);
+  for (let i = 0; i < data.length; i++) {
+    const d = data[i];
+    const value = d[valueKey];
+    values[i] =
+      typeof value === 'number' && Number.isFinite(value) ? value : Number.NaN;
+    const x = String(d[xKey]);
+    let column = columns.get(x);
+    if (column === undefined) {
+      column = columns.size;
+      columns.set(x, column);
+      firstRow.set(x, i);
+    }
+    const y = String(d[yKey]);
+    let row = rows.get(y);
+    if (row === undefined) {
+      row = rows.size;
+      rows.set(y, row);
+    }
+    columnOf[i] = column;
+    rowOf[i] = row;
+  }
+  // The slots need the row count, so they fill from the arrays above once
+  // every row's category is known; no data row is read again.
+  const rowCount = rows.size;
+  const slots = new Map<number, number>();
+  for (let i = 0; i < data.length; i++) {
+    if (!Number.isNaN(values[i])) {
+      slots.set(columnOf[i] * rowCount + rowOf[i], i);
+    }
+  }
+  const resolved: ResolvedHeatmapPairs = {
+    valueAt(x, y) {
+      const column = columns.get(x);
+      const row = rows.get(y);
+      const index =
+        column === undefined || row === undefined
+          ? undefined
+          : slots.get(column * rowCount + row);
+      return index === undefined ? undefined : values[index];
+    },
+    forEachPair(visit) {
+      const xs = [...columns.keys()];
+      const ys = [...rows.keys()];
+      for (const [slot, index] of slots) {
+        visit(
+          xs[Math.floor(slot / rowCount)],
+          ys[slot % rowCount],
+          values[index],
+          index,
+        );
+      }
+    },
+    firstRow,
+  };
+  byKeys.set(key, resolved);
+  return resolved;
 }
 
 const VERT = `
@@ -399,5 +561,222 @@ export function heatmapGL(options: HeatmapGLOptions): SeriesDef {
     },
   };
   heatmapHook.records.set(def, {xKey, yKey, valueKey, cellGap});
+  installHeatmapTables(HeatmapTables);
   return def;
+}
+
+type PlacedPair = HeatmapPair & {readonly x: string; readonly row: string};
+
+interface PairSummary {
+  readonly filled: number;
+  readonly min: PlacedPair | null;
+  readonly max: PlacedPair | null;
+}
+
+/**
+ * The count of pairs with a value inside the chart's categories, and the
+ * lowest and highest of them. A tie names the value that comes first in data
+ * order.
+ */
+export function summarizePairs(
+  resolved: ResolvedHeatmapPairs,
+  xCategories: readonly string[],
+  rowCategories: readonly string[],
+): PairSummary {
+  const cached = pairCaches.summaries.get(resolved);
+  if (cached) {
+    return cached;
+  }
+  const xs = new Set(xCategories);
+  const rows = new Set(rowCategories);
+  let filled = 0;
+  let min: PlacedPair | null = null;
+  let max: PlacedPair | null = null;
+  resolved.forEachPair((x, row, value, index) => {
+    if (!xs.has(x) || !rows.has(row)) {
+      return;
+    }
+    filled++;
+    if (
+      min == null ||
+      value < min.value ||
+      (value === min.value && index < min.index)
+    ) {
+      min = {value, index, x, row};
+    }
+    if (
+      max == null ||
+      value > max.value ||
+      (value === max.value && index < max.index)
+    ) {
+      max = {value, index, x, row};
+    }
+  });
+  const summary = {filled, min, max};
+  pairCaches.summaries.set(resolved, summary);
+  return summary;
+}
+
+/**
+ * The hidden table or summary of each built-in heatmap among the chart's
+ * series. The table follows the paint: rows are x categories, columns are row
+ * categories.
+ */
+function HeatmapTables({
+  data,
+  formatXValue,
+  series,
+  layout,
+  label,
+  textContext,
+}: HeatmapTablesProps) {
+  const {xScale, yBandScale} = layout;
+  if (!isBandScale(xScale) || !yBandScale) {
+    return null;
+  }
+  const xCategories = xScale.domain();
+  const rowCategories = yBandScale.domain();
+  return series.map(def => {
+    const cells = readHeatmapCells(def);
+    return cells ? (
+      <HeatmapDataTable
+        key={def._uid ?? def.key}
+        data={data}
+        formatXValue={formatXValue}
+        cells={cells}
+        seriesKey={def.key}
+        seriesLabel={def.label}
+        xCategories={xCategories}
+        rowCategories={rowCategories}
+        label={label}
+        textContext={textContext}
+        scope={xScale}
+      />
+    ) : null;
+  });
+}
+
+interface HeatmapTableProps {
+  readonly data: readonly Record<string, unknown>[];
+  readonly formatXValue: HeatmapTablesProps['formatXValue'];
+  readonly cells: HeatmapCells;
+  /** The series key, which names a heatmap without a label. */
+  readonly seriesKey: string;
+  /** The series label, if any. */
+  readonly seriesLabel: string | undefined;
+  readonly xCategories: readonly string[];
+  readonly rowCategories: readonly string[];
+  /** The chart's resolved accessible name. */
+  readonly label: string;
+  readonly textContext: ValueTextContext;
+  /** The chart's x scale, which every layout makes anew; pairs resolve once per scale and data. */
+  readonly scope: object;
+}
+
+/**
+ * One heatmap's hidden text alternative. Within the chart's cell limit it is a
+ * table, a row per x category and a column per row category. Above that, a
+ * summary stands in. The summary reads only the resolved pairs and counts
+ * every other cell missing, so it never builds the grid.
+ */
+function HeatmapDataTable({
+  data,
+  formatXValue,
+  cells,
+  seriesKey,
+  seriesLabel,
+  xCategories,
+  rowCategories,
+  label,
+  textContext,
+  scope,
+}: HeatmapTableProps) {
+  const t = useComponentTranslator();
+  const name = seriesLabel ?? seriesKey;
+  const gridSize = xCategories.length * rowCategories.length;
+  if (gridSize === 0) {
+    return null;
+  }
+  const resolved = resolveHeatmapPairs(data, cells, scope);
+  const {firstRow} = resolved;
+  const xText = (category: string) => {
+    const index = firstRow.get(category);
+    return index == null
+      ? category
+      : formatValueText(data[index][cells.xKey], formatXValue, textContext);
+  };
+  const caption = t('@astryx.chart.heatmapTableCaption', {
+    label,
+    series: name,
+  });
+
+  if (gridSize <= MAX_TABLE_CELLS) {
+    return (
+      <VisuallyHidden as="div">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{cells.xKey}</th>
+              {rowCategories.map(row => (
+                <th key={row} scope="col">
+                  {row}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {xCategories.map(x => (
+              <tr key={x}>
+                <th scope="row">{xText(x)}</th>
+                {rowCategories.map(row => (
+                  <td key={row}>
+                    {formatValueText(
+                      resolved.valueAt(x, row),
+                      undefined,
+                      textContext,
+                    )}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </VisuallyHidden>
+    );
+  }
+
+  const {filled, min, max} = summarizePairs(
+    resolved,
+    xCategories,
+    rowCategories,
+  );
+  const place = (cell: {x: string; row: string}) =>
+    t('@astryx.chart.heatmapCellPlace', {column: xText(cell.x), row: cell.row});
+  const valueText = (value: number) =>
+    formatValueText(value, undefined, textContext);
+  return (
+    <VisuallyHidden as="div">
+      <p>{t('@astryx.chart.dataSummaryCaption', {label: caption})}</p>
+      <ul>
+        <li>
+          {min == null || max == null
+            ? t('@astryx.chart.dataSummaryEntryNoValues', {
+                name,
+                points: gridSize,
+                missing: gridSize,
+              })
+            : t('@astryx.chart.dataSummaryEntry', {
+                name,
+                points: gridSize,
+                min: valueText(min.value),
+                minPlace: place(min),
+                max: valueText(max.value),
+                maxPlace: place(max),
+                missing: gridSize - filled,
+              })}
+        </li>
+      </ul>
+    </VisuallyHidden>
+  );
 }

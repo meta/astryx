@@ -71,7 +71,11 @@ import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
-import {formatValueText, type ValueTextContext} from './valueText';
+import {
+  formatValueText,
+  MAX_TABLE_CELLS,
+  type ValueTextContext,
+} from './valueText';
 import {
   addTitleAllowance,
   AxisTitles,
@@ -81,6 +85,7 @@ import {
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale, whenIdle} from './utils';
+import {readHeatmapTables} from './marks/heatmapHook';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -676,6 +681,9 @@ export function Chart({
     key,
     format,
   }));
+  // The heatmapGL factory installs the heatmaps' tables, so a chart without
+  // a heatmap ships none of their code.
+  const HeatmapTables = readHeatmapTables();
 
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
@@ -860,6 +868,16 @@ export function Chart({
         label={accessibleLabel}
         textContext={textContext}
       />
+      {HeatmapTables && (
+        <HeatmapTables
+          data={data}
+          formatXValue={formatXValue}
+          series={primarySeries}
+          layout={layout}
+          label={accessibleLabel}
+          textContext={textContext}
+        />
+      )}
     </div>
   );
 
@@ -997,9 +1015,6 @@ function CategoryLabelTargets({
   );
   return <CategoryLabelTargetLayer targets={targets} anchorName={anchorName} />;
 }
-
-/** The most body cells a hidden table renders. Above it, a summary stands in. */
-const MAX_TABLE_CELLS = 100;
 
 interface DataTableColumn {
   /** The data key the column reads; also its header. */

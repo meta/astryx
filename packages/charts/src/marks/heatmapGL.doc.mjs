@@ -8,7 +8,7 @@ export default {
   importPath: '@astryxdesign/charts',
   signature: 'heatmapGL(options: HeatmapGLOptions): SeriesDef',
   description:
-    "Creates a heatmap drawn with WebGL: a grid of cells, one per row, colored by a value. Columns use the chart's x categories and rows use the yKey categories, so a left ChartAxis labels the rows. A row whose value is missing or not a finite number draws no cell, so the plot shows through; 0 is a value and keeps its color.",
+    'Creates a heatmap drawn with WebGL: a grid of cells, one per row, colored by a value. Columns use the chart\'s x categories and rows use the yKey categories, so a left ChartAxis labels the rows. A row whose value is missing or not a finite number draws no cell, so the plot shows through; 0 is a value and keeps its color. On a category x axis, its values reach screen readers in a hidden table of their own, a row per column category and a column per row category, while the grid has at most 100 cells, and in a summary above that. In the table, a pair with no finite value reads as "No data".',
   params: [
     {
       name: 'options',
