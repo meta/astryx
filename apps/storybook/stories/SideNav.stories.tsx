@@ -1230,3 +1230,61 @@ export const CollapsedRailEndContentAction: Story = {
     </SideNav>
   ),
 };
+
+/**
+ * Selected rows: one with an icon and an `endContent` Badge, one whose long
+ * label truncates, and one in a collapsed rail. Under forced colors each
+ * selected row paints `Highlight` and its label `HighlightText`.
+ */
+export const SelectedRows: Story = {
+  render: () => (
+    <div style={{display: 'flex', gap: 24, alignItems: 'flex-start'}}>
+      <div data-testid="selected-end-content" style={{width: 240}}>
+        <SideNav>
+          <SideNavSection title="Main">
+            <SideNavItem
+              label="Reports"
+              icon={ChartBarIcon}
+              href="/reports"
+              isSelected
+              endContent={<Badge label={12} variant="info" />}
+            />
+            <SideNavItem
+              label="Settings"
+              icon={Cog6ToothIcon}
+              href="/settings"
+            />
+          </SideNavSection>
+        </SideNav>
+      </div>
+      <div data-testid="selected-truncated">
+        <SideNav>
+          <SideNavSection title="Main">
+            <SideNavItem
+              label="Quarterly revenue reports by region and product line"
+              href="/quarterly"
+              isSelected
+            />
+          </SideNavSection>
+        </SideNav>
+      </div>
+      <div data-testid="selected-collapsed">
+        <SideNav collapsible={{isCollapsed: true, hasButton: false}}>
+          <SideNavSection title="Main">
+            <SideNavItem
+              label="Reports"
+              icon={ChartBarIcon}
+              href="/reports"
+              isSelected
+            />
+            <SideNavItem
+              label="Settings"
+              icon={Cog6ToothIcon}
+              href="/settings"
+            />
+          </SideNavSection>
+        </SideNav>
+      </div>
+    </div>
+  ),
+};

@@ -881,7 +881,15 @@ export function SideNavItem({
           // `inherit` — see the collapsed path above.
           color: isSelected ? 'inherit' : isDisabled ? 'disabled' : 'secondary',
         })}
-      {!isCollapsed && <span {...stylex.props(styles.label)}>{label}</span>}
+      {!isCollapsed && (
+        <span
+          {...stylex.props(
+            styles.label,
+            isSelected && navItemStyles.selectedLabel,
+          )}>
+          {label}
+        </span>
+      )}
       {!isCollapsed && isRenderable(endContent) && (
         <span {...stylex.props(styles.endContent)}>{endContent}</span>
       )}

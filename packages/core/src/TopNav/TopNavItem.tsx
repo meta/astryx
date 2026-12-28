@@ -326,7 +326,13 @@ export function TopNavItem({
         {...disabledActionProps}>
         <InteractiveHostContext value={isControl}>
           {icon}
-          {!isIconOnly && (children ?? label)}
+          {!isIconOnly &&
+            (children ?? (
+              <span
+                {...stylex.props(isSelected && navItemStyles.selectedLabel)}>
+                {label}
+              </span>
+            ))}
         </InteractiveHostContext>
       </Root>
     );
