@@ -1505,6 +1505,43 @@ describe('ChartTooltip on a time axis with bars', () => {
     expect(tint(container)).toHaveLength(0);
   });
 
+  it('rounds the group tint with the corner the bars read from the theme', () => {
+    // jsdom applies no theme CSS, so each bar series' radius probe reads
+    // `probeWidth`, as a browser reads `--radius-inner`.
+    let probeWidth = '';
+    const real = globalThis.getComputedStyle.bind(globalThis);
+    const spy = vi
+      .spyOn(globalThis, 'getComputedStyle')
+      .mockImplementation((element: Element, pseudo?: string | null) =>
+        element.localName === 'rect' &&
+        element.parentElement?.getAttribute('aria-hidden') === 'true'
+          ? ({width: probeWidth} as CSSStyleDeclaration)
+          : real(element, pseudo),
+      );
+    try {
+      // A radius wider than the 208 px tint caps at half its width.
+      for (const [theme, corner] of [
+        ['6px', '6'],
+        ['300px', '104'],
+      ]) {
+        probeWidth = theme;
+        const {container, unmount} = renderTimeChart(rows(), [
+          bar('sales', {group: 'g'}),
+          bar('trend', {group: 'g'}),
+        ]);
+        hoverPlotX(container, 150);
+        const [rect] = tint(container);
+        expect([rect.getAttribute('rx'), rect.getAttribute('ry')]).toEqual([
+          corner,
+          corner,
+        ]);
+        unmount();
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('draws one tint for the whole group, bounded by the neighbour midpoint', () => {
     const {container} = renderTimeChart(rows(), [
       bar('sales', {group: 'g'}),
