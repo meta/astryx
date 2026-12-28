@@ -137,7 +137,7 @@ await polyfillDates('cy');`,
         },
         {
           type: 'prose',
-          text: 'With English, the time-zone data and one locale, as above, the polyfill adds about 140 KB (gzip) for the browsers that load it; the `shouldPolyfill` check, about 14 KB, is in every bundle. Relative times ("2 days ago") and lists use their own polyfills, `@formatjs/intl-relativetimeformat` and `@formatjs/intl-listformat`, loaded the same way.',
+          text: 'With English, the time-zone data and one locale, as above, the polyfill adds about 140 KB (gzip) for the browsers that load it; the `shouldPolyfill` check, about 14 KB, is in every bundle. Relative times ("2 days ago") and lists need their own polyfills, `@formatjs/intl-relativetimeformat` and `@formatjs/intl-listformat`.',
         },
       ],
     },
