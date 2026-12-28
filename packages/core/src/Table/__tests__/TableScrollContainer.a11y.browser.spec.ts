@@ -535,3 +535,65 @@ test('with the plugin, a narrow Table sticks to the page in every engine and a w
     expect(wide).toBeLessThan(0);
   }
 });
+
+for (const deviceScaleFactor of [1, 2]) {
+  test(`no row shows between two stuck header rows (DPR ${deviceScaleFactor})`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 1024, height: 800},
+      deviceScaleFactor,
+    });
+    const page = await context.newPage();
+    await page.goto(
+      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-two-header-rows&viewMode=story`,
+    );
+    for (const name of [
+      'Sticky two header rows',
+      'Sticky two themed header rows',
+    ]) {
+      const table = page.getByRole('table', {name});
+      await expect(table).toBeVisible();
+      for (const offset of [131, 163, 201]) {
+        const box = await table.evaluate(async (element, scrollTop) => {
+          let scroller = element.parentElement;
+          while (
+            scroller != null &&
+            !(
+              /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+              scroller.scrollHeight > scroller.clientHeight
+            )
+          ) {
+            scroller = scroller.parentElement;
+          }
+          scroller!.scrollTop = scrollTop;
+          await new Promise(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+          const head = (element as HTMLTableElement).tHead!;
+          const rect = head.getBoundingClientRect();
+          return {
+            x: Math.ceil(rect.left),
+            y: Math.ceil(rect.top),
+            width: Math.floor(rect.width),
+            height: Math.floor(rect.height) - 1,
+          };
+        }, offset);
+        const shown = await page.screenshot({clip: box});
+        await page.addStyleTag({
+          content: 'tbody{visibility:hidden!important}',
+        });
+        const hidden = await page.screenshot({clip: box});
+        await page.evaluate(() => {
+          document.querySelectorAll('style').forEach(style => {
+            if (style.textContent?.includes('tbody{visibility')) {
+              style.remove();
+            }
+          });
+        });
+        expect(shown.equals(hidden)).toBe(true);
+      }
+    }
+    await context.close();
+  });
+}

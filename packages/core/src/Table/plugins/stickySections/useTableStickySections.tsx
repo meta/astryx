@@ -18,6 +18,7 @@ import * as stylex from '@stylexjs/stylex';
 import type {ScrollWrapperRenderProps, TablePlugin} from '../../types';
 import {borderVars, colorVars} from '../../../theme/tokens.stylex';
 import {stickyEdgeStyles} from '../../../privateAttributes/scrollHost.stylex';
+import {tableRowMarker} from '../../table.stylex';
 import {
   TableStickySectionsContext,
   type TableStickySections,
@@ -91,6 +92,14 @@ const sectionStyles = stylex.create({
   headerCell: {
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
+    // Between two header rows a transparent collapsed border would leave a
+    // band that shows the rows under the stuck header, so those rows touch;
+    // the inset shadow draws the divider. The last row keeps its border,
+    // which it shares with the body.
+    borderBottomWidth: {
+      default: null,
+      [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: 0,
+    },
     '--_table-row-divider-width': '0px',
   },
 });

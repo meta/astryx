@@ -934,3 +934,51 @@ export const StickyGridInStack: StoryObj = {
     );
   },
 };
+
+function TwoHeaderRowsTable({label}: {label: string}) {
+  const sticky = useTableStickySections();
+  return (
+    <Card height={300}>
+      <Table aria-label={label} plugins={{sticky}}>
+        <TableHeader>
+          <TableRow isHeaderRow>
+            <TableHeaderCell>Service</TableHeaderCell>
+            <TableHeaderCell>Traffic</TableHeaderCell>
+            <TableHeaderCell>Health</TableHeaderCell>
+          </TableRow>
+          <TableRow isHeaderRow>
+            <TableHeaderCell>Name</TableHeaderCell>
+            <TableHeaderCell>Latency</TableHeaderCell>
+            <TableHeaderCell>Errors</TableHeaderCell>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {fortyRows.map(row => (
+            <TableRow key={row.id}>
+              <TableCell>
+                {row.name} in {row.region}
+              </TableCell>
+              <TableCell>{row.latency} at p50</TableCell>
+              <TableCell>{row.errors} of requests</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Card>
+  );
+}
+
+/**
+ * A stuck header with two rows (a group row over a column row), on the card
+ * surface and with a themed header color: no row shows between the rows.
+ */
+export const StickyTwoHeaderRows: StoryObj = {
+  render: () => (
+    <div style={{padding: 16, display: 'grid', gap: 16}}>
+      <TwoHeaderRowsTable label="Sticky two header rows" />
+      <Theme theme={themedHeaderTheme}>
+        <TwoHeaderRowsTable label="Sticky two themed header rows" />
+      </Theme>
+    </div>
+  ),
+};
