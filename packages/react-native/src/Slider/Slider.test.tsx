@@ -35,15 +35,30 @@ function Probe({onValue}: {onValue: (a: Astryx) => void}) {
 
 const LENGTH = 200;
 
-/** An owner that keeps the value it answers `onChange` with (`answer`: accept, clamp or reject). */
+type Apply = (update: () => void) => void;
+
+/** When an owner that answers late updates its value. */
+const LATER: Array<[string, Apply]> = [
+  ['in a transition', update => React.startTransition(update)],
+  [
+    'after a promise',
+    update => {
+      Promise.resolve().then(update);
+    },
+  ],
+];
+
+/** An owner that keeps the value it answers `onChange` with (`answer`: accept, clamp or reject; `apply`: when). */
 function Owned({
   start,
   answer = next => next,
+  apply = update => update(),
   onChange,
   ...props
 }: Omit<SliderSingleProps, 'value' | 'label'> & {
   start: number;
   answer?: (next: number, kept: number) => number;
+  apply?: Apply;
 }) {
   const [value, setValue] = React.useState(start);
   return (
@@ -54,7 +69,7 @@ function Owned({
       value={value}
       onChange={next => {
         onChange?.(next);
-        setValue(kept => answer(next, kept));
+        apply(() => setValue(kept => answer(next, kept)));
       }}
     />
   );
@@ -328,6 +343,64 @@ describe('Slider', () => {
     },
   );
 
+  it.each(LATER)(
+    'onChangeEnd reports the value a screen-reader step sent when the owner updates it %s; a drag and a tap report the value shown',
+    async (_name, apply) => {
+      const onChangeEnd = jest.fn();
+      const tree = renderWithTheme(
+        <Owned
+          start={50}
+          apply={apply}
+          accessibilityStep={25}
+          onChangeEnd={onChangeEnd}
+        />,
+      );
+      const at = layOut(tree.root);
+      const control = () => findByTestID(tree.root, 's').props;
+      const settle = () => act(async () => {});
+      act(() =>
+        control().onAccessibilityAction({
+          nativeEvent: {actionName: 'increment'},
+        }),
+      );
+      await settle();
+      expect(control().accessibilityValue.now).toBe(75);
+      expect(onChangeEnd.mock.calls).toEqual([[75]]);
+      onChangeEnd.mockClear();
+      act(() => control().onResponderGrant(at(0.2)));
+      act(() => control().onResponderRelease(at(0.2)));
+      await settle();
+      expect(control().accessibilityValue.now).toBe(20);
+      expect(onChangeEnd.mock.calls).toEqual([[75]]);
+      onChangeEnd.mockClear();
+      act(() => control().onResponderGrant(at(0.2)));
+      act(() => {
+        control().onResponderMove(at(0.2, 0.4 * LENGTH));
+        control().onResponderRelease(at(0.2, 0.4 * LENGTH));
+      });
+      await settle();
+      expect(control().accessibilityValue.now).toBe(40);
+      expect(onChangeEnd.mock.calls).toEqual([[20]]);
+    },
+  );
+
+  it('onChangeEnd reports the value a screen-reader step sent when the owner rejects it', () => {
+    const onChangeEnd = jest.fn();
+    const tree = renderWithTheme(
+      <Owned
+        start={50}
+        answer={(_next, kept) => kept}
+        onChangeEnd={onChangeEnd}
+      />,
+    );
+    const control = () => findByTestID(tree.root, 's').props;
+    act(() =>
+      control().onAccessibilityAction({nativeEvent: {actionName: 'decrement'}}),
+    );
+    expect(control().accessibilityValue.now).toBe(50);
+    expect(onChangeEnd.mock.calls).toEqual([[49]]);
+  });
+
   it('a tap anywhere on the thumb changes nothing; one past it sets the value', () => {
     const onChange = jest.fn();
     const onChangeEnd = jest.fn();
@@ -380,7 +453,7 @@ describe('Slider', () => {
       }),
     );
     expect(onChange).toHaveBeenLastCalledWith(50);
-    expect(onChangeEnd).toHaveBeenLastCalledWith(40);
+    expect(onChangeEnd).toHaveBeenLastCalledWith(50);
     act(() =>
       control().props.onAccessibilityAction({
         nativeEvent: {actionName: 'decrement'},
@@ -411,7 +484,7 @@ describe('Slider', () => {
       }),
     );
     expect(onChange).toHaveBeenLastCalledWith(76);
-    expect(onChangeEnd).toHaveBeenLastCalledWith(61);
+    expect(onChangeEnd).toHaveBeenLastCalledWith(76);
     act(() =>
       control().props.onAccessibilityAction({
         nativeEvent: {actionName: 'decrement'},
@@ -598,15 +671,17 @@ describe('Slider', () => {
   });
 });
 
-/** An owner of a range; `answer` clamps or rejects. */
+/** An owner of a range; `answer` clamps or rejects, `apply` says when. */
 function OwnedRange({
   start,
   answer = next => next,
+  apply = update => update(),
   onChange,
   ...props
 }: Omit<SliderRangeProps, 'value' | 'label'> & {
   start: [number, number];
   answer?: (next: [number, number], kept: [number, number]) => [number, number];
+  apply?: Apply;
 }) {
   const [value, setValue] = React.useState(start);
   return (
@@ -617,7 +692,7 @@ function OwnedRange({
       value={value}
       onChange={next => {
         onChange?.(next);
-        setValue(kept => answer(next, kept));
+        apply(() => setValue(kept => answer(next, kept)));
       }}
     />
   );
@@ -640,7 +715,6 @@ function renderRange(props: React.ComponentProps<typeof OwnedRange>) {
     );
   /** A press at `from`, then the finger through each of `to` (fractions). */
   const press = (from: number, ...to: number[]) => {
-    send('onStartShouldSetResponderCapture');
     send('onResponderGrant', at(from));
     to.forEach(each => send('onResponderMove', at(from, each * LENGTH)));
   };
@@ -769,38 +843,86 @@ describe('Slider range', () => {
     expect(onChangeEnd.mock.calls).toEqual([[[50, 80]]]);
   });
 
-  it('a touch on a thumb is measured from that thumb, in either direction and vertically', () => {
-    const cases = [
-      {props: {}, isRTL: false, event: {locationX: 22, pageX: 0}, moved: 40},
-      {
-        props: {},
-        isRTL: true,
-        event: {locationX: 22, pageX: 0},
-        moved: -40,
-      },
-      {
-        props: {orientation: 'vertical'},
-        isRTL: false,
-        event: {locationY: 22, pageY: 0},
-        moved: -40,
-      },
-    ] as const;
-    for (const {props, isRTL, event, moved} of cases) {
+  it.each([
+    ['left to right', {}, false],
+    ['right to left', {}, true],
+    ['vertically', {orientation: 'vertical'}, false],
+  ] as const)(
+    'a touch on a thumb drags it by its travel, and one past it sets the value: %s',
+    (_name, props, isRTL) => {
       const direction = jest.replaceProperty(I18nManager, 'isRTL', isRTL);
-      const {send, thumbOf, values} = renderRange({
+      const {send, lift, values, onChange} = renderRange({
         start: [20, 60],
         ...props,
       });
-      send('onStartShouldSetResponderCapture');
-      expect(thumbOf('maximum').props.onStartShouldSetResponder()).toBe(false);
-      send('onResponderGrant', {nativeEvent: event});
-      const vertical = 'locationY' in event;
-      send('onResponderMove', {
-        nativeEvent: vertical ? {pageY: moved} : {pageX: moved},
-      });
+      /** A touch where the track draws `fraction`, in the coordinates of the view that takes it. */
+      const touch = (fraction: number) => {
+        const isReversed = isRTL || 'orientation' in props;
+        const along =
+          SLIDER_THUMB_DP / 2 + (isReversed ? 1 - fraction : fraction) * LENGTH;
+        const nativeEvent =
+          'orientation' in props
+            ? {locationX: 0, locationY: along, pageX: 0, pageY: along}
+            : {locationX: along, locationY: 0, pageX: along, pageY: 0};
+        return {nativeEvent};
+      };
+      for (const off of [-0.09, 0, 0.09]) {
+        send('onResponderGrant', touch(0.6 + off));
+        lift();
+      }
+      expect(onChange).not.toHaveBeenCalled();
+      send('onResponderGrant', touch(0.55));
+      send('onResponderMove', touch(0.75));
+      lift();
       expect(values()).toEqual([20, 80]);
+      send('onResponderGrant', touch(0.25));
+      send('onResponderMove', touch(0.35));
+      lift();
+      expect(values()).toEqual([30, 80]);
+      send('onResponderGrant', touch(0.95));
+      lift();
+      expect(values()).toEqual([30, 95]);
+      send('onResponderGrant', touch(0.1));
+      lift();
+      expect(values()).toEqual([10, 95]);
       direction.restore();
-    }
+    },
+  );
+
+  it.each(LATER)(
+    'onChangeEnd reports both values a screen-reader step sent when the owner updates them %s',
+    async (_name, apply) => {
+      const {step, values, onChangeEnd} = renderRange({
+        start: [20, 80],
+        apply,
+      });
+      step('minimum', 'increment');
+      await act(async () => {});
+      expect(values()).toEqual([21, 80]);
+      expect(onChangeEnd.mock.calls).toEqual([[[21, 80]]]);
+      step('maximum', 'decrement');
+      await act(async () => {});
+      expect(values()).toEqual([21, 79]);
+      expect(onChangeEnd.mock.calls).toEqual([[[21, 80]], [[21, 79]]]);
+    },
+  );
+
+  it('onChangeEnd after a screen-reader step reports the clamped values, or the values sent when the owner rejects them', () => {
+    const clamped = renderRange({
+      start: [20, 80],
+      accessibilityStep: 10,
+      answer: ([low, high]) => [Math.min(low, 25), high],
+    });
+    clamped.step('minimum', 'increment');
+    expect(clamped.onChange.mock.calls).toEqual([[[30, 80]]]);
+    expect(clamped.onChangeEnd.mock.calls).toEqual([[[25, 80]]]);
+    const rejected = renderRange({
+      start: [20, 80],
+      answer: (_next, kept) => kept,
+    });
+    rejected.step('maximum', 'increment');
+    expect(rejected.values()).toEqual([20, 80]);
+    expect(rejected.onChangeEnd.mock.calls).toEqual([[[20, 81]]]);
   });
 
   it('accessibility: two adjustable elements, each named, with the other thumb as its limit', () => {

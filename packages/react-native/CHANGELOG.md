@@ -13,7 +13,9 @@
 - **Slider: `onChangeEnd` reports the value you render, as on the web.** It reported the last value the slider sent to
   `onChange`, even when the app clamped or rejected it. It now fires after the app has answered `onChange` and carries
   the value the slider shows, for a drag, a tap on the track, a screen-reader step and the native slider. A tap at the
-  value the slider already has no longer calls it. **Breaking:** an app that updates `value` only in `onChangeEnd` must
+  value the slider already has no longer calls it. A screen-reader step on the drawn slider that leaves the shown value
+  unchanged, because the app updates it later (in a transition or after a promise) or rejects it, reports the value the
+  step sent. **Breaking:** an app that updates `value` only in `onChangeEnd` must
   update it in `onChange` instead.
 - **A theme's `pressed` rules apply to `Button`, `IconButton` and `ToggleButton`.** A component override rule with
   `when: {pressed: 'true'}` now draws while a finger is down, and no longer once the control stops taking presses

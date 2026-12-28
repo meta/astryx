@@ -115,6 +115,12 @@ interface Gesture {
   last: SliderValues;
 }
 
+/** A screen-reader step: the values it started from, and those it sent to `onChange`. */
+interface SentStep {
+  readonly from: SliderValues;
+  readonly to: SliderValues;
+}
+
 /**
  * One mark label (core: `nowrap`, centred on its tick with `translateX(-50%)`): one line at its own width, centred on
  * the tick once measured, and kept inside the track at the ends.
@@ -307,19 +313,24 @@ export function Slider({
   const move = (from: SliderValues, thumb: number, next: number) =>
     moveThumb(from, thumb, next, range, minStepsBetweenThumbs);
   // `onChangeEnd` reports the value the owner renders once it has answered `onChange`. The end of
-  // an interaction asks for a render, which joins the owner's own update, and that commit reports its value once.
-  const hasEnded = React.useRef(false);
+  // an interaction asks for a render, which joins the owner's own update, and that commit reports its value once. A
+  // screen-reader step whose commit changes nothing reports the value it sent: the owner may still change it later.
+  const ended = React.useRef<{step: SentStep | null} | null>(null);
   const [, renderEnd] = React.useReducer((count: number) => count + 1, 0);
-  const endInteraction = () => {
-    hasEnded.current = true;
+  const endInteraction = (sent: SentStep | null = null) => {
+    ended.current = {step: sent};
     renderEnd();
   };
   // Reports to the owner, which is outside this component. Only the commit knows the value the owner renders, so no event
   // handler can report it.
   React.useLayoutEffect(() => {
-    if (hasEnded.current) {
-      hasEnded.current = false;
-      report(onChangeEnd, values);
+    if (ended.current) {
+      const {step: sent} = ended.current;
+      ended.current = null;
+      report(
+        onChangeEnd,
+        sent !== null && sameValues(values, sent.from) ? sent.to : values,
+      );
     }
   });
   // How far (dp) a range thumb's own target reaches from its centre: the platform floor, less where the other is near.
@@ -333,22 +344,10 @@ export function Slider({
           ),
         )
       : metrics.grab;
-  // The range thumb whose target the touch landed on: its touches are measured from that target, not from the track.
-  const touchedTarget = React.useRef<number | null>(null);
   const along = (event: GestureResponderEvent): number => {
     const {locationX, locationY} = event.nativeEvent;
     if (length <= 0) {
       return fractions[0]!;
-    }
-    const target = touchedTarget.current;
-    if (target !== null) {
-      const from = vertical || a.isRTL ? reach : -reach;
-      const offset = vertical
-        ? from - locationY
-        : a.isRTL
-          ? from - locationX
-          : from + locationX;
-      return fractions[target]! + offset / length;
     }
     if (vertical) {
       return 1 - (locationY - metrics.thumb / 2) / length;
@@ -495,7 +494,7 @@ export function Slider({
       return;
     }
     emit(next);
-    endInteraction();
+    endInteraction({from: values, to: next});
   };
 
   // FormLayout `defaultOptionality: 'required'` makes every field not marked optional required (core).
@@ -643,10 +642,6 @@ export function Slider({
           ref={withInspectRef(control, ref)}
           {...(isRange ? null : adjustable(0))}
           {...drag.touchProps}
-          onStartShouldSetResponderCapture={() => {
-            touchedTarget.current = null;
-            return false;
-          }}
           onStartShouldSetResponder={() => true}
           onResponderTerminationRequest={() =>
             gesture.current?.dragging !== true
@@ -735,10 +730,6 @@ export function Slider({
                       ? {testID: `${id}-${index === 0 ? 'minimum' : 'maximum'}`}
                       : null)}
                     {...adjustable(index)}
-                    onStartShouldSetResponder={() => {
-                      touchedTarget.current = index;
-                      return false;
-                    }}
                     style={[
                       vertical ? s.targetVertical : s.targetHorizontal,
                       along2d(fraction, reach * 2),
