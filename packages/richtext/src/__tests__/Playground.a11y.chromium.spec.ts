@@ -122,6 +122,27 @@ test('every readout reports the editor beside it, and follows it as it is typed 
   expect(errors).toEqual([]);
 });
 
+test('selecting text in the playground opens the formatting toolbar', async ({
+  page,
+}) => {
+  await openStory(page);
+  const editor = page.locator(EDITOR);
+  const toolbar = page.getByRole('toolbar', {name: 'Selected text'});
+  await expect(toolbar).toBeHidden();
+
+  await editor.getByRole('heading', {level: 1}).dblclick();
+  await expect(toolbar).toBeVisible();
+  await expect(editor).toBeFocused();
+  await page.keyboard.press('Alt+F10');
+  await expect(toolbar.getByRole('button', {name: 'Bold'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeFocused();
+
+  await toggle(page, 'Read-only').click();
+  await editor.getByRole('heading', {level: 1}).dblclick();
+  await expect(toolbar).toBeHidden();
+});
+
 test('switching a feature leaves one live editor behind', async ({page}) => {
   const errors = await openStory(page);
   for (const label of [

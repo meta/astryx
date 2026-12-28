@@ -2,7 +2,7 @@
 
 /**
  * @file RichTextEditor.playground.tsx
- * @input Uses RichTextEditor with its toolbar, autolink plugin, Markdown
+ * @input Uses RichTextEditor with its toolbars, autolink plugin, Markdown
  *   serializers and plugin adapter; the Storybook demo Markdown plugins; the
  *   playground image plugin (RichTextEditor.imagePlugin.tsx); the
  *   Markdown parity fixture; Lexical's table and horizontal-rule commands; and
@@ -51,6 +51,7 @@ import {
   markdownToEditorStateJSON,
   RichTextEditor,
   RichTextEditorAutoLinkPlugin,
+  RichTextEditorSelectionToolbar,
   RichTextEditorToolbar,
   RichTextExtensionError,
   RichTextView,
@@ -759,6 +760,9 @@ export function RichTextEditorPlayground() {
                   extras: (
                     <>
                       {hasAutoLink && <RichTextEditorAutoLinkPlugin />}
+                      <RichTextEditorSelectionToolbar
+                        hasNewTabLinks={hasNewTabLinks}
+                      />
                       {hasImages && (
                         <>
                           <RichTextImagesPlugin />
@@ -922,10 +926,9 @@ export function RichTextEditorPlayground() {
             <Switch
               size="sm"
               label="Links open in a new tab"
+              description="Applies to links added with either toolbar"
               value={hasNewTabLinks}
               onChange={setHasNewTabLinks}
-              isDisabled={!hasToolbar || !hasLink}
-              disabledMessage="Turn the toolbar's link button on first."
             />
             <Switch
               size="sm"
