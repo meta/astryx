@@ -1233,14 +1233,16 @@ export const CollapsedRailEndContentAction: Story = {
 
 /**
  * Selected rows: one with an icon and an `endContent` Badge, one whose long
- * label truncates, one that is also disabled, and one in a collapsed rail. Under forced colors each
- * selected row paints `Highlight` and its label `HighlightText`.
+ * label truncates, one that is also disabled, and one in a collapsed rail.
+ * Under forced colors each selected row paints `Highlight` and its label
+ * `HighlightText`. Each rail has its own name, so the page's navigation
+ * landmarks differ.
  */
 export const SelectedRows: Story = {
   render: () => (
     <div style={{display: 'flex', gap: 24, alignItems: 'flex-start'}}>
       <div data-testid="selected-end-content" style={{width: 240}}>
-        <SideNav>
+        <SideNav aria-label="With a Badge">
           <SideNavSection title="Main">
             <SideNavItem
               label="Reports"
@@ -1258,7 +1260,7 @@ export const SelectedRows: Story = {
         </SideNav>
       </div>
       <div data-testid="selected-truncated">
-        <SideNav>
+        <SideNav aria-label="Truncated">
           <SideNavSection title="Main">
             <SideNavItem
               label="Quarterly revenue reports by region and product line"
@@ -1269,7 +1271,7 @@ export const SelectedRows: Story = {
         </SideNav>
       </div>
       <div data-testid="selected-disabled" style={{width: 240}}>
-        <SideNav>
+        <SideNav aria-label="Disabled">
           <SideNavSection title="Main">
             <SideNavItem
               label="Archive"
@@ -1281,7 +1283,9 @@ export const SelectedRows: Story = {
         </SideNav>
       </div>
       <div data-testid="selected-collapsed">
-        <SideNav collapsible={{isCollapsed: true, hasButton: false}}>
+        <SideNav
+          aria-label="Collapsed"
+          collapsible={{isCollapsed: true, hasButton: false}}>
           <SideNavSection title="Main">
             <SideNavItem
               label="Reports"
