@@ -68,7 +68,7 @@ import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
 import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
 import {timeScaleInfo} from './timeScale';
 import {timeBarTint} from './timeBars';
-import {formatValueText} from './valueText';
+import {formatXText} from './valueText';
 import {readHeatmapCells} from './marks/heatmapHook';
 import {
   buildPointIndex,
@@ -869,7 +869,7 @@ export function ChartTooltip({
     () =>
       datum == null || render != null
         ? ''
-        : formatValueText(xValue, formatXValue, textContext),
+        : formatXText(xValue, formatXValue, textContext),
     [datum, render, xValue, formatXValue, textContext],
   );
   // A picked row is labelled by the chart's own series, which a composed

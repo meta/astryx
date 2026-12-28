@@ -34,6 +34,8 @@ export interface ValueTextContext {
   readonly noDataText: string;
   readonly locale: Locale;
   readonly calendar: CalendarSystem;
+  /** The x text of a time chart without `formatXValue`; absent elsewhere. */
+  readonly timeXFormat?: ChartValueFormat;
 }
 
 /**
@@ -51,4 +53,16 @@ export function formatValueText(
     return resolveValueText(value, context.noDataText);
   }
   return format(value, context.locale, context.calendar) ?? context.noDataText;
+}
+
+/**
+ * Returns the display text for one x value: the chart's `formatXValue`, or
+ * on a time axis without one, the date text of `context.timeXFormat`.
+ */
+export function formatXText(
+  value: unknown,
+  formatXValue: ChartValueFormat | undefined,
+  context: ValueTextContext,
+): string {
+  return formatValueText(value, formatXValue ?? context.timeXFormat, context);
 }

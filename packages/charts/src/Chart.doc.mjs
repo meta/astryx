@@ -140,7 +140,7 @@ export const docs = {
         name: 'Data table',
         required: false,
         description:
-          'Visually hidden tabular alternative rendered for datasets of up to 100 cells, and a visually hidden summary of each column above that. Each heatmapGL series on a category x axis adds a table of its own, with a row per x category and a column per row category, while its grid has at most 100 cells, and a summary of the grid above that. Row headers show the x text from formatXValue, and each per-row table cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
+          'Visually hidden tabular alternative rendered for datasets of up to 100 cells, and a visually hidden summary of each column above that. Each heatmapGL series on a category x axis adds a table of its own, with a row per x category and a column per row category, while its grid has at most 100 cells, and a summary of the grid above that. Row headers show the x text from formatXValue, and each per-row table cell shows the text from the formatValue of the first series that reads its data key, the same text as that series\' tooltip row. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value), except an x value on a time axis, which reads as a date in the axis timezone.',
       },
     ],
   },
@@ -163,7 +163,7 @@ export const docs = {
       name: 'formatXValue',
       type: 'ChartValueFormat',
       description:
-        'How the x value reads in the tooltip heading and the data table row headers. It receives each x value, null and undefined included, with the provider locale and calendar, so a built-in formatter such as monthYear needs no wrapper. A null or undefined result reads "No data". useChart() exposes it to a directly composed ChartTooltip. Axis ticks use ChartAxis formatTick instead.',
+        'How the x value reads in the tooltip heading and the data table row headers. It receives each x value, null and undefined included, with the provider locale and calendar, so a built-in formatter such as monthYear needs no wrapper. A null or undefined result reads "No data". Without it, a time axis (xScaleType="time") reads each x as a date in the axis timezone, with the year and every finer field the data uses, such as "Jun 1, 2026"; other charts read String(value). useChart() exposes it to a directly composed ChartTooltip. Axis ticks use ChartAxis formatTick instead.',
     },
     {
       name: 'series',
@@ -214,7 +214,7 @@ export const docs = {
       name: 'timezoneID',
       type: "'local' | 'UTC'",
       description:
-        'The timezone of a time axis\'s tick boundaries and default tick text: the viewer\'s local timezone or UTC. The tooltip and data table text keep formatXValue. It does nothing without xScaleType="time".',
+        'The timezone of a time axis\'s tick boundaries, its default tick text, and the default x text of the tooltip and data table: the viewer\'s local timezone or UTC. A formatXValue replaces that x text. It does nothing without xScaleType="time".',
       default: "'local'",
     },
     {
