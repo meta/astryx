@@ -1072,3 +1072,122 @@ test('a pinned column splits its group, and the pinned part stays on top of the 
     bodyOnTop: true,
   });
 });
+
+test.describe("the scroll margin is the stuck header's layout size", () => {
+  /**
+   * Scrolls a row to the start, and returns the gap from the header to the row
+   * in the Table's own pixels. A negative gap is a covered row.
+   */
+  async function gapAfterScroll(table: Locator) {
+    return table.evaluate(async element => {
+      const settle = async () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+      const {tHead, tBodies} = element as HTMLTableElement;
+      const scale =
+        element.getBoundingClientRect().width /
+        (element as HTMLElement).offsetWidth;
+      const gaps: number[] = [];
+      for (const index of [9, 14, 21]) {
+        const row = tBodies[0].rows[index];
+        row.scrollIntoView({block: 'start'});
+        await settle();
+        const gap =
+          row.getBoundingClientRect().top -
+          tHead!.getBoundingClientRect().bottom;
+        gaps.push(gap / scale);
+      }
+      return {least: Math.min(...gaps), most: Math.max(...gaps)};
+    });
+  }
+
+  test('in a dialog whose entrance scales it', async ({page}) => {
+    await page.setViewportSize({width: 1024, height: 700});
+    await page.goto(
+      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--in-dialog&viewMode=story`,
+    );
+    await page.getByRole('button', {name: 'Open services'}).click();
+    const table = page.getByRole('table', {name: 'Services in a dialog'});
+    await expect(table).toBeVisible();
+    await page.evaluate(async () =>
+      Promise.allSettled(
+        document.getAnimations().map(async animation => animation.finished),
+      ),
+    );
+    const gap = await gapAfterScroll(table);
+    expect(gap.least).toBeGreaterThanOrEqual(-0.5);
+    expect(gap.most).toBeLessThanOrEqual(1);
+  });
+
+  test('under a transform, for a row and for a focused control', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      'core-tablescrollcontainer--in-panel',
+      'Services in a panel',
+    );
+    // Scaled before the Table measures its header again.
+    await page.addStyleTag({
+      content: '#storybook-root{transform:scale(.5);transform-origin:0 0}',
+    });
+    const table = page.getByRole('table', {name: 'Services in a panel'});
+    await table.evaluate(element => {
+      (element as HTMLTableElement).tHead!.rows[0].cells[1].append(
+        document.createElement('br'),
+        'and team',
+      );
+    });
+    const gap = await gapAfterScroll(table);
+    expect(gap.least).toBeGreaterThanOrEqual(-0.5);
+    expect(gap.most).toBeLessThanOrEqual(1);
+    const covered = await table.evaluate(async element => {
+      const {tHead, tBodies} = element as HTMLTableElement;
+      const region = element.closest('[data-container-corner]')!;
+      region.scrollTop = 600;
+      const edge = tHead!.getBoundingClientRect().bottom;
+      const control = Array.from(
+        tBodies[0].querySelectorAll<HTMLElement>('button'),
+      )
+        .filter(item => item.getBoundingClientRect().top < edge)
+        .at(-1)!;
+      control.focus({preventScroll: true});
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return (
+        (tHead!.getBoundingClientRect().bottom -
+          control.getBoundingClientRect().top) *
+        2
+      );
+    });
+    expect(covered).toBeLessThanOrEqual(0.5);
+  });
+
+  for (const [name, deviceScaleFactor, zoom] of [
+    ['display scaling of 1.1', 1.1, 1],
+    ['display scaling of 1.25', 1.25, 1],
+    ['a zoom of 1.1', 1, 1.1],
+  ] as const) {
+    test(`at ${name}`, async ({browser}) => {
+      const context = await browser.newContext({
+        viewport: {width: 1024, height: 600},
+        deviceScaleFactor,
+      });
+      const page = await context.newPage();
+      await page.goto(
+        `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-in-stack&viewMode=story`,
+      );
+      await page.addStyleTag({content: `#storybook-root{zoom:${zoom}}`});
+      const table = page.getByRole('table', {
+        name: 'Sticky services in a Stack',
+      });
+      await expect(table).toBeVisible();
+      const gap = await gapAfterScroll(table);
+      expect(gap.least).toBeGreaterThanOrEqual(-0.5);
+      expect(gap.most).toBeLessThanOrEqual(1);
+      await context.close();
+    });
+  }
+});

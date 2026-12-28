@@ -132,15 +132,19 @@ function measureSection(property: string) {
     if (section == null || table == null) {
       return undefined;
     }
-    const write = () => {
-      table.style.setProperty(
-        property,
-        `${section.getBoundingClientRect().height}px`,
-      );
+    // The layout size, not a client rect: a transform, such as a dialog's
+    // entrance, scales the rect but not the margin. `offsetHeight` rounds, so
+    // it is the last resort.
+    const write = (entry: ResizeObserverEntry | null) => {
+      const height =
+        entry?.borderBoxSize?.[0]?.blockSize ||
+        parseFloat(getComputedStyle(section).height) ||
+        section.offsetHeight;
+      table.style.setProperty(property, `${height}px`);
     };
     const stop = observeResizeAfterLayout(section, write);
     if (stop == null) {
-      write();
+      write(null);
     }
     return () => {
       stop?.();
@@ -250,13 +254,15 @@ function keepClearOfStuckSections(
   const tableBox = table.getBoundingClientRect();
   const head = table.tHead?.getBoundingClientRect();
   const foot = table.tFoot?.getBoundingClientRect();
+  const sizeOf = (property: string, box: DOMRect) =>
+    parseFloat(table.style.getPropertyValue(property)) || box.height;
   const headMargin =
     head != null && head.top > tableBox.top + 0.5
-      ? head.height + sections.headerOffset
+      ? sizeOf(HEADER_SIZE, head) + sections.headerOffset
       : 0;
   const footMargin =
     foot != null && foot.bottom < tableBox.bottom - 0.5
-      ? foot.height + sections.footerOffset
+      ? sizeOf(FOOTER_SIZE, foot) + sections.footerOffset
       : 0;
   if (headMargin === 0 && footMargin === 0) {
     return;
