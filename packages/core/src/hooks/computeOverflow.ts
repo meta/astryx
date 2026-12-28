@@ -132,10 +132,13 @@ function packRows(
   let placed = 0;
   let row = 1;
   let rowWidth = 0;
+  let itemsInRow = 0;
 
   for (let i = 0; i < orderedWidths.length; i++) {
     const w = orderedWidths[i];
-    const isFirstInRow = rowWidth === 0;
+    // A zero-width item still takes the gap after it, so the row's width
+    // alone cannot say whether the next item is the row's first.
+    const isFirstInRow = itemsInRow === 0;
     const candidate = isFirstInRow ? w : rowWidth + gap + w;
 
     const onLastRow = row === maxRows;
@@ -144,6 +147,7 @@ function packRows(
 
     if (candidate + reserve <= availableWidth) {
       rowWidth = candidate;
+      itemsInRow++;
       placed++;
       continue;
     }
@@ -156,6 +160,7 @@ function packRows(
         break;
       }
       rowWidth = candidate;
+      itemsInRow++;
       placed++;
       continue;
     }
@@ -165,6 +170,7 @@ function packRows(
     }
     row++;
     rowWidth = 0;
+    itemsInRow = 0;
     i--; // re-attempt this item as the first on the new row
   }
 
@@ -182,15 +188,18 @@ export function countRows(
   }
   let rows = 1;
   let rowWidth = 0;
+  let itemsInRow = 0;
   for (let i = 0; i < orderedWidths.length; i++) {
     const w = orderedWidths[i];
-    const isFirstInRow = rowWidth === 0;
+    const isFirstInRow = itemsInRow === 0;
     const candidate = isFirstInRow ? w : rowWidth + gap + w;
     if (candidate <= availableWidth || isFirstInRow) {
       rowWidth = candidate;
+      itemsInRow++;
     } else {
       rows++;
       rowWidth = w;
+      itemsInRow = 1;
     }
   }
   return rows;
