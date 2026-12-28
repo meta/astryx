@@ -143,6 +143,23 @@ test('selecting text in the playground opens the formatting toolbar', async ({
   await expect(toolbar).toBeHidden();
 });
 
+test('the link popover switch controls actions on existing links', async ({
+  page,
+}) => {
+  const errors = await openStory(page);
+  const link = page
+    .locator(EDITOR)
+    .getByRole('link', {name: 'link', exact: true});
+  const popover = page.getByRole('group', {name: 'Link', exact: true});
+
+  await link.click();
+  await expect(popover).toBeVisible();
+  await toggle(page, 'Link popover').click();
+  await link.click();
+  await expect(popover).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('switching a feature leaves one live editor behind', async ({page}) => {
   const errors = await openStory(page);
   for (const label of [

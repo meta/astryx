@@ -2,7 +2,7 @@
 
 /**
  * @file RichTextEditor.playground.tsx
- * @input Uses RichTextEditor with its toolbars, autolink plugin, Markdown
+ * @input Uses RichTextEditor with its toolbars, autolink and link popover plugins, Markdown
  *   serializers and plugin adapter; the Storybook demo Markdown plugins; the
  *   playground image plugin (RichTextEditor.imagePlugin.tsx); the
  *   Markdown parity fixture; Lexical's table and horizontal-rule commands; and
@@ -45,12 +45,14 @@ import {
   typographyVars,
   typeScaleVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
+import type * as RichText from '@astryxdesign/richtext';
 import {
   createRichTextExtension,
   editorStateJSONToMarkdown,
   markdownToEditorStateJSON,
   RichTextEditor,
   RichTextEditorAutoLinkPlugin,
+  RichTextEditorLinkPopoverPlugin,
   RichTextEditorSelectionToolbar,
   RichTextEditorToolbar,
   RichTextExtensionError,
@@ -521,6 +523,8 @@ export function RichTextEditorPlayground() {
   const [hasLink, setHasLink] = useState(true);
   const [hasNewTabLinks, setHasNewTabLinks] = useState(true);
   const [hasAutoLink, setHasAutoLink] = useState(true);
+  const [hasLinkPopover, setHasLinkPopover] = useState(true);
+  const [hasSelectionToolbar, setHasSelectionToolbar] = useState(true);
   const [hasMarkdownShortcuts, setHasMarkdownShortcuts] = useState(true);
   const [hasMarkdownPlugins, setHasMarkdownPlugins] = useState(true);
   const [hasImages, setHasImages] = useState(true);
@@ -681,6 +685,27 @@ export function RichTextEditorPlayground() {
   );
   const stats = useMemo(() => toStats(stateJSON), [stateJSON]);
 
+  // Keep this exhaustive so a new public editor plugin cannot ship unseen here.
+  const pluginExamples = {
+    RichTextEditorAutoLinkPlugin: hasAutoLink && (
+      <RichTextEditorAutoLinkPlugin />
+    ),
+    RichTextEditorLinkPopoverPlugin: hasLinkPopover && (
+      <RichTextEditorLinkPopoverPlugin hasNewTabLinks={hasNewTabLinks} />
+    ),
+    RichTextEditorSelectionToolbar: hasSelectionToolbar && (
+      <RichTextEditorSelectionToolbar hasNewTabLinks={hasNewTabLinks} />
+    ),
+    // The seeded document already exercises the editor's default table plugin.
+    RichTextEditorTablePlugin: null,
+  } satisfies Record<
+    Extract<
+      keyof typeof RichText,
+      `RichTextEditor${string}Plugin` | 'RichTextEditorSelectionToolbar'
+    >,
+    React.ReactNode
+  >;
+
   const status =
     statusType === ''
       ? undefined
@@ -757,23 +782,12 @@ export function RichTextEditorPlayground() {
                   // An empty fragment entry turns the built-in Markdown
                   // shortcuts off.
                   ...(hasMarkdownShortcuts ? {} : {markdownShortcuts: <></>}),
-                  extras: (
+                  ...pluginExamples,
+                  images: hasImages && (
                     <>
-                      {hasAutoLink && <RichTextEditorAutoLinkPlugin />}
-                      <RichTextEditorSelectionToolbar
-                        hasNewTabLinks={hasNewTabLinks}
-                      />
-                      {hasImages && (
-                        <>
-                          <RichTextImagesPlugin />
-                          {/* Outside the toolbar: a Toolbar is a roving tab
-                            stop, so a dialog rendered in its endContent cannot
-                            be tabbed through. RichTextEditorToolbar puts its
-                            own link popover beside the toolbar for the same
-                            reason. */}
-                          <InsertImageDialog />
-                        </>
-                      )}
+                      <RichTextImagesPlugin />
+                      {/* Outside the toolbar's roving tab stop so the dialog is tabbable. */}
+                      <InsertImageDialog />
                     </>
                   ),
                 }}
@@ -926,9 +940,23 @@ export function RichTextEditorPlayground() {
             <Switch
               size="sm"
               label="Links open in a new tab"
-              description="Applies to links added with either toolbar"
+              description="Applies to links created or edited with either toolbar or the link popover"
               value={hasNewTabLinks}
               onChange={setHasNewTabLinks}
+            />
+            <Switch
+              size="sm"
+              label="Selection toolbar"
+              description="Select text to see formatting actions"
+              value={hasSelectionToolbar}
+              onChange={setHasSelectionToolbar}
+            />
+            <Switch
+              size="sm"
+              label="Link popover"
+              description="Click an existing link to see its address and actions"
+              value={hasLinkPopover}
+              onChange={setHasLinkPopover}
             />
             <Switch
               size="sm"
