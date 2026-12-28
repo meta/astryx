@@ -393,6 +393,16 @@ for (const deviceScaleFactor of [1, 2]) {
       name: 'Sticky services with a themed header',
     });
     await expect(table).toBeVisible();
+    // A one-row header keeps its bottom border, so it is as tall as without
+    // the plugin.
+    expect(
+      await table.evaluate(
+        element =>
+          getComputedStyle(
+            (element as HTMLTableElement).tHead!.rows[0].cells[0],
+          ).borderBottomWidth,
+      ),
+    ).not.toBe('0px');
     // Row text sits right under the header edge, where a stray layer shows.
     const strip = await table.evaluate(async element => {
       const head = (element as HTMLTableElement).tHead!;
@@ -554,6 +564,15 @@ for (const deviceScaleFactor of [1, 2]) {
     ]) {
       const table = page.getByRole('table', {name});
       await expect(table).toBeVisible();
+      // Only the inner header row drops its bottom border; the last row keeps
+      // the one it shares with the body.
+      const borders = await table.evaluate(element =>
+        Array.from((element as HTMLTableElement).tHead!.rows).map(
+          row => getComputedStyle(row.cells[0]).borderBottomWidth,
+        ),
+      );
+      expect(borders[0]).toBe('0px');
+      expect(borders[1]).not.toBe('0px');
       for (const offset of [131, 163, 201]) {
         const box = await table.evaluate(async (element, scrollTop) => {
           let scroller = element.parentElement;

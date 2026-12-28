@@ -96,8 +96,10 @@ const sectionStyles = stylex.create({
     // band that shows the rows under the stuck header, so those rows touch;
     // the inset shadow draws the divider. The last row keeps its border,
     // which it shares with the body.
+    // The default repeats the header divider's width: a null default would
+    // drop it from the last row too.
     borderBottomWidth: {
-      default: null,
+      default: borderVars['--border-width'],
       [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: 0,
     },
     '--_table-row-divider-width': '0px',
