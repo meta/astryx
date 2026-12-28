@@ -1562,6 +1562,12 @@ export function Slider({ref, ...props}: SliderProps) {
       if (isDisabled) {
         return;
       }
+      // Only the key map acts, plain or with Shift. Other modified
+      // keys belong to the browser (history navigation, scrolling
+      // to the top or bottom) and to app shortcuts, so they pass through.
+      if (e.altKey || e.ctrlKey || e.metaKey) {
+        return;
+      }
       // Unlike a text field, a thumb has no caret to show where input is
       // going, so a keypress after a mouse drag must bring the ring back.
       // Bare Shift changes shared modality to keyboard, but is not itself

@@ -486,6 +486,36 @@ describe('Slider', () => {
     expect(handleChange).not.toHaveBeenCalled();
   });
 
+  it('leaves shortcut chords to the browser and the caller instead of stepping', () => {
+    const handleChange = vi.fn();
+    const handleChangeEnd = vi.fn();
+    const onKeyDown = vi.fn();
+    render(
+      <Slider
+        label="Volume"
+        value={50}
+        onChange={handleChange}
+        onChangeEnd={handleChangeEnd}
+        onKeyDown={onKeyDown}
+      />,
+    );
+    const slider = screen.getByRole('slider');
+    // Command or Alt with an arrow is history navigation, Control with
+    // Home or PageUp belongs to the page: none of them moves the thumb,
+    // and none is cancelled, so the browser and the caller still get it.
+    for (const chord of [
+      {key: 'ArrowLeft', metaKey: true},
+      {key: 'ArrowRight', altKey: true},
+      {key: 'Home', ctrlKey: true},
+      {key: 'PageUp', ctrlKey: true},
+    ]) {
+      expect(fireEvent.keyDown(slider, chord)).toBe(true);
+    }
+    expect(handleChange).not.toHaveBeenCalled();
+    expect(handleChangeEnd).not.toHaveBeenCalled();
+    expect(onKeyDown).toHaveBeenCalledTimes(4);
+  });
+
   it('keeps both thumbs of a disabled range as Tab stops that hold their values', async () => {
     const user = userEvent.setup();
     const handleChange = vi.fn();
