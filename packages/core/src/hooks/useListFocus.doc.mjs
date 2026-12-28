@@ -109,7 +109,7 @@ export const docs = {
       name: 'handleFocus',
       type: '(e: React.FocusEvent) => void',
       description:
-        'Focus handler for the container. With hasRovingTabIndex, the item that takes focus (from a key, a click or script) takes the roving tab stop, so Tab returns to it; a disabled item takes it only when the list keeps a disabled stop, and in nested roving lists the innermost one places the stop. A no-op otherwise, so it is always safe to attach.',
+        'Focus handler for the container. With hasRovingTabIndex, the item that takes focus (from a key, a click or script) takes the roving tab stop, so Tab returns to it; a disabled item takes it only when the list keeps a disabled stop, and in nested roving lists the innermost one places the stop; an outer list that follows focus then keeps no other stop. A no-op otherwise, so it is always safe to attach.',
     },
     {
       name: 'focusItem',

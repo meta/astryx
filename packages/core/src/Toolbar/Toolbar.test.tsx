@@ -23,6 +23,8 @@ import {Pagination} from '../Pagination/Pagination';
 import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
 import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
 import {Slider} from '../Slider/Slider';
+import {Avatar} from '../Avatar/Avatar';
+import {AvatarGroup} from '../AvatarGroup/AvatarGroup';
 import {Tab} from '../TabList/Tab';
 import {TabList} from '../TabList/TabList';
 import {
@@ -1007,6 +1009,69 @@ describe('Toolbar', () => {
 
         await user.tab({shift: true});
         expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+      },
+    );
+
+    function Strip() {
+      const [value, setValue] = useState('beta');
+      return (
+        <TabList value={value} onChange={setValue}>
+          <Tab label="Alpha" value="alpha" />
+          <Tab label="Beta" value="beta" />
+          <Tab label="Gamma" value="gamma" />
+        </TabList>
+      );
+    }
+    function Avatars() {
+      return (
+        <AvatarGroup>
+          <Avatar name="Alice" href="#alice" />
+          <Avatar name="Bob" href="#bob" />
+          <Avatar name="Carol" href="#carol" />
+        </AvatarGroup>
+      );
+    }
+    const CLICKS_AFTER_BACK = [
+      // Inside a toolbar, a tab renders as a button.
+      ['an unselected tab', Strip, 'button', 'Gamma', 'Gamma', true],
+      ['the selected tab', Strip, 'button', 'Beta', 'Beta', true],
+      ['an unchecked segment', View, 'radio', 'Board', 'Board', true],
+      ['a page dot', Pages, 'radio', 'Page 3', 'Page 3', true],
+      // AvatarGroup keeps its stop on its first avatar.
+      ['an avatar', Avatars, 'link', 'Carol', 'Alice', false],
+    ] as const;
+
+    it.each(CLICKS_AFTER_BACK)(
+      'after a click on Back, a click on %s leaves the row one tab stop, the nested control’s own',
+      async (_name, Nested, role, clickedName, stopName, leavesOnShiftTab) => {
+        const user = userEvent.setup();
+        render(
+          <>
+            <button type="button">Before</button>
+            <Toolbar
+              label="Actions"
+              startContent={
+                <>
+                  <Button label="Back" />
+                  <Nested />
+                  <Button label="Share" />
+                </>
+              }
+            />
+          </>,
+        );
+        await user.click(screen.getByRole('button', {name: 'Back'}));
+        const clicked = screen.getByRole(role, {name: clickedName});
+        await user.click(clicked);
+        expect(clicked).toHaveFocus();
+        const stops = Array.from(
+          screen.getByRole('toolbar').querySelectorAll('[tabindex="0"]'),
+        );
+        expect(stops).toEqual([screen.getByRole(role, {name: stopName})]);
+        if (leavesOnShiftTab) {
+          await user.tab({shift: true});
+          expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+        }
       },
     );
 

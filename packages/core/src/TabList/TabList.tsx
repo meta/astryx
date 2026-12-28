@@ -82,6 +82,17 @@ registerEnglishFallback(english);
  */
 const TAB_STOP_SELECTOR = '[data-tab-value],[data-tab-menu]';
 
+/** The selected tab, where the strip's stop rests when no tab holds it. */
+function selectedTab(
+  enabled: ReadonlyArray<HTMLElement>,
+): HTMLElement | undefined {
+  return enabled.find(
+    el =>
+      el.getAttribute('aria-selected') === 'true' ||
+      el.getAttribute('aria-current') === 'true',
+  );
+}
+
 /**
  * Under `role="tablist"` the strip carries the widget role, so the caller's
  * ARIA attributes go to it. `aria-hidden` stays on the root, so it still
@@ -519,6 +530,9 @@ export function TabList({
       // The stop stays on the selected or current item: a click or script
       // focus does not move it.
       stopFollowsFocus: false,
+      // After an outer list, such as a toolbar, held the row's one stop, the
+      // stop comes back to the selected tab.
+      restingStop: selectedTab,
     });
 
   const {

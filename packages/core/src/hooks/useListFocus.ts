@@ -23,7 +23,7 @@ import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {focusForLastInput} from '../utils/focusReturn';
 import {enclosingToolbar} from '../utils/enclosingToolbar';
-import {sharedWeakSet} from '../utils/sharedRealm';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * Navigation orientation for a linear list.
@@ -169,6 +169,14 @@ export interface InternalListFocusOptions extends UseListFocusOptions {
    * @default true
    */
   stopFollowsFocus?: boolean;
+  /**
+   * With `hasRovingTabIndex`, the item that takes the stop when no item holds
+   * it, such as after an outer list held the row's one stop. Unset: the first
+   * enabled item.
+   */
+  restingStop?: (
+    enabled: ReadonlyArray<HTMLElement>,
+  ) => HTMLElement | undefined;
 }
 
 /**
@@ -432,12 +440,12 @@ export function oneTabStopAmong(
 }
 
 /**
- * Focus events whose roving tab stop a list has already moved. The event
- * reaches the innermost list first. Shared by every copy of Core, so nested
- * lists from two copies agree.
+ * For each focus event an inner roving list owns, that list's container. The
+ * event reaches the innermost list first. Shared by every copy of Core, so
+ * nested lists from two copies agree.
  */
-const focusPlacedByInnerList = sharedWeakSet<Event>(
-  'hooks/use-list-focus/focus-placed-by-inner-list',
+const innerListOfFocus = sharedWeakMap<Event, Element>(
+  'hooks/use-list-focus/inner-list-of-focus',
   1,
 );
 
@@ -480,6 +488,7 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
     focusFollowsLastInput = false,
     reachesDisabledItems = false,
     stopFollowsFocus = true,
+    restingStop,
   } = options;
 
   const listRef = useRef<T>(null);
@@ -624,11 +633,11 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
       return;
     }
     const current = enabled.find(el => el.getAttribute('tabindex') === '0');
-    const tabbable = current ?? enabled[0];
+    const tabbable = current ?? restingStop?.(enabled) ?? enabled[0];
     for (const el of items) {
       setTabIndex(el, el === tabbable ? 0 : -1);
     }
-  }, [getItems, isItemDisabled, setTabIndex, tabStopOrder]);
+  }, [getItems, isItemDisabled, setTabIndex, tabStopOrder, restingStop]);
 
   // Keep the tab stop valid across renders (items added/removed, disabled
   // toggled). Runs after every commit but only when roving tabindex is on.
@@ -800,17 +809,18 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
       if (!hasRovingTabIndex) {
         return;
       }
-      // The innermost roving list moves the stop. An outer list that holds it,
-      // such as a toolbar around a SegmentedControl, keeps its own stop.
+      // The innermost roving list that owns the focused item places its stop.
       // An owner's tabStopOrder still decides in syncTabStops below.
-      if (!focusPlacedByInnerList.has(e.nativeEvent)) {
+      const listEl = listRef.current;
+      const inner = innerListOfFocus.get(e.nativeEvent);
+      if (inner == null) {
         const target = e.target as Node;
         const items = getItems();
         const focused = items.find(
           item => item === target || item.contains(target),
         );
-        if (focused != null) {
-          focusPlacedByInnerList.add(e.nativeEvent);
+        if (focused != null && listEl != null) {
+          innerListOfFocus.set(e.nativeEvent, listEl);
           if (stopFollowsFocus) {
             const holder = items.find(
               el => el.getAttribute('tabindex') === '0',
@@ -829,6 +839,15 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
                 stampStop(holder);
               }
             }
+          }
+        }
+      } else if (stopFollowsFocus && listEl != null && listEl.contains(inner)) {
+        // An outer list that follows focus moves its one stop into the inner
+        // list: no item outside the inner list keeps a stop. The inner list
+        // keeps the stop it placed.
+        for (const el of getItems()) {
+          if (!inner.contains(el)) {
+            setTabIndex(el, -1);
           }
         }
       }
