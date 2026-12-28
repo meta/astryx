@@ -1,9 +1,15 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {Meta, StoryObj} from '@storybook/react';
-import {TopNav, TopNavHeading, TopNavItem} from '@astryxdesign/core/TopNav';
+import {
+  TopNav,
+  TopNavHeading,
+  TopNavItem,
+  TopNavRenderContext,
+} from '@astryxdesign/core/TopNav';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
 import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
+import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {
   HomeIcon,
@@ -354,5 +360,30 @@ export const FullExample: Story = {
         </>
       }
     />
+  ),
+};
+
+/**
+ * Items as the mobile drawer renders them, one with `children` in place of
+ * its label, and a selected item that is also disabled. Under forced colors the selected item paints `Highlight` and its
+ * label `HighlightText`.
+ */
+export const DrawerItems: StoryObj = {
+  render: () => (
+    <div data-testid="drawer-items" style={{width: 240}}>
+      <TopNavRenderContext value="drawer">
+        <TopNavItem label="Home" href="#" isSelected />
+        <TopNavItem label="Products" href="#" />
+        <TopNavItem label="Docs" href="#" />
+        <TopNavItem label="Pricing" href="#">
+          Pricing <Badge label="New" variant="info" />
+        </TopNavItem>
+      </TopNavRenderContext>
+      <div data-testid="drawer-disabled">
+        <TopNavRenderContext value="drawer">
+          <TopNavItem label="Archive" href="#" isSelected isDisabled />
+        </TopNavRenderContext>
+      </div>
+    </div>
   ),
 };

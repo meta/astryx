@@ -84,8 +84,8 @@ export const navItemStyles = stylex.create({
     // Forced colors flatten `--color-neutral` away, leaving the current page
     // unmarked; Highlight/HighlightText is the platform convention, as in
     // ToggleButton and SegmentedControlItem. No `forced-color-adjust: none`
-    // here — a nav row is not a native control, so the keywords land without
-    // it, and it would inherit into `endContent` and pin a Badge's own fill.
+    // on the row: it would inherit into `endContent` and pin a Badge's own
+    // fill. SideNavItem and TopNavItem opt the selected label out alone.
     backgroundColor: {
       default: colorVars['--color-neutral'],
       '@media (forced-colors: active)': 'Highlight',
