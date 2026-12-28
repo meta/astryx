@@ -1,0 +1,42 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+
+'use client';
+
+/**
+ * @file tableStickyCapability.ts
+ * @input The shared-realm key helper
+ * @output TableStickyCapability, its private key, and getTableStickyPlugin
+ * @position The only sticky module Table loads without `sticky`: it reads
+ *   the internal plugin from a capability that useTableSticky makes
+ */
+
+import {sharedKey} from '../utils/sharedRealm';
+import type {TablePlugin} from './types';
+
+export const STICKY_CAPABILITY = sharedKey('table/sticky-capability', 1);
+
+/**
+ * The value `useTableSticky` returns, for `Table.sticky`. It is opaque: only
+ * the hook makes one.
+ */
+export interface TableStickyCapability {
+  /**
+   * A brand that is never present at runtime. It is required, so only the
+   * hook makes a capability, and its name is the same in a swizzled copy.
+   */
+  readonly '@astryxdesign/core/table-sticky/v1': never;
+}
+
+/** The internal plugin a sticky capability carries, or null. */
+export function getTableStickyPlugin<T extends Record<string, unknown>>(
+  value: unknown,
+): TablePlugin<T> | null {
+  if (
+    value == null ||
+    typeof value !== 'object' ||
+    !(STICKY_CAPABILITY in value)
+  ) {
+    return null;
+  }
+  return (value as Record<symbol, TablePlugin<T>>)[STICKY_CAPABILITY] ?? null;
+}

@@ -27,6 +27,7 @@ import {TableContext} from './TableContext';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {TableRowPlacementContext} from './TableRowPlacementContext';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
 import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 
 /** Props for TableRow — thin `<tr>` wrapper */
@@ -193,6 +194,7 @@ export function TableRow({
   const ctx = use(TableContext);
   const placement = use(TableRowPlacementContext);
   const stickyHeader = use(TableStickyHeaderContext);
+  const sticky = use(TableStickySectionsContext);
 
   if (!ctx) {
     return (
@@ -254,6 +256,10 @@ export function TableRow({
   // to its cells.
   if (stickyHeader != null) {
     rowStyles.push(stickyHeader.row);
+  }
+  // A body row brought into view stays clear of the stuck sections.
+  if (placement.isBodyRow && !isHeaderRow && sticky?.bodyRow != null) {
+    rowStyles.push(sticky.bodyRow[ctx.density]);
   }
 
   // Every row Core may stripe carries `striped`, footer rows included. Only

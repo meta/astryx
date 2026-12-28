@@ -9,8 +9,8 @@ import {TableFooter} from '../../TableFooter';
 import {TableHeader} from '../../TableHeader';
 import {TableHeaderCell} from '../../TableHeaderCell';
 import {TableRow} from '../../TableRow';
-import {useTableStickySections} from './useTableStickySections';
-import type {UseTableStickySectionsConfig} from './useTableStickySections';
+import {useTableSticky} from './useTableSticky';
+import type {UseTableStickyConfig} from './useTableSticky';
 
 /** The CSS declarations that apply to an element's StyleX classes. */
 function cssDeclarationsOf(el: Element): string[] {
@@ -41,23 +41,23 @@ const data = Array.from({length: 5}, (_, i) => ({
 }));
 const columns = [{key: 'name', header: 'Name'}];
 
-function DataTable(config: UseTableStickySectionsConfig) {
-  const sticky = useTableStickySections(config);
+function DataTable(config: UseTableStickyConfig) {
+  const sticky = useTableSticky(config);
   return (
     <Table
       aria-label="Rows"
       data={data}
       columns={columns}
       idKey="id"
-      plugins={{sticky}}
+      sticky={sticky}
     />
   );
 }
 
-function PartsTable(config: UseTableStickySectionsConfig) {
-  const sticky = useTableStickySections(config);
+function PartsTable(config: UseTableStickyConfig) {
+  const sticky = useTableSticky(config);
   return (
-    <Table aria-label="Parts" plugins={{sticky}}>
+    <Table aria-label="Parts" sticky={sticky}>
       <TableHeader>
         <TableRow>
           <TableHeaderCell>Name</TableHeaderCell>
@@ -80,8 +80,8 @@ function PartsTable(config: UseTableStickySectionsConfig) {
 const thead = () => screen.getByRole('table').querySelector('thead')!;
 const tfoot = () => screen.getByRole('table').querySelector('tfoot')!;
 
-describe('useTableStickySections', () => {
-  it('without the plugin, the header and footer do not stick', () => {
+describe('useTableSticky', () => {
+  it('without sticky, the header and footer do not stick', () => {
     render(
       <Table aria-label="Plain" data={data} columns={columns} idKey="id" />,
     );
@@ -128,12 +128,72 @@ describe('useTableStickySections', () => {
     expect(cssDeclarationsOf(region)).toContain('isolation: isolate');
   });
 
-  it('returns the same plugin object while its settings stay the same', () => {
-    const {result, rerender} = renderHook(() =>
-      useTableStickySections({headerOffset: 4}),
+  it('returns the same frozen capability while its settings stay the same', () => {
+    const {result, rerender} = renderHook(
+      ({offset}: {offset: number}) => useTableSticky({headerOffset: offset}),
+      {initialProps: {offset: 4}},
     );
     const first = result.current;
-    rerender();
+    expect(Object.isFrozen(first)).toBe(true);
+    rerender({offset: 4});
     expect(result.current).toBe(first);
+    rerender({offset: 8});
+    expect(result.current).not.toBe(first);
+  });
+
+  it('gives body rows scroll margins clear of the stuck header and footer', () => {
+    render(<PartsTable isFooterSticky headerOffset={12} footerOffset={8} />);
+    const bodyRow = screen.getByRole('table').querySelector('tbody tr')!;
+    const style = bodyRow.getAttribute('style') ?? '';
+    expect(style).toMatch(/--_table-sticky-header-size, calc\(/);
+    expect(style).toMatch(/\+ 12px\)/);
+    expect(style).toMatch(/var\(--_table-sticky-footer-size, 0px\) \+ 8px\)/);
+    const headerRow = thead().querySelector('tr')!;
+    expect(headerRow.getAttribute('style') ?? '').not.toMatch(
+      /sticky-header-size/,
+    );
+  });
+
+  it('writes the stuck header height to the table and removes it on unmount', () => {
+    const {unmount} = render(<PartsTable />);
+    const table = screen.getByRole('table');
+    expect(table.style.getPropertyValue('--_table-sticky-header-size')).toMatch(
+      /px$/,
+    );
+    expect(table.style.getPropertyValue('--_table-sticky-footer-size')).toBe(
+      '',
+    );
+    unmount();
+    expect(table.style.getPropertyValue('--_table-sticky-header-size')).toBe(
+      '',
+    );
+  });
+
+  it('a Table nested in a body cell does not inherit the outer sticky header', () => {
+    function Outer() {
+      const sticky = useTableSticky();
+      return (
+        <Table aria-label="Outer" sticky={sticky}>
+          <TableBody>
+            <TableRow>
+              <TableCell>
+                <Table aria-label="Inner">
+                  <TableHeader>
+                    <TableRow>
+                      <TableHeaderCell>Inner</TableHeaderCell>
+                    </TableRow>
+                  </TableHeader>
+                </Table>
+              </TableCell>
+            </TableRow>
+          </TableBody>
+        </Table>
+      );
+    }
+    render(<Outer />);
+    const inner = screen
+      .getByRole('table', {name: 'Inner'})
+      .querySelector('thead')!;
+    expect(cssDeclarationsOf(inner)).not.toContain('position: sticky');
   });
 });

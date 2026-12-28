@@ -2,7 +2,7 @@
 
 'use client';
 
-import {Table, useTableStickySections} from '@astryxdesign/core/Table';
+import {Table, useTableSticky} from '@astryxdesign/core/Table';
 import {Card} from '@astryxdesign/core/Card';
 
 interface Order extends Record<string, unknown> {
@@ -28,8 +28,8 @@ const columns = [
   {key: 'total', header: 'Total', align: 'end' as const},
 ];
 
-export default function StickySectionsHookUsage() {
-  const stickySections = useTableStickySections<Order>();
+export default function StickyHookUsage() {
+  const sticky = useTableSticky();
 
   return (
     // A Card with a set height scrolls its own content, so the header sticks
@@ -40,7 +40,7 @@ export default function StickySectionsHookUsage() {
         data={orders}
         columns={columns}
         idKey="id"
-        plugins={{stickySections}}
+        sticky={sticky}
       />
     </Card>
   );

@@ -556,7 +556,7 @@ unit rather than as individually compensated buttons; it uses
   scroll-host attribute and marker a Card with a set height carries (`scrollHostProps`, `scrollHostMarker`)
   and the sticky-edge styles TableHeader and TableFooter read from it
   (`stickyEdgeStyles`), which take back the host's container padding at a
-  stuck section's edge (`module:Table/useTableStickySections` FR4); the package
+  stuck section's edge (`module:Table/useTableSticky` FR4); the package
   does not export it.
 - `packages/core/src/Layout/padding.stylex.ts` — owns public spacing-step maps,
   logical-edge setters, Section propagation, and the overlay reset.

@@ -4315,8 +4315,8 @@
       "aliases": []
     },
     {
-      "name": "example-use-table-sticky-sections-sticky-header",
-      "path": "examples/use-table-sticky-sections/sticky-header",
+      "name": "example-use-table-sticky-sticky-header",
+      "path": "examples/use-table-sticky/sticky-header",
       "aliases": []
     },
     {
@@ -4935,13 +4935,13 @@
       "aliases": []
     },
     {
-      "name": "hook-use-table-sticky-columns",
-      "path": "hooks/use-table-sticky-columns",
+      "name": "hook-use-table-sticky",
+      "path": "hooks/use-table-sticky",
       "aliases": []
     },
     {
-      "name": "hook-use-table-sticky-sections",
-      "path": "hooks/use-table-sticky-sections",
+      "name": "hook-use-table-sticky-columns",
+      "path": "hooks/use-table-sticky-columns",
       "aliases": []
     },
     {

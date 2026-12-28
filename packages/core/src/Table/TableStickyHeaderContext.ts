@@ -6,7 +6,7 @@
  * @file TableStickyHeaderContext.ts
  * @input Shared context
  * @output TableStickyHeaderContext: inside a Header section that
- *   useTableStickySections makes sticky, the styles its rows and cells take
+ *   `Table.sticky` makes sticky, the styles its rows and cells take
  * @position Internal to Table; TableHeader provides it, and TableRow and
  *   TableHeaderCell read it, so the section's surface reaches every header
  *   cell, a pinned one included

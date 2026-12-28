@@ -8,6 +8,7 @@ import * as stylex from '@stylexjs/stylex';
 import {TableStickySectionsContext} from './TableStickySectionsContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 
 export interface TableFooterProps extends BaseProps<HTMLTableSectionElement> {
@@ -24,13 +25,15 @@ export function TableFooter({
   ...rest
 }: TableFooterProps) {
   const sticky = use(TableStickySectionsContext);
+  // A stuck section's size keeps the body rows' scroll margins clear of it.
+  const mergedRef = useMergedRefs(ref, sticky?.footerRef ?? undefined);
   return (
     <tfoot
-      ref={ref}
+      ref={mergedRef}
       {...mergeProps(
         themeProps('table-footer'),
         stylex.props(
-          // useTableStickySections brings the stuck section's styles.
+          // `sticky` brings the stuck section's styles.
           sticky?.footer,
           xstyle,
         ),

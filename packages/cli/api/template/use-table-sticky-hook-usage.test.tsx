@@ -2,14 +2,14 @@
 // @vitest-environment jsdom
 
 /**
- * The useTableStickySections example is an orders Table in a Card with a set
- * height. The plugin makes its header the sticky section.
+ * The useTableSticky example is an orders Table in a Card with a set
+ * height. Its sticky prop makes the header stick.
  */
 
 import {act} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import StickySectionsHookUsage from '../../assets/templates/blocks/components/Table/StickySectionsHookUsage';
+import StickyHookUsage from '../../assets/templates/blocks/components/Table/StickyHookUsage';
 
 (globalThis as {IS_REACT_ACT_ENVIRONMENT?: boolean}).IS_REACT_ACT_ENVIRONMENT =
   true;
@@ -29,9 +29,9 @@ afterEach(() => {
   container.remove();
 });
 
-describe('StickySectionsHookUsage', () => {
+describe('StickyHookUsage', () => {
   it('renders the orders with a header row and every order', () => {
-    act(() => root!.render(<StickySectionsHookUsage />));
+    act(() => root!.render(<StickyHookUsage />));
     const table = container.querySelector('table');
     expect(table?.getAttribute('aria-label')).toBe('Orders');
     expect(container.querySelectorAll('thead tr')).toHaveLength(1);

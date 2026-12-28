@@ -6,7 +6,7 @@
  * @input The Table "ScrollContainer" stories in a built Storybook, and the
  *   default Table story
  * @output Real-browser evidence for `component:Table` FR36, FR38 and FR39:
- *   without useTableStickySections the header stays in flow; with it, a
+ *   without `sticky` the header stays in flow; with it, a
  *   Table its Stack squeezes scrolls its rows inside
  *   the parent's space, the header sticks to the Table's top, and the pinned
  *   header cell stays above the pinned body cells, resizable columns'
@@ -54,9 +54,7 @@ async function headerTop(page: Page, tableName: string) {
     .evaluate(cell => cell.getBoundingClientRect().top);
 }
 
-test('without useTableStickySections, the header stays in flow', async ({
-  page,
-}) => {
+test('without sticky, the header stays in flow', async ({page}) => {
   await page.setViewportSize({width: 1024, height: 600});
   await page.goto(
     `${storybook?.origin ?? ''}/iframe.html?id=core-table--default&viewMode=story`,
@@ -660,4 +658,169 @@ test('with the plugin, a one-row header is as tall as without it', async ({
       'Wide services on the page',
     ),
   );
+});
+
+test.describe('a row brought into view stays clear of the stuck header and footer', () => {
+  const STORY = 'core-tablescrollcontainer--sticky-scroll-to-row';
+  const NAME = 'Sticky services, scroll to a row';
+
+  /** The row's box and the stuck sections' edges, after the scroll settles. */
+  async function edgesAfter(
+    page: Page,
+    action: 'start' | 'end' | 'nearest' | 'hash',
+    from: 'top' | 'bottom',
+    rowIndex: number,
+  ) {
+    const table = await openStory(page, STORY, NAME);
+    return table.evaluate(
+      async (element, args) => {
+        const settle = async () =>
+          new Promise(resolve =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          );
+        window.scrollTo(
+          0,
+          args.from === 'top' ? 0 : document.documentElement.scrollHeight,
+        );
+        await settle();
+        const table = element as HTMLTableElement;
+        const row = table.tBodies[0].rows[args.rowIndex];
+        if (args.action === 'hash') {
+          window.location.hash = `#${row.id}`;
+        } else {
+          row.scrollIntoView({block: args.action});
+        }
+        await settle();
+        await settle();
+        const rowBox = row.getBoundingClientRect();
+        return {
+          rowTop: rowBox.top,
+          rowBottom: rowBox.bottom,
+          headerBottom: table.tHead!.getBoundingClientRect().bottom,
+          footerTop: table.tFoot!.getBoundingClientRect().top,
+          viewport: window.innerHeight,
+        };
+      },
+      {action, from, rowIndex},
+    );
+  }
+
+  test('scrollIntoView from above: the row stops below the stuck header and offset', async ({
+    page,
+  }) => {
+    const edges = await edgesAfter(page, 'start', 'top', 15);
+    expect(edges.headerBottom).toBeGreaterThan(48);
+    expect(Math.abs(edges.rowTop - edges.headerBottom)).toBeLessThanOrEqual(1);
+  });
+
+  test('scrollIntoView from below: the row stops above the stuck footer and offset', async ({
+    page,
+  }) => {
+    const edges = await edgesAfter(page, 'end', 'bottom', 20);
+    expect(edges.footerTop).toBeLessThan(edges.viewport - 24);
+    expect(Math.abs(edges.rowBottom - edges.footerTop)).toBeLessThanOrEqual(1);
+  });
+
+  test('scrollIntoView nearest from above and from below keeps the row clear', async ({
+    page,
+  }) => {
+    const down = await edgesAfter(page, 'nearest', 'top', 15);
+    expect(down.rowBottom).toBeLessThanOrEqual(down.footerTop + 1);
+    expect(down.rowTop).toBeGreaterThanOrEqual(down.headerBottom - 1);
+    const up = await edgesAfter(page, 'nearest', 'bottom', 20);
+    expect(up.rowTop).toBeGreaterThanOrEqual(up.headerBottom - 1);
+    expect(up.rowBottom).toBeLessThanOrEqual(up.footerTop + 1);
+  });
+
+  test('the margin follows the header when its height changes', async ({
+    page,
+  }) => {
+    const table = await openStory(page, STORY, NAME);
+    const result = await table.evaluate(async element => {
+      const settle = async () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+      const table = element as HTMLTableElement;
+      // A heading that wraps onto four lines makes the header taller.
+      table.tHead!.rows[0].cells[0].innerHTML =
+        'Service<br>name<br>and<br>region';
+      await settle();
+      await settle();
+      window.scrollTo(0, 0);
+      await settle();
+      const row = table.tBodies[0].rows[15];
+      row.scrollIntoView({block: 'start'});
+      await settle();
+      return {
+        headerHeight: table.tHead!.getBoundingClientRect().height,
+        gap:
+          row.getBoundingClientRect().top -
+          table.tHead!.getBoundingClientRect().bottom,
+      };
+    });
+    expect(result.headerHeight).toBeGreaterThan(80);
+    expect(Math.abs(result.gap)).toBeLessThanOrEqual(1);
+  });
+
+  test('a #link to a row, from above and from below, stops clear of the header', async ({
+    page,
+  }) => {
+    for (const [from, index] of [
+      ['top', 15],
+      ['bottom', 20],
+    ] as const) {
+      const edges = await edgesAfter(page, 'hash', from, index);
+      expect(
+        Math.abs(edges.rowTop - edges.headerBottom),
+        `from the ${from}`,
+      ).toBeLessThanOrEqual(1);
+    }
+  });
+});
+
+test('sticky with useTableStickyColumns: the header sticks over the pinned body cells', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-with-pinned-columns',
+    'Sticky services with pinned columns',
+  );
+  const result = await table.evaluate(async element => {
+    const settle = async () =>
+      new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+    const region = element.closest('[data-container-corner]') as HTMLElement;
+    region.scrollTop = 300;
+    region.scrollLeft = 200;
+    await settle();
+    const table = element as HTMLTableElement;
+    const head = table.tHead!;
+    const headBox = head.getBoundingClientRect();
+    const regionBox = region.getBoundingClientRect();
+    const pinnedHeader = head.rows[0].cells[0];
+    const pinnedBox = pinnedHeader.getBoundingClientRect();
+    // What paints at the middle of the pinned header cell.
+    const hit = document.elementFromPoint(
+      pinnedBox.left + pinnedBox.width / 2,
+      pinnedBox.top + pinnedBox.height / 2,
+    );
+    // A row brought into view stops below the stuck header.
+    const row = table.tBodies[0].rows[25];
+    row.scrollIntoView({block: 'start'});
+    await settle();
+    return {
+      headTop: headBox.top - regionBox.top,
+      pinnedLeft: pinnedBox.left - regionBox.left,
+      hitIsHeader: hit != null && head.contains(hit),
+      rowTop: row.getBoundingClientRect().top,
+      headBottom: head.getBoundingClientRect().bottom,
+    };
+  });
+  expect(Math.abs(result.headTop)).toBeLessThanOrEqual(1);
+  expect(Math.abs(result.pinnedLeft)).toBeLessThanOrEqual(1);
+  expect(result.hitIsHeader).toBe(true);
+  expect(Math.abs(result.rowTop - result.headBottom)).toBeLessThanOrEqual(1);
 });

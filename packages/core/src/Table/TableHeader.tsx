@@ -9,6 +9,7 @@ import * as stylex from '@stylexjs/stylex';
 import {TableStickySectionsContext} from './TableStickySectionsContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 
 export interface TableHeaderProps extends BaseProps<HTMLTableSectionElement> {
@@ -25,13 +26,15 @@ export function TableHeader({
   ...rest
 }: TableHeaderProps) {
   const sticky = use(TableStickySectionsContext);
+  // A stuck section's size keeps the body rows' scroll margins clear of it.
+  const mergedRef = useMergedRefs(ref, sticky?.headerRef ?? undefined);
   return (
     <thead
-      ref={ref}
+      ref={mergedRef}
       {...mergeProps(
         themeProps('table-header'),
         stylex.props(
-          // useTableStickySections brings the stuck section's styles.
+          // `sticky` brings the stuck section's styles.
           sticky?.header,
           xstyle,
         ),

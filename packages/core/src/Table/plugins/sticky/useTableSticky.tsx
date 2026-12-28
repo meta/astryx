@@ -3,28 +3,39 @@
 'use client';
 
 /**
- * @file useTableStickySections.tsx
- * @input React, StyleX, Table plugin types
- * @output useTableStickySections hook and UseTableStickySectionsConfig type
- * @position Sticky header and footer plugin; consumed by Table via plugins
+ * @file useTableSticky.tsx
+ * @input React, StyleX, the shared resize observer, Table plugin types
+ * @output useTableSticky hook and UseTableStickyConfig type
+ * @position Sticky header and footer capability for `Table.sticky`; Table
+ *   composes the internal plugin it carries
  *
  * SYNC: When modified, update these files to stay in sync:
- * - /packages/core/src/Table/useTableStickySections.doc.mjs
+ * - /packages/core/src/Table/useTableSticky.doc.mjs
  * - /packages/core/src/Table/index.ts (exports)
  */
 
 import {useMemo, type FocusEvent, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {ScrollWrapperRenderProps, TablePlugin} from '../../types';
-import {borderVars, colorVars, spacingVars} from '../../../theme/tokens.stylex';
+import {
+  borderVars,
+  colorVars,
+  spacingVars,
+  typeScaleVars,
+} from '../../../theme/tokens.stylex';
+import {observeResizeAfterLayout} from '../../../utils/sharedResizeObserver';
 import {stickyEdgeStyles} from '../../../privateAttributes/scrollHost.stylex';
 import {tableRowMarker} from '../../table.stylex';
 import {
   TableStickySectionsContext,
   type TableStickySections,
 } from '../../TableStickySectionsContext';
+import {
+  STICKY_CAPABILITY,
+  type TableStickyCapability,
+} from '../../tableStickyCapability';
 
-export interface UseTableStickySectionsConfig {
+export interface UseTableStickyConfig {
   /**
    * Whether the header sticks to the block-start edge of the nearest scroll
    * container.
@@ -57,7 +68,90 @@ const wrapperStyles = stylex.create({
   isolated: {
     isolation: 'isolate',
   },
+  // A flex or grid layout that squeezes the Table below its rows' height
+  // makes the region scroll them. The floor keeps the Table usable beside
+  // content that cannot shrink. A Table with fewer than three body rows is
+  // shorter than the floor in every density, so it takes none and keeps its
+  // own height.
+  squeezable: {
+    minHeight: {
+      default: null,
+      ':has(tbody > tr:nth-child(3))': '96px',
+    },
+  },
+  // While the region scrolls the rows, it is the stuck header's nearest
+  // scroller, so a padded host around it no longer moves the header.
+  rowScroller: {
+    '--container-padding-block-start': '0px',
+    '--container-padding-block-end': '0px',
+  },
 });
+
+// While only the columns scroll, a clipped block axis leaves the region no
+// block scroll container in browsers that keep `clip` beside `auto`
+// (Chromium), so a stuck header and footer stick to the scroller around the
+// Table. Other browsers compute it as `hidden`, and the sections stay in flow
+// there. The scroll hook owns the region's overflow class, so Table sets it
+// inline.
+const CLIP_BLOCK = Object.freeze({overflowY: 'clip'} as const);
+
+const WRAPPER = Object.freeze({
+  squeezable: wrapperStyles.squeezable,
+  rowScroller: wrapperStyles.rowScroller,
+  clipBlock: CLIP_BLOCK,
+});
+
+// A body row brought into view, by focus, `scrollIntoView` or a `#link`,
+// stops clear of a stuck header and footer and their offsets. The sections'
+// sizes come from the resize observer below. Before it measures, as on a
+// server-rendered page opened at a `#link`, a one-row header's size stands
+// in for the header, per density.
+const bodyRowStyles = stylex.create({
+  margins: (start: string, end: string) => ({
+    scrollMarginBlockStart: start,
+    scrollMarginBlockEnd: end,
+  }),
+});
+const HEADER_SIZE = '--_table-sticky-header-size';
+const FOOTER_SIZE = '--_table-sticky-footer-size';
+function oneRowHeader(padding: string): string {
+  return `calc(${typeScaleVars['--text-label-leading']} * ${typeScaleVars['--text-label-size']} + 2 * ${padding} + ${borderVars['--border-width']} / 2)`;
+}
+const ONE_ROW_HEADER = {
+  compact: oneRowHeader(spacingVars['--spacing-1']),
+  balanced: oneRowHeader(spacingVars['--spacing-2']),
+  spacious: oneRowHeader(spacingVars['--spacing-3']),
+};
+
+/**
+ * A ref callback for a stuck section: the shared resize observer writes the
+ * section's height to the table as a private custom property, which the body
+ * rows' scroll margins read. It is removed when the section detaches.
+ */
+function measureSection(property: string) {
+  return (section: HTMLTableSectionElement | null) => {
+    const table = section?.parentElement;
+    if (section == null || table == null) {
+      return undefined;
+    }
+    const write = () => {
+      table.style.setProperty(
+        property,
+        `${section.getBoundingClientRect().height}px`,
+      );
+    };
+    const stop = observeResizeAfterLayout(section, write);
+    if (stop == null) {
+      write();
+    }
+    return () => {
+      stop?.();
+      table.style.removeProperty(property);
+    };
+  };
+}
+const MEASURE_HEADER = measureSection(HEADER_SIZE);
+const MEASURE_FOOTER = measureSection(FOOTER_SIZE);
 
 // A stuck section sits on a solid surface: the sticky background pinned
 // columns use, else the card color. A theme restyles it with
@@ -177,19 +271,24 @@ function keepClearOfStuckSections(
 }
 
 /**
- * Returns a TablePlugin that makes the Table's header, and optionally its
- * footer, stick to the nearest scroll container. Works with data and with a
- * Table built from parts.
+ * Returns the capability for `Table.sticky` that makes the Table's header,
+ * and optionally its footer, stick to the nearest scroll container. Works
+ * with data and with a Table built from parts.
  */
-export function useTableStickySections<
-  T extends Record<string, unknown> = Record<string, unknown>,
->({
+export function useTableSticky({
   isHeaderSticky = true,
   isFooterSticky = false,
   headerOffset = 0,
   footerOffset = 0,
-}: UseTableStickySectionsConfig = {}): TablePlugin<T> {
-  return useMemo((): TablePlugin<T> => {
+}: UseTableStickyConfig = {}): TableStickyCapability {
+  return useMemo((): TableStickyCapability => {
+    const marginEnd = isFooterSticky
+      ? `calc(var(${FOOTER_SIZE}, 0px) + ${footerOffset}px)`
+      : '0px';
+    const marginStart = (density: keyof typeof ONE_ROW_HEADER) =>
+      isHeaderSticky
+        ? `calc(var(${HEADER_SIZE}, ${ONE_ROW_HEADER[density]}) + ${headerOffset}px)`
+        : '0px';
     const sections: TableStickySections = {
       isHeaderSticky,
       isFooterSticky,
@@ -214,9 +313,26 @@ export function useTableStickySections<
           ]
         : null,
       headerParts: isHeaderSticky ? HEADER_PARTS : null,
+      bodyRow:
+        isHeaderSticky || isFooterSticky
+          ? {
+              compact: bodyRowStyles.margins(marginStart('compact'), marginEnd),
+              balanced: bodyRowStyles.margins(
+                marginStart('balanced'),
+                marginEnd,
+              ),
+              spacious: bodyRowStyles.margins(
+                marginStart('spacious'),
+                marginEnd,
+              ),
+            }
+          : null,
+      headerRef: isHeaderSticky ? MEASURE_HEADER : null,
+      footerRef: isFooterSticky ? MEASURE_FOOTER : null,
+      wrapper: WRAPPER,
     };
     const isActive = isHeaderSticky || isFooterSticky;
-    return {
+    const plugin: TablePlugin<Record<string, unknown>> = {
       transformTableContext(children: ReactNode) {
         return (
           <TableStickySectionsContext value={sections}>
@@ -244,5 +360,8 @@ export function useTableStickySections<
         };
       },
     };
+    return Object.freeze({
+      [STICKY_CAPABILITY]: plugin,
+    }) as unknown as TableStickyCapability;
   }, [isHeaderSticky, isFooterSticky, headerOffset, footerOffset]);
 }
