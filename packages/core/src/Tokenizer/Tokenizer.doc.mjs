@@ -225,7 +225,7 @@ export const docs = {
       name: 'alignWrappedTokens',
       type: 'boolean',
       description:
-        'Reserve a column for the start icon so wrapped rows begin under the first token. No effect without a start icon, on truncated rows, or in a single-line InputGroup row.',
+        'Reserve a column for the start icon so wrapped rows begin under the first token. A collapsed overflow row shows only the tokens that fit beside the icon. No effect without a start icon or in a single-line InputGroup row.',
       default: 'false',
     },
     {
@@ -646,7 +646,7 @@ export const docsZh = {
       name: 'alignWrappedTokens',
       type: 'boolean',
       description:
-        '为起始图标保留一列，使换行后的各行与第一个 token 对齐。没有起始图标、截断行或单行 InputGroup 时无效。',
+        '为起始图标保留一列，使换行后的各行与第一个 token 对齐。收起的溢出行只显示起始图标旁放得下的 token。没有起始图标或在单行 InputGroup 中时无效。',
       default: 'false',
     },
     {

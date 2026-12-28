@@ -232,8 +232,9 @@ export interface TokenizerProps<T extends SearchableItem> extends Omit<
   startIcon?: ReactNode | IconType;
   /**
    * Reserve a leading column for `startIcon` when selected tokens can wrap.
-   * Each row starts at the same inline position. Single-line overflow and
-   * InputGroup rows keep their usual layout.
+   * Wrapped rows start beneath the first token. A collapsed overflow row
+   * shows only the tokens that fit beside the icon. Without an icon or in a
+   * single-line InputGroup row, the layout is unchanged.
    * @default false
    */
   alignWrappedTokens?: boolean;
