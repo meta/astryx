@@ -593,6 +593,44 @@ describe('actual Table virtualization', () => {
     cleanup();
   });
 
+  it('keeps its mount, its window and its scroll position when isScrollable turns on or off', () => {
+    function Toggle({isScrollable}: {isScrollable: boolean}) {
+      const virtualization = useTableRowsVirtualization({
+        rowHeight: 48,
+        initialViewportHeight: 240,
+      });
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={virtualization}
+          isScrollable={isScrollable}
+        />
+      );
+    }
+    const windowRows = (container: HTMLElement) =>
+      Array.from(container.querySelectorAll('tbody > tr'))
+        .filter(row => row.getAttribute('aria-hidden') !== 'true')
+        .map(row => row.getAttribute('aria-rowindex'));
+    const {container, rerender} = render(<Toggle isScrollable={false} />);
+    const table = screen.getByRole('table');
+    const viewport = table.closest('[role="group"]');
+    if (!(viewport instanceof HTMLElement)) {
+      throw new Error('No scroll area');
+    }
+    viewport.scrollTop = 480;
+    const rows = windowRows(container);
+    for (const isScrollable of [true, false]) {
+      rerender(<Toggle isScrollable={isScrollable} />);
+      expect(screen.getByRole('table')).toBe(table);
+      expect(table.closest('[role="group"]')).toBe(viewport);
+      expect(viewport.scrollTop).toBe(480);
+      expect(windowRows(container)).toEqual(rows);
+    }
+    cleanup();
+  });
+
   it('preserves legacy full rendering and empty-state semantics', () => {
     const {container} = render(
       <Table data={data} columns={columns} idKey="id" />,

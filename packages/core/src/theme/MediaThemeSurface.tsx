@@ -7,8 +7,8 @@
  * @input A side ("dark" | "light" | "off"), the side it takes on a dark page
  *   when that differs, an optional ref, and children
  * @output The element that applies one media side's theme scope to its
- *   children: the surface marker, the dark-page side, and the side's text
- *   color
+ *   children: the surface marker, the dark-page side, the side's text
+ *   color, and the StyleX marker inline code reads
  * @position Internal fixed-mode theme application, used by MediaTheme and
  *   Toast. It measures nothing. Not exported from the theme barrel or
  *   the package.
@@ -19,6 +19,7 @@ import * as stylex from '@stylexjs/stylex';
 import {colorVars} from './tokens.stylex';
 import {dataAttr} from '../naming';
 import {mediaDarkPageAttribute} from '../privateAttributes/mediaDarkPage';
+import {mediaSurfaceMarker} from './mediaSurface.stylex';
 
 const styles = stylex.create({
   root: {
@@ -53,7 +54,13 @@ export function MediaThemeSurface({
       {...(side === 'off' || darkPageSide == null
         ? null
         : mediaDarkPageAttribute(darkPageSide))}
-      {...stylex.props(styles.root, side !== 'off' && styles.active)}>
+      {...stylex.props(
+        // Inline code inside the surface styles itself for it through
+        // stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker).
+        mediaSurfaceMarker,
+        styles.root,
+        side !== 'off' && styles.active,
+      )}>
       {children}
     </div>
   );

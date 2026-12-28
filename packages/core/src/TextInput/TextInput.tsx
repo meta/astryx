@@ -122,6 +122,7 @@ import {
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
@@ -552,12 +553,15 @@ export function TextInput({
       {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('text-input', {
-          size,
-          status: status?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-          readonly: isReadOnly ? 'readonly' : null,
-        }),
+        withFieldBox(
+          themeProps('text-input', {
+            size,
+            status: status?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+            readonly: isReadOnly ? 'readonly' : null,
+          }),
+          labelFieldHost == null,
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

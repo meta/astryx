@@ -82,6 +82,7 @@ import type {SearchContext, SearchableItem, SearchSource} from './types';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {deepActiveElement} from '../utils/flatTree';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
@@ -154,6 +155,14 @@ export interface BaseTypeaheadHandle {
   open(): void;
   /** Closes the menu. */
   close(): void;
+  /**
+   * Sets the typed text and reports it through `onChangeQuery`. It does not
+   * change the selection or move focus. A focused, enabled field searches the
+   * text at once; otherwise the next focus searches it. Called from
+   * `onChange`, it sets the text that stays after the pick in place of the
+   * empty text.
+   */
+  setQuery(text: string): void;
 }
 
 export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
@@ -255,7 +264,16 @@ export interface BaseTypeaheadProps<T extends SearchableItem> extends Omit<
   hasAutoFocus?: boolean;
 
   /**
-   * Query change callback (for logging/external use).
+   * The typed text the input starts with. Read once, when the input mounts;
+   * the first focus searches it. Change the text later with
+   * `handleRef.setQuery`. A field that mounts with a selected value starts
+   * empty.
+   */
+  defaultQuery?: string;
+
+  /**
+   * Query change callback. Reports each change to the typed text: typing, a
+   * pick that empties it, and `handleRef.setQuery`.
    */
   onChangeQuery?: (query: string) => void;
 
@@ -584,6 +602,24 @@ function startsWithRows<T extends SearchableItem>(
 }
 
 /**
+ * Runs `onChange` for a pick. Returns the text a `setQuery` call in it set,
+ * or null when it set none.
+ */
+function runPick<T>(
+  onChange: (item: T) => void,
+  item: T,
+  pickQueryRef: {current: string | null | undefined},
+): string | null | undefined {
+  pickQueryRef.current = null;
+  try {
+    onChange(item);
+    return pickQueryRef.current;
+  } finally {
+    pickQueryRef.current = undefined;
+  }
+}
+
+/**
  * A query that has been typed but is still shorter than the caller's
  * threshold. An empty query is not "below the minimum" — it is the
  * untouched state, and `hasEntriesOnFocus` owns what happens there.
@@ -631,6 +667,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   isDisabled = false,
   isFocusableDisabled = false,
   hasAutoFocus = false,
+  defaultQuery,
   onChangeQuery,
   onOpenChange,
   menu,
@@ -694,12 +731,12 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // live region, so highlight/result changes were previously silent.
   const announce = useAnnounce();
 
-  // A Core owner can mount the input holding text. It is read once: a later
-  // change waits for the next mount. A field that mounts with a selected value
-  // (Typeahead's token) reads none.
+  // The caller's `defaultQuery`, or else a Core owner's opening text, is read
+  // once: a later change waits for the next mount. A field that mounts with a
+  // selected value (Typeahead's token) reads none.
   const openingQueryFromContext = use(OpeningQueryContext);
   const [openingQuery] = useState(
-    () => (value == null && openingQueryFromContext) || '',
+    () => (value == null && (defaultQuery ?? openingQueryFromContext)) || '',
   );
   const [query, setQuery] = useState(openingQuery);
   // Keep the rows and their query together. A new answer can be queued
@@ -936,6 +973,10 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // The opening query waits for the first open, as text typed just before a
   // dismissal does.
   const droppedQueryRef = useRef<string | null>(openingQuery || null);
+  // True while a pick runs the caller's `onChange`. A `setQuery` call in that
+  // window sets the text the pick leaves, instead of the empty text.
+  // `undefined` outside a pick; `null` during one until `setQuery` sets text.
+  const pickQueryRef = useRef<string | null | undefined>(undefined);
 
   // The previous source is remembered in state, not a ref, so a render React
   // discards cannot consume the comparison without its state updates.
@@ -1654,8 +1695,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   }, [committedChoicesKey]);
 
   // Handle query change
+  // `isIdle`: text set on a field without focus, or a disabled one. It shows,
+  // drops the rows for the old text, abandons its search and closes an open
+  // list; the next open searches it, as text a dismissal left.
   const handleQueryChange = useCallback(
-    (newQuery: string) => {
+    (newQuery: string, isIdle = false) => {
       isFocusListKeptRef.current = false;
       keptFocusListPicksRef.current = null;
       setQuery(newQuery);
@@ -1675,6 +1719,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // close the menu — showing the empty state for a query that was never
       // searched would report "no results" that nobody looked for.
       if (
+        isIdle ||
         (newQuery.length === 0 && !hasEntriesOnFocus) ||
         isBelowMinQueryLength(newQuery, minQueryLength)
       ) {
@@ -1683,7 +1728,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // A query too short to search can still carry entries derived from
         // the text itself. `hasSearched` stays false either way, so the menu
         // never reports "no results" for a query nobody looked for.
-        const derived = __queryEntries?.(newQuery, []) ?? [];
+        const derived = (!isIdle && __queryEntries?.(newQuery, [])) || [];
         resultsGenRef.current = searchGenRef.current;
         replaceResults(derived, derived.length, newQuery);
         setHeldHeight(null);
@@ -1694,6 +1739,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         // the field spins forever. Backspacing below the threshold on a remote
         // source is the everyday way to hit that.
         setLoading(false);
+        if (isIdle) {
+          droppedQueryRef.current = newQuery || null;
+          hideList();
+          return;
+        }
         // Clear any lingering result-count / no-results announcement.
         announce('');
         if (derived.length > 0) {
@@ -1797,10 +1847,15 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         ]);
         isFocusListKeptRef.current = true;
         openRequestedRef.current = false;
-        onChange(item);
+        const keptQuery = runPick(onChange, item, pickQueryRef);
         openRequestedRef.current = false;
         setHighlightedIndex(nextIndex);
         inputRef.current?.focus();
+        // The list stays open on a focused field, so text set during the pick
+        // is searched at once.
+        if (keptQuery != null && keptQuery !== '') {
+          handleQueryChange(keptQuery);
+        }
         return;
       }
       keptFocusListPicksRef.current = null;
@@ -1814,16 +1869,19 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       // A caller that opens the menu from `onChange` (to switch it to a
       // dialog, say) keeps it open through the pick, so it does not flicker.
       openRequestedRef.current = false;
-      onChange(item);
+      const keptQuery = runPick(onChange, item, pickQueryRef) ?? '';
       const keepsMenuOpen = openRequestedRef.current;
       openRequestedRef.current = false;
-      setQuery('');
-      queryRef.current = '';
-      // The pick empties the input, which is a change to the query like any
-      // typed one. A query that was already empty (a pick from the focus list)
-      // did not change.
-      if (query !== '') {
-        onChangeQuery?.('');
+      setQuery(keptQuery);
+      queryRef.current = keptQuery;
+      // Text set during the pick waits for the next open, as text a
+      // dismissal left.
+      droppedQueryRef.current = keptQuery || null;
+      // The pick empties the input, or sets the text the caller kept. That is
+      // a change to the query like a typed one. A query that is the same as
+      // before (a pick from the focus list) did not change.
+      if (query !== keptQuery) {
+        onChangeQuery?.(keptQuery);
       }
       replaceResults([]);
       setHeldHeight(null);
@@ -1848,6 +1906,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       isLoading,
       isDialogMenu,
       onChange,
+      handleQueryChange,
       onChangeQuery,
       query,
       popover,
@@ -2248,8 +2307,20 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
       close() {
         popover.hide();
       },
+      // A focused, enabled field takes the text as typed text.
+      setQuery: (text: string) => {
+        const input = inputRef.current;
+        if (pickQueryRef.current !== undefined) {
+          pickQueryRef.current = text;
+        } else if (text !== queryRef.current) {
+          handleQueryChange(
+            text,
+            isDisabled || deepActiveElement(input?.ownerDocument) !== input,
+          );
+        }
+      },
     }),
-    [popover, pressedOpenerRef],
+    [popover, pressedOpenerRef, isDisabled, handleQueryChange],
   );
 
   const handledOpenRequestRef = useRef(openRequest);

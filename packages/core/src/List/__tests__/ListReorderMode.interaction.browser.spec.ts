@@ -13,8 +13,8 @@
  *   is. An Escape with the focus in the hint ends the mode too, and the focus
  *   goes back to the handle. A start(key) call from a button or context menu
  *   enters the same mode with the focus on the handle. Under a finger, taps
- *   alone reorder: the handle, the moves, then Done. A drag leaves the mode
- *   off. Each of the hint's buttons is a 44 px target centered on what it
+ *   alone reorder: the handle, the moves, then Done, and Done keeps its tap
+ *   when the hint moves during it. A drag leaves the mode off. Each of the hint's buttons is a 44 px target centered on what it
  *   shows, and none covers its neighbour. A key move measures the rows in
  *   one pass, before their glides start
  * @position Interaction evidence for List/listReorderEngine.tsx (reorder
@@ -538,6 +538,35 @@ test.describe('with a finger', () => {
       before[0],
       ...before.slice(2),
     ]);
+  });
+
+  test("Done keeps its tap when the hint moves between the finger's touch-down and the click", async ({
+    page,
+    browserName,
+  }) => {
+    test.skip(browserName === 'webkit', 'injected touches synthesize no click');
+    await open(page);
+    const driver = await touchDriver(page);
+    await driver.play(tap(await centerOf(handle(page, 'Inbox'))));
+    await expect(handle(page, 'Inbox')).toHaveAttribute('aria-pressed', 'true');
+    const done = page.getByRole('button', {name: 'Done'});
+    await expect(done).toBeVisible();
+    // The hint follows its row: it moves 18 px down while the finger is down,
+    // as when the row it anchors to settles, so the click finds the finger on
+    // Done's band over the row below.
+    await done.evaluate(element => {
+      const hint = element.closest('[popover]') as HTMLElement;
+      element.ownerDocument.addEventListener(
+        'pointerdown',
+        () => {
+          hint.style.translate = '0 18px';
+        },
+        {capture: true, once: true},
+      );
+    });
+    await driver.play(tap(await centerOf(done)));
+    await expect(page.locator('button[aria-pressed="true"]')).toHaveCount(0);
+    await expect(page.getByRole('button', {name: 'Move down'})).toBeHidden();
   });
 
   test('a drag does not also turn on reorder mode', async ({page}) => {

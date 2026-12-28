@@ -33,7 +33,11 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {withTextDirection} from '../utils/textDirection';
+import {
+  cutTextDirection,
+  truncatedTextStyles,
+  withTextDirection,
+} from '../utils/textDirection';
 import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
@@ -112,6 +116,7 @@ import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   fieldBoxProps,
@@ -188,6 +193,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // A button centres its text. The trigger text matches this alignment
+    // (`match-parent`) when it takes its own direction, so it stays at the
+    // page's start edge.
+    textAlign: 'start',
     gap: spacingVars['--spacing-2'],
     flexGrow: 1,
     flexShrink: 1,
@@ -2223,6 +2232,12 @@ export function Selector<T extends SelectorOptionType>(
   // padding sizes it to whatever that draws.
   const rowLayout = inputGroup ? 'inline' : 'stacked';
 
+  // The trigger cuts its text with an ellipsis. Text in one script takes its
+  // own direction, so Latin text keeps its order and its start on a
+  // right-to-left page.
+  const triggerTextDirection = cutTextDirection(
+    selectedItem?.label ?? placeholder,
+  );
   // What the closed trigger shows for the current selection: the option's icon
   // and label. `startIcon` wins over the option's own icon so a caller who
   // pins a field icon does not get two.
@@ -2243,7 +2258,13 @@ export function Selector<T extends SelectorOptionType>(
         {!startIcon &&
           selectedItem?.icon != null &&
           renderIconSlot(selectedItem.icon, {size: 'sm', color: 'secondary'})}
-        <span id={valueTextId} {...stylex.props(styles.triggerLabel)}>
+        <span
+          id={valueTextId}
+          {...triggerTextDirection}
+          {...stylex.props(
+            styles.triggerLabel,
+            triggerTextDirection.dir != null && truncatedTextStyles.pageAlign,
+          )}>
           {selectedItem?.label ?? placeholder}
         </span>
       </>
@@ -2538,13 +2559,16 @@ export function Selector<T extends SelectorOptionType>(
         {...pressable}
         {...(inputGroup ? inputGroupItemProps : undefined)}
         {...mergeProps(
-          themeProps('selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-            readonly: isEffectivelyReadOnly ? 'readonly' : null,
-          }),
+          withFieldBox(
+            themeProps('selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+              disabled: isDisabled ? 'disabled' : null,
+              readonly: isEffectivelyReadOnly ? 'readonly' : null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,

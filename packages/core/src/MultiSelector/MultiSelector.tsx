@@ -32,7 +32,7 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {isolatedText, withTextDirection} from '../utils/textDirection';
+import {cutText, isolatedText, withTextDirection} from '../utils/textDirection';
 import {
   fieldBoxProps,
   fieldEditorProps,
@@ -117,6 +117,7 @@ import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {SizeValue} from '../utils/types';
 import {useSize} from '../SizeContext/SizeContext';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
@@ -1990,7 +1991,7 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
 
   const renderTriggerContent = useCallback(() => {
     if (optimisticValue.length === 0) {
-      return <span {...stylex.props(styles.triggerText)}>{placeholder}</span>;
+      return cutText(placeholder, styles.triggerText);
     }
 
     switch (triggerDisplay) {
@@ -2823,13 +2824,16 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         {...pressable}
         {...(inputGroup ? inputGroupItemProps : undefined)}
         {...mergeProps(
-          themeProps('multi-selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-            readonly: isEffectivelyReadOnly ? 'readonly' : null,
-          }),
+          withFieldBox(
+            themeProps('multi-selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+              disabled: isDisabled ? 'disabled' : null,
+              readonly: isEffectivelyReadOnly ? 'readonly' : null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,

@@ -959,6 +959,11 @@
       "types": "./dist/internal/outside-press.d.ts",
       "default": "./dist/internal/outside-press.js"
     },
+    "./internal/flat-tree": {
+      "source": "./src/internal/flat-tree.ts",
+      "types": "./dist/internal/flat-tree.d.ts",
+      "default": "./dist/internal/flat-tree.js"
+    },
     "./internal/clipboard-copy": {
       "source": "./src/internal/clipboard-copy.ts",
       "types": "./dist/internal/clipboard-copy.d.ts",

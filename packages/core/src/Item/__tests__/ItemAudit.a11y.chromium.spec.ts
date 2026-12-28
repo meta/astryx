@@ -538,8 +538,10 @@ for (const item of cases) {
           `${where} content opacity ${row.contentOpacity}`,
         );
         if (expected.disabled === true) {
+          // A disabled row with an action takes the pointer, so a click or tap
+          // lands on it and runs nothing.
           check(
-            row.pointerEvents === 'none',
+            row.pointerEvents === 'auto',
             `${where} pointer-events ${row.pointerEvents}`,
           );
         } else {
@@ -629,7 +631,7 @@ for (const item of cases) {
         states:
           'states: data-highlighted, data-selected and data-disabled on the astryx-item root match each row; a selected role-less row has aria-current="true" on its button or link, or on the root when it has neither; selected rows paint accent-muted and highlighted rows overlay-hover at rest, resolved in the row scope',
         disabled:
-          'disabled rows: a focusable aria-disabled button, aria-disabled on the root, content at half opacity, pointer-events none; enabled interactive rows answer with a pointer cursor',
+          'disabled rows: a focusable aria-disabled button, aria-disabled on the root, content at half opacity, taking the pointer; enabled interactive rows answer with a pointer cursor',
         padding:
           'block padding spacing-1 (compact), spacing-2 (balanced), spacing-3 (spacious); inline padding spacing-2, spacing-3 when spacious',
         focus:

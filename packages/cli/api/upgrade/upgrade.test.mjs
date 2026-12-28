@@ -650,6 +650,59 @@ describe('upgrade() — errors throw AstryxError', () => {
   });
 });
 
+describe('upgrade() — --integration packages', () => {
+  it('stops before any write when an --integration package is not installed', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.6.0');
+    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
+    const source =
+      "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";
+    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
+    fs.writeFileSync(srcFile, source);
+
+    const err = await upgrade(
+      {from: '0.5.0', apply: true, integration: ['@acme/missing']},
+      {cwd: tmpDir},
+    ).catch(e => e);
+    expect(err).toBeInstanceOf(AstryxError);
+    expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
+    expect(err.message).toMatch(
+      /^Could not find installed integration package "@acme\/missing" at .*\. Install it first\.$/,
+    );
+    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(source);
+  });
+
+  it('stops before any write when an --integration package.json does not parse', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.6.0');
+    const pkgDir = path.join(tmpDir, 'node_modules', '@acme', 'broken');
+    fs.mkdirSync(pkgDir, {recursive: true});
+    fs.writeFileSync(path.join(pkgDir, 'package.json'), '{');
+    const srcFile = path.join(tmpDir, 'src', 'panel.tsx');
+    const source =
+      "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";
+    fs.mkdirSync(path.dirname(srcFile), {recursive: true});
+    fs.writeFileSync(srcFile, source);
+
+    const err = await upgrade(
+      {from: '0.5.0', apply: true, integration: ['@acme/broken']},
+      {cwd: tmpDir},
+    ).catch(e => e);
+    expect(err.code).toBe(ERROR_CODES.ERR_INVALID_ARGUMENT);
+    expect(fs.readFileSync(srcFile, 'utf-8')).toBe(source);
+  });
+
+  it('ignores an empty --integration name, as the integration load does', async () => {
+    writePkg(tmpDir);
+    writeInstalledCore(tmpDir, '0.6.0');
+    const result = await upgrade(
+      {from: '0.5.0', apply: true, integration: ['']},
+      {cwd: tmpDir},
+    );
+    expect(result.type).toBe('upgrade.run');
+  });
+});
+
 describe('upgrade() — --skip-codemod names', () => {
   const source =
     "import {useResizable} from '@astryxdesign/core';\nexport const r = () => useResizable({minSizePx: 200});\n";

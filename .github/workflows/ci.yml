@@ -63,12 +63,11 @@ permissions: {}
 # dispatches keep longer limits; macOS-only `test-native-swift` keeps 30). Split
 # a job that nears the limit (shard, scope, cache); do not raise it.
 #
-# A git fetch can hang in actions/checkout. A shallow checkout therefore stops
-# after five minutes (four in a job of ten minutes), runs once more when its
-# first try failed, and the job stops with "checkout failed twice" when both
-# tries failed. A checkout in a job of eight minutes or less, and a
-# full-history checkout, keep one try: their jobs have no time for a second
-# (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
+# A git fetch can hang in actions/checkout, and a hung fetch never finishes by
+# itself. A shallow checkout therefore stops after two minutes (one in a job of
+# eight minutes or less), runs once more when its first try failed, and the job
+# stops with "checkout failed twice" when both tries failed. A full-history
+# checkout keeps one try (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
 # clears the folder the first try left, the workspace included
 # (CLEAR_FIRST_TRY, below). No step after a workspace clear reads what an
 # earlier step put in the workspace (ci-workspace-clear.test.mjs).
@@ -224,7 +223,7 @@ jobs:
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # scripts/lib brings the scripts/ files beside it too: the Node leg
@@ -248,7 +247,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -398,7 +397,7 @@ jobs:
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # .github/scripts/lib brings the .github/scripts files beside it, the
@@ -414,7 +413,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -522,12 +521,36 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out the superseded-runs action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
           path: .superseded-runs
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
+
+      - name: Check out the superseded-runs action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/actions/superseded-runs
+          path: .superseded-runs
+          persist-credentials: false
+
+      - &stop-when-the-checkout-failed-twice-8
+        name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Cancel runs for a superseded head
         uses: ./.superseded-runs/.github/actions/superseded-runs
@@ -877,8 +900,10 @@ jobs:
       held_reason: ${{ steps.caps.outputs.reason }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           # .github/scripts/lib brings the .github/scripts files beside it, the
           # ones the release-critical label check reads (run-labels.cjs and
@@ -889,6 +914,29 @@ jobs:
             .github/scripts/lib
           path: .test-scope
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # .github/scripts/lib brings the .github/scripts files beside it, the
+          # ones the release-critical label check reads (run-labels.cjs and
+          # review-signal-decision.cjs).
+          sparse-checkout: |
+            .github/actions/test-scope
+            .github/actions/heavy-caps
+            .github/scripts/lib
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this push's scope
         id: scope
@@ -944,7 +992,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -961,7 +1009,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -989,7 +1037,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &clear-workspace-after-checkout-2
@@ -1001,7 +1049,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -1141,7 +1189,7 @@ jobs:
         name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &clear-workspace-after-checkout
@@ -1154,7 +1202,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice
@@ -1233,7 +1281,7 @@ jobs:
         id: checkout
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
@@ -1250,7 +1298,7 @@ jobs:
         id: checkout_again
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
@@ -1374,7 +1422,7 @@ jobs:
         id: checkout_3
         if: steps.mode.outputs.mode == 'list'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1386,7 +1434,7 @@ jobs:
         id: checkout_3_again
         if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1508,7 +1556,7 @@ jobs:
         id: checkout_2
         if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1519,7 +1567,7 @@ jobs:
         id: checkout_2_again
         if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1562,7 +1610,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1576,7 +1624,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1708,7 +1756,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-3
@@ -1716,7 +1764,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -1781,7 +1829,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -1789,7 +1837,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &stop-when-the-checkout-failed-twice-4
@@ -1925,7 +1973,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1935,7 +1983,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2050,7 +2098,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2060,7 +2108,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2195,7 +2243,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2208,7 +2256,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2221,7 +2269,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2231,7 +2279,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2272,7 +2320,7 @@ jobs:
       - name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2282,7 +2330,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2369,12 +2417,33 @@ jobs:
     steps:
       - &check-out-the-scope-action-3
         name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
           path: .test-scope
           persist-credentials: false
+
+      - &check-out-the-scope-action-3-clear
+        name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
+
+      - &check-out-the-scope-action-3-second-try
+        name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/actions/test-scope
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide whether native Swift changed
         id: scope
@@ -2424,7 +2493,7 @@ jobs:
         id: checkout
         if: needs.native-swift-runner.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2432,7 +2501,7 @@ jobs:
         id: checkout_again
         if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2491,6 +2560,12 @@ jobs:
       android: ${{ steps.android.outputs.applies == 'true' || steps.android.outputs.rn_only == 'true' && steps.android.outputs.touches == 'true' }}
     steps:
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide whether React Native changed
         id: js
         uses: ./.test-scope/.github/actions/test-scope
@@ -2544,7 +2619,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.js == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2552,7 +2627,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2595,7 +2670,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.ios == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2603,7 +2678,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2647,7 +2722,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.android == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2655,7 +2730,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2765,12 +2840,31 @@ jobs:
       contents: read
     steps:
       - name: Check out the base
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - name: Check out the base (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -2903,7 +2997,7 @@ jobs:
         if: env.WITHHELD == ''
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2918,7 +3012,7 @@ jobs:
         id: checkout_2_again
         if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2957,7 +3051,7 @@ jobs:
         id: checkout_3
         if: env.WITHHELD == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-3
@@ -2965,7 +3059,7 @@ jobs:
         id: checkout_3_again
         if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -3098,8 +3192,10 @@ jobs:
       swizzle: ${{ steps.decide.outputs.swizzle }}
     steps:
       - name: Check out the decision script
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github/scripts/run-labels.cjs
@@ -3107,6 +3203,26 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .run-labels
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .run-labels || true
+
+      - name: Check out the decision script (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github/scripts/run-labels.cjs
+            .github/scripts/review-signal-decision.cjs
+          sparse-checkout-cone-mode: false
+          path: .run-labels
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide which suites run
         id: decide
@@ -3182,7 +3298,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # Component evidence artifacts are named for and reviewed at the PR
@@ -3199,7 +3315,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3833,7 +3949,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3843,7 +3959,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4007,7 +4123,7 @@ jobs:
       - name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -4017,7 +4133,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -4089,7 +4205,7 @@ jobs:
         name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4100,7 +4216,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4218,7 +4334,7 @@ jobs:
         name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4229,7 +4345,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4374,7 +4490,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.has_components == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4384,7 +4500,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4457,7 +4573,7 @@ jobs:
         id: checkout
         if: env.RUNS == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4467,7 +4583,7 @@ jobs:
         id: checkout_again
         if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4763,8 +4879,10 @@ jobs:
       firefox: ${{ steps.scope-firefox.outputs.applies }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
           # spec, so the leg count reads the specs from this checkout's one
@@ -4786,6 +4904,38 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
+
+      - *check-out-the-scope-action-3-clear
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide the Chromium proofs' scope
         id: scope-chromium
@@ -5056,7 +5206,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
@@ -5086,7 +5236,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
@@ -5220,7 +5370,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5231,7 +5381,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5698,7 +5848,7 @@ jobs:
         name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.sha }}
@@ -5710,7 +5860,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.sha }}
@@ -5858,7 +6008,7 @@ jobs:
       - name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5869,7 +6019,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6000,7 +6150,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -6008,7 +6158,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -6087,7 +6237,7 @@ jobs:
         name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -6096,7 +6246,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice-6
@@ -6132,7 +6282,7 @@ jobs:
         id: checkout_3
         if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6149,7 +6299,7 @@ jobs:
         id: checkout_3_again
         if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6271,7 +6421,7 @@ jobs:
         id: checkout_3
         if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6284,7 +6434,7 @@ jobs:
         id: checkout_3_again
         if: (github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7057,9 +7207,34 @@ jobs:
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - *decide-this-job-s-component-scope
       - uses: actions/checkout@v7
-        timeout-minutes: 3
+        id: checkout_2
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - uses: actions/checkout@v7
+        id: checkout_2_again
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        name: Checkout (second try)
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Download applicable RTL shard reports
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
@@ -7118,7 +7293,7 @@ jobs:
       - name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7128,7 +7303,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7140,7 +7315,7 @@ jobs:
       - name: Check out the head's accessibility baseline
         id: checkout_3
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -7159,7 +7334,7 @@ jobs:
         id: checkout_3_again
         if: steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -7374,7 +7549,7 @@ jobs:
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7388,7 +7563,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7432,7 +7607,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7442,7 +7617,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7540,7 +7715,7 @@ jobs:
         id: checkout_3
         if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7551,7 +7726,7 @@ jobs:
         id: checkout_3_again
         if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7659,14 +7834,33 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github/actions/test-scope
             .github/scripts
           path: .test-scope
           persist-credentials: false
+
+      - *check-out-the-scope-action-3-clear
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github/actions/test-scope
+            .github/scripts
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this job's scope
         id: scope
@@ -7685,9 +7879,11 @@ jobs:
       # The merge commit's package and harness sources for the import graph,
       # its stories for the visits, and the visit map and recorded times.
       - name: Check out the merge commit's sources
+        id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github
@@ -7697,6 +7893,33 @@ jobs:
             apps/storybook/stories
           path: .plan
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .plan || true
+
+      - name: Check out the merge commit's sources (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github
+            scripts/lib
+            packages
+            internal
+            apps/storybook/stories
+          path: .plan
+          persist-credentials: false
+
+      - &stop-when-the-checkout-failed-twice-10
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Plan the release specs
         id: plan
@@ -7748,7 +7971,7 @@ jobs:
       - name: Check out the workflow's scripts
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts
@@ -7760,7 +7983,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts
@@ -7790,7 +8013,7 @@ jobs:
       - name: Check out the head that built the Storybook
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7801,7 +8024,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7937,6 +8160,12 @@ jobs:
       complete: ${{ steps.plan.outputs.complete || 'true' }}
     steps:
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -7960,11 +8189,28 @@ jobs:
       # The planner, the primitive list, the import graph and the recorded
       # times all come from the merge commit.
       - name: Check out the planner
+        id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - name: Check out the planner (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-10
 
       # Without the list a changed primitive would go unseen and its
       # dependents' audits would not run.
@@ -8071,7 +8317,7 @@ jobs:
         id: checkout
         if: steps.leg.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -8085,7 +8331,7 @@ jobs:
         id: checkout_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -8111,7 +8357,7 @@ jobs:
         id: checkout_2
         if: steps.leg.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -8122,7 +8368,7 @@ jobs:
         id: checkout_2_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
