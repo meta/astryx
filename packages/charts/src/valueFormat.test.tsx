@@ -1467,52 +1467,60 @@ describe('Chart time axis: default x text (AST-115 FR22)', () => {
     ]);
   });
 
-  it('writes no table or x text on the server, then reads the viewer timezone (FR4)', () => {
-    process.env.TZ = 'America/Los_Angeles';
+  it('writes no table or x text on a UTC server, then reads the viewer timezone (FR4)', () => {
     const x = 1_780_272_000_000;
     const data = [
       {x, v: 1},
       {x: x + DAY, v: 2},
     ];
     // A side legend renders the chart before it measures its width.
-    const tree = (time: boolean) => (
+    const tree = (scale?: 'time', timezoneID?: 'UTC') => (
       <Chart
         data={data}
         xKey="x"
-        xScaleType={time ? 'time' : undefined}
+        xScaleType={scale}
+        timezoneID={timezoneID}
         series={[line('v')]}
         legend={{position: 'end'}}
       />
     );
-    const control = withoutDocument(() => renderToString(tree(false)));
+    process.env.TZ = 'UTC';
+    const control = withoutDocument(() => renderToString(tree()));
     expect(control).toContain('<table');
     expect(control).toContain(String(x));
 
-    const markup = withoutDocument(() => renderToString(tree(true)));
-    expect(markup).not.toContain('<table');
-    expect(markup).not.toContain(String(x));
-    expect(markup).not.toMatch(/2026/);
+    for (const [timezoneID, expected] of [
+      [undefined, ['May 31, 2026, 5:00 PM', 'Jun 1, 2026, 5:00 PM']],
+      ['UTC', ['Jun 1, 2026', 'Jun 2, 2026']],
+    ] as const) {
+      process.env.TZ = 'UTC';
+      const markup = withoutDocument(() =>
+        renderToString(tree('time', timezoneID)),
+      );
+      expect(markup).not.toContain('<table');
+      expect(markup).not.toContain(String(x));
+      expect(markup).not.toMatch(/2026/);
 
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const host = document.createElement('div');
-    host.innerHTML = markup;
-    document.body.appendChild(host);
-    let root: ReturnType<typeof hydrateRoot> | undefined;
-    try {
-      act(() => {
-        root = hydrateRoot(host, tree(true));
-      });
-      expect(host.querySelector('table')).toBeNull();
-      reportWidth(600);
-      expect(rowHeaders(host)).toEqual([
-        'May 31, 2026, 5:00 PM',
-        'Jun 1, 2026, 5:00 PM',
-      ]);
-      expect(error).not.toHaveBeenCalled();
-    } finally {
-      act(() => root?.unmount());
-      host.remove();
-      error.mockRestore();
+      // The viewer is in Los Angeles.
+      process.env.TZ = 'America/Los_Angeles';
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const host = document.createElement('div');
+      host.innerHTML = markup;
+      document.body.appendChild(host);
+      let root: ReturnType<typeof hydrateRoot> | undefined;
+      try {
+        act(() => {
+          root = hydrateRoot(host, tree('time', timezoneID));
+        });
+        expect(host.querySelector('table')).toBeNull();
+        reportWidth(600);
+        expect(rowHeaders(host)).toEqual(expected);
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        act(() => root?.unmount());
+        host.remove();
+        error.mockRestore();
+      }
     }
   });
 
