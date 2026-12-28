@@ -13,7 +13,7 @@
  */
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {useLayoutEffect, useRef, useState} from 'react';
+import {StrictMode, useLayoutEffect, useRef, useState} from 'react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {DropdownMenu} from './DropdownMenu';
 import {DropdownMenuItem} from './DropdownMenuItem';
@@ -286,6 +286,60 @@ describe('DropdownMenu open that the layer holds until its trigger is an anchor'
     flushFrame();
 
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('stays closed when the controller closes it while it waits for its layer and its trigger', () => {
+    const onOpenChange = vi.fn();
+    let trigger: HTMLElement | null = null;
+    function ControlledMenu({isOpen}: {isOpen: boolean}) {
+      const hasLostBoxRef = useRef(false);
+      // The trigger loses its box before the layer mounts, so Strict Mode's
+      // second show() starts to wait for the trigger as well.
+      useLayoutEffect(() => {
+        if (trigger != null && !hasLostBoxRef.current) {
+          hasLostBoxRef.current = true;
+          boxes.delete(trigger);
+        }
+      }, []);
+      return (
+        <DropdownMenu
+          button={{
+            label: 'Actions',
+            ref: (button: HTMLElement | null) => {
+              if (button != null && trigger == null) {
+                trigger = button;
+                boxes.set(button, {width: 80, height: 24});
+              }
+            },
+          }}
+          isMenuOpen={isOpen}
+          onOpenChange={onOpenChange}>
+          <DropdownMenuItem label="Rename" onClick={() => {}} />
+        </DropdownMenu>
+      );
+    }
+    const renderTree = (isOpen: boolean) => (
+      <StrictMode>
+        <ControlledMenu isOpen={isOpen} />
+      </StrictMode>
+    );
+    const {rerender} = render(renderTree(true));
+    rerender(renderTree(false));
+
+    boxes.set(screen.getByRole('button', {name: 'Actions'}), {
+      width: 80,
+      height: 24,
+    });
+    for (let i = 0; i < 4; i++) {
+      signal();
+      flushFrame();
+    }
+
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', {name: 'Actions'})).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
   });
 });
 

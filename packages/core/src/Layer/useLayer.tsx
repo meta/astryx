@@ -2474,7 +2474,10 @@ function useLayerImplementation(
       bindToggleListener(el, handleToggle);
       if (el && pendingShowRef.current) {
         pendingShowRef.current = false;
-        onOpenPendingChange?.(false);
+        // An anchor wait that a later show() started still holds the open.
+        if (pendingAnchorWaitRef.current == null) {
+          onOpenPendingChange?.(false);
+        }
         show();
       } else if (
         el &&
