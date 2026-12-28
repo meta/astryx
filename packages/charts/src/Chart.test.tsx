@@ -1271,12 +1271,6 @@ describe('Chart heatmap tables', () => {
         .getAllByRole('table')
         .map(t => t.querySelector('caption')!.textContent);
 
-    it('names a chart\'s only heatmap "Heatmap", not by its key', () => {
-      render(<Chart data={data} xKey="hour" title="Load" series={[heat()]} />);
-      reportWidth(600);
-      expect(captions()).toEqual(['Load: Heatmap']);
-    });
-
     it('numbers each unlabeled heatmap by its place among all heatmaps', () => {
       render(
         <Chart
@@ -1330,6 +1324,43 @@ describe('Chart heatmap tables', () => {
       expect(
         captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
       ).toEqual(['خريطة حرارية ١', 'خريطة حرارية ٢']);
+    });
+
+    it("reads a supplied translation of a chart's only heatmap", () => {
+      render(
+        <InternationalizationProvider
+          locale="ar-SA"
+          messages={{
+            'ar-SA': {
+              '@astryx.chart.heatmapName': {defaultMessage: 'خريطة حرارية'},
+            },
+          }}>
+          <Chart data={data} xKey="hour" title="Load" series={[heat()]} />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(
+        captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
+      ).toEqual(['خريطة حرارية']);
+    });
+
+    it('numbers each unlabeled heatmap in the summary above the cap', () => {
+      const rows = grid(11, 10).map(d => ({...d, w: d.v}));
+      render(
+        <Chart
+          data={rows}
+          xKey="hour"
+          title="Load"
+          series={[heat('v'), heat('w')]}
+        />,
+      );
+      reportWidth(600);
+      expect(
+        screen.getByText('Load: Heatmap 1 data summary'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Load: Heatmap 2 data summary'),
+      ).toBeInTheDocument();
     });
 
     it("falls back to shipped English without a translation, with the locale's digits", () => {
