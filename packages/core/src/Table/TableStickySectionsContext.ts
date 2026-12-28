@@ -7,8 +7,8 @@
  * @input Shared context
  * @output TableStickySectionsContext: which of the Table's header and footer
  *   stick, their offsets in pixels, and the ready styles that make them stick
- * @position Internal to Table; the plugin a useTableSticky capability
- *   carries provides it, so the sticky styles load only with `sticky`.
+ * @position Internal to Table; Table provides the value a useTableSticky
+ *   capability carries, so the sticky styles load only with `sticky`.
  *   Table, TableHeader, TableFooter and TableRow read it
  */
 

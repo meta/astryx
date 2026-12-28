@@ -13,11 +13,17 @@
  *   headers stick too, the region still hands wheel scrolling on to the
  *   page at its ends, a composed Table's header and footer stick, and focus
  *   that lands under the stuck header or footer scrolls clear of it, also in
- *   a Table inside a dialog
+ *   a Table inside a dialog. Column header groups stick as one block with the
+ *   column headers
  * @position Testing; runs in Chromium and WebKit
  */
 
-import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {
+  expect,
+  test,
+  type Locator,
+  type Page,
+} from '@astryxdesign/a11y-spec/playwright';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
@@ -823,4 +829,365 @@ test('sticky with useTableStickyColumns: the header sticks over the pinned body 
   expect(Math.abs(result.pinnedLeft)).toBeLessThanOrEqual(1);
   expect(result.hitIsHeader).toBe(true);
   expect(Math.abs(result.rowTop - result.headBottom)).toBeLessThanOrEqual(1);
+});
+
+/** Scrolls the Table's own region on both axes and waits for its edge fades. */
+async function scrollRegion(table: Locator, left: number, top: number) {
+  await table.evaluate(
+    async (element, offset) => {
+      const region = element.closest('[data-container-corner]')!;
+      region.scrollTo(offset.left, offset.top);
+      for (let frame = 0; frame < 4; frame++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
+      await Promise.allSettled(
+        document.getAnimations().map(async animation => animation.finished),
+      );
+    },
+    {left, top},
+  );
+}
+
+/** What each stuck header row and cell looks like, and where it sits. */
+async function readHeaderBlock(table: Locator) {
+  return table.evaluate(element => {
+    const region = element
+      .closest('[data-container-corner]')!
+      .getBoundingClientRect();
+    const head = (element as HTMLTableElement).tHead!;
+    const rows = Array.from(head.rows);
+    const boxes = rows.map(row => row.getBoundingClientRect());
+    const columnCells = Array.from(rows[rows.length - 1].cells);
+    let worstMisalignment = 0;
+    for (const row of rows.slice(0, -1)) {
+      let index = 0;
+      for (const cell of Array.from(row.cells)) {
+        const spanned = columnCells
+          .slice(index, index + cell.colSpan)
+          .map(member => member.getBoundingClientRect());
+        index += cell.colSpan;
+        const box = cell.getBoundingClientRect();
+        worstMisalignment = Math.max(
+          worstMisalignment,
+          Math.abs(box.left - Math.min(...spanned.map(item => item.left))),
+          Math.abs(box.right - Math.max(...spanned.map(item => item.right))),
+        );
+      }
+      if (index !== columnCells.length) {
+        worstMisalignment = Infinity;
+      }
+    }
+    const bottom = head.getBoundingClientRect().bottom;
+    return {
+      rowCount: rows.length,
+      top: boxes[0].top - region.top,
+      gaps: boxes.slice(1).map((box, index) => box.top - boxes[index].bottom),
+      end: bottom - boxes[boxes.length - 1].bottom,
+      surface: getComputedStyle(head).backgroundColor,
+      cellSurfaces: Array.from(
+        new Set(
+          rows.flatMap(row =>
+            Array.from(row.cells)
+              // A windowed row's spacers hold no surface of their own.
+              .filter(cell => cell.matches('th, td:not([aria-hidden])'))
+              .map(cell => getComputedStyle(cell).backgroundColor),
+          ),
+        ),
+      ),
+      fillers: head.querySelectorAll('td:not([aria-hidden])').length,
+      worstMisalignment,
+    };
+  });
+}
+
+for (const [story, name, rowCount, left, top] of [
+  ['sticky-header-groups', 'Sticky services in three header rows', 3, 260, 400],
+  [
+    'sticky-header-groups',
+    'Sticky services in two themed header rows',
+    2,
+    260,
+    400,
+  ],
+  [
+    'sticky-header-groups-windowed',
+    'Sticky windowed services in header groups',
+    2,
+    2600,
+    4000,
+  ],
+] as const) {
+  test(`column header groups stick as one block on one solid surface (${name})`, async ({
+    page,
+  }) => {
+    const table = await openStory(
+      page,
+      `core-tablescrollcontainer--${story}`,
+      name,
+    );
+    await scrollRegion(table, left, top);
+    const block = await readHeaderBlock(table);
+    expect(block.rowCount).toBe(rowCount);
+    expect(Math.abs(block.top)).toBeLessThanOrEqual(1);
+    for (const gap of [...block.gaps, block.end]) {
+      expect(Math.abs(gap)).toBeLessThan(0.1);
+    }
+    expect(block.fillers).toBeGreaterThan(0);
+    expect(block.surface).toMatch(/^rgb\(/);
+    expect(block.cellSurfaces).toEqual([block.surface]);
+    expect(block.worstMisalignment).toBeLessThan(1);
+    // A row brought into view clears every header row, not only the last.
+    const gap = await table.evaluate(async element => {
+      const {tHead, tBodies} = element as HTMLTableElement;
+      const edge = tHead!.getBoundingClientRect().bottom;
+      const row = Array.from(tBodies[0].rows)
+        .filter(
+          item =>
+            item.hasAttribute('data-table-logical-index') ||
+            item.cells.length > 1,
+        )
+        .find(item => item.getBoundingClientRect().bottom > edge)!;
+      row.scrollIntoView({block: 'start'});
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return (
+        row.getBoundingClientRect().top - tHead!.getBoundingClientRect().bottom
+      );
+    });
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const deviceScaleFactor of [1, 2]) {
+  test(`no row shows through stuck column header groups (DPR ${deviceScaleFactor})`, async ({
+    browser,
+  }) => {
+    const context = await browser.newContext({
+      viewport: {width: 1024, height: 900},
+      deviceScaleFactor,
+    });
+    const page = await context.newPage();
+    for (const [story, name, left, tops] of [
+      [
+        'sticky-header-groups',
+        'Sticky services in three header rows',
+        260,
+        [131, 163, 201],
+      ],
+      [
+        'sticky-header-groups',
+        'Sticky services in two themed header rows',
+        260,
+        [131, 163, 201],
+      ],
+      [
+        'sticky-header-groups-windowed',
+        'Sticky windowed services in header groups',
+        2570,
+        [4031, 4057],
+      ],
+    ] as const) {
+      await page.goto(
+        `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--${story}&viewMode=story`,
+      );
+      const table = page.getByRole('table', {name});
+      await expect(table).toBeVisible();
+      for (const top of tops) {
+        await scrollRegion(table, left, top);
+        const clip = await table.evaluate(element => {
+          const region = element
+            .closest('[data-container-corner]')!
+            .getBoundingClientRect();
+          const head = (
+            element as HTMLTableElement
+          ).tHead!.getBoundingClientRect();
+          return {
+            x: Math.ceil(region.left),
+            y: Math.ceil(head.top),
+            width: Math.floor(region.width),
+            height: Math.floor(head.height) - 1,
+          };
+        });
+        const shown = await page.screenshot({clip});
+        const style = await page.addStyleTag({
+          content: 'tbody{visibility:hidden!important}',
+        });
+        const hidden = await page.screenshot({clip});
+        await style.evaluate(element => (element as Element).remove());
+        expect(shown.equals(hidden), `${name} at ${top}`).toBe(true);
+      }
+    }
+    await context.close();
+  });
+}
+
+test('a pinned column splits its group, and the pinned part stays on top of the header and the rows', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'core-tablescrollcontainer--sticky-header-groups',
+    'Sticky services in three header rows',
+  );
+  const read = async () =>
+    table.evaluate(element => {
+      const {tHead, tBodies} = element as HTMLTableElement;
+      const parts = Array.from(tHead!.rows[1].cells).filter(
+        cell => cell.textContent === 'Identity',
+      );
+      const isOnTop = (cell: Element) => {
+        const box = cell.getBoundingClientRect();
+        return (
+          document
+            .elementFromPoint(box.left + 8, box.top + box.height / 2)
+            ?.closest('th, td') === cell
+        );
+      };
+      const header = tHead!.getBoundingClientRect();
+      const body = Array.from(tBodies[0].rows).find(
+        row => row.getBoundingClientRect().top >= header.bottom,
+      )!;
+      return {
+        spans: parts.map(cell => cell.colSpan),
+        lefts: parts.map(cell => cell.getBoundingClientRect().left),
+        pinnedOnTop: Array.from(tHead!.rows).every(row =>
+          isOnTop(row.cells[0]),
+        ),
+        endOnTop: Array.from(tHead!.rows).every(row =>
+          isOnTop(row.cells[row.cells.length - 1]),
+        ),
+        bodyOnTop: isOnTop(body.cells[0]),
+      };
+    });
+  const before = await read();
+  await scrollRegion(table, 200, 400);
+  const after = await read();
+  expect(before.spans).toEqual([1, 2]);
+  expect(after.lefts[0]).toBe(before.lefts[0]);
+  expect(after.lefts[1]).toBe(before.lefts[1] - 200);
+  expect(after).toMatchObject({
+    pinnedOnTop: true,
+    endOnTop: true,
+    bodyOnTop: true,
+  });
+});
+
+test.describe("the scroll margin is the stuck header's layout size", () => {
+  /**
+   * Scrolls a row to the start, and returns the gap from the header to the row
+   * in the Table's own pixels. A negative gap is a covered row.
+   */
+  async function gapAfterScroll(table: Locator) {
+    return table.evaluate(async element => {
+      const settle = async () =>
+        new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+      const {tHead, tBodies} = element as HTMLTableElement;
+      const scale =
+        element.getBoundingClientRect().width /
+        (element as HTMLElement).offsetWidth;
+      const gaps: number[] = [];
+      for (const index of [9, 14, 21]) {
+        const row = tBodies[0].rows[index];
+        row.scrollIntoView({block: 'start'});
+        await settle();
+        const gap =
+          row.getBoundingClientRect().top -
+          tHead!.getBoundingClientRect().bottom;
+        gaps.push(gap / scale);
+      }
+      return {least: Math.min(...gaps), most: Math.max(...gaps)};
+    });
+  }
+
+  test('in a dialog whose entrance scales it', async ({page}) => {
+    await page.setViewportSize({width: 1024, height: 700});
+    await page.goto(
+      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--in-dialog&viewMode=story`,
+    );
+    await page.getByRole('button', {name: 'Open services'}).click();
+    const table = page.getByRole('table', {name: 'Services in a dialog'});
+    await expect(table).toBeVisible();
+    await page.evaluate(async () =>
+      Promise.allSettled(
+        document.getAnimations().map(async animation => animation.finished),
+      ),
+    );
+    const gap = await gapAfterScroll(table);
+    expect(gap.least).toBeGreaterThanOrEqual(-0.5);
+    expect(gap.most).toBeLessThanOrEqual(1);
+  });
+
+  test('under a transform, for a row and for a focused control', async ({
+    page,
+  }) => {
+    await openStory(
+      page,
+      'core-tablescrollcontainer--in-panel',
+      'Services in a panel',
+    );
+    // Scaled before the Table measures its header again.
+    await page.addStyleTag({
+      content: '#storybook-root{transform:scale(.5);transform-origin:0 0}',
+    });
+    const table = page.getByRole('table', {name: 'Services in a panel'});
+    await table.evaluate(element => {
+      (element as HTMLTableElement).tHead!.rows[0].cells[1].append(
+        document.createElement('br'),
+        'and team',
+      );
+    });
+    const gap = await gapAfterScroll(table);
+    expect(gap.least).toBeGreaterThanOrEqual(-0.5);
+    expect(gap.most).toBeLessThanOrEqual(1);
+    const covered = await table.evaluate(async element => {
+      const {tHead, tBodies} = element as HTMLTableElement;
+      const region = element.closest('[data-container-corner]')!;
+      region.scrollTop = 600;
+      const edge = tHead!.getBoundingClientRect().bottom;
+      const control = Array.from(
+        tBodies[0].querySelectorAll<HTMLElement>('button'),
+      )
+        .filter(item => item.getBoundingClientRect().top < edge)
+        .at(-1)!;
+      control.focus({preventScroll: true});
+      await new Promise(resolve =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve)),
+      );
+      return (
+        (tHead!.getBoundingClientRect().bottom -
+          control.getBoundingClientRect().top) *
+        2
+      );
+    });
+    expect(covered).toBeLessThanOrEqual(0.5);
+  });
+
+  for (const [name, deviceScaleFactor, zoom] of [
+    ['display scaling of 1.1', 1.1, 1],
+    ['display scaling of 1.25', 1.25, 1],
+    ['a zoom of 1.1', 1, 1.1],
+  ] as const) {
+    test(`at ${name}`, async ({browser}) => {
+      const context = await browser.newContext({
+        viewport: {width: 1024, height: 600},
+        deviceScaleFactor,
+      });
+      const page = await context.newPage();
+      await page.goto(
+        `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-in-stack&viewMode=story`,
+      );
+      await page.addStyleTag({content: `#storybook-root{zoom:${zoom}}`});
+      const table = page.getByRole('table', {
+        name: 'Sticky services in a Stack',
+      });
+      await expect(table).toBeVisible();
+      const gap = await gapAfterScroll(table);
+      expect(gap.least).toBeGreaterThanOrEqual(-0.5);
+      expect(gap.most).toBeLessThanOrEqual(1);
+      await context.close();
+    });
+  }
 });
