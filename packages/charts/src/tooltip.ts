@@ -9,6 +9,7 @@
  */
 
 import {DEFAULT_SERIES_COLOR, isUtilityMarkType, type SeriesDef} from './types';
+import type {StackPlace} from './stackSections';
 import {formatValueText, type ValueTextContext} from './valueText';
 
 /**
@@ -43,7 +44,8 @@ export interface TooltipSeriesValue {
  * Build the ordered list of tooltip rows for a given hovered datum.
  * Skips utility marks, series that read no data key, and any series the
  * layout couldn't resolve. Each row's text uses its own series' format, and a
- * row of a series in `stacks` carries that series' stack name.
+ * row of a series in `stacks` carries that series' stack name. `placed`
+ * receives the place of each such row, for the default card's sections.
  *
  * Pure / synchronous — safe to memoize on the caller.
  */
@@ -52,7 +54,8 @@ export function deriveTooltipSeriesValues(
   datum: Record<string, unknown> | undefined,
   resolvedKeys: ReadonlySet<string>,
   textContext: ValueTextContext,
-  stacks?: ReadonlyMap<SeriesDef, string>,
+  stacks?: ReadonlyMap<SeriesDef, StackPlace>,
+  placed?: Map<TooltipSeriesValue, StackPlace>,
 ): TooltipSeriesValue[] {
   if (!datum) {
     return [];
@@ -67,8 +70,8 @@ export function deriveTooltipSeriesValues(
       continue;
     }
     const value = datum[s.dataKeys[0]];
-    const stack = stacks?.get(s);
-    out.push({
+    const place = stacks?.get(s);
+    const row: TooltipSeriesValue = {
       key: s.key,
       label: s.label ?? s.key,
       // Same representative-color precedence as the legend, so a series' tooltip
@@ -77,8 +80,12 @@ export function deriveTooltipSeriesValues(
       type: s.type,
       value,
       formattedValue: formatValueText(value, s.formatValue, textContext),
-      ...(stack != null && {stack}),
-    });
+      ...(place?.[2] != null && {stack: place[2]}),
+    };
+    if (place) {
+      placed?.set(row, place);
+    }
+    out.push(row);
   }
   return out;
 }

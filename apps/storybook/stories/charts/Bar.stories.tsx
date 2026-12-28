@@ -168,30 +168,31 @@ export const GroupedStacked: StoryObj = {
       series={[
         bar('newLastYear', {
           color: '#3b82f6',
-          stack: 'lastYear',
+          stack: 'Last year',
           group: 'year',
           label: 'New, last year',
         }),
         bar('returningLastYear', {
           color: '#93c5fd',
-          stack: 'lastYear',
+          stack: 'Last year',
           group: 'year',
           label: 'Returning, last year',
         }),
         bar('newThisYear', {
           color: '#f59e0b',
-          stack: 'thisYear',
+          stack: 'This year',
           group: 'year',
           label: 'New, this year',
         }),
         bar('returningThisYear', {
           color: '#fcd34d',
-          stack: 'thisYear',
+          stack: 'This year',
           group: 'year',
           label: 'Returning, this year',
         }),
       ]}
       legend
+      tooltip
       grid={<ChartGrid />}
       axes={<CompactAxes />}
       height={300}

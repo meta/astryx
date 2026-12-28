@@ -3,7 +3,8 @@
 /**
  * @file layout.ts
  * @output Computes scales, stacking, grouping, then delegates to each series.resolve()
- * @position Called by Chart root — the single layout pass
+ * @position Called by Chart root — the single layout pass; stackOf and barSlotOf
+ *   also decide ChartTooltip's grouped-stack sections
  *
  * The layout engine does NOT know about specific mark types.
  * It handles cross-series coordination (scales, stacking, grouping)
@@ -99,6 +100,22 @@ function outerStackEnds(
 /** True only when both ends of an explicit domain are usable finite numbers. */
 function isFiniteDomain(domain: [number, number]): boolean {
   return Number.isFinite(domain[0]) && Number.isFinite(domain[1]);
+}
+
+/**
+ * The stack a series stacks in: its stack name when the name is not empty.
+ * A series without one does not stack.
+ */
+export function stackOf(s: SeriesDef): string | undefined {
+  return s.layout.stack || undefined;
+}
+
+/**
+ * A bar's slot in its group's band: its stack name as written, or its key
+ * when it has no stack name.
+ */
+export function barSlotOf(s: SeriesDef): string {
+  return s.layout.stack ?? s.key;
 }
 
 /**
@@ -229,10 +246,11 @@ export function computeLayout({
       includeZero = true;
     }
     const primaryKey = s.dataKeys[0];
-    if (s.layout.stack && primaryKey != null) {
-      const group = stackGroups.get(s.layout.stack) ?? [];
+    const stack = stackOf(s);
+    if (stack && primaryKey != null) {
+      const group = stackGroups.get(stack) ?? [];
       group.push(primaryKey);
-      stackGroups.set(s.layout.stack, group);
+      stackGroups.set(stack, group);
     }
   }
 
@@ -388,7 +406,7 @@ export function computeLayout({
       const group = barGroups.get(s.layout.group) ?? [];
       // For grouped stacks: use the stack name as the group slot identifier
       // so all series in the same stack share one slot.
-      const slotKey = s.layout.stack ?? s.key;
+      const slotKey = barSlotOf(s);
       if (!group.includes(slotKey)) {
         group.push(slotKey);
       }
@@ -418,16 +436,14 @@ export function computeLayout({
     s._uid = `${seriesIndex}:${s.key}`;
     const stackOffsets = stackedData.get(s.dataKeys[0]);
 
-    s._roundedEnds = s.layout.stack
-      ? roundedEnds.get(s.dataKeys[0])
-      : undefined;
+    s._roundedEnds = stackOf(s) ? roundedEnds.get(s.dataKeys[0]) : undefined;
 
     let groupInfo: {index: number; count: number} | undefined;
     if (s.layout.group) {
       const groupKeys = barGroups.get(s.layout.group);
       if (groupKeys) {
         // For grouped stacks, the slot key is the stack name
-        const slotKey = s.layout.stack ?? s.key;
+        const slotKey = barSlotOf(s);
         groupInfo = {
           index: groupKeys.indexOf(slotKey),
           count: groupKeys.length,
