@@ -366,22 +366,28 @@ function resolveValueMatches(
 }
 
 /**
- * Returns the text after a lowercased prefix, walking original code points so
- * characters whose lowercase form changes length never shift the slice index.
+ * Returns the text after a lowercased prefix, comparing the lowercased slice at
+ * each code-point boundary so both case-expanding letters (e.g. Turkish `İ`)
+ * and context-sensitive letters (e.g. Greek word-final `Σ`) match identically
+ * to `field.label.toLowerCase()`.
  */
 function sliceAfterPrefix(input: string, prefix: string): string | null {
   let offset = 0;
-  let folded = '';
-  while (folded.length < prefix.length && offset < input.length) {
+  while (offset <= input.length) {
+    const folded = input.slice(0, offset).toLowerCase();
+    if (folded === prefix) {
+      return input.slice(offset);
+    }
+    if (folded.length > prefix.length || offset === input.length) {
+      return null;
+    }
     const codePoint = input.codePointAt(offset);
     if (codePoint === undefined) {
       return null;
     }
-    const char = String.fromCodePoint(codePoint);
-    folded += char.toLowerCase();
-    offset += char.length;
+    offset += codePoint > 0xffff ? 2 : 1;
   }
-  return folded === prefix ? input.slice(offset) : null;
+  return null;
 }
 
 function buildFieldItems(config: InternalConfig): PowerSearchItem[] {

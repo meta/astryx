@@ -684,6 +684,37 @@ describe('usePowerSearchSource', () => {
         (withoutOp!.auxiliaryData as PowerSearchAuxData).filterValue,
       ).toEqual({type: 'string', value: 'foo'});
     });
+
+    it('matches Greek labels ending in capital sigma like full-string lowercasing', () => {
+      const greekConfig: PowerSearchConfig = {
+        name: 'GreekSearch',
+        fields: [
+          {
+            key: 'greek_type',
+            label: '\u03a4\u03a5\u03a0\u039f\u03a3',
+            defaultOperator: 'contains',
+            operators: [
+              {key: 'contains', label: 'contains', value: {type: 'string'}},
+            ],
+          },
+        ],
+      };
+      const source = createSource(greekConfig);
+
+      for (const query of [
+        '\u03a4\u03a5\u03a0\u039f\u03a3 contains foo',
+        '\u03a4\u03a5\u03a0\u039f\u03a3 foo',
+        '\u03c4\u03c5\u03c0\u03bf\u03c2 contains foo',
+      ]) {
+        const result = syncSearch(source, query).find(
+          item => item.id === 'greek_type:contains:value:foo',
+        );
+        expect(result).toBeDefined();
+        expect(
+          (result!.auxiliaryData as PowerSearchAuxData).filterValue,
+        ).toEqual({type: 'string', value: 'foo'});
+      }
+    });
   });
 });
 
