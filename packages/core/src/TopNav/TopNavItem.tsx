@@ -48,6 +48,20 @@ import {
  * NavItem styles with hover/selected states
  */
 const styles = stylex.create({
+  // A selected label opts out of forced colors. Under forced colors, Chromium
+  // paints a Canvas backplate behind text. HighlightText is often the Canvas
+  // color, so the label would vanish on the Highlight fill. The color is
+  // set too, so a disabled row's text color does not show through.
+  labelSelected: {
+    color: {
+      default: null,
+      '@media (forced-colors: active)': 'HighlightText',
+    },
+    forcedColorAdjust: {
+      default: null,
+      '@media (forced-colors: active)': 'none',
+    },
+  },
   base: {
     display: 'inline-flex',
     alignItems: 'center',
@@ -328,8 +342,7 @@ export function TopNavItem({
           {icon}
           {!isIconOnly &&
             (children ?? (
-              <span
-                {...stylex.props(isSelected && navItemStyles.selectedLabel)}>
+              <span {...stylex.props(isSelected && styles.labelSelected)}>
                 {label}
               </span>
             ))}

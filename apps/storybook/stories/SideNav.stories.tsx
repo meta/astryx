@@ -1233,7 +1233,7 @@ export const CollapsedRailEndContentAction: Story = {
 
 /**
  * Selected rows: one with an icon and an `endContent` Badge, one whose long
- * label truncates, and one in a collapsed rail. Under forced colors each
+ * label truncates, one that is also disabled, and one in a collapsed rail. Under forced colors each
  * selected row paints `Highlight` and its label `HighlightText`.
  */
 export const SelectedRows: Story = {
@@ -1264,6 +1264,18 @@ export const SelectedRows: Story = {
               label="Quarterly revenue reports by region and product line"
               href="/quarterly"
               isSelected
+            />
+          </SideNavSection>
+        </SideNav>
+      </div>
+      <div data-testid="selected-disabled" style={{width: 240}}>
+        <SideNav>
+          <SideNavSection title="Main">
+            <SideNavItem
+              label="Archive"
+              href="/archive"
+              isSelected
+              isDisabled
             />
           </SideNavSection>
         </SideNav>

@@ -7,8 +7,8 @@
  *   in real Chromium with forced colors emulated, light and dark palettes
  * @output Browser evidence that a selected nav item's label reads against its
  *   Highlight fill: its text pixels differ from the pixels behind them, as do
- *   the icon's and an endContent Badge's, for a truncated label too, and a
- *   collapsed rail's selected row paints Highlight
+ *   the icon's and an endContent Badge's, for a truncated label and a
+ *   disabled one too, and a collapsed rail's selected row paints Highlight
  * @position Regression proof for the selected label's forced colors (Chromium
  *   only: Chromium paints a Canvas backplate behind text, which hid the label)
  */
@@ -130,7 +130,7 @@ async function open(page: Page, story: string, colorScheme: 'light' | 'dark') {
 }
 
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`a selected item's label, icon and Badge read on its Highlight fill, ${colorScheme} palette`, async ({
+  test(`a selected item's label, icon and Badge, and a truncated selected label, read on the Highlight fill, ${colorScheme} palette`, async ({
     page,
   }) => {
     await open(page, 'core-sidenav--selected-rows', colorScheme);
@@ -138,13 +138,27 @@ for (const colorScheme of ['light', 'dark'] as const) {
     expect(await contrastIn(page, parts.label), 'label').toBeGreaterThan(3);
     expect(await contrastIn(page, parts.icon), 'icon').toBeGreaterThan(3);
     expect(await contrastIn(page, parts.badge), 'badge').toBeGreaterThan(3);
+    const truncated = await partsOf(page, '[data-testid="selected-truncated"]');
+    expect(
+      await contrastIn(page, truncated.label),
+      'truncated label',
+    ).toBeGreaterThan(3);
   });
 
-  test(`a truncated selected label reads, ${colorScheme} palette`, async ({
+  test(`a selected, disabled item's label reads in HighlightText, ${colorScheme} palette`, async ({
     page,
   }) => {
     await open(page, 'core-sidenav--selected-rows', colorScheme);
-    const parts = await partsOf(page, '[data-testid="selected-truncated"]');
+    const parts = await partsOf(page, '[data-testid="selected-disabled"]');
+    const highlightText = await page.evaluate(() => {
+      const probe = document.createElement('span');
+      probe.style.color = 'HighlightText';
+      document.body.append(probe);
+      const color = getComputedStyle(probe).color;
+      probe.remove();
+      return (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+    });
+    expect(parts.label?.color).toEqual(highlightText);
     expect(await contrastIn(page, parts.label)).toBeGreaterThan(3);
   });
 

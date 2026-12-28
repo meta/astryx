@@ -79,25 +79,13 @@ export const navItemStyles = stylex.create({
     boxSizing: 'border-box',
   },
 
-  /**
-   * A selected item's label. Under forced colors Chromium paints a Canvas
-   * backplate behind text, and HighlightText is often the Canvas color, so
-   * the label would vanish on the Highlight fill.
-   */
-  selectedLabel: {
-    forcedColorAdjust: {
-      default: null,
-      '@media (forced-colors: active)': 'none',
-    },
-  },
-
   /** Selected/active page indicator — deemphasized background, semibold weight */
   selected: {
     // Forced colors flatten `--color-neutral` away, leaving the current page
     // unmarked; Highlight/HighlightText is the platform convention, as in
     // ToggleButton and SegmentedControlItem. No `forced-color-adjust: none`
     // on the row: it would inherit into `endContent` and pin a Badge's own
-    // fill. The label opts out alone (`selectedLabel`).
+    // fill. SideNavItem and TopNavItem opt the selected label out alone.
     backgroundColor: {
       default: colorVars['--color-neutral'],
       '@media (forced-colors: active)': 'Highlight',
