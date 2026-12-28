@@ -34,7 +34,7 @@ import {TableContext} from './TableContext';
 import {TableOwnContext} from './TableOwnContext';
 import {TableStickySectionsContext} from './TableStickySectionsContext';
 import {
-  getTableStickyPlugin,
+  getTableStickyParts,
   type TableStickyCapability,
 } from './tableStickyCapability';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
@@ -476,7 +476,8 @@ function TableInner<T extends Record<string, unknown>>({
   );
   // The sticky capability's plugin composes at one fixed place, after the
   // Table's own and before the app's plugins.
-  const stickyPlugin = getTableStickyPlugin<T>(sticky);
+  const stickyParts = getTableStickyParts(sticky);
+  const stickyPlugin = stickyParts?.plugin;
   const basePlugins = useMemo(
     () => (stickyPlugin == null ? [tablePlugin] : [tablePlugin, stickyPlugin]),
     [tablePlugin, stickyPlugin],
@@ -507,8 +508,9 @@ function TableInner<T extends Record<string, unknown>>({
       {/* A table nested in a body cell starts outside any body again. */}
       <TableRowPlacementContext value={NOT_BODY_ROW}>
         <TableOwnContext value={tableName}>
-          {/* A table nested in a cell does not inherit the outer sections. */}
-          <TableStickySectionsContext value={null}>
+          {/* Always here, so rows stay mounted when `sticky` comes or goes, and
+              a table nested in a cell does not inherit the outer sections. */}
+          <TableStickySectionsContext value={stickyParts?.sections ?? null}>
             <BaseTable<T>
               ref={ref}
               data={data}

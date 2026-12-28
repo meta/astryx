@@ -5,12 +5,13 @@
 /**
  * @file tableStickyCapability.ts
  * @input The shared-realm key helper
- * @output TableStickyCapability, its private key, and getTableStickyPlugin
+ * @output TableStickyCapability, its private key, and getTableStickyParts
  * @position The only sticky module Table loads without `sticky`: it reads
- *   the internal plugin from a capability that useTableSticky makes
+ *   the internal parts from a capability that useTableSticky makes
  */
 
 import {sharedKey} from '../utils/sharedRealm';
+import type {TableStickySections} from './TableStickySectionsContext';
 import type {TablePlugin} from './types';
 
 export const STICKY_CAPABILITY = sharedKey('table/sticky-capability', 1);
@@ -27,10 +28,16 @@ export interface TableStickyCapability {
   readonly '@astryxdesign/core/table-sticky/v1': never;
 }
 
-/** The internal plugin a sticky capability carries, or null. */
-export function getTableStickyPlugin<T extends Record<string, unknown>>(
-  value: unknown,
-): TablePlugin<T> | null {
+/** What a sticky capability carries for Table. */
+export interface TableStickyParts {
+  /** What Table provides to its scroll region, sections and rows. */
+  readonly sections: TableStickySections;
+  /** Wraps the scroll region. It adds no element, so rows stay mounted. */
+  readonly plugin: Pick<TablePlugin<never>, 'transformScrollWrapper'>;
+}
+
+/** The internal parts a sticky capability carries, or null. */
+export function getTableStickyParts(value: unknown): TableStickyParts | null {
   if (
     value == null ||
     typeof value !== 'object' ||
@@ -38,5 +45,5 @@ export function getTableStickyPlugin<T extends Record<string, unknown>>(
   ) {
     return null;
   }
-  return (value as Record<symbol, TablePlugin<T>>)[STICKY_CAPABILITY] ?? null;
+  return (value as Record<symbol, TableStickyParts>)[STICKY_CAPABILITY] ?? null;
 }

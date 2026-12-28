@@ -7,16 +7,16 @@
  * @input React, StyleX, the shared resize observer, Table plugin types
  * @output useTableSticky hook and UseTableStickyConfig type
  * @position Sticky header and footer capability for `Table.sticky`; Table
- *   composes the internal plugin it carries
+ *   composes the internal plugin it carries and provides its sections
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Table/useTableSticky.doc.mjs
  * - /packages/core/src/Table/index.ts (exports)
  */
 
-import {useMemo, type FocusEvent, type ReactNode} from 'react';
+import {useMemo, type FocusEvent} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import type {ScrollWrapperRenderProps, TablePlugin} from '../../types';
+import type {ScrollWrapperRenderProps} from '../../types';
 import {
   borderVars,
   colorVars,
@@ -26,13 +26,11 @@ import {
 import {observeResizeAfterLayout} from '../../../utils/sharedResizeObserver';
 import {stickyEdgeStyles} from '../../../privateAttributes/scrollHost.stylex';
 import {tableRowMarker} from '../../table.stylex';
-import {
-  TableStickySectionsContext,
-  type TableStickySections,
-} from '../../TableStickySectionsContext';
+import type {TableStickySections} from '../../TableStickySectionsContext';
 import {
   STICKY_CAPABILITY,
   type TableStickyCapability,
+  type TableStickyParts,
 } from '../../tableStickyCapability';
 
 export interface UseTableStickyConfig {
@@ -332,14 +330,7 @@ export function useTableSticky({
       wrapper: WRAPPER,
     };
     const isActive = isHeaderSticky || isFooterSticky;
-    const plugin: TablePlugin<Record<string, unknown>> = {
-      transformTableContext(children: ReactNode) {
-        return (
-          <TableStickySectionsContext value={sections}>
-            {children}
-          </TableStickySectionsContext>
-        );
-      },
+    const plugin: TableStickyParts['plugin'] = {
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,
       ): ScrollWrapperRenderProps {
@@ -361,7 +352,7 @@ export function useTableSticky({
       },
     };
     return Object.freeze({
-      [STICKY_CAPABILITY]: plugin,
+      [STICKY_CAPABILITY]: {sections, plugin} satisfies TableStickyParts,
     }) as unknown as TableStickyCapability;
   }, [isHeaderSticky, isFooterSticky, headerOffset, footerOffset]);
 }

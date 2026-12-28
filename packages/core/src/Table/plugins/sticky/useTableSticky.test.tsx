@@ -1,6 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {render, renderHook, screen} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {describe, expect, it} from 'vitest';
 import {Table} from '../../Table';
 import {TableBody} from '../../TableBody';
@@ -195,5 +196,40 @@ describe('useTableSticky', () => {
       .getByRole('table', {name: 'Inner'})
       .querySelector('thead')!;
     expect(cssDeclarationsOf(inner)).not.toContain('position: sticky');
+  });
+
+  it('keeps rows mounted, with their state and focus, when sticky comes and goes', async () => {
+    const user = userEvent.setup();
+    const inputColumns = [
+      {
+        key: 'name',
+        header: 'Name',
+        renderCell: () => <input aria-label="Note" />,
+      },
+    ];
+    function Toggled({isOn}: {isOn: boolean}) {
+      const sticky = useTableSticky({headerOffset: 12});
+      return (
+        <Table
+          aria-label="Rows"
+          data={data.slice(0, 1)}
+          columns={inputColumns}
+          idKey="id"
+          sticky={isOn ? sticky : undefined}
+        />
+      );
+    }
+    const {rerender} = render(<Toggled isOn={false} />);
+    const input = screen.getByRole<HTMLInputElement>('textbox', {name: 'Note'});
+    await user.type(input, 'kept');
+    for (const isOn of [true, false]) {
+      rerender(<Toggled isOn={isOn} />);
+      expect(cssDeclarationsOf(thead()).includes('position: sticky')).toBe(
+        isOn,
+      );
+      expect(screen.getByRole('textbox', {name: 'Note'})).toBe(input);
+      expect(input).toHaveValue('kept');
+      expect(input).toHaveFocus();
+    }
   });
 });
