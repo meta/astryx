@@ -18,7 +18,6 @@ import * as stylex from '@stylexjs/stylex';
 import type {ScrollWrapperRenderProps, TablePlugin} from '../../types';
 import {borderVars, colorVars} from '../../../theme/tokens.stylex';
 import {stickyEdgeStyles} from '../../../privateAttributes/scrollHost.stylex';
-import {tableRowMarker} from '../../table.stylex';
 import {
   TableStickySectionsContext,
   type TableStickySections,
@@ -90,41 +89,9 @@ const sectionStyles = stylex.create({
     backgroundColor: 'inherit',
   },
   headerCell: {
-    // The seam layer below is placed against the cell, not the sticky
-    // section (Firefox places it against the nearest positioned ancestor).
-    // A pinned cell's own sticky position comes later and wins.
-    position: {
-      default: null,
-      [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: 'relative',
-    },
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
     '--_table-row-divider-width': '0px',
-    // A table paints a row group's surface only under its cells, so at a
-    // fractional row edge the rows under a stuck header could show through
-    // between two header rows. In every header row but the last, a layer in
-    // the cell's own surface reaches over that edge. The last row has no
-    // layer, so nothing paints below the header. A pinned cell paints its
-    // own layer there.
-    '::before': {
-      content: {
-        default: null,
-        [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: '""',
-      },
-      position: 'absolute',
-      insetInline: 0,
-      insetBlockStart: 0,
-      // Only between header rows: in the last row a pinned cell's own layer
-      // keeps its place, so nothing reaches below the header.
-      insetBlockEnd: {
-        default: null,
-        [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]:
-          `calc(-2 * ${borderVars['--border-width']})`,
-      },
-      zIndex: -1,
-      backgroundColor: 'inherit',
-      pointerEvents: 'none',
-    },
   },
 });
 
