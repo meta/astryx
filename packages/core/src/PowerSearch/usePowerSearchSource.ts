@@ -73,7 +73,8 @@ export function usePowerSearchSource(
         query: string,
         context?: SearchContext<PowerSearchItem>,
       ): PowerSearchItem[] | Promise<PowerSearchItem[]> {
-        const lower = query.toLowerCase().trim();
+        const trimmedStart = query.trimStart();
+        const lower = trimmedStart.trimEnd().toLowerCase();
         if (lower === '') {
           return allItems;
         }
@@ -150,7 +151,10 @@ export function usePowerSearchSource(
           for (const op of field.operators) {
             const prefix = `${fieldLabel} ${opLabel(op).toLowerCase()} `;
             if (lower.startsWith(prefix) && lower.length > prefix.length) {
-              const rawValue = query.slice(prefix.length);
+              const rawValue = sliceAfterPrefix(trimmedStart, prefix);
+              if (rawValue == null) {
+                continue;
+              }
               const matches = resolveValueMatches(op, rawValue);
               if (matches.length > 0) {
                 hasExactOperatorMatch = true;
@@ -187,22 +191,24 @@ export function usePowerSearchSource(
               opLabel(op).toLowerCase().startsWith(remainder),
             );
             if (!isOperatorPrefix) {
-              const rawValue = query.slice(fieldPrefix.length);
-              for (const op of field.operators) {
-                const matches = resolveValueMatches(op, rawValue);
-                for (const match of matches) {
-                  const id = `${field.key}:${op.key}:value:${match.displayValue}`;
-                  if (!seen.has(id)) {
-                    seen.add(id);
-                    results.push({
-                      id,
-                      label: `${field.label} ${opLabel(op)} ${match.quoted ? `"${match.displayValue}"` : match.displayValue}`,
-                      auxiliaryData: {
-                        fieldKey: field.key,
-                        operatorKey: op.key,
-                        filterValue: match.filterValue,
-                      },
-                    });
+              const rawValue = sliceAfterPrefix(trimmedStart, fieldPrefix);
+              if (rawValue != null) {
+                for (const op of field.operators) {
+                  const matches = resolveValueMatches(op, rawValue);
+                  for (const match of matches) {
+                    const id = `${field.key}:${op.key}:value:${match.displayValue}`;
+                    if (!seen.has(id)) {
+                      seen.add(id);
+                      results.push({
+                        id,
+                        label: `${field.label} ${opLabel(op)} ${match.quoted ? `"${match.displayValue}"` : match.displayValue}`,
+                        auxiliaryData: {
+                          fieldKey: field.key,
+                          operatorKey: op.key,
+                          filterValue: match.filterValue,
+                        },
+                      });
+                    }
                   }
                 }
               }
@@ -357,6 +363,25 @@ function resolveValueMatches(
   }
 
   return [];
+}
+
+/**
+ * Returns the text after a lowercased prefix, walking original code points so
+ * characters whose lowercase form changes length never shift the slice index.
+ */
+function sliceAfterPrefix(input: string, prefix: string): string | null {
+  let offset = 0;
+  let folded = '';
+  while (folded.length < prefix.length && offset < input.length) {
+    const codePoint = input.codePointAt(offset);
+    if (codePoint === undefined) {
+      return null;
+    }
+    const char = String.fromCodePoint(codePoint);
+    folded += char.toLowerCase();
+    offset += char.length;
+  }
+  return folded === prefix ? input.slice(offset) : null;
 }
 
 function buildFieldItems(config: InternalConfig): PowerSearchItem[] {
