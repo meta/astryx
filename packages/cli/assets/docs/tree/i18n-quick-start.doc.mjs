@@ -102,7 +102,7 @@ import frFR from '@astryxdesign/core/locales/fr-FR.generated.js';
       content: [
         {
           type: 'prose',
-          text: "Astryx formats and reads dates, times, relative times and lists with the browser's `Intl` in the provider's locale. Some browsers ship no data for some languages: Chromium has none for Welsh (`cy`), Irish (`ga`) or Scottish Gaelic (`gd`), so dates there show in the browser's default language, and dates typed in that language are not read. Load an `Intl` polyfill with that locale's data before the first render. Only browsers that lack the locale download it.",
+          text: "Astryx formats and reads dates, times, relative times and lists with the browser's `Intl` in the provider's locale. Some browsers ship no data for some languages: Chromium has none for Welsh (`cy`), Irish (`ga`) or Scottish Gaelic (`gd`), so dates there show in the browser's default language (Calendar's weekday headers in English), and dates typed in that language are not read. Load an `Intl` polyfill with that locale's data before the first render. Only browsers whose `Intl.DateTimeFormat` lacks the locale, or a feature `shouldPolyfill` checks, download it.",
         },
         {
           type: 'code',
@@ -120,7 +120,9 @@ const DATE_LOCALE_DATA: Record<string, () => Promise<unknown>> = {
 
 export async function polyfillDates(locale: string): Promise<void> {
   const unsupported = shouldPolyfill(locale);
-  if (unsupported == null) {
+  const loadLocale =
+    unsupported == null ? undefined : DATE_LOCALE_DATA[unsupported];
+  if (loadLocale == null) {
     return;
   }
   await import('@formatjs/intl-datetimeformat/polyfill-force.js');
@@ -129,7 +131,7 @@ export async function polyfillDates(locale: string): Promise<void> {
   // The polyfill replaces Intl.DateTimeFormat for every locale, so load each
   // locale the page shows, English included.
   await import('@formatjs/intl-datetimeformat/locale-data/en.js');
-  await DATE_LOCALE_DATA[unsupported]?.();
+  await loadLocale();
 }
 
 // Before the first render:
