@@ -85,11 +85,13 @@ debug.begin({cliVersion: pkg.version, intl: intlDefaults});
  * import this module.
  *
  * @param {string[]} [argv] arguments after the binary.
+ * @param {import('commander').Command} [program] the root, with its options
  * @returns {void}
  */
-export function handleVersionJsonPreflight(argv = process.argv.slice(2)) {
-  if (!(argv.includes('--version') || argv.includes('-V'))) return;
-  if (!argv.includes('--json')) return;
+export function handleVersionJsonPreflight(argv = process.argv.slice(2), program) {
+  const rootOptions = program?.options ?? [{long: '--version', short: '-V'}, {long: '--json'}];
+  const scan = scanRootArgs(argv, rootOptions, {unknown: 'skip', pastOperand: true});
+  if (!scan.printsVersion || !scan.values.has('--json')) return;
   process.__xdsJsonHandled = true;
   // Printing the version is not a lookup — the same answer every time — so it
   // reports the same shape Commander's own `--version` path does.

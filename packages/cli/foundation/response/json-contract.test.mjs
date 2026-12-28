@@ -196,6 +196,26 @@ describe('contract: every --json emission is valid JSON with apiVersion', () => 
     expect(env.type).toBe('version');
   });
 
+  it('astryx search --json -- --version does not emit version envelope', () => {
+    const r = runCli(['search', '--json', '--', '--version']);
+    const env = JSON.parse(r.stdout);
+    expect(env.type).not.toBe('version');
+  });
+
+  it('astryx search --version --json emits version envelope', () => {
+    const r = runCli(['search', '--version', '--json']);
+    const env = JSON.parse(r.stdout);
+    expect(env.apiVersion).toBe(API_VERSION);
+    expect(env.type).toBe('version');
+  });
+
+  it('astryx --base @astryxdesign/core --version --json emits version envelope', () => {
+    const r = runCli(['--base', '@astryxdesign/core', '--version', '--json']);
+    const env = JSON.parse(r.stdout);
+    expect(env.apiVersion).toBe(API_VERSION);
+    expect(env.type).toBe('version');
+  });
+
   it('astryx --json (bare) help envelope', () => {
     const r = runCli(['--json']);
     const env = JSON.parse(r.stdout);
