@@ -379,10 +379,11 @@ function TableScrollWrapper({
     ),
   });
 
-  // At its block ends the region hands wheel scrolling on to the page. The
-  // scroll hook owns the region's overflow and overscroll classes, which a
-  // caller's class cannot outrank, so these overrides are inline styles.
-  if (isScrollable) {
+  // While the region scrolls its rows, at its block ends it hands wheel
+  // scrolling on to the page. The scroll hook writes the region's overscroll
+  // inline and owns its overflow class, which a caller's class cannot
+  // outrank, so these overrides are inline styles.
+  if (isScrollable && state.block.isScrollable) {
     viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   }
   // While only the columns scroll, a clipped block axis leaves the region no

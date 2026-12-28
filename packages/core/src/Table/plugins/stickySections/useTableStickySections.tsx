@@ -16,7 +16,7 @@
 import {useMemo, type FocusEvent, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {ScrollWrapperRenderProps, TablePlugin} from '../../types';
-import {borderVars, colorVars} from '../../../theme/tokens.stylex';
+import {borderVars, colorVars, spacingVars} from '../../../theme/tokens.stylex';
 import {stickyEdgeStyles} from '../../../privateAttributes/scrollHost.stylex';
 import {tableRowMarker} from '../../table.stylex';
 import {
@@ -92,17 +92,40 @@ const sectionStyles = stylex.create({
   headerCell: {
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
-    // Between two header rows a transparent collapsed border would leave a
-    // band that shows the rows under the stuck header, so those rows touch;
-    // the inset shadow draws the divider. The last row keeps its border,
-    // which it shares with the body.
-    // The default repeats the header divider's width: a null default would
-    // drop it from the last row too.
-    borderBottomWidth: {
-      default: borderVars['--border-width'],
-      [stylex.when.ancestor(':not(:last-child)', tableRowMarker)]: 0,
-    },
+    // A stuck cell's collapsed border is transparent, so it would leave a
+    // band that shows the rows under the header. The cells have no bottom
+    // border; the inset shadow draws the divider, and the last row's padding
+    // takes back the half border it gave up, so the header is as tall as
+    // without the plugin. A pinned cell then carries no divider below it.
+    borderBottomWidth: 0,
     '--_table-row-divider-width': '0px',
+  },
+});
+
+// The half border the last header row gives up, back as end padding, per
+// density.
+const halfBorder = `${borderVars['--border-width']} / 2`;
+const lastRowEndStyles = stylex.create({
+  compact: {
+    paddingBlockEnd: {
+      default: null,
+      [stylex.when.ancestor(':last-child', tableRowMarker)]:
+        `calc(${spacingVars['--spacing-1']} + ${halfBorder})`,
+    },
+  },
+  balanced: {
+    paddingBlockEnd: {
+      default: null,
+      [stylex.when.ancestor(':last-child', tableRowMarker)]:
+        `calc(${spacingVars['--spacing-2']} + ${halfBorder})`,
+    },
+  },
+  spacious: {
+    paddingBlockEnd: {
+      default: null,
+      [stylex.when.ancestor(':last-child', tableRowMarker)]:
+        `calc(${spacingVars['--spacing-3']} + ${halfBorder})`,
+    },
   },
 });
 
@@ -110,6 +133,7 @@ const HEADER_PARTS = {
   row: sectionStyles.surface,
   cell: sectionStyles.headerCell,
   cellSurface: sectionStyles.surface,
+  lastRowEnd: lastRowEndStyles,
 };
 
 /**

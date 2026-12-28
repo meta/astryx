@@ -23,6 +23,8 @@ import {
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+// @ts-expect-error -- pngjs ships no declarations; runtime support is pinned.
+import {PNG} from 'pngjs';
 
 let storybook: StaticServer | undefined;
 test.beforeAll(async () => {
@@ -393,54 +395,76 @@ for (const deviceScaleFactor of [1, 2]) {
       name: 'Sticky services with a themed header',
     });
     await expect(table).toBeVisible();
-    // A one-row header keeps its bottom border, so it is as tall as without
-    // the plugin.
-    expect(
-      await table.evaluate(
-        element =>
-          getComputedStyle(
-            (element as HTMLTableElement).tHead!.rows[0].cells[0],
-          ).borderBottomWidth,
-      ),
-    ).not.toBe('0px');
-    // Row text sits right under the header edge, where a stray layer shows.
-    const strip = await table.evaluate(async element => {
-      const head = (element as HTMLTableElement).tHead!;
-      let scroller = element.parentElement;
-      while (
-        scroller != null &&
-        !(
-          /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
-          scroller.scrollHeight > scroller.clientHeight
-        )
-      ) {
-        scroller = scroller.parentElement;
-      }
-      if (scroller != null) {
-        // Puts a row's text a few pixels under the header's edge.
-        const firstRow = (element as HTMLTableElement).tBodies[0].rows[0];
-        const rowHeight = firstRow.getBoundingClientRect().height;
-        scroller.scrollTop = rowHeight * 3 + rowHeight / 3;
-      }
-      await new Promise(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-      const box = head.getBoundingClientRect();
-      return {
-        x: Math.ceil(box.left),
-        y: Math.ceil(box.bottom),
-        width: Math.floor(box.width),
+    // Row text, and then a row divider, sit right under the header edge,
+    // where a stray layer shows.
+    for (const step of ['text', 'divider'] as const) {
+      const strip = await table.evaluate(async (element, where) => {
+        const head = (element as HTMLTableElement).tHead!;
+        let scroller = element.parentElement;
+        while (
+          scroller != null &&
+          !(
+            /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+            scroller.scrollHeight > scroller.clientHeight
+          )
+        ) {
+          scroller = scroller.parentElement;
+        }
+        const rows = (element as HTMLTableElement).tBodies[0].rows;
+        const rowHeight = rows[0].getBoundingClientRect().height;
+        if (scroller != null) {
+          scroller.scrollTop =
+            where === 'text'
+              ? rowHeight * 3 + rowHeight / 3
+              : rowHeight * 3 - 1;
+        }
+        await new Promise(resolve =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        );
+        const box = head.getBoundingClientRect();
+        return {
+          x: Math.ceil(box.left),
+          y: box.bottom,
+          width: Math.min(Math.floor(box.width), window.innerWidth - 40),
+          pinnedWidth: head.rows[0].cells[0].getBoundingClientRect().width,
+        };
+      }, step);
+      // A band from inside the header to below its edge, with and without
+      // the header. In every column the last device row the header paints is
+      // the same, so a pinned cell paints no further than the others, and it
+      // is the divider, not the header's surface.
+      const clip = {
+        x: strip.x,
+        y: Math.floor(strip.y) - 4,
+        width: strip.width,
+        height: 10,
       };
-    });
-    // The rows right under the header's edge, across the whole width and the
-    // pinned cell, look the same with and without the header: the header and
-    // its cells paint nothing below its edge, neither its color nor a pinned
-    // layer over the row text.
-    const clip = {x: strip.x, y: strip.y, width: strip.width, height: 4};
-    const withHeader = await page.screenshot({clip});
-    await page.addStyleTag({content: 'thead{visibility:hidden!important}'});
-    const withoutHeader = await page.screenshot({clip});
-    expect(withHeader.equals(withoutHeader)).toBe(true);
+      const withHeader = PNG.sync.read(await page.screenshot({clip}));
+      const hide = await page.addStyleTag({
+        content: 'thead{visibility:hidden!important}',
+      });
+      const withoutHeader = PNG.sync.read(await page.screenshot({clip}));
+      await hide.evaluate(style => (style as Element).remove());
+      const pixel = (image: typeof withHeader, x: number, y: number) => {
+        const index = (y * image.width + x) * 4;
+        return Array.from(image.data.slice(index, index + 3)).join(',');
+      };
+      const lastPainted = (x: number) => {
+        for (let y = withHeader.height - 1; y >= 0; y--) {
+          if (pixel(withHeader, x, y) !== pixel(withoutHeader, x, y)) {
+            return y;
+          }
+        }
+        return -1;
+      };
+      const pinnedX = Math.floor((strip.pinnedWidth / 2) * deviceScaleFactor);
+      const plainX = Math.floor((strip.pinnedWidth + 60) * deviceScaleFactor);
+      const edge = lastPainted(plainX);
+      expect(lastPainted(pinnedX), step).toBe(edge);
+      expect(pixel(withHeader, plainX, edge), step).not.toBe(
+        pixel(withHeader, plainX, 0),
+      );
+    }
     await context.close();
   });
 }
@@ -564,15 +588,13 @@ for (const deviceScaleFactor of [1, 2]) {
     ]) {
       const table = page.getByRole('table', {name});
       await expect(table).toBeVisible();
-      // Only the inner header row drops its bottom border; the last row keeps
-      // the one it shares with the body.
+      // No stuck header cell has a bottom border for the rows to show through.
       const borders = await table.evaluate(element =>
         Array.from((element as HTMLTableElement).tHead!.rows).map(
           row => getComputedStyle(row.cells[0]).borderBottomWidth,
         ),
       );
-      expect(borders[0]).toBe('0px');
-      expect(borders[1]).not.toBe('0px');
+      expect(borders).toEqual(['0px', '0px']);
       for (const offset of [131, 163, 201]) {
         const box = await table.evaluate(async (element, scrollTop) => {
           let scroller = element.parentElement;
@@ -616,3 +638,26 @@ for (const deviceScaleFactor of [1, 2]) {
     await context.close();
   });
 }
+
+test('with the plugin, a one-row header is as tall as without it', async ({
+  page,
+}) => {
+  const headerHeight = async (story: string, name: string) => {
+    const table = await openStory(page, story, name);
+    return table.evaluate(
+      element =>
+        (element as HTMLTableElement).tHead!.getBoundingClientRect().height,
+    );
+  };
+  expect(
+    await headerHeight(
+      'core-tablescrollcontainer--sticky-wide-on-page',
+      'Sticky wide services on the page',
+    ),
+  ).toBe(
+    await headerHeight(
+      'core-tablescrollcontainer--page-wide',
+      'Wide services on the page',
+    ),
+  );
+});

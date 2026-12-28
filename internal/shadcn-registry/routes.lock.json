@@ -4315,6 +4315,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-sticky-sections-sticky-header",
+      "path": "examples/use-table-sticky-sections/sticky-header",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-tree-data-tree-table",
       "path": "examples/use-table-tree-data/tree-table",
       "aliases": []

@@ -212,7 +212,7 @@ export function TableHeaderCell({
       cellStyles.push(headerMenuCellStyles.cell);
     }
     if (stickyHeader != null) {
-      cellStyles.push(stickyHeader.cell);
+      cellStyles.push(stickyHeader.cell, stickyHeader.lastRowEnd[ctx.density]);
     }
   }
 

@@ -22,6 +22,10 @@ export interface TableStickyHeaderParts {
   cell: StyleXStyles;
   /** A header cell, after a plugin's styles: the section's surface. */
   cellSurface: StyleXStyles;
+  /** A header cell, per density: the last row's end padding. */
+  lastRowEnd: Readonly<
+    Record<'compact' | 'balanced' | 'spacious', StyleXStyles>
+  >;
 }
 
 export const TableStickyHeaderContext =
