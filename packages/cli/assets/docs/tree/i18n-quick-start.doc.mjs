@@ -97,5 +97,49 @@ import frFR from '@astryxdesign/core/locales/fr-FR.generated.js';
         },
       ],
     },
+    {
+      title: 'Locales your browser does not cover',
+      content: [
+        {
+          type: 'prose',
+          text: "Astryx formats and reads dates, times, relative times and lists with the browser's `Intl` in the provider's locale. Some browsers ship no data for some languages: Chromium has none for Welsh (`cy`), Irish (`ga`) or Scottish Gaelic (`gd`), so dates there show in the browser's default language, and dates typed in that language are not read. Load an `Intl` polyfill with that locale's data before the first render. Only browsers that lack the locale download it.",
+        },
+        {
+          type: 'code',
+          lang: 'tsx',
+          label: 'Polyfill a locale only where needed',
+          code: `import {shouldPolyfill} from '@formatjs/intl-datetimeformat/should-polyfill.js';
+
+// One import per locale, so a bundler splits each locale's data into its own
+// chunk.
+const DATE_LOCALE_DATA: Record<string, () => Promise<unknown>> = {
+  cy: () => import('@formatjs/intl-datetimeformat/locale-data/cy.js'),
+  ga: () => import('@formatjs/intl-datetimeformat/locale-data/ga.js'),
+  gd: () => import('@formatjs/intl-datetimeformat/locale-data/gd.js'),
+};
+
+export async function polyfillDates(locale: string): Promise<void> {
+  const unsupported = shouldPolyfill(locale);
+  if (unsupported == null) {
+    return;
+  }
+  await import('@formatjs/intl-datetimeformat/polyfill-force.js');
+  // Time zone names, for times shown in a named time zone.
+  await import('@formatjs/intl-datetimeformat/add-golden-tz.js');
+  // The polyfill replaces Intl.DateTimeFormat for every locale, so load each
+  // locale the page shows, English included.
+  await import('@formatjs/intl-datetimeformat/locale-data/en.js');
+  await DATE_LOCALE_DATA[unsupported]?.();
+}
+
+// Before the first render:
+await polyfillDates('cy');`,
+        },
+        {
+          type: 'prose',
+          text: 'With English and one locale, the polyfill adds about 140 KB (gzip) for the browsers that load it; the `shouldPolyfill` check, about 14 KB, is in every bundle. Relative times ("2 days ago") and lists use their own polyfills, `@formatjs/intl-relativetimeformat` and `@formatjs/intl-listformat`, loaded the same way.',
+        },
+      ],
+    },
   ],
 };

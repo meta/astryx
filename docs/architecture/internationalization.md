@@ -348,6 +348,11 @@ for all 31 shipped locales plus `pseudo`.
   test oracles may use platform `Intl` to verify production helpers.
   Localized words surrounding a formatted value remain catalog-backed under
   INV1a; a formatter is not an alternative translation runtime.
+  INV8 limit: where the runtime's `Intl` has no data for the provider locale,
+  such as Chromium for `cy`, `ga` and `gd`, dates, times, relative times and
+  lists show in the runtime's default locale, and typed dates in that language
+  do not parse. An `Intl` polyfill loaded with that locale's data supplies it;
+  Astryx ships no date names or patterns of its own.
 - **INV9 — Pure helpers have deterministic compatibility defaults.** A public pure
   formatter that predates provider threading may keep an optional locale for
   compatibility, but its omitted value resolves deterministically to English.
