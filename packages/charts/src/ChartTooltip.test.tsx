@@ -1472,16 +1472,65 @@ describe('ChartTooltip on a time axis with bars', () => {
     {day: T0 + DAY, sales: 4, trend: 6},
   ];
 
+  it('heads the card with the date text of the axis timezone (AST-115 FR22)', () => {
+    const originalTZ = process.env.TZ;
+    process.env.TZ = 'UTC';
+    try {
+      const {container} = renderTimeChart(rows(), [
+        bar('sales', {label: 'Sales'}),
+        line('trend', {label: 'Trend'}),
+      ]);
+      hoverPlotX(container, 150);
+      expect(card()?.textContent ?? '').toMatch(/^Jan 1, 2024Sales/);
+    } finally {
+      if (originalTZ === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = originalTZ;
+      }
+    }
+  });
+
+  it('gives a custom render the raw x on a time axis', () => {
+    const seen: unknown[] = [];
+    const {container} = render(
+      <Chart
+        data={rows()}
+        xKey="day"
+        xScaleType="time"
+        series={[bar('sales')]}
+        tooltip={{
+          render: xValue => {
+            seen.push(xValue);
+            return <span>custom</span>;
+          },
+        }}
+      />,
+    );
+    act(() => {
+      for (const callback of resizeCallbacks) {
+        callback(
+          [{contentRect: {width: 600}} as unknown as ResizeObserverEntry],
+          {} as ResizeObserver,
+        );
+      }
+    });
+    hoverPlotX(container, 150);
+    expect(seen.at(-1)).toBe(T0);
+  });
+
   it('picks the bar row at the nearest instant and borrows no value', () => {
     const {container} = renderTimeChart(rows(), [
       bar('sales', {label: 'Sales'}),
       line('trend', {label: 'Trend'}),
     ]);
     hoverPlotX(container, 150);
+    // The rows follow the date heading, whose digits depend on the timezone.
     const text = card()?.textContent ?? '';
-    expect(text).toContain('Sales3');
-    expect(text).toContain('TrendNo data');
-    expect(text).not.toContain('5');
+    const rowText = text.slice(text.indexOf('Sales'));
+    expect(rowText).toContain('Sales3');
+    expect(rowText).toContain('TrendNo data');
+    expect(rowText).not.toContain('5');
   });
 
   it('compares group centers, not bar positions, to pick the row', () => {

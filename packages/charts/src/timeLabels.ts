@@ -25,7 +25,7 @@ import {
   keptByMaxTicks,
   type LabelMetrics,
 } from './categoryLabelFit';
-import {localTimeZoneName, type DateTimeFields} from './formatters';
+import {localTimeZoneName} from './formatters';
 import {
   NARROWEST_GLYPH_EM,
   estimateTextWidth,
@@ -40,6 +40,7 @@ import {
   type TimeZoneID,
 } from './timeScale';
 import type {ChartValueFormat} from './types';
+import {fieldsFor, type FieldSet} from './timeFields';
 
 const ELLIPSIS = '\u2026';
 
@@ -74,55 +75,6 @@ const GRANULARITY: Record<TimeStep['unit'], number> = {
   second: 4,
   millisecond: 5,
 };
-
-interface FieldSet {
-  year: boolean;
-  month: boolean;
-  day: boolean;
-  time: boolean;
-  era: boolean;
-  offset: boolean;
-}
-
-function fieldsFor(
-  fields: FieldSet,
-  granularity: number,
-  timeZone: string,
-  calendar: CalendarSystem,
-): DateTimeFields {
-  // ISO 8601 dates use the locale's Gregorian date pattern, as Core does.
-  // Week numbering does not affect labels.
-  const options: DateTimeFields = {
-    calendar: calendar === 'iso8601' ? 'gregory' : calendar,
-    timeZone,
-  };
-  if (fields.year) {
-    options.year = 'numeric';
-  }
-  if (fields.month) {
-    options.month = 'short';
-  }
-  if (fields.day) {
-    options.day = 'numeric';
-  }
-  if (fields.era) {
-    options.era = 'short';
-  }
-  if (fields.time) {
-    options.hour = 'numeric';
-    options.minute = '2-digit';
-    if (granularity >= 4) {
-      options.second = '2-digit';
-    }
-    if (granularity === 5) {
-      options.fractionalSecondDigits = 3;
-    }
-  }
-  if (fields.offset) {
-    options.timeZoneName = 'shortOffset';
-  }
-  return options;
-}
 
 /**
  * The Gregorian year, day count and wall time of `instant` in `zone`. The

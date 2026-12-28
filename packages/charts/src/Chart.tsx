@@ -80,6 +80,7 @@ import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
 import {
   formatValueText,
+  formatXText,
   MAX_TABLE_CELLS,
   type ValueTextContext,
 } from './valueText';
@@ -94,6 +95,7 @@ import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale, whenIdle, xPixel} from './utils';
 import {readHeatmapTables} from './marks/heatmapHook';
 import {timeInstant, timeScaleInfo} from './timeScale';
+import {timeValueFormat} from './timeFields';
 import {pickTimeBarRow, type TimeBarGroup} from './timeBars';
 import type {LayoutResult} from './layout';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
@@ -432,16 +434,29 @@ export function Chart({
   const locale = useLocale();
   const calendar = useCalendarSystem(undefined, 'Chart');
   const noDataText = t('@astryx.chart.noData');
+  const isTimeAxis = xScaleType === 'time';
+  const timeXFormat = useMemo(
+    () =>
+      isTimeAxis && formatXValue == null
+        ? timeValueFormat(
+            data
+              .map(row => timeInstant(row[xKey]))
+              .filter(instant => Number.isFinite(instant)),
+            timezoneID === 'UTC' ? 'UTC' : 'local',
+            locale,
+          )
+        : undefined,
+    [isTimeAxis, formatXValue, data, xKey, timezoneID, locale],
+  );
   const textContext = useMemo<ValueTextContext>(
-    () => ({noDataText, locale, calendar}),
-    [noDataText, locale, calendar],
+    () => ({noDataText, locale, calendar, timeXFormat}),
+    [noDataText, locale, calendar, timeXFormat],
   );
   const pointerHandlers = useRef<Set<(e: ChartPointerEvent) => void>>(
     new Set(),
   );
 
   // A time axis removes series with categorical rows before any derivation.
-  const isTimeAxis = xScaleType === 'time';
   const series = useMemo(
     () =>
       isTimeAxis
@@ -983,14 +998,18 @@ export function Chart({
           {entry.text}
         </span>
       ))}
-      <ChartDataTable
-        data={data}
-        xKey={xKey}
-        formatXValue={formatXValue}
-        columns={tableColumns}
-        label={accessibleLabel}
-        textContext={textContext}
-      />
+      {/* A time axis reads x in the viewer's timezone, which a server render
+          cannot know, so its table waits for the first measure. */}
+      {(!isTimeAxis || plotAreaWidth > 0) && (
+        <ChartDataTable
+          data={data}
+          xKey={xKey}
+          formatXValue={formatXValue}
+          columns={tableColumns}
+          label={accessibleLabel}
+          textContext={textContext}
+        />
+      )}
       {HeatmapTables && (
         <HeatmapTables
           data={data}
@@ -1226,7 +1245,7 @@ function ChartDataTable({
     return null;
   }
   const xText = (index: number) =>
-    formatValueText(data[index][xKey], formatXValue, textContext);
+    formatXText(data[index][xKey], formatXValue, textContext);
 
   if (data.length * columns.length <= MAX_TABLE_CELLS) {
     return (

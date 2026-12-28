@@ -73,7 +73,7 @@ export const docs = {
         name: 'Tooltip card',
         required: true,
         description:
-          'Non-interactive surface containing the current x text as its heading and each series\' value text in its rows. The text comes from Chart formatXValue and each series\' formatValue, with the locale and calendar the Chart resolves, so it matches the hidden data table. The one exception is a data key that two series read: each tooltip row follows its own series, and the table column follows the first. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value).',
+          'Non-interactive surface containing the current x text as its heading and each series\' value text in its rows. The text comes from Chart formatXValue and each series\' formatValue, with the locale and calendar the Chart resolves, so it matches the hidden data table. The one exception is a data key that two series read: each tooltip row follows its own series, and the table column follows the first. A null or undefined value without a format, or a format result of null or undefined, reads as the translated message "No data". A present value without a format reads as String(value), except an x value on a time axis, which reads as a date in the axis timezone.',
       },
       {
         name: 'Series row',

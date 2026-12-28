@@ -73,6 +73,22 @@ function utcDate(iso: string): Date {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
+/** Runs `run` as a server would: without a global `document`. */
+function withoutDocument<T>(run: () => T): T {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', {
+    configurable: true,
+    value: undefined,
+  });
+  try {
+    return run();
+  } finally {
+    if (descriptor) {
+      Object.defineProperty(globalThis, 'document', descriptor);
+    }
+  }
+}
+
 // ─── Fixtures ────────────────────────────────────────────────────────────
 
 /** A revenue count beside a margin ratio, with an empty value in each. */
@@ -1060,21 +1076,6 @@ describe('value formats with the provider locale and calendar', () => {
 // ─── Server and client ───────────────────────────────────────────────────
 
 describe('value formats on the server and the client', () => {
-  function withoutDocument<T>(run: () => T): T {
-    const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'document');
-    Object.defineProperty(globalThis, 'document', {
-      configurable: true,
-      value: undefined,
-    });
-    try {
-      return run();
-    } finally {
-      if (descriptor) {
-        Object.defineProperty(globalThis, 'document', descriptor);
-      }
-    }
-  }
-
   const DATES = ['2025-01-05', '2025-03-12', '2025-06-20'];
 
   /** A chart context for a bottom band axis over DATES, as layout builds it. */
@@ -1248,5 +1249,311 @@ describe('value formats are display only', () => {
     hover(0);
     expect(cardLeaves()).toEqual(['Jan', '<b>bold</b>']);
     expect(card().querySelector('b')).toBeNull();
+  });
+});
+
+describe('Chart time axis: default x text (AST-115 FR22)', () => {
+  const ORIGINAL_TZ = process.env.TZ;
+  const HOUR = 3_600_000;
+  const DAY = 24 * HOUR;
+  afterEach(() => {
+    if (ORIGINAL_TZ === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = ORIGINAL_TZ;
+    }
+    vi.unstubAllGlobals();
+  });
+
+  // The visually hidden table's row headers.
+  const rowHeaders = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('table tbody th'), th =>
+      (th.textContent ?? '').replace(/\u202f/g, ' '),
+    );
+  const renderTime = (
+    data: Record<string, unknown>[],
+    props: Partial<React.ComponentProps<typeof Chart>> = {},
+  ) => {
+    const utils = render(
+      <Chart
+        data={data}
+        xKey="x"
+        xScaleType="time"
+        series={[line('v')]}
+        {...props}
+      />,
+    );
+    reportWidth(600);
+    return utils;
+  };
+  // An independent oracle: the named fields, written out, in `timeZone`.
+  const intl = (
+    instant: number,
+    options: Intl.DateTimeFormatOptions,
+    timeZone?: string,
+  ) =>
+    new Intl.DateTimeFormat('en-US', {...options, timeZone})
+      .format(instant)
+      .replace(/\u202f/g, ' ');
+  const DAY_FIELDS = {year: 'numeric', month: 'short', day: 'numeric'} as const;
+
+  it('reads a daily series of Dates as dates in the local timezone', () => {
+    process.env.TZ = 'America/Los_Angeles';
+    const days = [0, 1, 2].map(i => new Date(2026, 5, 1 + i));
+    const {container} = renderTime(days.map((x, i) => ({x, v: i})));
+    expect(rowHeaders(container)).toEqual([
+      'Jun 1, 2026',
+      'Jun 2, 2026',
+      'Jun 3, 2026',
+    ]);
+  });
+
+  it('reads epoch milliseconds as the same dates', () => {
+    process.env.TZ = 'Asia/Kolkata';
+    const days = [0, 1].map(i => new Date(2026, 5, 1 + i).getTime());
+    const {container} = renderTime(days.map((x, i) => ({x, v: i})));
+    expect(rowHeaders(container)).toEqual(['Jun 1, 2026', 'Jun 2, 2026']);
+  });
+
+  it('reads a UTC axis in UTC, the day its ticks name', () => {
+    process.env.TZ = 'America/Los_Angeles';
+    const days = [0, 1].map(i => Date.UTC(2026, 5, 1 + i));
+    const {container} = renderTime(
+      days.map((x, i) => ({x: new Date(x), v: i})),
+      {timezoneID: 'UTC'},
+    );
+    // In local time these instants fall on May 31 and June 1.
+    expect(rowHeaders(container)).toEqual(['Jun 1, 2026', 'Jun 2, 2026']);
+  });
+
+  it('shows the fields down to the finest one the data uses', () => {
+    process.env.TZ = 'UTC';
+    const cases: [number[], Intl.DateTimeFormatOptions][] = [
+      [[Date.UTC(2024, 0, 1), Date.UTC(2025, 0, 1)], {year: 'numeric'}],
+      [
+        [Date.UTC(2026, 0, 1), Date.UTC(2026, 3, 1)],
+        {year: 'numeric', month: 'short'},
+      ],
+      [[Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 2)], DAY_FIELDS],
+      [
+        [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 1, 15, 30)],
+        {...DAY_FIELDS, hour: 'numeric', minute: '2-digit'},
+      ],
+      [
+        [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 1, 0, 0, 5)],
+        {...DAY_FIELDS, hour: 'numeric', minute: '2-digit', second: '2-digit'},
+      ],
+      [
+        [Date.UTC(2026, 0, 1), Date.UTC(2026, 0, 1, 0, 0, 0, 250)],
+        {
+          ...DAY_FIELDS,
+          hour: 'numeric',
+          minute: '2-digit',
+          second: '2-digit',
+          fractionalSecondDigits: 3,
+        },
+      ],
+    ];
+    for (const [instants, options] of cases) {
+      const {container, unmount} = renderTime(
+        instants.map((x, i) => ({x, v: i})),
+        {timezoneID: 'UTC'},
+      );
+      expect(rowHeaders(container)).toEqual(
+        instants.map(instant => intl(instant, options, 'UTC')),
+      );
+      unmount();
+    }
+    // Literal text for two of them, beside the oracle.
+    const {container} = renderTime(
+      [
+        {x: Date.UTC(2026, 0, 1), v: 1},
+        {x: Date.UTC(2026, 3, 1), v: 2},
+      ],
+      {timezoneID: 'UTC'},
+    );
+    expect(rowHeaders(container)).toEqual(['Jan 2026', 'Apr 2026']);
+  });
+
+  it('adds the offset to an hour that repeats when daylight saving time ends', () => {
+    process.env.TZ = 'America/Los_Angeles';
+    // 1:00 AM local happens twice on Nov 1, 2026: at GMT-7, then at GMT-8.
+    const instants = [
+      Date.UTC(2026, 10, 1, 7),
+      Date.UTC(2026, 10, 1, 8),
+      Date.UTC(2026, 10, 1, 9),
+    ];
+    const {container} = renderTime(instants.map((x, i) => ({x, v: i})));
+    const fields = {...DAY_FIELDS, hour: 'numeric', minute: '2-digit'} as const;
+    expect(rowHeaders(container)).toEqual([
+      intl(instants[0], fields),
+      intl(instants[1], {...fields, timeZoneName: 'shortOffset'}),
+      intl(instants[2], {...fields, timeZoneName: 'shortOffset'}),
+    ]);
+    expect(rowHeaders(container)[1]).toContain('GMT-7');
+    expect(rowHeaders(container)[2]).toContain('GMT-8');
+  });
+
+  it('shows the era on every x when one falls before year 1', () => {
+    process.env.TZ = 'UTC';
+    const before = new Date(Date.UTC(2000, 0, 1));
+    before.setUTCFullYear(-1);
+    const after = new Date(Date.UTC(2000, 0, 1));
+    after.setUTCFullYear(2);
+    const {container} = renderTime(
+      [
+        {x: before, v: 1},
+        {x: after, v: 2},
+      ],
+      {timezoneID: 'UTC'},
+    );
+    expect(rowHeaders(container)).toEqual(['2 BC', '2 AD']);
+  });
+
+  it('shows year, month and day in another provider calendar', () => {
+    vi.stubGlobal('Temporal', TemporalPolyfill);
+    process.env.TZ = 'UTC';
+    const months = [Date.UTC(2026, 0, 1), Date.UTC(2026, 1, 1)];
+    const {container} = render(
+      <InternationalizationProvider locale="en" calendar="persian">
+        <Chart
+          data={months.map((x, i) => ({x, v: i}))}
+          xKey="x"
+          xScaleType="time"
+          timezoneID="UTC"
+          series={[line('v')]}
+        />
+      </InternationalizationProvider>,
+    );
+    reportWidth(600);
+    expect(rowHeaders(container)).toEqual(
+      months.map(instant =>
+        new Intl.DateTimeFormat('en', {
+          ...DAY_FIELDS,
+          calendar: 'persian',
+          timeZone: 'UTC',
+        }).format(instant),
+      ),
+    );
+  });
+
+  it('reads true historical offsets: seconds, era and repeated walls', () => {
+    // Los Angeles local mean time at the Date lower limit is GMT-7:52:58.
+    process.env.TZ = 'America/Los_Angeles';
+    const lowest = -8_640_000_000_000_000;
+    const first = renderTime([{x: lowest, v: 1}]);
+    expect(rowHeaders(first.container)).toEqual([
+      'Apr 19, 271822 BC, 4:07:02 PM',
+    ]);
+    first.unmount();
+    // Kathmandu's 1900 offset is GMT+5:41:16; local midnight is year-exact.
+    process.env.TZ = 'Asia/Kathmandu';
+    const kathmandu = renderTime([
+      {x: new Date(1900, 0, 1), v: 1},
+      {x: new Date(1901, 0, 1), v: 2},
+    ]);
+    expect(rowHeaders(kathmandu.container)).toEqual(['1900', '1901']);
+    kathmandu.unmount();
+    // New York switched from local mean time at noon on 18 Nov 1883, so
+    // 12:01 PM happened twice.
+    process.env.TZ = 'America/New_York';
+    const instants = ['1883-11-18T16:57:02Z', '1883-11-18T17:01:00Z'].map(iso =>
+      Date.parse(iso),
+    );
+    const repeat = renderTime(instants.map((x, i) => ({x, v: i})));
+    expect(rowHeaders(repeat.container)).toEqual([
+      'Nov 18, 1883, 12:01 PM GMT-4:56:02',
+      'Nov 18, 1883, 12:01 PM GMT-5',
+    ]);
+  });
+
+  it('writes no table or x text on the server, then reads the viewer timezone (FR4)', () => {
+    process.env.TZ = 'America/Los_Angeles';
+    const x = 1_780_272_000_000;
+    const data = [
+      {x, v: 1},
+      {x: x + DAY, v: 2},
+    ];
+    // A side legend renders the chart before it measures its width.
+    const tree = (time: boolean) => (
+      <Chart
+        data={data}
+        xKey="x"
+        xScaleType={time ? 'time' : undefined}
+        series={[line('v')]}
+        legend={{position: 'end'}}
+      />
+    );
+    const control = withoutDocument(() => renderToString(tree(false)));
+    expect(control).toContain('<table');
+    expect(control).toContain(String(x));
+
+    const markup = withoutDocument(() => renderToString(tree(true)));
+    expect(markup).not.toContain('<table');
+    expect(markup).not.toContain(String(x));
+    expect(markup).not.toMatch(/2026/);
+
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const host = document.createElement('div');
+    host.innerHTML = markup;
+    document.body.appendChild(host);
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      act(() => {
+        root = hydrateRoot(host, tree(true));
+      });
+      expect(host.querySelector('table')).toBeNull();
+      reportWidth(600);
+      expect(rowHeaders(host)).toEqual([
+        'May 31, 2026, 5:00 PM',
+        'Jun 1, 2026, 5:00 PM',
+      ]);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      act(() => root?.unmount());
+      host.remove();
+      error.mockRestore();
+    }
+  });
+
+  it('keeps String(value) for an x that is not an instant', () => {
+    const {container} = renderTime(
+      [
+        {x: Date.UTC(2026, 0, 2), v: 1},
+        {x: 'later', v: 2},
+      ],
+      {timezoneID: 'UTC'},
+    );
+    expect(rowHeaders(container)).toEqual(['Jan 2, 2026', 'later']);
+  });
+
+  it('lets formatXValue replace the default, a null result included', () => {
+    const data = [{x: Date.UTC(2026, 0, 1), v: 1}];
+    const {container, unmount} = renderTime(data, {formatXValue: () => 'X'});
+    expect(rowHeaders(container)).toEqual(['X']);
+    unmount();
+    const nullFormat = renderTime(data, {formatXValue: () => null});
+    expect(rowHeaders(nullFormat.container)).toEqual(['No data']);
+  });
+
+  it('writes the summary places in the same date text', () => {
+    process.env.TZ = 'UTC';
+    const data = Array.from({length: 101}, (_, i) => ({
+      x: Date.UTC(2026, 0, 1) + i * DAY,
+      v: i === 40 ? -5 : i === 70 ? 99 : 1,
+    }));
+    const {container} = renderTime(data, {timezoneID: 'UTC'});
+    const summary = container.querySelector('li')?.textContent ?? '';
+    expect(summary).toContain('-5 at Feb 10, 2026');
+    expect(summary).toContain('99 at Mar 12, 2026');
+  });
+
+  it('keeps String(value) on a chart without a time axis', () => {
+    const date = new Date(2026, 0, 1);
+    const {container} = render(
+      <Chart data={[{x: date, v: 1}]} xKey="x" series={[line('v')]} />,
+    );
+    reportWidth(600);
+    expect(rowHeaders(container)).toEqual([String(date)]);
   });
 });

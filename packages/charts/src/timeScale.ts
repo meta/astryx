@@ -263,7 +263,7 @@ function daysFromCivil(year: number, month: number, day: number): number {
 }
 
 /** The proleptic Gregorian date of a day count from the Unix epoch. */
-function civilFromDays(days: number): {
+export function civilFromDays(days: number): {
   year: number;
   month: number;
   day: number;
