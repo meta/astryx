@@ -636,34 +636,38 @@ function HeatmapTables({
   }
   const xCategories = xScale.domain();
   const rowCategories = yBandScale.domain();
-  return series.map(def => {
+  const heatmaps = series.flatMap(def => {
     const cells = readHeatmapCells(def);
-    return cells ? (
-      <HeatmapDataTable
-        key={def._uid ?? def.key}
-        data={data}
-        formatXValue={formatXValue}
-        cells={cells}
-        seriesKey={def.key}
-        seriesLabel={def.label}
-        xCategories={xCategories}
-        rowCategories={rowCategories}
-        label={label}
-        textContext={textContext}
-        scope={xScale}
-      />
-    ) : null;
+    return cells ? [{def, cells}] : [];
   });
+  return heatmaps.map(({def, cells}, i) => (
+    <HeatmapDataTable
+      key={def._uid ?? def.key}
+      data={data}
+      formatXValue={formatXValue}
+      cells={cells}
+      seriesLabel={def.label}
+      position={i + 1}
+      count={heatmaps.length}
+      xCategories={xCategories}
+      rowCategories={rowCategories}
+      label={label}
+      textContext={textContext}
+      scope={xScale}
+    />
+  ));
 }
 
 interface HeatmapTableProps {
   readonly data: readonly Record<string, unknown>[];
   readonly formatXValue: HeatmapTablesProps['formatXValue'];
   readonly cells: HeatmapCells;
-  /** The series key, which names a heatmap without a label. */
-  readonly seriesKey: string;
-  /** The series label, if any. */
+  /** The series label; without one, the table names the heatmap itself. */
   readonly seriesLabel: string | undefined;
+  /** The heatmap's 1-based place among the chart's built-in heatmaps. */
+  readonly position: number;
+  /** How many built-in heatmaps the chart holds. */
+  readonly count: number;
   readonly xCategories: readonly string[];
   readonly rowCategories: readonly string[];
   /** The chart's resolved accessible name. */
@@ -683,8 +687,9 @@ function HeatmapDataTable({
   data,
   formatXValue,
   cells,
-  seriesKey,
   seriesLabel,
+  position,
+  count,
   xCategories,
   rowCategories,
   label,
@@ -692,7 +697,14 @@ function HeatmapDataTable({
   scope,
 }: HeatmapTableProps) {
   const t = useComponentTranslator();
-  const name = seriesLabel ?? seriesKey;
+  // Without a label, a chart's only heatmap is "Heatmap"; with several, each
+  // takes its place among all of them. Labeled heatmaps count toward the
+  // place, so a number stays fixed when a label changes.
+  const name =
+    seriesLabel ??
+    (count === 1
+      ? t('@astryx.chart.heatmapName')
+      : t('@astryx.chart.heatmapNameNumbered', {position}));
   const gridSize = xCategories.length * rowCategories.length;
   if (gridSize === 0) {
     return null;
