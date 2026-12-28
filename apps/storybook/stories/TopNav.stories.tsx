@@ -365,7 +365,7 @@ export const FullExample: Story = {
 
 /**
  * Items as the mobile drawer renders them, one with `children` in place of
- * its label. Under forced colors the selected item paints `Highlight` and its
+ * its label, and a selected item that is also disabled. Under forced colors the selected item paints `Highlight` and its
  * label `HighlightText`.
  */
 export const DrawerItems: StoryObj = {
@@ -379,6 +379,11 @@ export const DrawerItems: StoryObj = {
           Pricing <Badge label="New" variant="info" />
         </TopNavItem>
       </TopNavRenderContext>
+      <div data-testid="drawer-disabled">
+        <TopNavRenderContext value="drawer">
+          <TopNavItem label="Archive" href="#" isSelected isDisabled />
+        </TopNavRenderContext>
+      </div>
     </div>
   ),
 };

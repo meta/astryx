@@ -128,7 +128,8 @@ const styles = stylex.create({
   // A selected label opts out of forced colors. Under forced colors, Chromium
   // paints a Canvas backplate behind text. HighlightText is often the Canvas
   // color, so the label would vanish on the Highlight fill. The color is
-  // set too, so a disabled row's text color does not show through.
+  // set too, so a disabled row's text color does not show through. Its
+  // twin is TopNavItem's `labelSelected`; change both together.
   labelSelected: {
     color: {
       default: null,

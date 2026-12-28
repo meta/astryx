@@ -8,7 +8,8 @@
  * @output Browser evidence that a selected nav item's label reads against its
  *   Highlight fill: its text pixels differ from the pixels behind them, as do
  *   the icon's and an endContent Badge's, for a truncated label and a
- *   disabled one too, and a collapsed rail's selected row paints Highlight
+ *   disabled one too (in SideNav and in TopNav's drawer), and a collapsed
+ *   rail's selected row paints Highlight
  * @position Regression proof for the selected label's forced colors (Chromium
  *   only: Chromium paints a Canvas backplate behind text, which hid the label)
  */
@@ -145,22 +146,35 @@ for (const colorScheme of ['light', 'dark'] as const) {
     ).toBeGreaterThan(3);
   });
 
-  test(`a selected, disabled item's label reads in HighlightText, ${colorScheme} palette`, async ({
-    page,
-  }) => {
-    await open(page, 'core-sidenav--selected-rows', colorScheme);
-    const parts = await partsOf(page, '[data-testid="selected-disabled"]');
-    const highlightText = await page.evaluate(() => {
-      const probe = document.createElement('span');
-      probe.style.color = 'HighlightText';
-      document.body.append(probe);
-      const color = getComputedStyle(probe).color;
-      probe.remove();
-      return (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+  for (const [name, story, selector] of [
+    [
+      'SideNav',
+      'core-sidenav--selected-rows',
+      '[data-testid="selected-disabled"]',
+    ],
+    [
+      'TopNav drawer',
+      'core-topnav--drawer-items',
+      '[data-testid="drawer-disabled"]',
+    ],
+  ] as const) {
+    test(`a selected, disabled item's label reads in HighlightText, ${name}, ${colorScheme} palette`, async ({
+      page,
+    }) => {
+      await open(page, story, colorScheme);
+      const parts = await partsOf(page, selector);
+      const highlightText = await page.evaluate(() => {
+        const probe = document.createElement('span');
+        probe.style.color = 'HighlightText';
+        document.body.append(probe);
+        const color = getComputedStyle(probe).color;
+        probe.remove();
+        return (color.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number);
+      });
+      expect(parts.label?.color).toEqual(highlightText);
+      expect(await contrastIn(page, parts.label)).toBeGreaterThan(3);
     });
-    expect(parts.label?.color).toEqual(highlightText);
-    expect(await contrastIn(page, parts.label)).toBeGreaterThan(3);
-  });
+  }
 
   test(`a collapsed rail's selected row paints Highlight and its icon reads, ${colorScheme} palette`, async ({
     page,
