@@ -13,12 +13,15 @@
 
 import type {ReactElement} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
+import {ComplexSelector} from '@astryxdesign/core/ComplexSelector';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {DateRangeInput} from '@astryxdesign/core/DateRangeInput';
 import {
   DateTimeInput,
   type ISODateTimeString,
 } from '@astryxdesign/core/DateTimeInput';
+import {FileInput} from '@astryxdesign/core/FileInput';
+import {InputGroup} from '@astryxdesign/core/InputGroup';
 import {MultiSelector} from '@astryxdesign/core/MultiSelector';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {
@@ -26,6 +29,7 @@ import {
   type PowerSearchConfig,
 } from '@astryxdesign/core/PowerSearch';
 import {Selector} from '@astryxdesign/core/Selector';
+import {defineTheme, Theme} from '@astryxdesign/core/theme';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
@@ -61,6 +65,40 @@ const config: PowerSearchConfig = {
     },
   ],
 };
+
+const boxTheme = defineTheme({
+  name: 'field-box-focus',
+  components: {
+    'field-box': {
+      base: {
+        borderColor: 'rgb(138, 90, 0)',
+        boxShadow: 'inset 0 2px 5px rgb(90, 50, 0)',
+      },
+      'status:error': {borderColor: 'rgb(192, 0, 0)'},
+    },
+  },
+});
+
+const borderlessTheme = defineTheme({
+  name: 'field-box-borderless',
+  components: {'field-box': {base: {borderWidth: '0'}}},
+});
+
+const everyPropertyTheme = defineTheme({
+  name: 'field-box-every-property',
+  components: {
+    'field-box': {
+      base: {
+        backgroundColor: 'rgb(255, 248, 230)',
+        borderColor: 'rgb(138, 90, 0)',
+        borderStyle: 'dotted',
+        borderWidth: '3px',
+        borderRadius: '14px',
+        boxShadow: 'rgb(90, 50, 0) 0px 2px 5px 0px inset',
+      },
+    },
+  },
+});
 
 const statusProps = {status, statusVariant: 'tooltip'} as const;
 const FILTER = {
@@ -331,5 +369,135 @@ export const AllStatusFields: Story = {
         </div>
       ))}
     </div>
+  ),
+};
+
+/** The fields under a theme that sets a border and a shadow on every box. */
+export const ThemedStatusFields: Story = {
+  render: (...args) => (
+    <Theme theme={boxTheme}>{AllStatusFields.render?.(...args)}</Theme>
+  ),
+};
+
+/** The fields under a theme that removes the border of every box. */
+export const BorderlessStatusFields: Story = {
+  render: (...args) => (
+    <Theme theme={borderlessTheme}>{AllStatusFields.render?.(...args)}</Theme>
+  ),
+};
+
+/** Boxes without a status, under the theme that removes the border. */
+export const BorderlessBoxes: Story = {
+  render: () => (
+    <Theme theme={borderlessTheme}>
+      <div style={{display: 'grid', gap: 24, maxWidth: 480}}>
+        <div data-testid="status-field:TextInput">
+          <TextInput label="Name" value="Ada" onChange={noop} />
+        </div>
+        <div data-testid="status-field:Selector">
+          <Selector
+            label="Fruit"
+            options={['Apple', 'Pear']}
+            value="Apple"
+            onChange={noop}
+          />
+        </div>
+        <div data-testid="status-field:FileInput">
+          <FileInput label="File" value={null} onChange={noop} />
+        </div>
+        <div data-testid="status-field:FileInput dropzone">
+          <FileInput
+            label="File"
+            mode="dropzone"
+            value={null}
+            onChange={noop}
+          />
+        </div>
+      </div>
+    </Theme>
+  ),
+};
+
+const PLAIN_MEMBERS: Record<string, ReactElement> = {
+  TextInput: <TextInput label="Name" value="Ada" onChange={noop} />,
+  NumberInput: <NumberInput label="Count" value={1} onChange={noop} />,
+  DateInput: <DateInput label="Day" onChange={noop} />,
+  DateRangeInput: <DateRangeInput label="Days" value={null} onChange={noop} />,
+  DateTimeInput: <DateTimeInput label="When" onChange={noop} />,
+  TimeInput: <TimeInput label="Start" onChange={noop} />,
+  Selector: (
+    <Selector
+      label="Fruit"
+      options={['Apple', 'Pear']}
+      value="Apple"
+      onChange={noop}
+    />
+  ),
+  MultiSelector: (
+    <MultiSelector
+      label="Fruits"
+      options={['Apple', 'Pear']}
+      value={['Apple']}
+      onChange={noop}
+    />
+  ),
+  Typeahead: (
+    <Typeahead
+      label="Fruit"
+      searchSource={source}
+      value={null}
+      onChange={noop}
+    />
+  ),
+  Tokenizer: (
+    <Tokenizer
+      label="Fruits"
+      searchSource={source}
+      value={[{id: 'a', label: 'Apple'}]}
+      onChange={noop}
+    />
+  ),
+};
+
+const PLAIN_BOXES: Record<string, ReactElement> = {
+  ...PLAIN_MEMBERS,
+  TextArea: <TextArea label="Notes" value="Ada" onChange={noop} />,
+  FileInput: <FileInput label="File" value={null} onChange={noop} />,
+  'FileInput dropzone': (
+    <FileInput label="File" mode="dropzone" value={null} onChange={noop} />
+  ),
+  ComplexSelector: (
+    <ComplexSelector label="Fruit" value="Apple" onChange={noop}>
+      {() => <p>Pick</p>}
+    </ComplexSelector>
+  ),
+};
+
+/** Every box under a theme that sets each property `field-box` guarantees. */
+export const EveryProperty: Story = {
+  render: () => (
+    <Theme theme={everyPropertyTheme}>
+      <div style={{display: 'grid', gap: 24, maxWidth: 480}}>
+        {[
+          ...Object.entries(STATUS_FIELDS),
+          ...Object.entries(PLAIN_BOXES).map(
+            ([name, field]) => [`plain ${name}`, field] as const,
+          ),
+          ...Object.entries(PLAIN_MEMBERS).map(
+            ([name, field]) =>
+              [
+                `grouped ${name}`,
+                <InputGroup key={name} label="Group">
+                  {field}
+                </InputGroup>,
+              ] as const,
+          ),
+        ].map(([name, field]) => (
+          <div key={name} data-testid={`status-field:${name}`}>
+            {field}
+          </div>
+        ))}
+      </div>
+    </Theme>
   ),
 };

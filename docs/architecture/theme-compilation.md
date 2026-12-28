@@ -544,9 +544,6 @@ clauses are current authority but not enforcement; exact-name emission and the e
 enrollment, owner, lineage, collision, cycle, and legacy-unenrolled behavior remain
 shipped.
 
-INV24 gap: the compiler writes component rules only in the order the theme lists
-them.
-
 The remaining invariants above describe the approved current contract. The following
 shipped behavior does not yet conform and must not be treated as enforcement:
 

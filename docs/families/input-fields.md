@@ -507,7 +507,6 @@ DEC-6 does not require unrelated components to add a new floor.
 - **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
   the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
-- **Shared box target (FR16):** FR16 gap: no input box carries `field-box`.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
   inline-size/end-overlap matrix below. This current record names those

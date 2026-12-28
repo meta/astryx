@@ -43,8 +43,10 @@ import {
 import {
   ChartPointModeContext,
   ChartProvider,
+  ChartThemeCornerContext,
   ChartValueTextContext,
   type ChartPointerInput,
+  type ChartThemeCornerValue,
 } from './ChartContext';
 import {
   Text,
@@ -71,7 +73,11 @@ import {useChartColors} from './useChartColors';
 import {formatList} from './formatters';
 import {isUtilityMarkType} from './types';
 import {linkHook, type MarkLinks} from './marks/linkHook';
-import {formatValueText, type ValueTextContext} from './valueText';
+import {
+  formatValueText,
+  MAX_TABLE_CELLS,
+  type ValueTextContext,
+} from './valueText';
 import {
   addTitleAllowance,
   AxisTitles,
@@ -81,6 +87,7 @@ import {
 } from './axisTitle';
 import {getChartSideAxes} from './privateAttributes/chartAxisEdge.stylex';
 import {isBandScale, whenIdle} from './utils';
+import {readHeatmapTables} from './marks/heatmapHook';
 import {CategoryLabelTargetLayer} from './categoryLabelTargets';
 import {
   applyLabelRooms,
@@ -298,6 +305,28 @@ const useLinkWarnings: (markLinks: MarkLinks | undefined) => void =
         );
       }
     : function skipLinkWarnings() {};
+
+/**
+ * Holds the bars' theme corner for the hover band. The state lives here, not
+ * in Chart, so a report re-renders only the context's readers. This scope's
+ * children are Chart's elements, which React keeps as they are.
+ */
+function ChartThemeCornerScope({children}: {children: ReactNode}) {
+  // The state is the context value: `report` keeps its identity, and the
+  // value changes only when a bar series reads another radius.
+  const [value, setValue] = useState<ChartThemeCornerValue>(() => ({
+    corner: undefined,
+    report: (radius, corner) =>
+      setValue(current =>
+        current.radius === radius ? current : {...current, radius, corner},
+      ),
+  }));
+  return (
+    <ChartThemeCornerContext.Provider value={value}>
+      {children}
+    </ChartThemeCornerContext.Provider>
+  );
+}
 
 /**
  * Renders several series against one responsive x/y coordinate system.
@@ -676,6 +705,9 @@ export function Chart({
     key,
     format,
   }));
+  // The heatmapGL factory installs the heatmaps' tables, so a chart without
+  // a heatmap ships none of their code.
+  const HeatmapTables = readHeatmapTables();
 
   const axisTitles = {bottom: bottomAxisTitle, left: leftAxisTitle};
   const hasAxisTitle = Boolean(bottomAxisTitle || leftAxisTitle);
@@ -820,29 +852,31 @@ export function Chart({
         <ChartLabelRoomContext.Provider value={labelRoomValue}>
           <ChartValueTextContext.Provider value={textContext}>
             <ChartPointModeContext.Provider value={pointModeValue}>
-              {legendConfig == null ? (
-                renderPlot()
-              ) : isLegendHorizontal ? (
-                <HStack gap={4}>
-                  {legendPosition === 'start' && legendElement}
-                  <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
-                    {plotAreaWidth > 0 ? (
-                      renderPlot()
-                    ) : (
-                      <div
-                        {...stylex.props(styles.reservedHeight(safeHeight))}
-                      />
-                    )}
-                  </div>
-                  {legendPosition === 'end' && legendElement}
-                </HStack>
-              ) : (
-                <VStack gap={4}>
-                  {legendPosition === 'top' && legendElement}
-                  {renderPlot()}
-                  {legendPosition === 'bottom' && legendElement}
-                </VStack>
-              )}
+              <ChartThemeCornerScope>
+                {legendConfig == null ? (
+                  renderPlot()
+                ) : isLegendHorizontal ? (
+                  <HStack gap={4}>
+                    {legendPosition === 'start' && legendElement}
+                    <div ref={chartAreaRef} {...stylex.props(styles.chartArea)}>
+                      {plotAreaWidth > 0 ? (
+                        renderPlot()
+                      ) : (
+                        <div
+                          {...stylex.props(styles.reservedHeight(safeHeight))}
+                        />
+                      )}
+                    </div>
+                    {legendPosition === 'end' && legendElement}
+                  </HStack>
+                ) : (
+                  <VStack gap={4}>
+                    {legendPosition === 'top' && legendElement}
+                    {renderPlot()}
+                    {legendPosition === 'bottom' && legendElement}
+                  </VStack>
+                )}
+              </ChartThemeCornerScope>
             </ChartPointModeContext.Provider>
           </ChartValueTextContext.Provider>
         </ChartLabelRoomContext.Provider>
@@ -860,6 +894,16 @@ export function Chart({
         label={accessibleLabel}
         textContext={textContext}
       />
+      {HeatmapTables && (
+        <HeatmapTables
+          data={data}
+          formatXValue={formatXValue}
+          series={primarySeries}
+          layout={layout}
+          label={accessibleLabel}
+          textContext={textContext}
+        />
+      )}
     </div>
   );
 
@@ -997,9 +1041,6 @@ function CategoryLabelTargets({
   );
   return <CategoryLabelTargetLayer targets={targets} anchorName={anchorName} />;
 }
-
-/** The most body cells a hidden table renders. Above it, a summary stands in. */
-const MAX_TABLE_CELLS = 100;
 
 interface DataTableColumn {
   /** The data key the column reads; also its header. */

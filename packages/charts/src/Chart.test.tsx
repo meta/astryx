@@ -28,9 +28,20 @@ import {ChartAxis} from './ChartAxis';
 import {observeResize} from '@astryxdesign/core/utils';
 import {useChart} from './ChartContext';
 import {bar, candlestick, dot, line} from './marks';
-import {heatmapGL} from './marks/heatmapGL';
+import {
+  heatmapGL,
+  resolveHeatmapPairs,
+  summarizePairs,
+} from './marks/heatmapGL';
+import {
+  heatmapTables,
+  installHeatmapTables,
+  readHeatmapTables,
+} from './marks/heatmapHook';
 import {streamGL} from './marks/streamGL';
 import {computeLayout} from './layout';
+import {deriveLegendEntries, deriveLegendItems} from './legend';
+import type {SeriesDef} from './types';
 import {InternationalizationProvider} from '@astryxdesign/core';
 
 const data = [
@@ -618,14 +629,22 @@ describe('Chart data table fallback', () => {
       });
     const stream = () => streamGL({color: '#00ff00'});
 
-    it.each([
-      ['heatmapGL', heatmap],
-      ['streamGL', stream],
-    ])('omits the table for a %s-only chart', (_name, makeKeyless) => {
-      render(<Chart data={data} xKey="month" series={[makeKeyless()]} />);
+    it('omits the table for a streamGL-only chart', () => {
+      render(<Chart data={data} xKey="month" series={[stream()]} />);
       reportWidth(600);
 
       expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
+    it('leaves out the per-row table for a heatmapGL-only chart, which has its own', () => {
+      render(<Chart data={data} xKey="month" series={[heatmap()]} />);
+      reportWidth(600);
+
+      const tables = screen.getAllByRole('table');
+      expect(tables).toHaveLength(1);
+      expect(tables[0]).toHaveAccessibleName(
+        'Chart of heatmap-profit by month: Heatmap',
+      );
     });
 
     it.each([
@@ -643,7 +662,8 @@ describe('Chart data table fallback', () => {
         );
         reportWidth(600);
 
-        const table = screen.getByRole('table');
+        // The per-row table comes first; a heatmap's own table follows it.
+        const table = screen.getAllByRole('table')[0];
         expect(
           within(table)
             .getAllByRole('columnheader')
@@ -894,6 +914,644 @@ describe('Chart data summary', () => {
   });
 });
 
+describe('Chart heatmap tables', () => {
+  const canvasProto = HTMLCanvasElement.prototype;
+  let originalGetContext: typeof canvasProto.getContext;
+  const svgProto = SVGElement.prototype as unknown as {
+    getScreenCTM?: () => unknown;
+  };
+  let hadGetScreenCTM: boolean;
+
+  beforeEach(() => {
+    originalGetContext = canvasProto.getContext;
+    canvasProto.getContext = vi.fn(
+      () => null,
+    ) as unknown as typeof canvasProto.getContext;
+    hadGetScreenCTM = 'getScreenCTM' in svgProto;
+    if (!hadGetScreenCTM) {
+      svgProto.getScreenCTM = () => null;
+    }
+  });
+
+  afterEach(() => {
+    canvasProto.getContext = originalGetContext;
+    if (!hadGetScreenCTM) {
+      delete svgProto.getScreenCTM;
+    }
+  });
+
+  const heat = (valueKey = 'v') =>
+    heatmapGL({
+      xKey: 'hour',
+      yKey: 'day',
+      valueKey,
+      colorRange: ['#ffffff', '#000000'],
+    });
+
+  /** Every row of a table as its cells' text, headers included. */
+  const tableRows = (table: HTMLElement) =>
+    within(table)
+      .getAllByRole('row')
+      .map(row =>
+        Array.from(row.querySelectorAll('th, td')).map(c => c.textContent),
+      );
+
+  // Two hours by two days, in data order: 9 and 10, Mon and Tue.
+  const small = [
+    {hour: '9', day: 'Mon', v: 1},
+    {hour: '10', day: 'Mon', v: 2},
+    {hour: '9', day: 'Tue', v: 3},
+    // A duplicate pair: the last finite value, 4, wins, and the later
+    // missing value erases nothing.
+    {hour: '10', day: 'Tue', v: 9},
+    {hour: '10', day: 'Tue', v: 4},
+    {hour: '10', day: 'Tue', v: null},
+  ];
+
+  it('lays a heatmap out as a table: a row per x category, a column per row category', () => {
+    render(<Chart data={small} xKey="hour" title="Load" series={[heat()]} />);
+    reportWidth(600);
+    const table = screen.getByRole('table', {name: 'Load: Heatmap'});
+    expect(tableRows(table)).toEqual([
+      ['hour', 'Mon', 'Tue'],
+      ['9', '1', '3'],
+      ['10', '2', '4'],
+    ]);
+  });
+
+  it('reads a missing pair as no data', () => {
+    render(
+      <Chart
+        data={small.filter(d => !(d.hour === '9' && d.day === 'Tue'))}
+        xKey="hour"
+        title="Load"
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(tableRows(screen.getByRole('table'))[1]).toEqual([
+      '9',
+      '1',
+      'No data',
+    ]);
+  });
+
+  it('associates each value with its row and column headers', () => {
+    render(<Chart data={small} xKey="hour" title="Load" series={[heat()]} />);
+    reportWidth(600);
+    const table = screen.getByRole('table');
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map(c => c.textContent),
+    ).toEqual(['hour', 'Mon', 'Tue']);
+    expect(
+      within(table)
+        .getAllByRole('rowheader')
+        .map(c => c.textContent),
+    ).toEqual(['9', '10']);
+    for (const header of within(table).getAllByRole('rowheader')) {
+      expect(header).toHaveAttribute('scope', 'row');
+    }
+  });
+
+  it('formats row headers with formatXValue and shows values without a format', () => {
+    render(
+      <Chart
+        data={small}
+        xKey="hour"
+        title="Load"
+        formatXValue={value => `${String(value)}:00`}
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(tableRows(screen.getByRole('table'))).toEqual([
+      ['hour', 'Mon', 'Tue'],
+      ['9:00', '1', '3'],
+      ['10:00', '2', '4'],
+    ]);
+  });
+
+  it('resolves the pairs once per layout, data array and key set', () => {
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const layout = {};
+    const first = resolveHeatmapPairs(small, cells, layout);
+    expect(resolveHeatmapPairs(small, {...cells}, layout)).toBe(first);
+    expect(
+      resolveHeatmapPairs(small, {...cells, valueKey: 'w'}, layout),
+    ).not.toBe(first);
+    expect(resolveHeatmapPairs([...small], cells, layout)).not.toBe(first);
+    expect(resolveHeatmapPairs(small, cells, {})).not.toBe(first);
+    expect(first.valueAt('10', 'Tue')).toBe(4);
+  });
+
+  it('keeps the pairs of each layout when two charts draw the same rows', () => {
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const rows = [...small];
+    const first = {};
+    const second = {};
+    const firstPairs = resolveHeatmapPairs(rows, cells, first);
+    const secondPairs = resolveHeatmapPairs(rows, cells, second);
+    expect(secondPairs).not.toBe(firstPairs);
+    expect(resolveHeatmapPairs(rows, cells, first)).toBe(firstPairs);
+    expect(resolveHeatmapPairs(rows, cells, second)).toBe(secondPairs);
+  });
+
+  it('reads each data row once when it resolves the pairs', () => {
+    // heatmapCells PR1: resolving duplicate rows reads each data row once.
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const reads = new Map<number, number>();
+    const rows = new Proxy([...small], {
+      get(target, property, receiver) {
+        if (typeof property === 'string' && /^\d+$/.test(property)) {
+          const index = Number(property);
+          reads.set(index, (reads.get(index) ?? 0) + 1);
+        }
+        return Reflect.get(target, property, receiver);
+      },
+    });
+    resolveHeatmapPairs(rows, cells, {});
+    expect([...reads.values()]).toEqual(small.map(() => 1));
+  });
+
+  it('keeps the values it resolved until it resolves again', () => {
+    // Resolved pairs belong to one layout; a row changed in place shows at
+    // the next layout, not inside this one.
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const rows = small.map(row => ({...row}));
+    const resolved = resolveHeatmapPairs(rows, cells, {});
+    rows[4].v = null;
+    expect(resolved.valueAt('10', 'Tue')).toBe(4);
+  });
+
+  it('summarizes resolved pairs once', () => {
+    const cells = {xKey: 'hour', yKey: 'day', valueKey: 'v', cellGap: 1};
+    const resolved = resolveHeatmapPairs(small, cells, {});
+    const summary = summarizePairs(resolved, ['9', '10'], ['Mon', 'Tue']);
+    expect(summary).toEqual({
+      filled: 4,
+      min: {value: 1, index: 0, x: '9', row: 'Mon'},
+      max: {value: 4, index: 4, x: '10', row: 'Tue'},
+    });
+    expect(summarizePairs(resolved, ['9', '10'], ['Mon', 'Tue'])).toBe(summary);
+  });
+
+  it('resolves pairs as a last-finite oracle does, over generated rows', () => {
+    // An independent oracle: for each pair, the last finite number in data
+    // order; the summary counts the pairs inside the categories and names
+    // the lowest and highest, ties by data order.
+    let seed = 7;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const pick = <T,>(items: readonly T[]) =>
+      items[Math.floor(random() * items.length)];
+    const cells = {xKey: 'x', yKey: 'y', valueKey: 'v', cellGap: 1};
+    for (let run = 0; run < 150; run++) {
+      const xs = ['a', 'b', 'c', 'd'].slice(0, 1 + Math.floor(random() * 4));
+      const ys = ['p', 'q', 'r'].slice(0, 1 + Math.floor(random() * 3));
+      const data = Array.from({length: Math.floor(random() * 30)}, () => ({
+        x: pick([...xs, 'z']),
+        y: pick([...ys, 'w']),
+        v: pick([1, 2, 2, 5, -3, 0, null, Number.NaN, '7', Infinity]),
+      }));
+      const oracle = new Map<string, {value: number; index: number}>();
+      data.forEach((d, index) => {
+        if (typeof d.v === 'number' && Number.isFinite(d.v)) {
+          oracle.set(`${d.x}|${d.y}`, {value: d.v, index});
+        }
+      });
+      const resolved = resolveHeatmapPairs(data, cells, {});
+      for (const x of [...xs, 'z']) {
+        for (const y of [...ys, 'w']) {
+          expect(resolved.valueAt(x, y)).toBe(oracle.get(`${x}|${y}`)?.value);
+        }
+      }
+      const inside = [...oracle]
+        .filter(([key]) => {
+          const [x, y] = key.split('|');
+          return xs.includes(x) && ys.includes(y);
+        })
+        .map(([key, pair]) => {
+          const [x, row] = key.split('|');
+          return {...pair, x, row};
+        });
+      const by = (sign: number) =>
+        inside.reduce<(typeof inside)[number] | null>(
+          (best, pair) =>
+            best == null ||
+            sign * (pair.value - best.value) < 0 ||
+            (pair.value === best.value && pair.index < best.index)
+              ? pair
+              : best,
+          null,
+        );
+      expect(summarizePairs(resolved, xs, ys)).toEqual({
+        filled: inside.length,
+        min: by(1),
+        max: by(-1),
+      });
+    }
+  });
+
+  it('reads rows changed in place once the chart lays out again', () => {
+    // Chart lays out again when its size changes, and reads the rows again;
+    // the table follows that layout, as the paint does.
+    const rows = small.map(row => ({...row}));
+    const defs = [heat()];
+    const {rerender} = render(
+      <Chart data={rows} xKey="hour" title="Load" height={300} series={defs} />,
+    );
+    reportWidth(600);
+    expect(tableRows(screen.getByRole('table'))[1][1]).toBe('1');
+    rows[0].v = 17;
+    rerender(
+      <Chart data={rows} xKey="hour" title="Load" height={340} series={defs} />,
+    );
+    expect(tableRows(screen.getByRole('table'))[1][1]).toBe('17');
+  });
+
+  it('renders without a heatmap table when the slot holds none for its React', () => {
+    // A chart reads the table that its own React copy's heatmapGL installed,
+    // and does not import the heatmap mark itself.
+    const series = [heat()];
+    const installed = readHeatmapTables()!;
+    heatmapTables.byReact.delete(useState);
+    try {
+      render(<Chart data={small} xKey="hour" title="Load" series={series} />);
+      reportWidth(600);
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      installHeatmapTables(installed);
+    }
+  });
+
+  it('renders only the per-row table for a chart without a heatmap, after a heatmap was built', () => {
+    // The installed tables read the heatmaps among the chart's series; a
+    // chart with none, here bars on a category axis, gets none of them.
+    heat();
+    expect(readHeatmapTables()).toBeDefined();
+    const data = small.map(d => ({...d, total: 5}));
+    render(
+      <Chart data={data} xKey="hour" title="Load" series={[bar('total')]} />,
+    );
+    reportWidth(600);
+    const tables = screen.getAllByRole('table');
+    expect(tables).toHaveLength(1);
+    expect(tables[0]).toHaveAccessibleName('Load data');
+  });
+
+  it('names a heatmap with a label by that label, and one without by its place', () => {
+    const data = small.map(d => ({...d, w: (d.v ?? 0) * 10}));
+    const traffic = Object.assign(heat('w'), {label: 'Traffic'});
+    render(
+      <Chart
+        data={data}
+        xKey="hour"
+        title="Load"
+        series={[heat('v'), traffic]}
+      />,
+    );
+    reportWidth(600);
+    expect(
+      screen
+        .getAllByRole('table')
+        .map(t => t.querySelector('caption')!.textContent),
+    ).toEqual(['Load: Heatmap 1', 'Load: Traffic']);
+  });
+
+  it('renders no table that another React copy installed', () => {
+    // Another React copy's heatmapGL installs its table under that copy's
+    // key; rendering it with this React would break its hooks.
+    const series = [heat()];
+    const installed = readHeatmapTables()!;
+    const otherReact = {};
+    const OtherTable = vi.fn(() => <table />);
+    heatmapTables.byReact.delete(useState);
+    heatmapTables.byReact.set(otherReact, OtherTable);
+    try {
+      render(<Chart data={small} xKey="hour" title="Load" series={series} />);
+      reportWidth(600);
+      expect(OtherTable).not.toHaveBeenCalled();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      heatmapTables.byReact.delete(otherReact);
+      installHeatmapTables(installed);
+    }
+    render(<Chart data={small} xKey="hour" title="Load" series={series} />);
+    reportWidth(600);
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load: Heatmap');
+  });
+
+  it('gives each heatmap its own captioned table, after the per-row table', () => {
+    const data = small.map(d => ({...d, w: (d.v ?? 0) * 10, total: 5}));
+    render(
+      <Chart
+        data={data}
+        xKey="hour"
+        title="Load"
+        series={[bar('total'), heat('v'), heat('w')]}
+      />,
+    );
+    reportWidth(600);
+    expect(
+      screen
+        .getAllByRole('table')
+        .map(t => t.querySelector('caption')!.textContent),
+    ).toEqual(['Load data', 'Load: Heatmap 1', 'Load: Heatmap 2']);
+  });
+
+  describe('heatmap names', () => {
+    const data = small.map(d => ({...d, w: (d.v ?? 0) * 10, x: 1}));
+    // The factory takes no label; a label set on the built series is kept.
+    const labeled = (valueKey: string, label: string) =>
+      Object.assign(heat(valueKey), {label});
+    const captions = () =>
+      screen
+        .getAllByRole('table')
+        .map(t => t.querySelector('caption')!.textContent);
+
+    it('numbers each unlabeled heatmap by its place among all heatmaps', () => {
+      render(
+        <Chart
+          data={data}
+          xKey="hour"
+          title="Load"
+          series={[heat('v'), labeled('w', 'Traffic'), heat('x')]}
+        />,
+      );
+      reportWidth(600);
+      expect(captions()).toEqual([
+        'Load: Heatmap 1',
+        'Load: Traffic',
+        'Load: Heatmap 3',
+      ]);
+    });
+
+    it('uses the label of a labeled heatmap beside an unlabeled one', () => {
+      render(
+        <Chart
+          data={data}
+          xKey="hour"
+          title="Load"
+          series={[labeled('v', 'Traffic'), heat('w')]}
+        />,
+      );
+      reportWidth(600);
+      expect(captions()).toEqual(['Load: Traffic', 'Load: Heatmap 2']);
+    });
+
+    it('reads a supplied translation and formats the number for the locale', () => {
+      render(
+        <InternationalizationProvider
+          locale="ar-SA"
+          messages={{
+            'ar-SA': {
+              '@astryx.chart.heatmapNameNumbered': {
+                defaultMessage: 'خريطة حرارية {position, number}',
+              },
+            },
+          }}>
+          <Chart
+            data={data}
+            xKey="hour"
+            title="Load"
+            series={[heat('v'), heat('w')]}
+          />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(
+        captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
+      ).toEqual(['خريطة حرارية ١', 'خريطة حرارية ٢']);
+    });
+
+    it("reads a supplied translation of a chart's only heatmap", () => {
+      render(
+        <InternationalizationProvider
+          locale="ar-SA"
+          messages={{
+            'ar-SA': {
+              '@astryx.chart.heatmapName': {defaultMessage: 'خريطة حرارية'},
+            },
+          }}>
+          <Chart data={data} xKey="hour" title="Load" series={[heat()]} />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(
+        captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
+      ).toEqual(['خريطة حرارية']);
+    });
+
+    it('numbers each unlabeled heatmap in the summary above the cap', () => {
+      const rows = grid(11, 10).map(d => ({...d, w: d.v}));
+      render(
+        <Chart
+          data={rows}
+          xKey="hour"
+          title="Load"
+          series={[heat('v'), heat('w')]}
+        />,
+      );
+      reportWidth(600);
+      expect(
+        screen.getByText('Load: Heatmap 1 data summary'),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Load: Heatmap 2 data summary'),
+      ).toBeInTheDocument();
+    });
+
+    it("falls back to shipped English without a translation, with the locale's digits", () => {
+      render(
+        <InternationalizationProvider locale="ar-SA" messages={{'ar-SA': {}}}>
+          <Chart
+            data={data}
+            xKey="hour"
+            title="Load"
+            series={[heat('v'), heat('w')]}
+          />
+        </InternationalizationProvider>,
+      );
+      reportWidth(600);
+      expect(
+        captions().map(caption => caption.slice(caption.indexOf(':') + 2)),
+      ).toEqual(['Heatmap ١', 'Heatmap ٢']);
+    });
+
+    it('names heatmaps as the rule does, over generated mixes', () => {
+      let seed = 11;
+      const next = () => {
+        seed = (seed * 1103515245 + 12345) % 2147483648;
+        return seed / 2147483648;
+      };
+      const keys = ['a', 'b', 'c', 'd', 'e'];
+      for (let run = 0; run < 40; run++) {
+        const count = 1 + Math.floor(next() * keys.length);
+        const labels = keys
+          .slice(0, count)
+          .map(key => (next() < 0.4 ? `Label ${key}` : null));
+        const rows = small.map(d =>
+          Object.fromEntries([
+            ['hour', d.hour],
+            ['day', d.day],
+            ...keys.map((key, k) => [key, k + 1]),
+          ]),
+        );
+        // The oracle: a label names its heatmap; otherwise a lone heatmap is
+        // "Heatmap", and each of several is numbered by its place.
+        const expected = labels.map((label, i) =>
+          label != null
+            ? `Load: ${label}`
+            : count === 1
+              ? 'Load: Heatmap'
+              : `Load: Heatmap ${i + 1}`,
+        );
+        const series = labels.map((label, i) =>
+          label != null ? labeled(keys[i], label) : heat(keys[i]),
+        );
+        const view = render(
+          <Chart data={rows} xKey="hour" title="Load" series={series} />,
+        );
+        reportWidth(600);
+        expect({run, captions: captions()}).toEqual({
+          run,
+          captions: expected,
+        });
+        view.unmount();
+      }
+    });
+  });
+
+  const grid = (hours: number, days: number) =>
+    Array.from({length: hours * days}, (_, i) => ({
+      hour: `h${Math.floor(i / days)}`,
+      day: `d${i % days}`,
+      v: i,
+    }));
+
+  it.each([
+    ['10 by 10', 10, 10, true],
+    ['11 by 10', 11, 10, false],
+  ])(
+    'a %s grid gets a table only within 100 cells',
+    (_name, hours, days, hasTable) => {
+      render(
+        <Chart
+          data={grid(hours, days)}
+          xKey="hour"
+          title="Load"
+          series={[heat()]}
+        />,
+      );
+      reportWidth(600);
+      expect(screen.queryByRole('table') != null).toBe(hasTable);
+      expect(screen.queryByRole('list') != null).toBe(!hasTable);
+    },
+  );
+
+  it('keeps a small per-row table beside a large heatmap, and the reverse', () => {
+    // 20 rows name 11 hours and 10 days: a 110-cell grid but a 20-cell
+    // per-row table.
+    const sparse = Array.from({length: 20}, (_, i) => ({
+      hour: `h${i % 11}`,
+      day: `d${i % 10}`,
+      v: i,
+      total: 1,
+    }));
+    const {unmount} = render(
+      <Chart
+        data={sparse}
+        xKey="hour"
+        title="Load"
+        series={[bar('total'), heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load data');
+    expect(screen.getByText('Load: Heatmap data summary')).toBeInTheDocument();
+    unmount();
+
+    // 101 rows over a 2-by-2 grid: a large per-row table, a small heatmap.
+    const dense = Array.from({length: 101}, (_, i) => ({
+      hour: `h${i % 2}`,
+      day: `d${Math.floor(i / 2) % 2}`,
+      v: i,
+      total: 1,
+    }));
+    render(
+      <Chart
+        data={dense}
+        xKey="hour"
+        title="Load"
+        series={[bar('total'), heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getByRole('table')).toHaveAccessibleName('Load: Heatmap');
+    expect(screen.getByText('Load data summary')).toBeInTheDocument();
+  });
+
+  it('summarizes a large sparse heatmap from its resolved cells', () => {
+    // 11 hours by 10 days; only four pairs hold a value. h3/d4 holds a smaller
+    // value first, then a later one that supersedes it.
+    const data = [
+      ...grid(11, 10).map(d => ({...d, v: null as number | null})),
+      {hour: 'h0', day: 'd0', v: 5},
+      {hour: 'h3', day: 'd4', v: -50},
+      {hour: 'h3', day: 'd4', v: 7},
+      {hour: 'h9', day: 'd2', v: 12},
+      {hour: 'h10', day: 'd9', v: 5},
+    ];
+    render(<Chart data={data} xKey="hour" title="Load" series={[heat()]} />);
+    reportWidth(600);
+    expect(screen.getByText('Load: Heatmap data summary')).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('list'))
+        .getAllByRole('listitem')
+        .map(item => item.textContent),
+    ).toEqual([
+      // −50 is superseded; the tie at 5 names h0, d0, first in data order.
+      'Heatmap: 110 points, from 5 at h0, d0 to 12 at h9, d2, 106 missing',
+    ]);
+  });
+
+  it('gives only the counts for a large heatmap with no value', () => {
+    render(
+      <Chart
+        data={grid(11, 10).map(d => ({...d, v: null}))}
+        xKey="hour"
+        title="Load"
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    expect(screen.getByRole('listitem').textContent).toBe(
+      'Heatmap: 110 points, 110 missing',
+    );
+  });
+
+  it('keeps a 200 by 200 heatmap summary to a few nodes', () => {
+    render(
+      <Chart
+        data={grid(200, 200)}
+        xKey="hour"
+        title="Load"
+        series={[heat()]}
+      />,
+    );
+    reportWidth(600);
+    const region = screen.getByRole('list').parentElement!;
+    expect(region.querySelectorAll('*').length).toBeLessThanOrEqual(3);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
 describe('Chart data table empty values', () => {
   const englishCatalog = JSON.parse(
     readFileSync(join(__dirname, '../../core/locales/en.json'), 'utf8'),
@@ -1084,8 +1742,211 @@ describe('Chart legend slot', () => {
   });
 });
 
+describe('Chart derived legend: one item per label, color and swatch shape', () => {
+  const ONLINE = '#0171E3';
+  const legendRows = () =>
+    within(screen.getByRole('list', {name: 'Chart legend'})).getAllByRole(
+      'listitem',
+    );
+
+  it('shows one item for two stacks that each hold an Online series of one color', () => {
+    render(
+      <Chart
+        data={[{month: 'Jan', a: 1, b: 2, c: 3, d: 4}]}
+        xKey="month"
+        series={[
+          bar('a', {label: 'Online', color: ONLINE, stack: 'north'}),
+          bar('b', {label: 'Store', color: '#EB6E00', stack: 'north'}),
+          bar('c', {label: 'Online', color: ONLINE, stack: 'south'}),
+          bar('d', {label: 'Store', color: '#EB6E00', stack: 'south'}),
+        ]}
+        legend
+      />,
+    );
+    reportWidth(600);
+    expect(legendRows().map(row => row.textContent)).toEqual([
+      'Online',
+      'Store',
+    ]);
+  });
+
+  it('merges two series whose palette colors wrap to the same color', () => {
+    // The categorical palette has ten colors, so the eleventh series that
+    // needs one gets the first series' color again.
+    const keys = Array.from({length: 11}, (_, i) => `k${i}`);
+    render(
+      <Chart
+        data={[Object.fromEntries([['x', 'A'], ...keys.map(k => [k, 1])])]}
+        xKey="x"
+        series={keys.map((k, i) =>
+          line(k, {label: i === 0 || i === 10 ? 'Same' : `S${i}`}),
+        )}
+        legend
+      />,
+    );
+    reportWidth(600);
+    const labels = legendRows().map(row => row.textContent);
+    expect(labels).toHaveLength(10);
+    expect(labels.filter(label => label === 'Same')).toHaveLength(1);
+    expect(labels[0]).toBe('Same');
+  });
+
+  it('keeps separate items when only the color or only the swatch shape differs', () => {
+    render(
+      <Chart
+        data={[{month: 'Jan', a: 1, b: 2, c: 3}]}
+        xKey="month"
+        series={[
+          bar('a', {label: 'Web', color: ONLINE}),
+          line('b', {label: 'Web', color: ONLINE}),
+          line('c', {label: 'Web', color: '#EB6E00'}),
+        ]}
+        legend
+      />,
+    );
+    reportWidth(600);
+    expect(legendRows().map(row => row.textContent)).toEqual([
+      'Web',
+      'Web',
+      'Web',
+    ]);
+  });
+
+  it('leaves caller-supplied items as they are, repeats included', () => {
+    const items = [
+      {label: 'Web', color: ONLINE, type: 'bar'},
+      {label: 'Web', color: ONLINE, type: 'bar'},
+    ];
+    render(
+      <Chart
+        data={data}
+        xKey="month"
+        series={[bar('revenue', {label: 'Web', color: ONLINE})]}
+        legend={{items}}
+      />,
+    );
+    reportWidth(600);
+    expect(legendRows()).toHaveLength(2);
+  });
+});
+
+describe('deriveLegendEntries over generated series lists', () => {
+  // A small seeded generator, so a failure names a seed that reproduces it.
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  const TYPES = [
+    'bar',
+    'line',
+    'area',
+    'dot',
+    'dotGL',
+    'dotGLInteractive',
+    'streamGL',
+    'candlestick',
+    'referenceLine',
+    'band',
+    'errorBar',
+    'trendLine',
+  ];
+  const UTILITY = new Set(['referenceLine', 'band', 'errorBar', 'trendLine']);
+  const pick = <T,>(rnd: () => number, values: readonly T[]): T =>
+    values[Math.floor(rnd() * values.length)];
+
+  function randomSeries(rnd: () => number): SeriesDef[] {
+    const count = Math.floor(rnd() * 13);
+    return Array.from({length: count}, (_, i) => {
+      const def = {
+        type: pick(rnd, TYPES),
+        key: pick(rnd, ['a', 'b', 'c']),
+        label: rnd() < 0.3 ? undefined : pick(rnd, ['A', 'B', 'a']),
+        color: rnd() < 0.5 ? pick(rnd, ['#111111', '#222222']) : undefined,
+        _resolvedColor:
+          rnd() < 0.8 ? pick(rnd, ['#111111', '#333333']) : undefined,
+        dataKeys: [],
+        layout: {},
+        _uid: `s${i}`,
+        resolve: () => [],
+        render: () => null,
+      };
+      return def as unknown as SeriesDef;
+    });
+  }
+
+  // The oracle reads the contract directly: a primary series shows its label
+  // (or key), its static color, else its palette color, else the accent
+  // fallback, and a square key for bars and a line key for every other mark.
+  // It groups by comparing each series with every earlier one.
+  function expectedGroups(series: SeriesDef[]) {
+    const look = (s: SeriesDef) => ({
+      label: s.label ?? s.key,
+      color: s.color ?? s._resolvedColor ?? 'var(--color-accent)',
+      shape: s.type === 'bar' ? 'square' : 'line',
+    });
+    const primary = series.filter(s => !UTILITY.has(s.type));
+    const groups: SeriesDef[][] = [];
+    for (const s of primary) {
+      const mine = look(s);
+      const group = groups.find(g => {
+        const theirs = look(g[0]);
+        return (
+          theirs.label === mine.label &&
+          theirs.color === mine.color &&
+          theirs.shape === mine.shape
+        );
+      });
+      if (group) {
+        group.push(s);
+      } else {
+        groups.push([s]);
+      }
+    }
+    return groups.map(group => ({
+      item: {...look(group[0]), type: group[0].type},
+      uids: group.map(s => s._uid),
+    }));
+  }
+
+  it('matches the pairwise oracle for 5,000 seeded series lists', () => {
+    let merged = 0;
+    for (let seed = 1; seed <= 5000; seed++) {
+      const series = randomSeries(seededRandom(seed));
+      const actual = deriveLegendEntries(series).map(entry => ({
+        item: {
+          label: entry.item.label,
+          color: entry.item.color,
+          shape: entry.item.type === 'bar' ? 'square' : 'line',
+          type: entry.item.type,
+        },
+        uids: entry.series.map(s => s._uid),
+      }));
+      const expected = expectedGroups(series);
+      merged += expected.filter(group => group.uids.length > 1).length;
+      expect(actual, `seed ${seed}`).toEqual(expected);
+      expect(deriveLegendItems(series), `seed ${seed}`).toEqual(
+        actual.map(entry => ({
+          label: entry.item.label,
+          color: entry.item.color,
+          type: entry.item.type,
+        })),
+      );
+    }
+    // The generator must reach the merge partition, not only distinct series.
+    expect(merged).toBeGreaterThan(1000);
+  });
+});
+
 describe('Chart plot measurement', () => {
-  const sideSeries = [bar('revenue', {label: 'Revenue'})];
+  // A line series renders no theme-radius probe, so the probe's observer and
+  // read stay out of these counts; marks.test.tsx covers the probe.
+  const sideSeries = [line('revenue', {label: 'Revenue'})];
   const plotWidth = (container: HTMLElement) =>
     container
       .querySelector('svg > g > rect[fill="transparent"]')

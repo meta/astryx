@@ -32,6 +32,7 @@ export const DERIVED_VAR_FIELDS = [
   'expand',
   'replaces',
   'corners',
+  'under',
 ];
 
 /** Fields of the emitted `ComponentIconSlot` interface. */
