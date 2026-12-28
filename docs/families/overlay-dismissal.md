@@ -157,7 +157,7 @@ this record's current membership snapshot must be updated with it.
 - `useFocusTrap` joins the same stack when it is active and receives an
   `onEscape` callback. A focus trap without `onEscape` is not a dismissible
   surface and does not register.
-- `utils/focusReturnOpener` reads the element that opened Dialog, Drawer,
+- `utils/focusReturn` reads the element that opened Dialog, Drawer,
   BottomSheet and BottomSheetSwitcher (`layerOpener`), also after focus moved
   into the layer or its frame as it opened; these four read no opener of
   their own (`architecture:react-component-runtime` INV16). Dialog returns

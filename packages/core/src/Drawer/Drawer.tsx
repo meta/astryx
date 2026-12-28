@@ -85,7 +85,7 @@ import {layerClickBoundary} from '../Layer/layerClickBoundary';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {composeEventHandlers, mergeProps, themeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
-import {noteFocusEnteringLayer} from '../utils/focusReturnOpener';
+import {noteFocusEnteringLayer} from '../utils/focusReturn';
 import {container, overlayPaddingReset} from '../Layout';
 import {
   containerPaddingBlockEndVarStyles,

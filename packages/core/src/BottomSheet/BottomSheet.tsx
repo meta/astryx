@@ -92,7 +92,7 @@ import {
   prepareFocusRepairOnRemoval,
   returnFocusForLastInput,
 } from '../utils/focusReturn';
-import {layerOpener, noteFocusEnteringLayer} from '../utils/focusReturnOpener';
+import {layerOpener, noteFocusEnteringLayer} from '../utils/focusReturn';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   BottomSheetPanel,

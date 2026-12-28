@@ -43,7 +43,7 @@ import {
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
-import {layerOpener} from '../utils/focusReturnOpener';
+import {layerOpener} from '../utils/focusReturn';
 import {
   ancestorsAbove,
   focusedOutsideFrames,

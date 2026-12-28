@@ -102,7 +102,7 @@ import {
   returnFocusForLastInput,
   revealReturnTarget,
 } from '../utils/focusReturn';
-import {layerOpener} from '../utils/focusReturnOpener';
+import {layerOpener} from '../utils/focusReturn';
 
 const styles = stylex.create({
   // A scrim flow's dialogs live in the top layer; the wrapper has no box.

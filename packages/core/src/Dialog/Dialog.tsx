@@ -103,7 +103,7 @@ import {
   attachLayerFocus,
   layerOpener,
   noteFocusEnteringLayer,
-} from '../utils/focusReturnOpener';
+} from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {isHTMLElement} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
