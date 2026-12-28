@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import {createRef, type ComponentPropsWithRef} from 'react';
 import {Token} from './Token';
 import {LinkProvider} from '../Link/LinkProvider';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {InteractiveRoleContext} from '../InteractiveRoleContext/InteractiveRoleContext';
 import {PRESSABLE_ATTRIBUTE} from '../utils/pressFeedback';
 import type {TokenColor} from './Token';
@@ -1285,5 +1286,44 @@ describe('Token caller handlers while disabled (spec:AST-085 FR2)', () => {
       key: 'ArrowRight',
     });
     expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Token inside a ClickableCard', () => {
+  function renderInCard() {
+    const onToken = vi.fn();
+    const onCard = vi.fn();
+    render(
+      <ClickableCard label="Project" onClick={onCard}>
+        <span>Card text</span>
+        <Token
+          label="Design"
+          icon={<span data-testid="token-icon">*</span>}
+          onClick={onToken}
+        />
+      </ClickableCard>,
+    );
+    return {onToken, onCard};
+  }
+
+  it("runs only the token's action for a click on the chip outside its button", async () => {
+    const {onToken, onCard} = renderInCard();
+    await userEvent.click(screen.getByTestId('token-icon'));
+    expect(onToken).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("runs only the token's action for a click on its label", async () => {
+    const {onToken, onCard} = renderInCard();
+    await userEvent.click(screen.getByRole('button', {name: 'Design'}));
+    expect(onToken).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("still runs the card's action for a click on the card outside the token", async () => {
+    const {onToken, onCard} = renderInCard();
+    await userEvent.click(screen.getByText('Card text'));
+    expect(onCard).toHaveBeenCalledTimes(1);
+    expect(onToken).not.toHaveBeenCalled();
   });
 });
