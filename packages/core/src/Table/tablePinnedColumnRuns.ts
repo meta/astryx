@@ -2,11 +2,12 @@
 /**
  * @file Pinned column runs that first-party plugins declare.
  * @input Plugins that pin columns, and the resolved columns
- * @output The widest pinned start and end runs, without a new caller prop
- * @position Shared between the sticky columns plugin and column windowing;
- *   Table itself never reads it
+ * @output The widest pinned start and end runs, without a new caller prop,
+ *   and the pinning of a header cell that spans columns
+ * @position Shared between the sticky columns plugin, column windowing and
+ *   the group header rows plugin
  */
-import type {TableColumn} from './types';
+import type {HeaderCellRenderProps, TableColumn, TablePlugin} from './types';
 import {sharedWeakMap} from '../utils/sharedRealm';
 
 /** Column counts in the pinned start and end runs. */
@@ -52,4 +53,45 @@ export function resolvePinnedColumnRuns<T extends Record<string, unknown>>(
     }
   }
   return {startCount, endCount};
+}
+
+/**
+ * Pins a header cell that spans the columns from `first` through `last`, all
+ * in one pinned run. A pinning plugin pins it as it pins a column header cell:
+ * a span in the start run as its first column, and a span in the end run as
+ * its last column, whose offset is the span's. Returns the props unchanged
+ * when the columns are not pinned.
+ */
+export function pinHeaderSpan<T extends Record<string, unknown>>(
+  plugins: ReadonlyArray<TablePlugin<T>>,
+  props: HeaderCellRenderProps,
+  first: number,
+  last: number,
+  columns: ReadonlyArray<TableColumn<T>>,
+): HeaderCellRenderProps {
+  const allColumns = columns as ReadonlyArray<
+    TableColumn<Record<string, unknown>>
+  >;
+  return plugins.reduce<HeaderCellRenderProps>((current, plugin) => {
+    const runs = pinnedRunResolvers.get(plugin)?.(allColumns);
+    const anchorIndex =
+      runs == null
+        ? undefined
+        : first < runs.startCount
+          ? first
+          : last >= columns.length - runs.endCount
+            ? last
+            : undefined;
+    const anchor = anchorIndex == null ? undefined : columns[anchorIndex];
+    return anchorIndex == null ||
+      anchor == null ||
+      plugin.transformHeaderCell == null
+      ? current
+      : plugin.transformHeaderCell(
+          {...current, columnIndex: anchorIndex, columns: allColumns},
+          anchor,
+          anchorIndex,
+          columns,
+        );
+  }, props);
 }

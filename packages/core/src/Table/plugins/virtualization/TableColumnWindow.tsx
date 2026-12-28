@@ -36,20 +36,31 @@ const styles = stylex.create({
     padding: 0,
     borderWidth: 0,
   }),
+  spacerColumn: (width: number) => ({width}),
 });
+
+type GapSegment = Extract<TableColumnSegment, {type: 'gap'}>;
 
 /**
  * An inaccessible native cell that keeps the place of unmounted columns. The
- * header row and every body row render the same spacers, so columns align.
+ * header rows and every body row render the same spacers, so columns align.
  */
-function renderColumnSpacer(
-  segment: Extract<TableColumnSegment, {type: 'gap'}>,
-): ReactElement {
+function renderColumnSpacer(segment: GapSegment): ReactElement {
   return (
     <td
       key={`\u0000spacer:${segment.start}`}
       aria-hidden="true"
       {...stylex.props(styles.spacer(segment.width))}
+    />
+  );
+}
+
+/** The `<col>` of a spacer: fixed layout reads column widths from it. */
+function renderSpacerColumn(segment: GapSegment): ReactElement {
+  return (
+    <col
+      key={`\u0000spacer:${segment.start}`}
+      {...stylex.props(styles.spacerColumn(segment.width))}
     />
   );
 }
@@ -146,6 +157,32 @@ function TableColumnWindow({
                       .map((column, offset) =>
                         renderCell(column, segment.start + offset),
                       ),
+              ),
+            mapSpans: (spans, renderSpan) =>
+              segments.flatMap(segment =>
+                segment.type === 'gap'
+                  ? [renderColumnSpacer(segment)]
+                  : spans
+                      .filter(
+                        span =>
+                          span.start < segment.end && span.end > segment.start,
+                      )
+                      .map(span =>
+                        renderSpan(
+                          span,
+                          Math.max(span.start, segment.start),
+                          Math.min(span.end, segment.end),
+                        ),
+                      ),
+              ),
+            mapColumnElements: renderColumn =>
+              segments.flatMap(segment =>
+                segment.type === 'gap'
+                  ? [renderSpacerColumn(segment)]
+                  : Array.from(
+                      {length: segment.end - segment.start},
+                      (_, offset) => renderColumn(segment.start + offset),
+                    ),
               ),
           }
         : undefined,

@@ -33,7 +33,12 @@ import {
   containerEdgeStyles,
   cutHeadingStyles,
 } from './table.stylex';
-import {useTableContext, mergeXStyle} from './useTableCellStyles';
+import {
+  mergeXStyle,
+  tableColumnDividerStyles,
+  tableStickyHeaderBackgroundStyles,
+  useTableContext,
+} from './useTableCellStyles';
 import {
   hasTableContextActions,
   wrapInTableContextMenu,
@@ -126,7 +131,6 @@ const headerDividerStyles = stylex.create({
 // not move. A pinned cell draws no second divider.
 const stickyHeaderStyles = stylex.create({
   cell: {
-    backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
     '--_table-row-divider-width': '0px',
@@ -145,22 +149,6 @@ const headerTriggerStyles = stylex.create({
 const headerMenuCellStyles = stylex.create({
   cell: {
     position: 'relative',
-  },
-});
-
-const dividerColumnStyles = stylex.create({
-  cell: {
-    borderInlineEndWidth: {
-      default: borderVars['--border-width'],
-      ':last-child': '0',
-    },
-    // A pinned cell draws this divider itself (useTableStickyColumns).
-    '--_table-column-divider-width': {
-      default: borderVars['--border-width'],
-      ':last-child': '0px',
-    },
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border'],
   },
 });
 
@@ -220,13 +208,16 @@ export function TableHeaderCell({
     );
     // Column dividers come from the shared builder (column axis only).
     if (ctx.dividers === 'columns' || ctx.dividers === 'grid') {
-      cellStyles.push(dividerColumnStyles.cell);
+      cellStyles.push(tableColumnDividerStyles.cell);
     }
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
     if (isScrollable) {
-      cellStyles.push(stickyHeaderStyles.cell);
+      cellStyles.push(
+        tableStickyHeaderBackgroundStyles.cell,
+        stickyHeaderStyles.cell,
+      );
     }
   }
 
