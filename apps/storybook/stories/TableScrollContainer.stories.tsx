@@ -11,6 +11,8 @@ import {
   TableHeaderCell,
   TableRow,
   useTableColumnResize,
+  useTableColumnsVirtualization,
+  useTableHeaderGroups,
   useTableStickyColumns,
   useTableSticky,
   useTableRowsVirtualization,
@@ -19,7 +21,10 @@ import {
 } from '@astryxdesign/core/Table';
 import {Button} from '@astryxdesign/core/Button';
 import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import type {TableColumn} from '@astryxdesign/core/Table';
+import type {
+  TableColumn,
+  TableColumnHeaderGroup,
+} from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {Card} from '@astryxdesign/core/Card';
@@ -1033,6 +1038,124 @@ export const StickyScrollToRow: StoryObj = {
           </TableFooter>
         </Table>
         <div style={{...bar, bottom: 0, height: 24}} />
+      </div>
+    );
+  },
+};
+
+const IDENTITY = {key: 'identity', header: 'Identity'};
+const HEALTH = {key: 'health', header: 'Health'};
+const TRAFFIC = {key: 'traffic', header: 'Traffic'};
+const RELEASES = {key: 'releases', header: 'Releases'};
+const groupsByColumn: Record<string, TableColumnHeaderGroup[]> = {
+  name: [IDENTITY],
+  owner: [IDENTITY],
+  region: [IDENTITY],
+  latency: [HEALTH, TRAFFIC],
+  errors: [HEALTH, TRAFFIC],
+  deploys: [HEALTH, RELEASES],
+  updated: [HEALTH, RELEASES],
+};
+const threeRowColumns = wideColumns.map(column => ({
+  ...column,
+  headerGroups: groupsByColumn[column.key],
+}));
+const twoRowColumns = wideColumns.map(column => ({
+  ...column,
+  headerGroups: groupsByColumn[column.key]?.slice(-1),
+}));
+
+function HeaderGroupsTable({
+  label,
+  columns,
+}: {
+  label: string;
+  columns: TableColumn<Service>[];
+}) {
+  const sticky = useTableSticky();
+  const groups = useTableHeaderGroups<Service>();
+  const pinned = useTableStickyColumns<Service>({
+    startKeys: ['name'],
+    endKeys: ['id'],
+  });
+  return (
+    <VStack height={360} width={800}>
+      <Table
+        aria-label={label}
+        data={fortyRows}
+        columns={columns}
+        idKey="id"
+        plugins={{pinned, groups}}
+        sticky={sticky}
+        dividers="grid"
+      />
+    </VStack>
+  );
+}
+
+/**
+ * `sticky` with column header groups: every header row sticks as one block.
+ * The pinned Service column splits the Identity group, and columns without a
+ * group have an empty cell above them. The second table has a themed header.
+ */
+export const StickyHeaderGroups: StoryObj = {
+  render: () => (
+    <div style={{padding: 16, display: 'grid', gap: 16}}>
+      <HeaderGroupsTable
+        label="Sticky services in three header rows"
+        columns={threeRowColumns}
+      />
+      <Theme theme={themedHeaderTheme}>
+        <HeaderGroupsTable
+          label="Sticky services in two themed header rows"
+          columns={twoRowColumns}
+        />
+      </Theme>
+    </div>
+  ),
+};
+
+const metricColumns: TableColumn<Service>[] = [
+  {key: 'name', header: 'Service', width: pixel(160)},
+  ...Array.from({length: 60}, (_, index): TableColumn<Service> => {
+    const block = Math.floor(index / 6) + 1;
+    return {
+      key: `metric-${index + 1}`,
+      header: `Metric ${index + 1}`,
+      width: pixel(120),
+      headerGroups:
+        block % 4 === 0
+          ? undefined
+          : [{key: `block-${block}`, header: `Block ${block}`}],
+      renderCell: item => `${item.latency} / ${index + 1}`,
+    };
+  }),
+];
+
+/** `sticky` with column header groups, and rows and columns windowed. */
+export const StickyHeaderGroupsWindowed: StoryObj = {
+  render: function StickyHeaderGroupsWindowedStory() {
+    const sticky = useTableSticky();
+    const groups = useTableHeaderGroups<Service>();
+    const pinned = useTableStickyColumns<Service>({startKeys: ['name']});
+    const rows = useTableRowsVirtualization({
+      rowHeight: 48,
+      initialViewportHeight: 400,
+    });
+    const columns = useTableColumnsVirtualization({initialViewportWidth: 800});
+    return (
+      <div style={{padding: 16}}>
+        <VStack height={400} width={800}>
+          <Table
+            aria-label="Sticky windowed services in header groups"
+            data={manyRows}
+            columns={metricColumns}
+            idKey="id"
+            plugins={{pinned, groups}}
+            virtualization={[rows, columns]}
+            sticky={sticky}
+          />
+        </VStack>
       </div>
     );
   },
