@@ -58,6 +58,44 @@ export interface LayoutResult {
   resolved: Map<string, ResolvedPoint[]>;
 }
 
+/**
+ * Which stacked segment carries each stack's outer end, per datum index. The
+ * signs come from the stacked segments themselves, so a value the stack
+ * converts, such as a numeric string, counts as the stack draws it. Where
+ * every segment with a non-zero height at an index shares one sign, the last
+ * such segment in stack order has the outer end. Where signs mix, the stacked
+ * segments overlap, so no segment has it.
+ */
+function outerStackEnds(
+  count: number,
+  stackGroups: ReadonlyMap<string, readonly string[]>,
+  stackedData: ReadonlyMap<string, readonly {y0: number; y1: number}[]>,
+): Map<string, boolean[]> {
+  const ends = new Map<string, boolean[]>();
+  for (const [, keys] of stackGroups) {
+    const flags = keys.map(() => new Array<boolean>(count).fill(false));
+    for (let i = 0; i < count; i++) {
+      let hasPositive = false;
+      let hasNegative = false;
+      let outer = -1;
+      for (let k = 0; k < keys.length; k++) {
+        const segment = stackedData.get(keys[k])?.[i];
+        const height = segment ? segment.y1 - segment.y0 : NaN;
+        if (Number.isFinite(height) && height !== 0) {
+          hasPositive ||= height > 0;
+          hasNegative ||= height < 0;
+          outer = k;
+        }
+      }
+      if (outer >= 0 && !(hasPositive && hasNegative)) {
+        flags[outer][i] = true;
+      }
+    }
+    keys.forEach((key, k) => ends.set(key, flags[k]));
+  }
+  return ends;
+}
+
 /** True only when both ends of an explicit domain are usable finite numbers. */
 function isFiniteDomain(domain: [number, number]): boolean {
   return Number.isFinite(domain[0]) && Number.isFinite(domain[1]);
@@ -370,14 +408,7 @@ export function computeLayout({
   };
   const resolved = new Map<string, ResolvedPoint[]>();
 
-  // Determine which series is the topmost in each stack group
-  const stackTopKeys = new Set<string>();
-  for (const [, keys] of stackGroups) {
-    // Last key in the stack group is rendered on top
-    if (keys.length > 0) {
-      stackTopKeys.add(keys[keys.length - 1]);
-    }
-  }
+  const roundedEnds = outerStackEnds(data.length, stackGroups, stackedData);
 
   for (let seriesIndex = 0; seriesIndex < series.length; seriesIndex++) {
     const s = series[seriesIndex];
@@ -387,12 +418,9 @@ export function computeLayout({
     s._uid = `${seriesIndex}:${s.key}`;
     const stackOffsets = stackedData.get(s.dataKeys[0]);
 
-    // Mark whether this series is the topmost in its stack
-    if (s.layout.stack) {
-      s._isTopOfStack = stackTopKeys.has(s.dataKeys[0]);
-    } else {
-      s._isTopOfStack = true;
-    }
+    s._roundedEnds = s.layout.stack
+      ? roundedEnds.get(s.dataKeys[0])
+      : undefined;
 
     let groupInfo: {index: number; count: number} | undefined;
     if (s.layout.group) {
