@@ -7,13 +7,14 @@
  * @position Test file; validates resize behavior (handle, drag, keyboard, aria)
  */
 
-import {describe, it, expect, vi, beforeAll} from 'vitest';
-import {Suspense, startTransition, use, useState} from 'react';
+import {describe, it, expect, vi, beforeAll, afterEach} from 'vitest';
+import {StrictMode, Suspense, startTransition, use, useState} from 'react';
 import {act, render, screen, within, fireEvent} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {Table} from '../../Table';
 import {useTableColumnResize} from './useTableColumnResize';
 import {useTableSelection} from '../selection/useTableSelection';
+import {useTableColumnsVirtualization} from '../virtualization/useTableColumnsVirtualization';
 import {
   DEFAULT_FLEXIBLE_COLUMN_MIN_WIDTH,
   proportional,
@@ -1327,5 +1328,677 @@ describe('a released drag', () => {
         expect(size).toMatch(/^\d+(\.\d+)?px$/);
       }
     }
+  });
+});
+
+// jsdom lays nothing out, so each header cell and the table report the widths
+// a browser gives them.
+function mockRenderedWidths(tableWidth: number, columns: Map<string, number>) {
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+    function (this: HTMLElement) {
+      const key = this.getAttribute('data-column-key');
+      const width =
+        this.tagName === 'TABLE'
+          ? tableWidth
+          : key == null
+            ? 0
+            : (columns.get(key) ?? 0);
+      return new DOMRect(0, 0, width, 20);
+    },
+  );
+}
+
+function headerCell(key: string): HTMLElement {
+  const cell = document.querySelector<HTMLElement>(
+    `th[data-column-key="${key}"]`,
+  );
+  if (cell == null) {
+    throw new Error(`no ${key} header cell`);
+  }
+  return cell;
+}
+
+/** A header cell's inline width in pixels, also while a drag marks it. */
+function inlineWidth(key: string): number {
+  return Number.parseFloat(headerCell(key).style.width.replace('calc(', ''));
+}
+
+const lockedColumns: TableColumn<TestItem>[] = [
+  {key: 'name', header: 'Name', width: pixel(100)},
+  {key: 'role', header: 'Role', width: pixel(100)},
+  {key: 'team', header: 'Team', width: pixel(100)},
+  {key: 'actions', header: 'Actions', width: pixel(60), resizable: false},
+];
+const lockedKeys = lockedColumns.map(column => column.key);
+
+let setLockedTableWidths: (widths: Record<string, number>) => void = () => {};
+
+function LockedTable({
+  columns = lockedColumns,
+  minWidth,
+  isSavedOnResize = true,
+}: {
+  columns?: TableColumn<TestItem>[];
+  minWidth?: number;
+  isSavedOnResize?: boolean;
+}) {
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
+  setLockedTableWidths = setColumnWidths;
+  const resize = useTableColumnResize<TestItem>({
+    columnWidths,
+    onColumnResizeEnd: updates => {
+      if (isSavedOnResize) {
+        setColumnWidths(prev => ({...prev, ...updates}));
+      }
+    },
+    columns: columns as TableColumn<Record<string, unknown>>[],
+    minWidth,
+  });
+  return (
+    <Table data={testData} columns={columns} idKey="id" plugins={{resize}} />
+  );
+}
+
+// A 720px box stretches the declared 360px, so every column renders at twice
+// its declared width.
+const stretchedWidths = new Map([
+  ['name', 200],
+  ['role', 200],
+  ['team', 200],
+  ['actions', 120],
+]);
+
+function renderStretchedLockedTable() {
+  mockRenderedWidths(720, stretchedWidths);
+  return render(<LockedTable />);
+}
+
+function nameHandle(): HTMLElement {
+  return within(headerCell('name')).getByRole('separator');
+}
+
+/** Resizes the Name column by 10px, wider by default. */
+function resizeName(
+  by: 'keyboard' | 'pointer',
+  delta: 10 | -10 = 10,
+  handle = nameHandle(),
+) {
+  if (by === 'keyboard') {
+    fireEvent.keyDown(handle, {key: delta > 0 ? 'ArrowRight' : 'ArrowLeft'});
+    return;
+  }
+  const clientX = 200 + delta;
+  fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+  act(() => {
+    window.dispatchEvent(
+      new PointerEvent('pointermove', {clientX, pointerId: 1}),
+    );
+    window.dispatchEvent(
+      new PointerEvent('pointerup', {clientX, pointerId: 1}),
+    );
+  });
+}
+
+/**
+ * Renders a table whose app saves nothing by itself. The returned function
+ * resizes Name, lays out the result, and returns the widths the app can save.
+ */
+function renderUnsavedLockedTable(by: 'keyboard' | 'pointer') {
+  const rendered = new Map(stretchedWidths);
+  mockRenderedWidths(720, rendered);
+  render(<LockedTable isSavedOnResize={false} />);
+  const handle = nameHandle();
+  return (delta?: 10 | -10): Record<string, number> => {
+    resizeName(by, delta, handle);
+    for (const key of ['name', 'role', 'team']) {
+      rendered.set(key, inlineWidth(key));
+    }
+    return {name: inlineWidth('name'), role: inlineWidth('role')};
+  };
+}
+
+describe('a resize in a stretched all-pixel table with a locked column', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('by keyboard takes the width from the last resizable column and holds the locked one', () => {
+    renderStretchedLockedTable();
+    const handle = nameHandle();
+
+    fireEvent.keyDown(handle, {key: 'ArrowRight'});
+
+    expect(lockedKeys.map(inlineWidth)).toEqual([210, 200, 190, 120]);
+    // The locked column keeps the floor Table wrote.
+    const {minWidth, maxWidth} = headerCell('actions').style;
+    expect([minWidth, maxWidth]).toEqual(['60px', '']);
+  });
+
+  it('by pointer moves nothing on the press, and keeps the table width through the drag and the release', () => {
+    renderStretchedLockedTable();
+    const handle = nameHandle();
+
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    expect(lockedKeys.map(inlineWidth)).toEqual([200, 200, 200, 120]);
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointermove', {clientX: 230, pointerId: 1}),
+      );
+    });
+    expect(lockedKeys.map(inlineWidth)).toEqual([230, 200, 170, 120]);
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 230, pointerId: 1}),
+      );
+    });
+    expect(lockedKeys.map(inlineWidth)).toEqual([230, 200, 170, 120]);
+    const {width, minWidth, maxWidth} = headerCell('actions').style;
+    expect([width, minWidth, maxWidth]).toEqual(['120px', '60px', '']);
+  });
+
+  it('cancelled gives the locked column back its declared width', () => {
+    renderStretchedLockedTable();
+    const handle = nameHandle();
+    fireEvent.pointerDown(handle, {clientX: 200, pointerId: 1});
+    expect(inlineWidth('actions')).toBe(120);
+
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+    });
+
+    expect(lockedKeys.map(inlineWidth)).toEqual([100, 100, 100, 60]);
+  });
+
+  it.each(['keyboard', 'pointer'] as const)(
+    'by %s gives the locked column back its declared width when the app clears the saved widths',
+    by => {
+      renderStretchedLockedTable();
+      resizeName(by);
+      expect(inlineWidth('actions')).toBe(120);
+
+      act(() => setLockedTableWidths({}));
+
+      const {width, minWidth, maxWidth} = headerCell('actions').style;
+      expect([width, minWidth, maxWidth]).toEqual(['60px', '60px', '']);
+      expect(inlineWidth('name')).toBe(100);
+
+      // The next resize holds the locked column again.
+      resizeName(by);
+      expect(inlineWidth('actions')).toBe(120);
+    },
+  );
+
+  it('keeps the declared width when the app clears the saved widths during a drag that is then cancelled', () => {
+    renderStretchedLockedTable();
+    resizeName('keyboard');
+    fireEvent.pointerDown(nameHandle(), {clientX: 200, pointerId: 1});
+
+    act(() => setLockedTableWidths({}));
+    act(() => {
+      window.dispatchEvent(new PointerEvent('pointercancel', {pointerId: 1}));
+    });
+
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  it('gives way to a width the app declares after the resize', () => {
+    const {rerender} = renderStretchedLockedTable();
+    resizeName('keyboard');
+
+    rerender(<LockedTable columns={redeclareActions(80)} />);
+
+    expect(headerCell('actions').style.width).toBe('80px');
+  });
+});
+
+function redeclareActions(width: number): TableColumn<TestItem>[] {
+  return lockedColumns.map(column =>
+    column.key === 'actions' ? {...column, width: pixel(width)} : column,
+  );
+}
+
+describe('a locked column width that a resize held', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('is dropped when a later drag ends without holding the column', () => {
+    renderStretchedLockedTable();
+    resizeName('pointer');
+    expect(headerCell('actions').style.width).toBe('120px');
+
+    fireEvent.pointerDown(nameHandle(), {clientX: 200, pointerId: 1});
+    headerCell('actions').style.width = '90px';
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 210, pointerId: 1}),
+      );
+    });
+
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  it('stays when a resize key during a later drag takes the column over', () => {
+    renderStretchedLockedTable();
+    fireEvent.pointerDown(nameHandle(), {clientX: 200, pointerId: 1});
+    resizeName('keyboard');
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent('pointerup', {clientX: 200, pointerId: 1}),
+      );
+    });
+
+    expect(headerCell('actions').style.width).toBe('120px');
+  });
+
+  it('does not come back with widths the app loads after it cleared the saved ones', () => {
+    renderStretchedLockedTable();
+    resizeName('keyboard');
+
+    act(() => setLockedTableWidths({}));
+    act(() => setLockedTableWidths({name: 150}));
+
+    expect(inlineWidth('name')).toBe(150);
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  it('does not come back when the column declares its first width again', () => {
+    const {rerender} = renderStretchedLockedTable();
+    resizeName('keyboard');
+
+    rerender(<LockedTable columns={redeclareActions(80)} />);
+    expect(headerCell('actions').style.width).toBe('80px');
+    rerender(<LockedTable columns={redeclareActions(60)} />);
+
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  it('stays while the app passes new columns with the same widths', () => {
+    const {rerender} = renderStretchedLockedTable();
+    resizeName('keyboard');
+
+    rerender(<LockedTable columns={redeclareActions(60)} />);
+
+    expect(headerCell('actions').style.width).toBe('120px');
+  });
+
+  // Each view saves widths for every resizable column.
+  const viewA = {name: 100, role: 100, team: 100};
+  const viewB = {name: 150, role: 130, team: 110};
+
+  it.each(['keyboard', 'pointer'] as const)(
+    'by %s is dropped when the app switches straight to another saved view, and does not come back with the first view',
+    by => {
+      renderStretchedLockedTable();
+      act(() => setLockedTableWidths(viewA));
+      resizeName(by);
+      expect(inlineWidth('name')).toBe(110);
+      expect(headerCell('actions').style.width).toBe('120px');
+
+      act(() => setLockedTableWidths(viewB));
+      expect(lockedKeys.map(inlineWidth)).toEqual([150, 130, 110, 60]);
+
+      act(() => setLockedTableWidths(viewA));
+      expect(lockedKeys.map(inlineWidth)).toEqual([100, 100, 100, 60]);
+
+      resizeName(by);
+      expect(headerCell('actions').style.width).toBe('120px');
+    },
+  );
+
+  it('is dropped when the app goes back to the widths from before the resize', () => {
+    renderStretchedLockedTable();
+    act(() => setLockedTableWidths(viewA));
+    resizeName('keyboard');
+
+    act(() => setLockedTableWidths(viewA));
+
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  it('is dropped by a saved view in an app that does not save resizes', () => {
+    mockRenderedWidths(720, stretchedWidths);
+    render(<LockedTable isSavedOnResize={false} />);
+    resizeName('keyboard');
+    expect(headerCell('actions').style.width).toBe('120px');
+
+    act(() => setLockedTableWidths(viewB));
+
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  const lateSaves: {how: string; saves: Record<string, number>[]}[] = [
+    {how: 'late', saves: [{name: 210, role: 200}]},
+    {how: 'in several updates', saves: [{name: 210}, {name: 210, role: 200}]},
+    {how: 'rounded', saves: [{name: 209.5, role: 200.4}]},
+    {
+      how: 'with the last column too',
+      saves: [{name: 210, role: 200, team: 190}],
+    },
+  ];
+
+  it.each(
+    (['keyboard', 'pointer'] as const).flatMap(by =>
+      lateSaves.map(save => ({by, ...save})),
+    ),
+  )('by $by stays while the app saves the resize $how', ({by, saves}) => {
+    mockRenderedWidths(720, stretchedWidths);
+    render(<LockedTable isSavedOnResize={false} />);
+    act(() => setLockedTableWidths({team: 100}));
+    resizeName(by);
+
+    for (const saved of saves) {
+      act(() => setLockedTableWidths(saved));
+      expect(headerCell('actions').style.width).toBe('120px');
+    }
+
+    // A view the app loads next still ends the hold.
+    act(() => setLockedTableWidths(viewB));
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  it('stays while the app saves several resizes late, one after the other', () => {
+    const rendered = new Map(stretchedWidths);
+    mockRenderedWidths(720, rendered);
+    render(<LockedTable isSavedOnResize={false} />);
+    resizeName('keyboard');
+    rendered.set('name', 210);
+    resizeName('keyboard');
+    expect(inlineWidth('name')).toBe(220);
+
+    act(() => setLockedTableWidths({name: 210}));
+    expect(headerCell('actions').style.width).toBe('120px');
+    act(() => setLockedTableWidths({name: 220}));
+    expect(headerCell('actions').style.width).toBe('120px');
+
+    // With both saved, the first width is no longer a save.
+    act(() => setLockedTableWidths({name: 210}));
+    expect(headerCell('actions').style.width).toBe('60px');
+  });
+
+  describe.each(['keyboard', 'pointer'] as const)('by %s', by => {
+    it('stays when the first of many resizes is saved after the last one', () => {
+      const resize = renderUnsavedLockedTable(by);
+      const first = resize();
+      for (let i = 0; i < 60; i++) {
+        resize();
+      }
+      expect(first.name).toBe(210);
+      expect(inlineWidth('name')).toBe(810);
+
+      act(() => setLockedTableWidths(first));
+      expect(headerCell('actions').style.width).toBe('120px');
+
+      act(() => setLockedTableWidths(viewB));
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it.each([
+      ['the middle one first', [1, 0, 2]],
+      ['the last one first', [2, 0, 1]],
+      ['in reverse', [2, 1, 0]],
+    ])('stays while saves arrive out of order, %s', (_, order) => {
+      const resize = renderUnsavedLockedTable(by);
+      const widths = [resize(), resize(), resize()];
+      expect(widths.map(({name}) => name)).toEqual([210, 220, 230]);
+
+      for (const index of order) {
+        act(() => setLockedTableWidths(widths[index]));
+        expect(inlineWidth('name')).toBe(widths[index].name);
+        expect(headerCell('actions').style.width).toBe('120px');
+      }
+
+      // Each width is saved now, so the app itself goes back to this one.
+      act(() => setLockedTableWidths(widths[order[0]]));
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it('stays while the app saves late a width that two resizes gave', () => {
+      const resize = renderUnsavedLockedTable(by);
+      const widths = [resize(), resize(-10), resize()];
+      expect(widths.map(({name}) => name)).toEqual([210, 200, 210]);
+
+      for (const saved of widths) {
+        act(() => setLockedTableWidths(saved));
+        expect(headerCell('actions').style.width).toBe('120px');
+      }
+    });
+
+    /** Gives Name each width in turn, in an app that saves none of them. */
+    function resizeNameTo(...widths: number[]) {
+      const rendered = new Map(stretchedWidths);
+      mockRenderedWidths(720, rendered);
+      render(<LockedTable isSavedOnResize={false} />);
+      for (const width of widths) {
+        // The layout can change between two resizes, so one 10px step can end
+        // a pixel away from the step before it.
+        rendered.set('name', width - 10);
+        resizeName(by);
+        expect(inlineWidth('name')).toBe(width);
+      }
+    }
+
+    function saveName(name: number) {
+      act(() => setLockedTableWidths({name, role: 200}));
+    }
+
+    it.each([
+      ['up', Math.ceil, [201.25, 202.25]],
+      ['down', Math.floor, [199.5, 198.5]],
+      ['to the nearest pixel', Math.round, [201.25, 202.25]],
+    ])(
+      'stays while the app saves late, rounded %s, widths a pixel apart',
+      (_, roundWidth, widths) => {
+        resizeNameTo(...widths);
+
+        for (const width of widths) {
+          saveName(roundWidth(width));
+          expect(headerCell('actions').style.width).toBe('120px');
+        }
+      },
+    );
+
+    it('is dropped by a return to a width that the app saved exactly, beside a similar one', () => {
+      resizeNameTo(201.5, 202);
+
+      for (const width of [202, 201.5]) {
+        saveName(width);
+        expect(headerCell('actions').style.width).toBe('120px');
+      }
+
+      saveName(202);
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it('is dropped by a return to a width that the app saved rounded', () => {
+      resizeNameTo(201.5, 250);
+
+      for (const width of [202, 250]) {
+        saveName(width);
+        expect(headerCell('actions').style.width).toBe('120px');
+      }
+
+      saveName(202);
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it('is dropped by a saved width a whole pixel from the resize', () => {
+      resizeNameTo(210);
+
+      saveName(211);
+
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it('is dropped by a view that differs only in the width of an extra column', () => {
+      const {rerender} = renderStretchedLockedTable();
+      act(() => setLockedTableWidths(viewA));
+      resizeName(by);
+      resizeName(by, -10);
+      expect(inlineWidth('name')).toBe(100);
+      expect(headerCell('actions').style.width).toBe('120px');
+
+      rerender(
+        <LockedTable
+          columns={[
+            {key: 'notes', header: 'Notes', width: pixel(100)},
+            ...lockedColumns,
+          ]}
+        />,
+      );
+      expect(headerCell('actions').style.width).toBe('120px');
+      act(() => setLockedTableWidths({...viewA, notes: 150}));
+      expect(inlineWidth('notes')).toBe(150);
+      expect(headerCell('actions').style.width).toBe('60px');
+
+      act(() => setLockedTableWidths(viewA));
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it('stays while the saved width of a column that is not shown is the same, and is dropped when it changes', () => {
+      renderStretchedLockedTable();
+      act(() => setLockedTableWidths({...viewA, hidden: 150}));
+      resizeName(by);
+      expect(headerCell('actions').style.width).toBe('120px');
+
+      act(() => setLockedTableWidths({...viewA, name: 110, hidden: 150}));
+      expect(headerCell('actions').style.width).toBe('120px');
+
+      act(() => setLockedTableWidths({...viewA, name: 110, hidden: 90}));
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+
+    it('is dropped when the app goes back to a view that a resize made', () => {
+      renderStretchedLockedTable();
+      act(() => setLockedTableWidths(viewA));
+      resizeName(by);
+      const resizedView = {...viewA, name: 110};
+      resizeName(by);
+      expect(inlineWidth('name')).toBe(120);
+      expect(headerCell('actions').style.width).toBe('120px');
+
+      act(() => setLockedTableWidths(resizedView));
+
+      expect(inlineWidth('name')).toBe(110);
+      expect(headerCell('actions').style.width).toBe('60px');
+    });
+  });
+
+  it('renders without a loop when the app passes a new widths object each time', () => {
+    mockRenderedWidths(720, stretchedWidths);
+    function InlineWidthsTable() {
+      const [name, setName] = useState(100);
+      const resize = useTableColumnResize<TestItem>({
+        columnWidths: {name},
+        onColumnResizeEnd: updates => setName(Math.round(updates.name)),
+        columns: lockedColumns as TableColumn<Record<string, unknown>>[],
+      });
+      return (
+        <Table
+          data={testData}
+          columns={lockedColumns}
+          idKey="id"
+          plugins={{resize}}
+        />
+      );
+    }
+    render(
+      <StrictMode>
+        <InlineWidthsTable />
+      </StrictMode>,
+    );
+
+    resizeName('keyboard');
+
+    expect(inlineWidth('name')).toBe(110);
+    expect(headerCell('actions').style.width).toBe('120px');
+  });
+});
+
+const lockedFlexibleColumns: TableColumn<TestItem>[] = [
+  {key: 'name', header: 'Name', width: pixel(160)},
+  {key: 'role', header: 'Role', width: proportional(1)},
+  {key: 'team', header: 'Team', width: pixel(160)},
+  {key: 'notes', header: 'Notes', width: proportional(1), resizable: false},
+];
+
+describe('a resize beside a locked proportional column', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each(['keyboard', 'pointer'] as const)(
+    'by %s takes no width from the locked column and leaves it flexible',
+    by => {
+      mockRenderedWidths(
+        800,
+        new Map([
+          ['name', 160],
+          ['role', 240],
+          ['team', 160],
+          ['notes', 240],
+        ]),
+      );
+      render(<LockedTable columns={lockedFlexibleColumns} minWidth={60} />);
+      const before = headerCell('notes').style.cssText;
+      expect(headerCell('notes').style.width).toMatch(/%$/);
+
+      resizeName(by);
+
+      expect(['name', 'role', 'team'].map(inlineWidth)).toEqual([
+        170, 240, 150,
+      ]);
+      expect(headerCell('notes').style.cssText).toBe(before);
+    },
+  );
+});
+
+const manyColumns: TableColumn<TestItem>[] = Array.from(
+  {length: 40},
+  (_, i) => ({key: `c${i}`, header: `Column ${i}`, width: pixel(150)}),
+);
+
+function WindowedTable() {
+  const resize = useTableColumnResize<TestItem>({
+    columnWidths: {},
+    columns: manyColumns as TableColumn<Record<string, unknown>>[],
+    minWidth: 60,
+  });
+  const virtualization = useTableColumnsVirtualization({
+    initialViewportWidth: 800,
+  });
+  return (
+    <Table
+      data={testData}
+      columns={manyColumns}
+      idKey="id"
+      plugins={{resize}}
+      virtualization={virtualization}
+    />
+  );
+}
+
+describe('a resize while columns are windowed', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('leaves the width of the unmounted columns to their spacer', () => {
+    mockRenderedWidths(6000, new Map(manyColumns.map(c => [c.key, 150])));
+    render(<WindowedTable />);
+    const mounted = Array.from(
+      document.querySelectorAll('th[data-column-key]'),
+      cell => cell.getAttribute('data-column-key') ?? '',
+    );
+    expect(mounted.length).toBeLessThan(manyColumns.length);
+
+    fireEvent.keyDown(within(headerCell('c0')).getByRole('separator'), {
+      key: 'ArrowRight',
+    });
+
+    expect(inlineWidth('c0')).toBe(160);
+    expect(inlineWidth(mounted[mounted.length - 1])).toBe(140);
   });
 });
