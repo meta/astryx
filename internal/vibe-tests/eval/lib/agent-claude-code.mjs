@@ -10,7 +10,7 @@
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import {killGroup} from './workspace.mjs';
+import {killGroup, liveGroups} from './workspace.mjs';
 
 /**
  * Bare mode loads no user settings, plugins, hooks, MCP servers, or memory
@@ -91,15 +91,6 @@ export function parseResult(lines) {
     }
   }
   return null;
-}
-
-/** Process groups of agents that are still running. */
-const liveGroups = new Set();
-
-/** Kills every running agent and the tools it started. */
-export function killAllAgents() {
-  for (const child of liveGroups) killGroup(child);
-  liveGroups.clear();
 }
 
 /**

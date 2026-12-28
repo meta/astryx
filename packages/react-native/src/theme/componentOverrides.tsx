@@ -17,6 +17,9 @@
  * Disabled: while `selection.disabled` is true, fill and ink overrides (backgroundColor, color) are not applied, so the
  * component's disabled colours stay (core dims a disabled control with opacity over the themed colours; this library
  * draws disabled with tokens, never opacity). Shape (radius, border width and colour, padding) still applies.
+ *
+ * A component's selection names every state it supports, also at rest (`pressed: false`). In development, a rule on a
+ * member the selection leaves out warns once, since it never applies.
  */
 import React from 'react';
 import type {
@@ -39,6 +42,7 @@ import type {
   OverrideColor,
   ThemeComponentOverrides,
 } from './componentOverrideTypes';
+import {layersOf} from './internal/overrideLayers';
 import {
   AstryxContext,
   deepMerge,
@@ -121,6 +125,32 @@ export function ruleMatches(
     }
   }
   return true;
+}
+
+const warned = new Set<string>();
+
+/** `__DEV__` warns once per component and `when` member that the component never gives, so the rule never applies. */
+function warnUnknownMembers(
+  name: ComponentOverrideTarget | undefined,
+  rules: readonly ComponentOverrideRule[],
+  selection: OverrideSelection,
+): void {
+  if (!__DEV__ || name === undefined) {
+    return;
+  }
+  for (const rule of rules) {
+    for (const member of Object.keys(rule.when)) {
+      const key = `${name}\u0000${member}`;
+      if (member in selection || warned.has(key)) {
+        continue;
+      }
+      warned.add(key);
+      const given = Object.keys(selection).join(', ');
+      console.warn(
+        `${name}: a theme component override has \`when: {${member}: '${rule.when[member]}'}\`, which never applies: ${name} ${given === '' ? 'rules take only `when: {}`' : `rules can match ${given}`}.`,
+      );
+    }
+  }
 }
 
 function tokenAt(tokens: Tokens, ref: string): unknown {
@@ -292,16 +322,6 @@ export function withoutPadding(style: ViewStyle): ViewStyle {
   ) as ViewStyle;
 }
 
-function layersOf(
-  value: AstryxContextValue,
-): readonly (ThemeComponentOverrides | undefined)[] {
-  return [
-    value.inputs.theme.components,
-    value.inputs.nativeTheme?.components,
-    value.inputs.components,
-  ];
-}
-
 /** A resolver for components that draw several parts with different selections (ProgressBar's marks). */
 export function useComponentOverrideResolver(
   name: ComponentOverrideTarget | undefined,
@@ -317,16 +337,19 @@ export function useComponentOverrideResolver(
   const family = options?.family;
   const currentColor = options?.currentColor;
   return React.useCallback(
-    (selection: OverrideSelection) =>
-      rules.length === 0
-        ? NO_OVERRIDES
-        : resolveOverrides(
-            rules,
-            selection,
-            {tokens, mode, fonts},
-            {fontWeight, family, currentColor},
-          ),
-    [rules, tokens, mode, fonts, fontWeight, family, currentColor],
+    (selection: OverrideSelection) => {
+      if (rules.length === 0) {
+        return NO_OVERRIDES;
+      }
+      warnUnknownMembers(name, rules, selection);
+      return resolveOverrides(
+        rules,
+        selection,
+        {tokens, mode, fonts},
+        {fontWeight, family, currentColor},
+      );
+    },
+    [name, rules, tokens, mode, fonts, fontWeight, family, currentColor],
   );
 }
 

@@ -62,6 +62,18 @@ deciding_specs:
 
 # Input field family contract
 
+<!-- path-applicability:v1 -->
+
+```json
+{
+  "paths": [
+    "packages/core/src/Chat/ChatComposer.tsx",
+    "packages/core/src/PowerSearch/PowerSearch.tsx",
+    "packages/richtext/src/RichTextEditor.tsx"
+  ]
+}
+```
+
 ## Intent
 
 A person should encounter one coherent input system: state display, behavior,
@@ -97,6 +109,7 @@ form value through a labeled field surface with a content lane. Members use
 FR10 and DEC-7 also bind CheckboxList, RadioList, and Slider. They stay
 outside this family's geometry rules, but they compose Field, and every
 component that composes Field targets base props and styling the same way.
+FR16 also binds PowerSearch's control box and RichTextEditor's.
 
 Membership follows public responsibility, not use of `inputWrapperStyles` or
 another implementation helper.
@@ -275,6 +288,9 @@ another implementation helper.
      native input. Each set is one `spec:AST-071` part set.
   5. Styling never reroutes: no layout moves `container*` to the control box or
      `control*` to Field.
+  6. Where the caller renders the control (`renderTrigger`, `spec:AST-055`),
+     neither the Field box nor the control box renders: `container*` and
+     `control*` have no effect and a development build warns.
 
   Component-owned value callbacks (`onChange(value)`) are typed out of base
   props and keep their value signature. Retargeting a base prop changes the
@@ -347,6 +363,31 @@ another implementation helper.
   is complete. FileInput's rejections are of picked files, which it drops from
   its value, and stay outside this rule.
 
+- **FR16 — Every input box carries the `field-box` theme target.** The family
+  owns `field-box`, a public theme target that styles the box of every input
+  with one rule.
+  1. In each member other than DateTimeInput, the visual control box of FR10
+     MUST carry `field-box` beside the member's own target, standalone and
+     inside InputGroup, in every presentation, and in FileInput's input and
+     dropzone modes. PowerSearch's control box carries it in both
+     presentations, and RichTextEditor's box carries it. DateTimeInput paints
+     two boxes, so its date and time segments each carry it, beside the
+     segment's own target, and the row around them does not.
+  2. A control that paints no input box MUST NOT carry it: a Selector,
+     MultiSelector, or ComplexSelector with the `secondary` or `ghost` variant,
+     a trigger the caller renders, and a member inside a choice's `labelField`.
+     The InputGroup row, InputGroupText, FieldLabel, search rows inside a menu
+     or popover, and ChatComposer do not carry it.
+  3. `field-box` MUST reflect the field's `size` and, while one is shown, its
+     status type as `status`. Other props and states stay on the component's own
+     target.
+  4. On each box, `field-box` guarantees `backgroundColor`, `borderColor`,
+     `borderStyle`, `borderWidth`, `borderRadius`, and `boxShadow`. While the
+     box draws its focus paint (its focus border and inset ring, under FR8a in a
+     field with status), that paint MUST stay over these properties.
+  5. A theme styles one input apart from the rest through that input's own
+     target. `architecture:theme-compilation` INV24 states which rule wins.
+
 ## Allowed component variation
 
 - **AV1 — Native versus composed control.** Text fields may use native inputs;
@@ -403,7 +444,7 @@ another implementation helper.
 | --------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TextInput       | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | none                                                                                                                                               |
 | TextArea        | Field, FormLayout, size, width, `isLoading`, `changeAction`, status, and disabled reason; block-axis growth                            | not InputGroup-compatible                                                                                                                          |
-| NumberInput     | Field, FormLayout, InputGroup, size, width, clear, status, and disabled reason                                                         | no shipped `isLoading` or `changeAction`                                                                                                           |
+| NumberInput     | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | none                                                                                                                                               |
 | DateInput       | Field, FormLayout, InputGroup, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                            | none                                                                                                                                               |
 | DateRangeInput  | Field, FormLayout, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | not InputGroup-compatible                                                                                                                          |
 | DateTimeInput   | Field, FormLayout, size, width, `isLoading`, `changeAction`, clear, status, and disabled reason                                        | not InputGroup-compatible                                                                                                                          |
@@ -466,6 +507,7 @@ DEC-6 does not require unrelated components to add a new floor.
 - **Rejected entries (FR15):** Inside an InputGroup, a rejection whose message
   the member's own `error` status with a message replaces (`spec:AST-118` FR7)
   shows no visible message. `spec:AST-118` lists each gap.
+- **Shared box target (FR16):** FR16 gap: no input box carries `field-box`.
 - **Verification coverage:** current unit tests prove composition, semantics, and
   individual state behavior, but do not yet provide the complete real-browser
   inline-size/end-overlap matrix below. This current record names those
@@ -488,12 +530,13 @@ The exhaustive coverage obligation follows the membership and adoption tables.
 | FR8      | Representative member tests plus real-browser overlap/opacity/height checks                                                                                                                                                                                                                                              | eligible single-line direct controls; wrapped, custom, tall, and translucent controls; all three placements                       | Attached is missing where supported, appears where unsafe, or tooltip reaches direct FieldStatus                                                                                                                                                                                                                                           |
 | FR8a     | `__tests__/StatusFieldFocus.a11y.chromium.spec.ts` (real Chromium, with and without forced colors; each inner control keeps its own indicator)                                                                                                                                                                           | every member and presentation with an error status, a status tooltip button and a clear button                                    | The field paints focus while a clear, calendar or status button has focus, or paints none while its editor has focus                                                                                                                                                                                                                       |
 | FR9      | `inputFontFloor.test.ts`, focused computed-style checks, and real iOS Safari focus evidence                                                                                                                                                                                                                              | iOS touch, non-iOS coarse pointer, and desktop fine pointer                                                                       | iOS renders below 16 CSS px or focus zooms, or a non-iOS coarse pointer receives the iOS-only floor                                                                                                                                                                                                                                        |
-| FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for the development warning when no Field box renders                                                    | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or the no-Field-box warning is missing                                                                                                    |
+| FR10     | A type test over every Field-composed component's props that fails if one accepts root `xstyle`, `className`, or `style`; per-component render tests for every base prop, `container*`, and `control*` prop and for the development warnings when no Field box renders or the caller renders the control                 | every Field-composed component standalone, in horizontal-label FormLayout, and inside InputGroup where admitted                   | A component type-checks with root styling, a base prop lands off the primary semantic control, `container*` lands off the Field box or on the control box, `control*` lands off the control box, or the no-Field-box warning is missing                                                                                                    |
 | FR11     | `InputClearButton.test.tsx` tooltip and accessible-name assertions, plus real-Chromium hover captures                                                                                                                                                                                                                    | a long field label; a locale override; light and dark                                                                             | The tooltip repeats the field label, or the accessible name loses the field label                                                                                                                                                                                                                                                          |
 | FR12     | `Typeahead.test.tsx`, `BaseTypeahead.test.tsx`, `Tokenizer.test.tsx`, `Selector.test.tsx`, and `MultiSelector.test.tsx` cases for both attributes, with Enter keeping its member-owned effect; `SearchKeyboard.interaction.browser.spec.ts` on a touch-emulated phone, where the search input a tap focuses carries both | Typeahead; Tokenizer; Selector and MultiSelector search row; a phone viewport with touch emulation                                | A missing attribute, or an Enter whose effect changes with the label, fails                                                                                                                                                                                                                                                                |
 | FR13     | TBD (gap): the per-field keyboard focus tests and simulator evidence `spec:AST-099` FR9 names                                                                                                                                                                                                                            | each member FR13 covers, in the page, a sheet, a docked bar Core moves, a floating bar, and a bar with its own `translate`        | A focused field left under the keyboard in a scroller (including one inside a fixed container FR9 leaves to the app), a Core host, or a docked bar Core moves, or a public prop for the behavior; a field with no scroller between it and a floating, own-`translate`, or full-viewport host is the app's to position and is not a failure |
 | FR14     | `DateInput.test.tsx`, `DateTimeInput.test.tsx`, `TimeInput.test.tsx`, and `NumberInput.rejectedEntry.test.tsx` entryErrorBehavior cases; `FormLayout.test.tsx` "FormLayout defaultEntryErrorBehavior" cases                                                                                                              | DateInput, DateTimeInput, TimeInput, and NumberInput under each value, standalone and in a FormLayout                             | A signal appears before commit under `'blur-or-enter'`, `'complete'` differs from the shipped behavior, or a form default outranks a field's own prop                                                                                                                                                                                      |
 | FR15     | `NumberInput.rejectedEntry.test.tsx`; `TimeInput.test.tsx` and `NativeTimeInput.test.tsx` rejected-entry suites; the DateInput and DateTimeInput rejected-entry suites their records name; `InputGroup.memberRejection.test.tsx` for the grouped cases                                                                   | DateInput, DateTimeInput, TimeInput, and NumberInput, typed and native, standalone and grouped                                    | An unfinished entry is flagged, a commit drops rejected text, a rejection shows no message, or its signals part.                                                                                                                                                                                                                           |
+| FR16     | A rendered test over every member, presentation, and exclusion for the target and its reflected `size` and `status`; real-Chromium computed styles for each guaranteed property; the FR8a checks repeated under a theme that sets a `field-box` border and shadow                                                        | every member standalone and grouped; both FileInput modes; each Selector-family variant; PowerSearch in both presentations        | An input box lacks the target, an excluded control has it, or a theme's border or shadow hides the focus paint                                                                                                                                                                                                                             |
 
 ## Decision links
 
@@ -660,6 +703,27 @@ public theme variable and no prop, and every theme keeps its focus paint.
 Rejected: wiring three members one by one with a theme variable for the
 focused border, which left the other members with two indicators.
 
+### DEC-12 — One family target styles every input box
+
+**Decider:** `cixzhang`, `2026-12-27`
+
+A theme treats inputs as one material: one fill, one edge, one depth. Naming
+each member's target repeats that rule for every input and misses any member
+the theme does not name. The family already defines the box (FR10), so it owns
+one target there, and each member's own target stays for exceptions. A member's
+own rule wins because it is the more exact statement. A shared state rule still
+wins over a member's unconditional rule, so an error stays visible on a member
+that a theme restyles.
+
+`secondary` and `ghost` triggers are left out because they look like buttons,
+and an input's fill and edge would be wrong on them.
+
+RichTextEditor joins this target only. It draws the same box from the shared
+styles, so a themed form would otherwise hold one input that does not match.
+
+Rejected: making the private frame and focus attributes public; they mark click and focus owners, not painted boxes.
+Rejected: a target on Field; Field also holds the label, description, and message.
+
 ## Open questions
 
 None.
@@ -667,6 +731,7 @@ None.
 ## Content boundary
 
 This record owns only cross-component field behavior. Component props,
-selection/search algorithms, visual target maps, implementation mechanisms,
+selection/search algorithms, visual target maps other than `field-box` (FR16),
+implementation mechanisms,
 current audit results, and product-specific compositions remain with their
 component, architecture, design, audit, or callsite owners.

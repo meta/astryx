@@ -11,11 +11,17 @@
  *   sheet's modules.
  */
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const loads = {actionList: 0};
+
+// Transform the menu's module graph once, so each test's fresh registry
+// evaluates it without the cold transform.
+beforeAll(async () => {
+  await import('./ContextMenuSurface');
+}, 60000);
 
 beforeEach(() => {
   loads.actionList = 0;
@@ -66,11 +72,15 @@ describe('ContextMenu sheet loading', () => {
     );
 
     fireEvent.contextMenu(screen.getByText('Right-click me'));
-    await settle();
-
+    // The menu shows once its own module loads.
     expect(
-      screen.getByRole('menuitem', {name: 'Edit', hidden: true}),
+      await screen.findByRole(
+        'menuitem',
+        {name: 'Edit', hidden: true},
+        {timeout: 15000},
+      ),
     ).toBeTruthy();
+    await settle();
     expect(loads.actionList).toBe(0);
   });
 

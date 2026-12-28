@@ -82,6 +82,7 @@ This table is a review projection; the body below is authoritative.
 - The associated control or group's value, disabled semantics, focus model, keyboard behavior, and ARIA wiring beyond the label's own IDs.
 - The caller's layout around the label group.
 - The info trigger, its press toggle, and the tooltip surface, which delegate to `component:InfoTip` and through it to `component:Tooltip`; FieldLabel owns where the trigger renders, its name, and that its content is exposed.
+- The visible description's text styling, which renders through `component:Text` and so delegates to `Text/text`; FieldLabel owns no description target, and a theme's `Text/text` rules reach the description in every control that composes FieldLabel, Field, CheckboxInput and Switch included.
 
 ## Public concepts
 

@@ -65,6 +65,14 @@
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."
     },
+    "packages/core/src/ContextMenu/lazyContextMenuSurface.ts:failureListeners": {
+      "status": "allowed",
+      "reason": "Each copy of Core loads its own menu surface and reads only its own load's failure; a second copy keeps its own record."
+    },
+    "packages/core/src/ContextMenu/lazyContextMenuSurface.ts:hasLoadFailed": {
+      "status": "allowed",
+      "reason": "Each copy of Core loads its own menu surface and reads only its own load's failure; a second copy keeps its own record."
+    },
     "packages/core/src/DateInput/monthGeometry.ts:GREGORIAN_MONTH_MODELS": {
       "status": "allowed",
       "reason": "A memo cache; a second cache per copy changes no result."

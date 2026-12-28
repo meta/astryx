@@ -57,12 +57,13 @@ import React, {
 } from 'react';
 import {createPortal} from 'react-dom';
 import * as stylex from '@stylexjs/stylex';
-import {Icon, renderIconSlot, type IconType} from '../Icon';
-import {Spinner} from '../Spinner';
+import type {StyleXStyles} from '@stylexjs/stylex';
+import {Icon, renderIconSlot, type IconType} from '../Icon/Icon';
+import {Spinner} from '../Spinner/Spinner';
 import {moveRegionsTab} from './menuRegionStops';
 import {menuRowCornerStyles} from './menuRowCorners.stylex';
 import {menuRowSizeStyles} from './menuRowSize.stylex';
-import {Item} from '../Item';
+import {Item} from '../Item/Item';
 import {useLayer} from '../Layer/useLayer';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
@@ -104,6 +105,8 @@ import {menuDirectionMirror} from './menuDirectionMirror.stylex';
 import {menuPressLitRowStyle} from '../privateAttributes/menuPressLit.stylex';
 import {getInteractionModality} from '../utils/interactionModality';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useTouchHitArea} from '../utils/touchHitArea';
+import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {useDevWarning} from '../hooks/useDevWarning';
 import {themeProps} from '../utils/themeProps';
 import type {BaseProps} from '../BaseProps';
@@ -611,6 +614,7 @@ export function DropdownMenuSubMenu(
       ? drillIn
       : null;
   const isDrillIn = activeDrillIn != null;
+  const backRowHitAreaRef = useTouchHitArea(isDrillIn);
   const viewId = useId();
   const isOnStack = activeDrillIn?.viewStack.includes(viewId) === true;
   const isTopView = isOnStack && activeDrillIn?.viewStack.at(-1) === viewId;
@@ -1166,6 +1170,10 @@ export function DropdownMenuSubMenu(
       <DropdownMenuSurfaceContext value={rootSurface}>
         {isDrillIn && (
           <DropdownMenuItem
+            // The band is the row's `::after`. A caller's `xstyle` type cannot
+            // name a pseudo-element, so the style is cast.
+            ref={backRowHitAreaRef}
+            xstyle={touchHitAreaStyles.layer as unknown as StyleXStyles}
             icon={
               <Icon
                 icon="chevronLeft"

@@ -34,7 +34,6 @@ import {
   type FieldInputBaseProps,
   type FieldPartStyleProps,
 } from '../Field/fieldParts';
-import {useDevWarning} from '../hooks/useDevWarning';
 import {mergeRefs} from '../utils/mergeRefs';
 import {isFocusLost} from '../utils/focusReturn';
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -75,6 +74,7 @@ import {
 import english from '../i18n/generated-english/ComplexSelector/ComplexSelector.generated';
 import {devPropError} from '../utils/devWarning';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {cutText} from '../utils/textDirection';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -123,6 +123,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // A button centres its text. The trigger text matches this alignment
+    // (`match-parent`) when it takes its own direction, so it stays at the
+    // page's start edge.
+    textAlign: 'start',
     gap: spacingVars['--spacing-2'],
     flexGrow: 1,
     flexShrink: 1,
@@ -253,10 +257,6 @@ const styles = stylex.create({
 export type ComplexSelectorVariant = 'input' | 'secondary' | 'ghost';
 
 export type ComplexSelectorSize = 'sm' | 'md' | 'lg';
-
-const RENDER_TRIGGER_PARTS_MESSAGE =
-  '`container*` and `control*` styling props have no effect with `renderTrigger`: ' +
-  'no Field box or control box renders. Style the control you render instead.';
 
 /**
  * Props the `renderTrigger` render prop hands to the control the caller
@@ -586,21 +586,21 @@ export function ComplexSelector<Value>({
       'must be a function that renders the picker, for example {(value, onChange, close) => <MyPicker value={value} onChange={onChange} />}.',
     );
   }
-  const {rest, container} = useFieldInputStyling('ComplexSelector', restProps, {
-    containerXstyle,
-    containerClassName,
-    containerStyle,
-  });
-  useDevWarning(
+  const {rest, container} = useFieldInputStyling(
     'ComplexSelector',
-    RENDER_TRIGGER_PARTS_MESSAGE,
-    renderTrigger != null &&
-      (containerXstyle != null ||
-        containerClassName != null ||
-        containerStyle != null ||
-        controlXstyle != null ||
-        controlClassName != null ||
-        controlStyle != null),
+    restProps,
+    {
+      containerXstyle,
+      containerClassName,
+      containerStyle,
+      controlXstyle,
+      controlClassName,
+      controlStyle,
+    },
+    // The caller-control check runs only in development.
+    process.env.NODE_ENV !== 'production'
+      ? {hasCallerControl: renderTrigger != null}
+      : undefined,
   );
   const t = useComponentTranslator();
   const pressable = usePressFeedback();
@@ -975,11 +975,9 @@ export function ComplexSelector<Value>({
           onClick={isDisabled ? swallowDisabledPress : handleTriggerButtonClick}
           onKeyDown={handleTriggerButtonKeyDown}
           {...stylex.props(styles.trigger)}>
-          <span {...stylex.props(styles.triggerText)}>
-            <InteractiveHostContext value={true}>
-              {triggerContent}
-            </InteractiveHostContext>
-          </span>
+          <InteractiveHostContext value={true}>
+            {cutText(triggerContent, styles.triggerText)}
+          </InteractiveHostContext>
         </button>
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {isRenderable(statusTip) &&

@@ -94,6 +94,26 @@ for (const presentation of ['popover', 'bottom-sheet']) {
   }
 }
 
+test('the closed sheet keeps draft query text in the token column', async ({
+  page,
+}) => {
+  const field = await mount(
+    page,
+    'presentation:bottom-sheet;defaultQuery:Example',
+  );
+  const query = field.getByText('Example', {exact: true});
+  await expect(query).toBeVisible();
+  await expect(
+    field.getByRole('button', {name: 'Team Members'}),
+  ).toHaveAccessibleDescription(/Example/);
+  const first = await field.locator('.astryx-token').first().boundingBox();
+  const draft = await query.boundingBox();
+  if (!first || !draft) {
+    throw new Error('Expected visible tokens and draft query');
+  }
+  expect(draft.x).toBeGreaterThanOrEqual(first.x - 1);
+});
+
 test('without opt-in, a later row can start beneath the icon', async ({
   page,
 }) => {

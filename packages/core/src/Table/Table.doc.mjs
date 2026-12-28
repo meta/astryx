@@ -12,7 +12,7 @@ const anatomy = [
     name: 'Scroll region',
     required: true,
     description:
-      'Outer region that scrolls horizontally when columns overflow. Fixed-height virtualization also enables block scrolling; the region enters keyboard order while either applicable axis overflows.',
+      'Outer region that scrolls horizontally when columns overflow. Row virtualization also enables block scrolling; the region enters keyboard order while either applicable axis overflows.',
   },
   {
     name: 'Header section',
@@ -258,14 +258,22 @@ export const docs = {
       name: 'textOverflow',
       type: "'wrap' | 'truncate'",
       description:
-        "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content. When textOverflow is not set and the table is windowed, or has a columns virtualization capability, cells truncate; a rows capability that falls back to full rendering still wraps.",
-      default: "'wrap'; 'truncate' when windowed or with a columns capability",
+        "How cell text behaves when it exceeds the column width. 'wrap' lets text wrap and the row grow taller; 'truncate' clips with an ellipsis (default-rendered cells show a tooltip on hover when truncated). Header cells follow the same mode: under 'wrap' a long heading wraps in a data-driven table, and in children mode its column grows to keep it on one line. When you pass `columns`, a data-driven table sizes them from their definitions, not their content, so under 'wrap' a token longer than its column, such as a code identifier or a URL, breaks inside the token where the line ends. To keep such tokens whole, give that column a floor that fits them, or compose the table in children mode, whose columns follow their content. When textOverflow is not set, cells truncate in a table with a columns virtualization capability, and in a windowed table whose columns have no renderCell apart from the row-number and selection columns. Every other table wraps, including a windowed table with a useTableRowStatus column.",
+      default:
+        "'wrap'; 'truncate' when windowed with no renderCell column apart from the row-number and selection columns, or with a columns capability",
     },
     {
       name: 'virtualization',
       type: 'TableVirtualizationCapability | TableVirtualizationCapability[]',
       description:
-        "Geometry-only capability from useTableRowsVirtualization or useTableColumnsVirtualization, or a list with at most one of each; any other list renders without windowing. useTableColumnsVirtualization({initialViewportWidth}) mounts only the unpinned columns near the viewport. useTableRowsVirtualization({rowHeight, initialViewportHeight}) takes sizes that are both positive finite CSS pixels; the Table scrolls inside the height its parent gives it, and initialViewportHeight only sizes the first window. Give the Table's parent a height, fixed or relative, or a flex child, so windowing can bound the rows; with no height every row renders. Pass complete flat data and an explicit idKey. Default text truncates; custom renderers, wrapping, structural plugins, incompatible offsets, invalid identity or unrepresentable geometry use full rendering. Logical row positions include the header.",
+        "Geometry-only capability from useTableRowsVirtualization or useTableColumnsVirtualization, or a list with at most one of each; any other list renders without windowing. useTableColumnsVirtualization({initialViewportWidth}) mounts only the unpinned columns near the viewport. useTableRowsVirtualization({rowHeight, initialViewportHeight}) takes sizes that are both positive finite CSS pixels; the Table scrolls inside the height its parent gives it, and initialViewportHeight only sizes the first window. Give the Table's parent a height, fixed or relative, or a flex child, so windowing can bound the rows; with no height every row renders. Pass complete flat data and an explicit idKey. rowHeight is each row's minimum height and the estimate for unmounted rows: rows are measured and grow to fit custom cells and wrapped text. Structural plugins, incompatible offsets or invalid identity use full rendering. Logical row positions include the header.",
+    },
+    {
+      name: 'isScrollable',
+      type: 'boolean',
+      default: 'false',
+      description:
+        "Makes the Table scroll its own rows inside the height its parent's layout gives it (a flex or grid child, or a parent with a definite height), so a toolbar or pager beside it stays in view. The header sticks to the top of the Table's scroll area while the rows scroll and a composed Table's TableFooter sticks to its bottom. Focus that lands under the stuck header scrolls clear of it. Without a definite height from its parent, the Table grows with its rows, as without the prop. Like isScrollable on Section and StackItem, it is off by default.",
     },
     {
       name: 'plugins',
@@ -277,7 +285,7 @@ export const docs = {
       name: 'accessibility',
       type: 'TableAccessibilityModule | null',
       description:
-        "The table's accessibility mode: a module, a plain {mode, plugin} object whose mode is grid or treeGrid. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. A grid module applies only to a data table with a flat row model, no row windowing, no role of your own and an idKey that gives every row a unique key; otherwise the table stays native. Changing the module's mode or runtime remounts the table.",
+        "The table's accessibility mode. tableAccessibilityGrid makes a flat data table one grid: the body rows share one Tab stop, and the arrow keys move between rows and into a row's controls. A grid needs an aria-label or aria-labelledby and an idKey that gives every row a unique key. null keeps the native table and ignores a plugin's default module; without the prop, a plugin's default module applies, else the native table. The module does nothing, and the table stays native, in children mode, without unique keys, with tree rows, row expansion, grouped rows, row windowing or a role of your own. Changing the module to another mode or runtime remounts the table.",
     },
     {
       name: 'rowIndexStart',
@@ -373,7 +381,7 @@ export const docs = {
       {
         guidance: true,
         description:
-          "To open a row (go to a detail page, open a side panel), put a Link or a Button in the row's main cell with renderCell. Table has no row-click prop. A click handler on the <tr> cannot be reached with the keyboard or a screen reader, so do not use it as the only way to open a row. A renderCell column makes a windowed Table (virtualization) render every row.",
+          "To open a row (go to a detail page, open a side panel), put a Link or a Button in the row's main cell with renderCell. Table has no row-click prop. A click handler on the <tr> cannot be reached with the keyboard or a screen reader, so do not use it as the only way to open a row.",
       },
       {
         guidance: true,

@@ -130,6 +130,19 @@ export async function serveStatic(
  * outside the story's own tree.
  */
 export async function remountStory(page: Page, storyId: string): Promise<void> {
+  // Storybook reloads the page if teardown cannot finish a pending render.
+  const finished = await page.waitForFunction(id => {
+    const render = (
+      window as unknown as {
+        __STORYBOOK_PREVIEW__?: {
+          currentRender?: {id: string; phase: string};
+        };
+      }
+    ).__STORYBOOK_PREVIEW__?.currentRender;
+    return render?.id === id && render.phase === 'finished';
+  }, storyId);
+  await finished.dispose();
+
   await page.evaluate(async id => {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur();

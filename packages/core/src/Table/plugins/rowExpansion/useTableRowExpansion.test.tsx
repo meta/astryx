@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect, vi, beforeEach} from 'vitest';
+import {beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {render, screen, fireEvent, act} from '@testing-library/react';
 import {renderToString} from 'react-dom/server';
 import {useCallback, useState} from 'react';
@@ -11,6 +11,10 @@ import {InternationalizationProvider} from '../../../i18n';
 import type {ComponentIconMap} from '../../../Icon/index';
 import {defineTheme} from '../../../theme/defineTheme';
 import {Theme} from '../../../theme/Theme';
+import {warmContextMenuSurface} from '../../../ContextMenu/__tests__/warmContextMenuSurface';
+
+// Each open below shows a loaded menu.
+beforeAll(warmContextMenuSurface, 20000);
 
 // popover mock for context-menu tests
 beforeEach(() => {

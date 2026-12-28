@@ -18,7 +18,11 @@ verified_by:
     packages/core/src/ScrollableArea/__tests__/ScrollableAreaFirstFrameTabStop.a11y.browser.spec.ts,
     apps/storybook/stories/ScrollableArea.stories.tsx,
   ]
-modules: [module:ScrollableArea/useScrollableArea]
+modules:
+  [
+    module:ScrollableArea/useScrollableArea,
+    module:ScrollableArea/scrollbarPresentation,
+  ]
 families: []
 design_specs: []
 architecture:

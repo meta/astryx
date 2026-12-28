@@ -17,7 +17,13 @@
  * - /packages/cli/assets/templates/blocks/components/SegmentedControl/ (showcase blocks)
  */
 
-import React, {useMemo, useCallback, useRef, type ReactNode} from 'react';
+import React, {
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {touchHitAreaStyles} from '../internal/touchHitArea.stylex';
 import {colorVars, spacingVars, radiusVars} from '../theme/tokens.stylex';
@@ -41,6 +47,7 @@ import {themeProps} from '../utils/themeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {useSegmentedSelectionMotion} from './useSegmentedSelectionMotion';
+import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 export interface SegmentedControlProps extends Omit<
   BaseProps<HTMLDivElement>,
@@ -366,11 +373,17 @@ export function SegmentedControl({
       // not disabled by its own isDisabled, else the first.
       tabStopOrder: orderTabStop,
       wrap: true,
-      orientation: 'horizontal',
+      // The radio role binds all four arrows. The vertical pair keeps DOM
+      // order in right-to-left layouts.
+      orientation: 'both',
     });
 
+  // The hint names all four arrows, except inside a toolbar. A vertical toolbar
+  // keeps ArrowDown and ArrowUp. A horizontal toolbar draws its own two-arrow
+  // hint on top of this one, so a wider hint shows past its edge.
+  const [isFocusInToolbar, setIsFocusInToolbar] = useState(false);
   const hint = useKeyboardHint({
-    orientation: 'horizontal',
+    orientation: isFocusInToolbar ? 'horizontal' : 'both',
     isEnabled: !isDisabled,
   });
 
@@ -398,9 +411,13 @@ export function SegmentedControl({
   // on the current segment) is a no-op, matching click behavior.
   const handleContainerFocus = useCallback(
     (e: React.FocusEvent<HTMLDivElement>) => {
+      const isInToolbar = enclosingToolbar(e.currentTarget) != null;
+      setIsFocusInToolbar(isInToolbar);
       hint.onFocus(e);
       handleFocus(e);
-      if (isDisabled) {
+      // In a toolbar the arrow keys only move focus, through the segments and
+      // out to the toolbar's next control. Space, Enter or a click selects.
+      if (isDisabled || isInToolbar) {
         return;
       }
       // Only select when focus moved WITHIN the group (arrow/Home/End — APG

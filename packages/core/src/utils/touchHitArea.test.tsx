@@ -226,6 +226,51 @@ describe('at a tap', () => {
     expect(document.elementsFromPoint).not.toHaveBeenCalled();
   });
 
+  it('keeps a tap whose finger went down on the control’s box for that control, though the control moves before the click', () => {
+    // List reorder mode's hint slides after its row's glide: the finger went
+    // down on Done, the hint moved 18 px down before the click, and the
+    // handle under the hint took the tap instead.
+    const {a, b, container, onA, onB} = setUp();
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 110, clientY: 112});
+    a.dispatchEvent(press);
+    // Before the click, the control moves down and a neighbour's box comes
+    // under the finger; the finger is now on the control's band only.
+    a.getBoundingClientRect = () => rect(100, 130, 24, 24);
+    b.getBoundingClientRect = () => rect(100, 100, 60, 24);
+    elementsAtPoint = [a, b, container, document.body];
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(onB).not.toHaveBeenCalled();
+  });
+
+  it('reads the control again at the click for a tap that began on its band, so a control that moved under the finger keeps the tap', () => {
+    const {a, b, container, onA, onB} = setUp();
+    const press = new Event('pointerdown', {bubbles: true});
+    Object.assign(press, {pointerType: 'touch', clientX: 110, clientY: 96});
+    a.dispatchEvent(press);
+    // Before the click, the control moves up under the finger, and a
+    // neighbour's box also comes under it.
+    a.getBoundingClientRect = () => rect(100, 90, 24, 24);
+    b.getBoundingClientRect = () => rect(100, 92, 60, 24);
+    elementsAtPoint = [a, b, container, document.body];
+    const click = new MouseEvent('click', {
+      bubbles: true,
+      cancelable: true,
+      detail: 1,
+    });
+    a.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(false);
+    expect(onA).toHaveBeenCalledTimes(1);
+    expect(onB).not.toHaveBeenCalled();
+  });
+
   it('lets a tap on the band act where no neighbour is under the finger', () => {
     const {a, container, onA} = setUp();
     // 6 px above the control: on its band only.

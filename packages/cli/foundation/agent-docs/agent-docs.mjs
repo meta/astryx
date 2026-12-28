@@ -78,10 +78,10 @@ import {
 // The agent-doc locations, markers, and the setup-state predicates
 // (discoverAgentDocs, isAstryxInitialized, isAstryxPromptInReach) are the ONE
 // canonical contract. They live in the dependency-free leaf
-// ./agent-doc-state.mjs so the postinstall nudge (enforcement layer 2) can load
-// them safely at install time. Re-exported here so existing importers
-// (init/upgrade commands, the layer-3 nudge in clients/cli/index.mjs, tests)
-// keep their `from './agent-docs.mjs'` paths.
+// ./agent-doc-state.mjs, which loads without the rest of the CLI's module
+// graph. Re-exported here so existing importers (init/upgrade commands, the
+// setup nudge in clients/cli/index.mjs, tests) keep their
+// `from './agent-docs.mjs'` paths.
 export {discoverAgentDocs, isAstryxInitialized, isAstryxPromptInReach};
 
 // The folder the docs go to lives in ./agent-docs-target.mjs, with node
@@ -748,7 +748,7 @@ export function generateCompressedIndex(
   lines.push('RULES:');
   lines.push('- No <div> — components handle all layout and spacing.');
   lines.push('- Read `astryx docs layout` before changing a template\'s frame.');
-  lines.push('- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.');
+  lines.push('- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = a status (Active, Failed) or a category tag; dates, counts and durations are supporting text.');
   // Styling guidance tailored to the project's configured system — never
   // recommend a path that isn't compiled here (xstyle needs the StyleX compiler;
   // utilities need Tailwind). Tokens are always the source of truth.

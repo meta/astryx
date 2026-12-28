@@ -15,6 +15,7 @@ import userEvent from '@testing-library/user-event';
 import {createRef, type ComponentPropsWithRef} from 'react';
 import {Token} from './Token';
 import {LinkProvider} from '../Link/LinkProvider';
+import {ClickableCard} from '../ClickableCard/ClickableCard';
 import {InteractiveRoleContext} from '../InteractiveRoleContext/InteractiveRoleContext';
 import {PRESSABLE_ATTRIBUTE} from '../utils/pressFeedback';
 import type {TokenColor} from './Token';
@@ -344,6 +345,7 @@ describe('Token accessibility', () => {
         <Token
           label="Apple"
           onClick={() => {}}
+          aria-label="Apple, fruit"
           aria-labelledby="field-label"
           aria-describedby="field-hint"
           data-testid="token"
@@ -352,7 +354,47 @@ describe('Token accessibility', () => {
     );
     const button = screen.getByRole('button', {name: 'Fruit'});
     expect(button).toHaveAccessibleDescription('Pick one');
+    expect(button).toHaveAttribute('aria-label', 'Apple, fruit');
     expect(screen.getByTestId('token')).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByTestId('token')).not.toHaveAttribute('aria-label');
+  });
+
+  it("names a clickable token's button from a caller aria-label (public-component-api INV5)", () => {
+    render(
+      <>
+        <Token
+          label="Invoice"
+          aria-label="Invoice for Project A"
+          onClick={() => {}}
+          onRemove={() => {}}
+          data-testid="token-a"
+        />
+        <Token
+          label="Invoice"
+          aria-label="Invoice for Project B"
+          onClick={() => {}}
+          data-testid="token-b"
+        />
+        <Token
+          label="Invoice"
+          aria-label="Static invoice"
+          data-testid="static"
+        />
+      </>,
+    );
+    expect(
+      screen.getByRole('button', {name: 'Invoice for Project A'}),
+    ).toHaveTextContent('Invoice');
+    expect(
+      screen.getByRole('button', {name: 'Invoice for Project B'}),
+    ).toHaveTextContent('Invoice');
+    expect(screen.getByRole('button', {name: 'Remove Invoice'})).toBeVisible();
+    expect(screen.getByTestId('token-a')).not.toHaveAttribute('aria-label');
+    expect(screen.getByTestId('token-b')).not.toHaveAttribute('aria-label');
+    expect(screen.getByTestId('static')).toHaveAttribute(
+      'aria-label',
+      'Static invoice',
+    );
   });
 
   it('reflects the disabled state on the token target in every structure (theming-surface INV6)', () => {
@@ -972,7 +1014,7 @@ describe('Token — owned handlers on the link+remove container', () => {
     openSpy.mockRestore();
   });
 
-  it("does not fire the container's delegation when disabled, but still forwards the caller's onMouseUp", () => {
+  it("does not fire the container's delegation or the caller's onMouseUp when disabled (spec:AST-085 FR2)", () => {
     const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
     const handleMouseUp = vi.fn();
     render(
@@ -988,7 +1030,7 @@ describe('Token — owned handlers on the link+remove container', () => {
 
     fireEvent.mouseUp(screen.getByTestId('icon'), {button: 1});
 
-    expect(handleMouseUp).toHaveBeenCalledOnce();
+    expect(handleMouseUp).not.toHaveBeenCalled();
     expect(openSpy).not.toHaveBeenCalled();
     openSpy.mockRestore();
   });
@@ -1205,5 +1247,83 @@ describe('Token: a focused link that becomes disabled keeps focus', () => {
     screen.getByRole('button', {name: 'Other'}).focus();
     rerender(fixture(true));
     expect(screen.getByRole('button', {name: 'Other'})).toHaveFocus();
+  });
+});
+
+describe('Token caller handlers while disabled (spec:AST-085 FR2)', () => {
+  it.each([
+    ['a clickable token', {onClick: () => {}}],
+    ['a link token with Remove', {href: '/x', onRemove: () => {}}],
+    ['a disabled link token', {href: '/x'}],
+  ])('%s runs no caller pointer or mouse handler', (_, own) => {
+    const handlers = {
+      onPointerDown: vi.fn(),
+      onPointerUp: vi.fn(),
+      onMouseDown: vi.fn(),
+      onMouseEnter: vi.fn(),
+    };
+    const {container} = render(
+      <Token label="Tag" {...own} {...handlers} isDisabled />,
+    );
+    const root = container.firstElementChild as HTMLElement;
+    for (const element of [root, ...root.querySelectorAll('*')]) {
+      fireEvent.pointerDown(element);
+      fireEvent.mouseDown(element);
+      fireEvent.pointerUp(element);
+      fireEvent.mouseEnter(element);
+    }
+    for (const handler of Object.values(handlers)) {
+      expect(handler).not.toHaveBeenCalled();
+    }
+  });
+
+  it('passes a key to the caller of a disabled clickable token', () => {
+    const onKeyDown = vi.fn();
+    render(
+      <Token label="Tag" onClick={() => {}} onKeyDown={onKeyDown} isDisabled />,
+    );
+    fireEvent.keyDown(screen.getByRole('button', {name: 'Tag'}), {
+      key: 'ArrowRight',
+    });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Token inside a ClickableCard', () => {
+  function renderInCard() {
+    const onToken = vi.fn();
+    const onCard = vi.fn();
+    render(
+      <ClickableCard label="Project" onClick={onCard}>
+        <span>Card text</span>
+        <Token
+          label="Design"
+          icon={<span data-testid="token-icon">*</span>}
+          onClick={onToken}
+        />
+      </ClickableCard>,
+    );
+    return {onToken, onCard};
+  }
+
+  it("runs only the token's action for a click on the chip outside its button", async () => {
+    const {onToken, onCard} = renderInCard();
+    await userEvent.click(screen.getByTestId('token-icon'));
+    expect(onToken).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("runs only the token's action for a click on its label", async () => {
+    const {onToken, onCard} = renderInCard();
+    await userEvent.click(screen.getByRole('button', {name: 'Design'}));
+    expect(onToken).toHaveBeenCalledTimes(1);
+    expect(onCard).not.toHaveBeenCalled();
+  });
+
+  it("still runs the card's action for a click on the card outside the token", async () => {
+    const {onToken, onCard} = renderInCard();
+    await userEvent.click(screen.getByText('Card text'));
+    expect(onCard).toHaveBeenCalledTimes(1);
+    expect(onToken).not.toHaveBeenCalled();
   });
 });

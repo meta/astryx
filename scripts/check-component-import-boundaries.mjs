@@ -540,6 +540,7 @@ export async function measureEntry(
  * record's INV9 gap), as does a new call to an existing loader function.
  */
 export const DEFERRED_LOADS = [
+  ['ContextMenu/lazyContextMenuSurface.ts', './ContextMenuSurface'],
   ['DateRangeInput/DateRangeCalendar.tsx', '../Calendar/Calendar'],
   ['DateRangeInput/DateRangeSheet.tsx', './DateRangeSheetFrame'],
   ['DropdownMenu/lazyMenuBottomSheet.ts', './MenuBottomSheetActionList'],

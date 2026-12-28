@@ -11,7 +11,7 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import {useState} from 'react';
-import {cleanup, render, screen, fireEvent} from '@testing-library/react';
+import {act, cleanup, render, screen, fireEvent} from '@testing-library/react';
 import {useTreeFocus} from './useTreeFocus';
 
 interface Node {
@@ -399,5 +399,167 @@ describe('useTreeFocus activation + typeahead', () => {
     // "ap" refines the search; Apricot still matches, so focus holds.
     fireEvent.keyDown(tree, {key: 'p'});
     expect(screen.getByTestId('apricot')).toHaveFocus();
+  });
+});
+
+// =============================================================================
+// Custom itemSelector (non-treeitem hosts, e.g. treegrid rows)
+// =============================================================================
+
+/**
+ * A treegrid whose rows are the navigable items, matched through a custom
+ * `itemSelector`. Exercises the hook's DOM contract when the focus owner is
+ * not `role="treeitem"`.
+ */
+function RowGrid({
+  nodes,
+  itemSelector = 'tr[data-tree-id]',
+  hasRovingTabIndex = false,
+}: {
+  nodes: Node[];
+  itemSelector?: string;
+  hasRovingTabIndex?: boolean;
+}) {
+  const {treeRef, handleKeyDown, handleFocus} = useTreeFocus<HTMLTableElement>({
+    itemSelector,
+    hasRovingTabIndex,
+  });
+  return (
+    <table
+      ref={treeRef}
+      role="treegrid"
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}>
+      <tbody>
+        {nodes.map(n => (
+          <tr
+            key={n.id}
+            aria-level={n.level}
+            aria-expanded={n.expanded}
+            data-tree-id={n.id}
+            tabIndex={-1}
+            data-testid={n.id}>
+            <td>
+              <button type="button" tabIndex={-1}>
+                {n.label}
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+describe('useTreeFocus custom itemSelector', () => {
+  it('resolves the focused item through itemSelector, not role="treeitem"', () => {
+    render(<RowGrid nodes={FLAT} />);
+    const grid = screen.getByRole('treegrid');
+    screen.getByTestId('a').focus();
+
+    fireEvent.keyDown(grid, {key: 'ArrowDown'});
+    expect(screen.getByTestId('b')).toHaveFocus();
+    fireEvent.keyDown(grid, {key: 'ArrowDown'});
+    expect(screen.getByTestId('c')).toHaveFocus();
+    fireEvent.keyDown(grid, {key: 'ArrowUp'});
+    expect(screen.getByTestId('b')).toHaveFocus();
+  });
+
+  it('moves from the active row and stops at the end with a root-scoped selector', () => {
+    render(<RowGrid nodes={FLAT} itemSelector=":scope > tbody > tr" />);
+    const middle = screen.getByRole('row', {name: 'Banana'});
+    const last = screen.getByRole('row', {name: 'Cherry'});
+    middle.focus();
+
+    fireEvent.keyDown(middle, {key: 'ArrowDown'});
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(last, {key: 'ArrowDown'});
+    expect(last).toHaveFocus();
+  });
+
+  it('moves the tab stop to the root-scoped row that owns a focused button', () => {
+    render(
+      <RowGrid
+        nodes={FLAT}
+        itemSelector=":scope > tbody > tr"
+        hasRovingTabIndex
+      />,
+    );
+    const first = screen.getByRole('row', {name: 'Apple'});
+    const middle = screen.getByRole('row', {name: 'Banana'});
+    const button = screen.getByRole('button', {name: 'Banana'});
+    expect(first).toHaveAttribute('tabindex', '0');
+
+    act(() => button.focus());
+
+    expect(middle).toHaveAttribute('tabindex', '0');
+    expect(first).toHaveAttribute('tabindex', '-1');
+    fireEvent.keyDown(button, {key: 'ArrowUp'});
+    expect(first).toHaveFocus();
+  });
+
+  it('Home / End work from a non-treeitem focus owner', () => {
+    render(<RowGrid nodes={FLAT} />);
+    const grid = screen.getByRole('treegrid');
+    screen.getByTestId('b').focus();
+
+    fireEvent.keyDown(grid, {key: 'End'});
+    expect(screen.getByTestId('c')).toHaveFocus();
+    fireEvent.keyDown(grid, {key: 'Home'});
+    expect(screen.getByTestId('a')).toHaveFocus();
+  });
+});
+
+// =============================================================================
+// Roving tab stop follows focus (hasRovingTabIndex)
+// =============================================================================
+
+/** A roving-tabindex tree: the hook owns the single tab stop. */
+function RovingTree({nodes}: {nodes: Node[]}) {
+  const {treeRef, handleKeyDown, handleFocus} = useTreeFocus<HTMLUListElement>({
+    hasRovingTabIndex: true,
+  });
+  return (
+    <ul
+      ref={treeRef}
+      role="tree"
+      onKeyDown={handleKeyDown}
+      onFocus={handleFocus}>
+      {nodes.map(n => (
+        <li
+          key={n.id}
+          role="treeitem"
+          aria-level={n.level}
+          data-tree-id={n.id}
+          tabIndex={-1}
+          data-testid={n.id}>
+          <button type="button" tabIndex={-1}>
+            {n.label}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+describe('useTreeFocus roving tab stop', () => {
+  it('moves the tab stop to a treeitem focused by a click or programmatically', () => {
+    render(<RovingTree nodes={FLAT} />);
+    expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '0');
+
+    act(() => screen.getByTestId('c').focus());
+
+    expect(screen.getByTestId('c')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves the tab stop to the treeitem that owns a focused descendant', () => {
+    render(<RovingTree nodes={FLAT} />);
+
+    act(() => screen.getByRole('button', {name: 'Banana'}).focus());
+
+    expect(screen.getByTestId('b')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('a')).toHaveAttribute('tabindex', '-1');
   });
 });

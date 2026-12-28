@@ -83,6 +83,46 @@ describe('generated theme-module state', () => {
     });
   });
 
+  it.each([
+    ['a theme not added', ['stone']],
+    ['a slug twice', ['ocean', 'ocean']],
+    ['an empty list', []],
+  ])('refuses a hand-edited noFonts that lists %s', (_, noFonts) => {
+    const source = renderThemeModule([packageEntry()], 'ocean', true).replace(
+      '"defaultThemeSlug":"ocean"',
+      `"defaultThemeSlug":"ocean","noFonts":${JSON.stringify(noFonts)}`,
+    );
+    expect(() => parseThemeModuleRecord(source)).toThrow(
+      /noFonts must list each added theme at most once/,
+    );
+  });
+
+  it('records an intentional system-font fallback without importing fonts', () => {
+    const source = renderThemeModule(
+      [
+        packageEntry(),
+        {
+          ...packageEntry('neutral'),
+          fontStylesheet: '@acme/themes/themes/neutral.fonts.css',
+        },
+      ],
+      'ocean',
+      true,
+      {noFonts: ['neutral']},
+    );
+
+    expect(source).toContain('"noFonts":["neutral"]');
+    expect(source).toContain('import "@acme/themes/themes/ocean.css"');
+    expect(source).not.toContain(
+      'import "@acme/themes/themes/neutral.fonts.css"',
+    );
+    expect(parseThemeModuleRecord(source)).toEqual({
+      themes: {ocean: '@acme/themes', neutral: '@acme/themes'},
+      defaultSlug: 'ocean',
+      noFonts: ['neutral'],
+    });
+  });
+
   it('uses src for a TypeScript project and the project root without src', () => {
     const typed = project();
     fs.mkdirSync(path.join(typed, 'src'));

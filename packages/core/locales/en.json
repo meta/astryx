@@ -507,9 +507,37 @@
     "defaultMessage": "{label} data",
     "description": "Screen-reader-only caption for the small-data table that mirrors a Chart. `{label}` is the Chart's resolved accessible name."
   },
+  "@astryx.chart.heatmapTableCaption": {
+    "defaultMessage": "{label}: {series}",
+    "description": "Screen-reader-only caption for the hidden table that lists one heatmap's values, with a row per column category and a column per row category. `{label}` is the Chart's resolved accessible name; `{series}` is the heatmap name."
+  },
+  "@astryx.chart.dataSummaryCaption": {
+    "defaultMessage": "{label} data summary",
+    "description": "Screen-reader-only heading for the summary a Chart reads in place of its hidden data table when the table would have more than 100 cells. `{label}` names what the replaced table holds: the Chart's accessible name, or, for a heatmap's table, the text of `heatmapTableCaption`."
+  },
+  "@astryx.chart.dataSummaryEntry": {
+    "defaultMessage": "{name}: {points, number} {points, plural, one {point} other {points}}, from {min} at {minPlace} to {max} at {maxPlace}, {missing, number} missing",
+    "description": "Screen-reader-only summary of one data column of a large Chart. `{name}` is the column's header or the heatmap name. `{points}` and `{missing}` are counts of data points and of points with no value. `{min}` and `{max}` are the lowest and highest values as the chart shows them, and `{minPlace}` and `{maxPlace}` say where each occurs: an x value such as a month, or a heatmap cell's column and row. Example: `Revenue: 120 points, from $1,200 at March to $9,800 at July, 2 missing`."
+  },
+  "@astryx.chart.dataSummaryEntryNoValues": {
+    "defaultMessage": "{name}: {points, number} {points, plural, one {point} other {points}}, {missing, number} missing",
+    "description": "Screen-reader-only summary of one data column of a large Chart in which no point has a value, so there is no lowest or highest value. `{name}` is the column's header or the heatmap name; `{points}` and `{missing}` are counts. Example: `Revenue: 120 points, 120 missing`. Match the wording of `dataSummaryEntry`."
+  },
+  "@astryx.chart.heatmapCellPlace": {
+    "defaultMessage": "{column}, {row}",
+    "description": "Screen-reader-only name of one heatmap cell inside a Chart's data summary, as `{minPlace}` or `{maxPlace}`. `{column}` is the cell's column category, such as an hour, and `{row}` its row category, such as a weekday. Example: `9 AM, Monday`."
+  },
   "@astryx.chart.noData": {
     "defaultMessage": "No data",
     "description": "Text shown in a Chart's tooltip and read in its screen-reader data table in place of a value that is missing from the data. Short phrase meaning no value was recorded for this point; not a zero."
+  },
+  "@astryx.chart.heatmapName": {
+    "defaultMessage": "Heatmap",
+    "description": "Screen-reader name for a Chart's only heatmap when the heatmap has no label, read in the caption of its hidden table and in its data summary. Noun naming the kind of chart."
+  },
+  "@astryx.chart.heatmapNameNumbered": {
+    "defaultMessage": "Heatmap {position, number}",
+    "description": "Screen-reader name for a heatmap with no label on a Chart that holds several heatmaps, read in the caption of its hidden table and in its data summary. `{position}` is its 1-based place in series order among all of the chart's heatmaps, labeled ones included. Example: `Heatmap 2`. Match the noun of `heatmapName`."
   },
   "@astryx.chartLegend.label": {
     "defaultMessage": "Chart legend",
@@ -961,19 +989,19 @@
   },
   "@astryx.richTextEditor.link.urlPlaceholder": {
     "defaultMessage": "example.com",
-    "description": "Placeholder of the web address field in the RichTextEditor link popover: an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
+    "description": "Placeholder of the web address field in the RichTextEditor link form (the toolbar's link popover, and the edit form of the link popover plugin): an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
   },
   "@astryx.richTextEditor.link.invalidUrl": {
     "defaultMessage": "Enter a valid http, https, mailto, or tel URL.",
-    "description": "Error under the link popover address field when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
+    "description": "Error under the address field of the RichTextEditor link form (the toolbar's link popover, or the link popover plugin's edit form) when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
   },
   "@astryx.richTextEditor.link.remove": {
     "defaultMessage": "Remove link",
-    "description": "Label and tooltip of the icon button in the RichTextEditor link popover that removes the link from the selected text and keeps the text."
+    "description": "Label and tooltip of the icon button in the RichTextEditor link form and the link popover plugin that removes the link and keeps its text."
   },
   "@astryx.richTextEditor.link.cancel": {
     "defaultMessage": "Cancel",
-    "description": "Label and tooltip of the icon button that closes the RichTextEditor link popover without changing anything."
+    "description": "Label and tooltip of the icon button that closes the RichTextEditor link form without changing anything."
   },
   "@astryx.richTextEditor.link.add": {
     "defaultMessage": "Add link",
@@ -981,7 +1009,23 @@
   },
   "@astryx.richTextEditor.link.update": {
     "defaultMessage": "Update link",
-    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when changing an existing link address."
+    "description": "Label and tooltip of the icon button that applies the address to an existing link in the RichTextEditor link form."
+  },
+  "@astryx.richTextEditor.selectionToolbar.label": {
+    "defaultMessage": "Selected text",
+    "description": "Screen-reader name of the small toolbar RichTextEditor shows beside selected text, which holds formatting for that text (bold, italic, link, and so on). Read as the toolbar's name, e.g. 'Selected text, toolbar'."
+  },
+  "@astryx.richTextEditor.linkPopover.label": {
+    "defaultMessage": "Link",
+    "description": "Screen-reader name of the popover the RichTextEditor link popover plugin shows for the link at the caret, which holds the link's address and its actions. Noun."
+  },
+  "@astryx.richTextEditor.linkPopover.openInNewTab": {
+    "defaultMessage": "Open in new tab",
+    "description": "Label and tooltip of the icon button in the RichTextEditor link popover plugin that opens the link in a new browser tab."
+  },
+  "@astryx.richTextEditor.linkPopover.edit": {
+    "defaultMessage": "Edit link",
+    "description": "Label and tooltip of the icon button in the RichTextEditor link popover plugin that shows the form for the link's address."
   },
   "@astryx.markdown.taskList": {
     "defaultMessage": "Task list",

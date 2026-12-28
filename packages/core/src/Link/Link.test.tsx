@@ -925,3 +925,31 @@ describe('Link names and native attributes', () => {
     expect(link).not.toHaveAttribute('aria-describedby');
   });
 });
+
+describe('Link caller handlers while disabled (spec:AST-085 FR2)', () => {
+  it.each([
+    ['a disabled anchor', {href: '/x'}],
+    ['a disabled button form', {onClick: () => {}}],
+  ])('%s runs no caller pointer, mouse or click handler', (_, own) => {
+    const handlers = {
+      onPointerDown: vi.fn(),
+      onPointerUp: vi.fn(),
+      onMouseDown: vi.fn(),
+      onMouseEnter: vi.fn(),
+    };
+    render(
+      <Link {...own} {...handlers} isDisabled>
+        Docs
+      </Link>,
+    );
+    const link = screen.getByText('Docs').closest('a, button') as HTMLElement;
+    fireEvent.pointerDown(link);
+    fireEvent.mouseDown(link);
+    fireEvent.pointerUp(link);
+    fireEvent.mouseEnter(link);
+    fireEvent.click(link);
+    for (const handler of Object.values(handlers)) {
+      expect(handler).not.toHaveBeenCalled();
+    }
+  });
+});

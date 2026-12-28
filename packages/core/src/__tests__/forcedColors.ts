@@ -8,7 +8,7 @@
  *
  * jsdom cannot emulate `@media (forced-colors: active)` rendering, so
  * component tests assert the next-best thing: that the StyleX dev runtime
- * (runtimeInjection in vitest.config.ts) actually injected the forced-colors
+ * (runtimeInjection in vitest.config.mts) actually injected the forced-colors
  * rules a component relies on for Windows High Contrast support (WCAG 1.4.11).
  * Visual behavior needs manual verification in a forced-colors environment.
  */

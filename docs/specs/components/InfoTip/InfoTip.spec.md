@@ -144,8 +144,9 @@ Consumer migration instructions belong in consumer docs and release notes.
 - **PR1 — No resource of its own.** InfoTip adds no document listener,
   observer, timer, or layer beyond its button's click and pointer-down
   handlers; Tooltip's are the only others it brings. Its touch band (AR1) is
-  CSS, and reads layout only at a tap on it, by a finger, a pen or a mouse
-  while the band exists.
+  CSS. It reads the tip's box once when a press on it begins, and reads
+  layout again only at a tap on its band, by a finger, a pen or a mouse while
+  the band exists.
 
 ## Accessibility contract
 
@@ -216,12 +217,16 @@ from the icon registry, and the help surface is Tooltip's
 
 **Reference:** `component:InfoTip/DEC-1`
 **Decider:** `cixzhang`, `2026-10-31`; amended `2026-11-03`
+**Amended by:** `component:Tooltip` DEC-3 (Tooltip's hook gains a click
+toggle; InfoTip's design is unchanged)
 
 Help behind an "i" is the same job as a tooltip that pins on a press, so
 InfoTip supplies only the named button, its icon, its default, and the press
 that pins, and is built entirely on `useTooltip`'s public `show()` and `hide()`
-(`component:Tooltip` FR12). Tooltip has no toggle option of its own: InfoTip
-pins the way any app's toggle-style button does. A component built entirely
+(`component:Tooltip` FR12). `<Tooltip>` has no toggle prop of its own
+(`component:Tooltip` DEC-1). InfoTip pins through `show()` and `hide()`
+directly; an app's own toggle-style button gets the same pin from
+`useTooltip`'s `clickTrigger: 'toggle'` (`component:Tooltip` DEC-3, FR15). A component built entirely
 on another public API is one API with it
 (`architecture:public-component-api` INV21, the reasoning `spec:AST-107` DEC-2
 and DEC-3 apply to a component over a public factory), as `component:MoreMenu`

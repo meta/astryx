@@ -166,7 +166,7 @@ test.describe('the touch band (spec:AST-094 FR42), under a finger', () => {
         () => (window as unknown as {__hitAreaCounts: object}).__hitAreaCounts,
       ),
     ).toEqual({reads: 0, observers: 0});
-    // A finger on the band reads the pressed control at the tap's click. The
+    // A finger on the band reads the pressed control at the press. The
     // scroll above can move the button out of view, so bring it back first.
     await page.evaluate(() => window.scrollTo(0, 0));
     const lone = await boxOf(page, 'lone');

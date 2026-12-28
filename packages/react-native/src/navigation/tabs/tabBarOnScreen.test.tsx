@@ -371,6 +371,11 @@ describe('a popover below a mid-screen field in a drawn tab (Android)', () => {
 
 /** A field's popover in a layer host inside the tab screen, opened mid-screen; returns the placed surface's style. */
 function openInScreen(tree: ReactTestRenderer, fieldBottom: number) {
+  return openInScreenLive(tree, fieldBottom)();
+}
+
+/** Opens as `openInScreen` does; reads the placed surface's style each call (it re-fits while open). */
+function openInScreenLive(tree: ReactTestRenderer, fieldBottom: number) {
   const wrapper = tree.root.findAll(
     node => typeof node.type === 'string' && node.props.testID === 'p',
   )[0]!;
@@ -407,7 +412,8 @@ function openInScreen(tree: ReactTestRenderer, fieldBottom: number) {
       nativeEvent: {layout: {x: 0, y: 0, width: 240, height: PANEL}},
     }),
   );
-  return StyleSheet.flatten(node!.props.style);
+  const box = node!;
+  return () => StyleSheet.flatten(box.props.style);
 }
 
 function FieldPopover() {
@@ -420,34 +426,35 @@ function FieldPopover() {
   );
 }
 
-describe('the slid-away bar’s room stays covered while something drawn sits above it', () => {
-  const mountTabs = (
-    source: ChromeScroll,
-    Screen: React.ComponentType,
-    options?: React.ComponentProps<typeof T.Screen>['options'],
-  ) => {
-    const tree = renderWithTheme(
-      <AstryxCapabilitiesProvider
-        isPlatformEnabled={false}
-        isHapticsEnabled={false}>
-        <InsetsProvider insets={WINDOW}>
-          <NavigationRoot>
-            <T.Navigator render="drawn" tabBar={() => <Bar source={source} />}>
-              <T.Screen
-                name="Field"
-                component={Screen}
-                {...(options !== undefined ? {options} : null)}
-              />
-              <T.Screen name="Other" component={OtherTab} />
-            </T.Navigator>
-          </NavigationRoot>
-        </InsetsProvider>
-      </AstryxCapabilitiesProvider>,
-    );
-    layOut(tree);
-    return tree;
-  };
+/** A drawn tabs navigator whose Field tab renders `Screen`; the bar laid out at BAR. */
+function mountTabs(
+  source: ChromeScroll,
+  Screen: React.ComponentType,
+  options?: React.ComponentProps<typeof T.Screen>['options'],
+) {
+  const tree = renderWithTheme(
+    <AstryxCapabilitiesProvider
+      isPlatformEnabled={false}
+      isHapticsEnabled={false}>
+      <InsetsProvider insets={WINDOW}>
+        <NavigationRoot>
+          <T.Navigator render="drawn" tabBar={() => <Bar source={source} />}>
+            <T.Screen
+              name="Field"
+              component={Screen}
+              {...(options !== undefined ? {options} : null)}
+            />
+            <T.Screen name="Other" component={OtherTab} />
+          </T.Navigator>
+        </NavigationRoot>
+      </InsetsProvider>
+    </AstryxCapabilitiesProvider>,
+  );
+  layOut(tree);
+  return tree;
+}
 
+describe('the slid-away bar’s room stays covered while something drawn sits above it', () => {
   it('an accessory the tabs view docks above the bar: the popover does not take the room (it would open over the accessory)', () => {
     const {height: H} = Dimensions.get('window');
     const source = createChromeScroll();
@@ -526,5 +533,23 @@ describe('the slid-away bar’s room stays covered while something drawn sits ab
     expect(underInner).toBeGreaterThan(0);
     act(() => source.scrollY.setValue(BAR * 3));
     expect(inner.at(-1)).toBe(underInner);
+  });
+});
+
+describe('an open popover when the bar comes back', () => {
+  it('moves above whole instead of shrinking below (it fit below while the bar was away)', () => {
+    const {height: H} = Dimensions.get('window');
+    const source = createChromeScroll();
+    const tree = mountTabs(source, FieldPopover);
+    act(() => source.scrollY.setValue(BAR * 3));
+    // With the bar away the panel fits below with 20 dp to spare; with the bar back it fits only above.
+    const fieldBottom = H - WINDOW.bottom - 8 - 4 - PANEL - 20;
+    const placed = openInScreenLive(tree, fieldBottom);
+    expect(placed()).toMatchObject({top: fieldBottom + 4});
+    expect(placed().maxHeight).toBeUndefined();
+    act(() => source.scrollY.setValue(0));
+    expect(placed().top).toBeUndefined();
+    expect(placed().bottom).toBeDefined();
+    expect(placed().maxHeight).toBeUndefined();
   });
 });

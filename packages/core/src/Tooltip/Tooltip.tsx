@@ -293,7 +293,8 @@ export function Tooltip({
     isOpen,
     isDefaultOpen,
     maxWidth,
-    onShow: handleShow,
+    // Without `onOpenChange`, a held-closed Tooltip cannot ask to open.
+    onShow: onOpenChange == null ? undefined : handleShow,
     onHide: handleHide,
   });
 

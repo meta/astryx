@@ -493,7 +493,7 @@ those contracts, and one user-facing rule that no component owns: how a
   measuring in JS, as `architecture:component-style-authoring` INV2 prefers. A
   per-frame, scroll or resize path reads no layout, except a read a current
   clause requires there: `architecture:layer-runtime`'s placement re-reads,
-  INV11's keyboard read, INV12's and `component:Resizable` FR8's
+  INV11's keyboard read, a rich-text editor's caret-anchor read (after an edit or a resize, the editor measures the caret's line once to move the one-pixel anchor its anchored layer follows, and reads each ancestor's computed overflow up to the root once to find a scroll region around the link; `component:RichTextEditorLinkPopoverPlugin` FR6), INV12's and `component:Resizable` FR8's
   before-and-after measurement, and the reorder drag's scroll read: during a
   reorder drag, the engine reads its scroller's scroll offset once per frame
   after a scroll it didn't cause, before its writes. Each such read happens
@@ -663,10 +663,10 @@ contracts.
   reads: "Stores values only. Refs to DOM nodes are not attached yet when this
   runs." Internal: never in `hooks/index.ts` or the package entry; Lab imports
   both from `@astryxdesign/core/internal/committed-ref`, as it reaches other
-  Core internals. Lab imports `createSharedContext`, its one export, from
-  `@astryxdesign/core/internal/shared-context`, so a Lab component's context
-  reaches a swizzled copy's provider under one shared key (`spec:AST-110`
-  FR3).
+  Core internals. Lab and `@astryxdesign/charts` import `createSharedContext`, its one export,
+  from `@astryxdesign/core/internal/shared-context`, so a Lab or Charts
+  component's context reaches a swizzled copy's provider under one shared key
+  (`spec:AST-110` FR3).
 - `packages/core/src/hooks/useDraftState.ts` — Core's one shared draft hook
   (INV3a, DEC-6). `useDraftState(source, initial?, isEqual?)` returns
   `[draft, setDraft, reset]`; `reset` keeps one identity, and `setDraft`
