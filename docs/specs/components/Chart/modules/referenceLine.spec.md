@@ -368,9 +368,18 @@ adds no code to the chart or to its data marks.
 The Decider's words: "The halo would be satisfactory and reusing the helper
 seems like the right call."
 
+A reference line without a label still loads the label module and the hidden
+probe that measures the label's text style and spacing, because the line
+imports them whether or not it has a label. The Decider accepted that cost on
+2026-12-28: "Keep measuring, accept the cost."
+
 Rejected: a surface-colored backing sized to the label's box where it covers a
 mark, because every chart then loads the code that tests each mark against the
 label's box.
+
+Rejected: placing labels with Core's supporting text values and no probe,
+because a reader's larger text then grows past the label's box, so a label at
+the plot's edge clips and its own line reaches into it.
 
 ### DEC-6 — A range paints one color
 
