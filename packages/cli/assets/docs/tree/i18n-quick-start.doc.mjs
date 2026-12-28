@@ -102,7 +102,7 @@ import frFR from '@astryxdesign/core/locales/fr-FR.generated.js';
       content: [
         {
           type: 'prose',
-          text: "Astryx formats and reads dates, times, relative times and lists with the browser's `Intl` in the provider's locale. Some browsers ship no data for some languages: Chromium has none for Welsh (`cy`), Irish (`ga`) or Scottish Gaelic (`gd`), so dates there show in the browser's default language (Calendar's weekday headers in English), and dates typed in that language are not read. Before the first render, load an `Intl` polyfill with data for every locale the app can switch to, the ones the browser has included: once the polyfill is in, it formats every locale itself, so a locale whose data is not loaded shows in another loaded locale, such as the first one loaded. Only browsers whose `Intl.DateTimeFormat` lacks the locale, or a feature `shouldPolyfill` checks, download it.",
+          text: "Astryx formats numbers, dates, times, relative times and lists, reads typed dates, and sorts with the browser's `Intl` in the provider's locale. Some browsers ship no data for some languages: Chromium has none for Welsh (`cy`), Irish (`ga`) or Scottish Gaelic (`gd`), so numbers, dates and sort order there follow the browser's default language (Calendar's weekday headers in English), and dates typed in that language are not read. Before the first render, load an `Intl` polyfill with data for every locale the app can switch to, the ones the browser has included: once the polyfill is in, it formats every locale itself, so a locale whose data is not loaded shows in another loaded locale, such as the first one loaded. Only browsers whose `Intl.DateTimeFormat` lacks the locale, or a feature `shouldPolyfill` checks, download it.",
         },
         {
           type: 'code',
@@ -137,7 +137,7 @@ await polyfillDates(['en-GB', 'cy', 'ga', 'gd']);`,
         },
         {
           type: 'prose',
-          text: 'With British English, the time-zone data and one more locale, the polyfill adds about 140 KB (gzip) for the browsers that load it, and each further locale about 29 KB; the `shouldPolyfill` check, about 14 KB, is in every bundle. The polyfill formats only the Gregorian calendar, so where it loads, a Calendar whose `calendar` is not Gregorian shows Gregorian month names. Relative times ("2 days ago") and lists need their own polyfills, `@formatjs/intl-relativetimeformat` and `@formatjs/intl-listformat`.',
+          text: 'With British English, the time-zone data and one more locale, the polyfill adds about 140 KB (gzip) for the browsers that load it, and each further locale about 29 KB; the `shouldPolyfill` check, about 14 KB, is in every bundle. The polyfill formats only the Gregorian calendar, so where it loads, a Calendar whose `calendar` is not Gregorian shows Gregorian month names. Relative times ("2 days ago") and lists need their own polyfills, `@formatjs/intl-relativetimeformat` and `@formatjs/intl-listformat`. Numbers need their own polyfill, `@formatjs/intl-numberformat`. No polyfill supplies sort order, which stays the browser\'s.',
         },
       ],
     },
