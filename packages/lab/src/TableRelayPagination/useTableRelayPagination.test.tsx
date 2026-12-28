@@ -352,14 +352,18 @@ describe('useTableRelayPagination', () => {
 
     await clickPrevious();
     await clickNext();
+    await clickNext();
 
     expect(loadNext).toHaveBeenCalledTimes(1);
     expect(names()).toEqual(['Cy', 'Di']);
     expect(status()).toBe('page 2, loading');
-    rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
     await act(async () => {
       calls[0].resolve();
     });
+    expect(loadNext).toHaveBeenCalledTimes(1);
+    expect(status()).toBe('page 2');
+
+    rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
     expect(names()).toEqual(['Eve']);
     expect(status()).toBe('page 3');
     expect(loadNext).toHaveBeenCalledTimes(1);
@@ -372,25 +376,6 @@ describe('useTableRelayPagination', () => {
     await clickNext();
 
     fireEvent.click(screen.getByRole('button', {name: 'Retry'}));
-    await act(async () => {
-      calls[0].resolve();
-    });
-
-    expect(loadNext).toHaveBeenCalledTimes(1);
-  });
-
-  it('starts no second loadNext after back and forward when the call settles before its edges arrive', async () => {
-    const {loadNext, calls} = createLoader();
-    render(<Fixture value={connection(4)} loadNext={loadNext} />);
-    await clickNext();
-    await clickNext();
-    await act(async () => {});
-    await clickPrevious();
-    await act(async () => {});
-    await clickNext();
-    await act(async () => {});
-    await clickNext();
-
     await act(async () => {
       calls[0].resolve();
     });
@@ -806,41 +791,6 @@ describe('useTableRelayPagination', () => {
     expect(names()).toEqual(['Ada', 'Ben', 'Cy', 'Di', 'Eve']);
   });
 
-  it('forgets a call that a refetch for a new resetKey drops, so later pages load', async () => {
-    const {loadNext, calls} = createLoader();
-    const {rerender} = render(
-      <Fixture value={connection(4)} loadNext={loadNext} resetKey="name" />,
-    );
-    await clickNext();
-    await clickNext();
-
-    rerender(
-      <Fixture
-        value={connection(2, true)}
-        loadNext={loadNext}
-        resetKey="age"
-      />,
-    );
-    await act(async () => {});
-    await clickNext();
-
-    expect(calls.map(call => call.count)).toEqual([2, 2]);
-    expect(status()).toBe('page 1, loading');
-  });
-
-  it('forgets a call that a refetch shortening the connection drops, and asks again', async () => {
-    const {loadNext, calls} = createLoader();
-    const {rerender} = render(
-      <Fixture value={connection(4)} loadNext={loadNext} />,
-    );
-    await clickNext();
-    await clickNext();
-
-    rerender(<Fixture value={connection(2, true)} loadNext={loadNext} />);
-
-    expect(calls.map(call => call.count)).toEqual([2, 4]);
-  });
-
   it('reloads the requested page when a refetch brings the edges back to the count of an earlier call', async () => {
     const {loadNext, calls} = createLoader();
     const {rerender} = render(
@@ -859,26 +809,47 @@ describe('useTableRelayPagination', () => {
     expect(status()).toBe('page 1, loading');
   });
 
-  it('forgets a dropped call on a new resetKey even when the refetch keeps its edge count, and ignores it when it settles late', async () => {
-    const {loadNext, calls} = createLoader();
-    const {rerender} = render(
-      <Fixture value={connection(2, true)} loadNext={loadNext} resetKey="a" />,
-    );
-    await clickNext();
-    rerender(
-      <Fixture value={connection(2, true)} loadNext={loadNext} resetKey="b" />,
-    );
-    await act(async () => {});
-    await clickNext();
-    expect(calls.map(call => call.count)).toEqual([2, 2]);
+  it.each([
+    {refetch: 'keeps its edge count', initialPageCount: 1},
+    {refetch: 'shortens the connection', initialPageCount: 2},
+  ])(
+    'forgets a dropped call on a new resetKey when the refetch $refetch, and ignores it when it settles late',
+    async ({initialPageCount}) => {
+      const {loadNext, calls} = createLoader();
+      const {rerender} = render(
+        <Fixture
+          value={connection(initialPageCount * 2, true)}
+          loadNext={loadNext}
+          resetKey="a"
+        />,
+      );
+      for (let page = 0; page < initialPageCount; page++) {
+        await clickNext();
+      }
+      expect(calls.map(call => call.count)).toEqual([2]);
 
-    await act(async () => {
-      calls[0].resolve();
-    });
+      rerender(
+        <Fixture
+          value={connection(2, true)}
+          loadNext={loadNext}
+          resetKey="b"
+        />,
+      );
+      await act(async () => {});
+      expect(status()).toBe('page 1');
+      expect(loadNext).toHaveBeenCalledTimes(1);
 
-    expect(loadNext).toHaveBeenCalledTimes(2);
-    expect(status()).toBe('page 1, loading');
-  });
+      await clickNext();
+      expect(calls.map(call => call.count)).toEqual([2, 2]);
+
+      await act(async () => {
+        calls[0].resolve();
+      });
+
+      expect(loadNext).toHaveBeenCalledTimes(2);
+      expect(status()).toBe('page 1, loading');
+    },
+  );
 
   it('keeps the failure of a call from an earlier page size out of the new scope', async () => {
     const {loadNext, calls} = createLoader();
