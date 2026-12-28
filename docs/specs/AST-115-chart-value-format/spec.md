@@ -122,7 +122,9 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   runtime cannot show it (`architecture:internationalization` INV8 and INV10).
   A provider locale or calendar change re-renders the formatted text (INV4).
   The server and the client produce the same text for the same provider
-  values.
+  values. On a time axis, Chart renders the hidden table and its summary only
+  after it measures its width, as it renders the plot, so a server render
+  writes no x text that a viewer's timezone could change (FR22, DEC-14).
 - **FR5 — The tooltip shows formatted values.** The default tooltip body shows
   the x text as its heading. It shows each row's value text, both as the
   single bare value and in labelled rows. Each `TooltipSeriesValue` row carries
@@ -362,13 +364,6 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
     and its result follows FR8: `null` or `undefined` reads FR8's default
     text, and a returned string, the empty string included, reads as given.
     A custom tooltip `render` receives the raw x.
-  - FR22 gap: under the viewer's local timezone, the default text depends on
-    the timezone of the host that renders it. A chart that renders its hidden
-    table before it measures its width, such as one with a start or end
-    legend, can therefore render server text that differs from the client's
-    for the same provider values, which FR4 forbids. For example, the epoch
-    x `1780272000000` in `en-US` reads `Jun 2026` on a UTC server and
-    `May 31, 2026, 5:00 PM` in Los Angeles. OQ1 holds the decision.
 
 ### Platform support
 
@@ -405,7 +400,8 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
   default text (FR20).
 - On a time axis without `formatXValue`, Chart's tooltip heading, hidden
   table row headers and summary places read x as dates (FR22), and the `Chart`
-  and `ChartTooltip` consumer docs say so.
+  and `ChartTooltip` consumer docs say so. On a time axis, the hidden table
+  and its summary render once Chart has measured its width (FR4).
 
 ## Verification
 
@@ -428,7 +424,7 @@ calendar: CalendarSystem) => string | null | undefined`. A format returns the
 | FR19     | `currency()` unit tests with literal `en-US` text and expected strings from platform `Intl`; type tests; a `Chart` test with a full-amount `formatValue` beside a compact `formatTick`                                                                           | `1234567`, `1234.5`, `-1234.5`, `999.9996`, and an amount that rounds to zero; each fraction-digit option alone and both; options that `Intl.NumberFormat` rejects, at the factory call; `de-DE` and `fr-FR` call-time locales; no options, a locale string, and `compact` set to `true`; `null`, `NaN`, and non-numeric text                                                                                                                                                                                                                                                                                                                                    | the full form shows compact notation, loses a group separator, rounds other than the options say, or puts the sign after the symbol; rejected options pass or fail only at format time; the compact default or a locale string call changes output; or an unsupported option key, or a fraction-digit option without `compact: false`, type-checks                                                                                            |
 | FR20     | Built-in formatter unit tests with literal `en-US` text; a `Chart` test with the expected phrase read from the catalog                                                                                                                                           | `''`, `' '`, a tab, a non-breaking space, `true`, and `false` into `compactNumber`, `percent`, `currency('$')`, and `fullNumber()`; `0`, `'0'`, `'1234'`, `new Boolean(true)`, `[5]`, and a `BigInt` beyond `Number.MAX_SAFE_INTEGER`; `shortDate` and `monthYear` with `''` and `true`; a chart row with a blank and a boolean value under a built-in format, in the tooltip and the data table                                                                                                                                                                                                                                                                 | a blank string or a boolean reads digits; `0`, `'0'`, a non-blank string, a boxed value, or an array reads the default text; or the output of `shortDate` or `monthYear` changes                                                                                                                                                                                                                                                              |
 | FR21     | `Chart` accessibility tests under an `InternationalizationProvider`: expected text written by hand from known inputs and literal formatter output, plus a check that each summary value equals the replaced table's cell text for the same point                 | a series-level `formatValue`; two series that read one key with different formatters; a WebGL dot series; a heatmap; `en-US` and one other locale                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | a summary value or place that differs from the hand-written text, or from the table's text for the same point, fails                                                                                                                                                                                                                                                                                                                          |
-| FR22     | `ChartTooltip` and `Chart` accessibility tests with expected strings from platform `Intl`, under two process timezones                                                                                                                                           | each granularity; an epoch-millisecond x; a non-instant x; a UTC axis with `Date`s at UTC midnight; a repeated hour when daylight saving time ends; a `persian` provider calendar; a `formatXValue`, including one that returns `null`; a custom `render`; the summary above 100 cells; a chart with a start or end legend and an epoch-number x rendered on the server in one process timezone and read on the client in another, with a UTC axis as the control                                                                                                                                                                                                | an x that shows a field its granularity does not name or omits one it names, reads in another timezone or calendar, differs between the tooltip, the table and the summary, shows no offset on a repeated wall time, or replaces a `formatXValue` result, fails                                                                                                                                                                               |
+| FR22     | `ChartTooltip` and `Chart` accessibility tests with expected strings from platform `Intl`, under two process timezones                                                                                                                                           | each granularity; an epoch-millisecond x; a non-instant x; a UTC axis with `Date`s at UTC midnight; a repeated hour when daylight saving time ends; a `persian` provider calendar; a `formatXValue`, including one that returns `null`; a custom `render`; the summary above 100 cells; a time chart with a start or end legend and an epoch-number x rendered on the server, then measured on the client in another process timezone, with a UTC axis as the control                                                                                                                                                                                            | an x that shows a field its granularity does not name or omits one it names, reads in another timezone or calendar, differs between the tooltip, the table and the summary, shows no offset on a repeated wall time, or replaces a `formatXValue` result, fails. Server HTML of a time chart that holds a hidden table, a summary or any default x text also fails.                                                                           |
 
 ## Decision log
 
@@ -655,7 +651,7 @@ changes charts that use no built-in format.
 ### DEC-14 — A time axis reads its x values as dates by default
 
 **Reference:** `spec:AST-115/DEC-14`
-**Decider:** pending
+**Decider:** `marie-lucas`, `2026-12-28` ("Fix it everywhere"; "Show them after measuring")
 
 On a time axis, x is an instant. `String(value)` reads a `Date` as a long,
 timezone-labelled string in the viewer's local time, and an epoch number as a
@@ -665,20 +661,24 @@ heading, the table's row headers and the summary's places read each instant as
 a date in the axis timezone, with the fields the chart's data needs. They agree
 with each other and with the axis timezone. Series values keep DEC-6.
 
+Time support is built into every chart, so this default ships with Chart on
+every chart page, including pages without a time axis or without an axis at
+all. The owner accepted that shared cost for readable dates without app
+format code.
+
+A date in the viewer's local timezone depends on the host that writes it. On a
+time axis the hidden table and its summary therefore render once Chart has
+measured its width, as the plot does (FR4): a server render writes no x text
+to disagree with the client. A time chart with a start or end legend has no
+hidden table until its page's scripts run.
+
 Rejected: the fields of the tick step, because the table and the summary exist
-without an axis and do not depend on an axis fit.
+without an axis and do not depend on an axis fit; the axis's own formatter
+only when an axis is drawn, because the table's text would then depend on
+whether an axis is drawn; UTC on the server and the first client render,
+because a reader can meet UTC dates without a zone mark; and an FR4 exception,
+because the server and client text would disagree.
 
 ## Open questions
 
-- **OQ1 — First render of the default x text under a local axis.**
-  (`human-design`) How does FR22's default text meet FR4's same server and
-  client text when the axis timezone is the viewer's local timezone and the
-  hidden table renders before Chart measures its width? The candidates:
-  - The table renders on a time axis only after Chart measures its width, as
-    the plot does, so no server render shows the default x text. Server HTML
-    then has no hidden table on a time chart with a start or end legend.
-  - The server and the first client render read the default x text in UTC,
-    and the client then reads it in the viewer's timezone. Text that a reader
-    meets before that switch reads in UTC.
-  - FR4 names the default x text under a local axis as its one exception, and
-    the server and client texts can differ.
+None.

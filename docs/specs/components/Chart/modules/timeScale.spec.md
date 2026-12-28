@@ -211,8 +211,11 @@ An interval fits when it contributes at least one interior label and all its non
   and its summary's places read each instant x as the date text of
   `spec:AST-115` FR22, in the axis timezone (FR5). A caller's `formatXValue`
   replaces that text, and the time axis changes nothing it returns. Series
-  values there are unchanged. A heatmap column's x value is the one FR11 or
-  FR12 gives, and its text follows the same rules.
+  values there are unchanged. The hidden table and its summary render once
+  Chart has measured its width (`spec:AST-115` FR4), so a server render of a
+  time chart writes no x text; a time chart with a start or end legend has
+  no hidden table until its page's scripts run. A heatmap column's x value is
+  the one FR11 or FR12 gives, and its text follows the same rules.
 
 - **AR2 — Keyboard and assistive technology.** No new focus stop, keyboard selection model, announcement or tooltip association. Preserve the named chart image and existing description. A keyboard cannot reveal an individual bar’s card or a shortened tick’s pointer tooltip. When no hidden table is available, such as above the existing cell threshold, this can leave no equivalent per-row access. Even when present, the table is not a transcript of generated dates. Neither the 6% tint nor the pointer readout provides a keyboard alternative. No change to motion settings.
 
