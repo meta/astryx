@@ -13,7 +13,7 @@
  *   without a handle. It checks Reduce Motion by pointer, and the edge reveal:
  *   a block-end and an inline-edge reveal and conceal, and the two-state form.
  *   Each element's moving edge sits on the content beside it on every frame, a
- *   reversal included. The copy of a scroll container's visible part shows its
+ *   reversal included. The copy of a content area's visible part shows its
  *   content as it was
  * @position Real-browser verification of `spec:AST-105` and
  *   `architecture:react-component-runtime` INV12
@@ -1244,6 +1244,7 @@ test.describe('spec:AST-105 Coverage', () => {
   for (const view of [
     {
       name: 'a view that fills it by a percentage height',
+      main: 'height: 300px; overflow: auto',
       html: `<div style="display: flex; flex-direction: column; height: 100%">
           <div data-part style="flex: 1 1 0; min-height: 0; overflow: auto">
             <div data-part style="height: 900px"></div></div>
@@ -1252,18 +1253,26 @@ test.describe('spec:AST-105 Coverage', () => {
     },
     {
       name: 'content longer than it, under a sticky header',
+      main: 'height: 300px; overflow: auto',
       html: `<div data-part style="position: sticky; top: 0; height: 30px"></div>
         <div data-part style="height: 2000px"></div>`,
       scrolled: '#main',
     },
+    {
+      name: 'a sticky header that sticks to the scroller around it',
+      main: 'overflow: clip',
+      html: `<div data-part style="position: sticky; top: 0; height: 30px"></div>
+        <div data-part style="height: 2000px"></div>`,
+      scrolled: '#area',
+    },
   ]) {
-    test(`the copy of a scroll container's visible part shows ${view.name} as it was`, async ({
+    test(`the copy of a content area's visible part shows ${view.name} as it was`, async ({
       page,
     }) => {
       await open(
         page,
         `<div id="area" class="area">
-          <div id="main" style="box-sizing: border-box; height: 300px; overflow: auto; padding: 10px; border: 2px solid #99c; background: #eef">${view.html}</div>
+          <div id="main" style="box-sizing: border-box; ${view.main}; padding: 10px; border: 2px solid #99c; background: #eef">${view.html}</div>
         </div>`,
       );
       const shown = await page.evaluate(scrolled => {

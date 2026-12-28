@@ -282,11 +282,15 @@ export function visiblePartCopy(element: HTMLElement): {
   }
   copy.removeAttribute('role');
   copy.removeAttribute('tabindex');
+  const {padding, overflowY} = getComputedStyle(element);
+  // Sticky content sticks to its nearest scroll container. So the copy is a
+  // scroll container only when the element is one.
+  const isScrollContainer = overflowY !== 'visible' && overflowY !== 'clip';
   Object.assign(copy.style, {
-    padding: getComputedStyle(element).padding,
+    padding,
     // The visible part is inside the border and the scrollbars.
     borderWidth: '0px',
-    overflow: 'hidden',
+    overflow: isScrollContainer ? 'hidden' : 'clip',
     translate: 'none',
   });
   const box = element.getBoundingClientRect();
