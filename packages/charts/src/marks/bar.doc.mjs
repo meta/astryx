@@ -44,7 +44,8 @@ export default {
     {
       name: 'options.stack',
       type: 'string',
-      description: 'Stack name. Bars with the same name stack on each other.',
+      description:
+        'Stack name. Bars with the same name stack on each other. When a group holds two or more stacks, the tooltip card heads each stack’s rows with this name as written, so use readable, translated text.',
     },
     {
       name: 'options.group',

@@ -58,7 +58,12 @@ import {
   useChart,
 } from './ChartContext';
 import {ChartSwatch, swatchVariantForType} from './ChartSwatch';
-import {groupedStacks} from './stackSections';
+import {
+  groupedStacks,
+  stackSections,
+  type StackPlace,
+  type TooltipSection,
+} from './stackSections';
 import {
   deriveTooltipSeriesValues,
   hasMultiplePrimarySeries,
@@ -294,33 +299,44 @@ const DefaultTooltipContent = memo(function DefaultTooltipContent({
   xText,
   rows,
   labelRows,
+  sections,
 }: {
   xText: string;
   rows: TooltipSeriesValue[];
   labelRows: boolean;
+  sections: TooltipSection[] | undefined;
 }) {
+  const row = (r: TooltipSeriesValue, i: number) => (
+    <HStack key={`${r.key}-${i}`} gap={2} vAlign="center">
+      <ChartSwatch color={r.color} variant={swatchVariantForType(r.type)} />
+      <Text type="supporting">{r.label}</Text>
+      <Text type="supporting" weight="semibold">
+        {r.formattedValue}
+      </Text>
+    </HStack>
+  );
   return (
     <VStack gap={2}>
       <Text type="body" weight="semibold">
         {xText}
       </Text>
-      {rows.length === 1 && !labelRows ? (
-        <Text type="supporting">{rows[0].formattedValue}</Text>
-      ) : (
-        <VStack gap={2}>
-          {rows.map((row, i) => (
-            <HStack key={`${row.key}-${i}`} gap={2} vAlign="center">
-              <ChartSwatch
-                color={row.color}
-                variant={swatchVariantForType(row.type)}
-              />
-              <Text type="supporting">{row.label}</Text>
-              <Text type="supporting" weight="semibold">
-                {row.formattedValue}
-              </Text>
-            </HStack>
+      {sections ? (
+        <VStack gap={3}>
+          {sections.map((section, i) => (
+            <VStack key={i} gap={2}>
+              {section.heading != null && (
+                <Text type="supporting" weight="semibold">
+                  {section.heading}
+                </Text>
+              )}
+              {section.rows.map(row)}
+            </VStack>
           ))}
         </VStack>
+      ) : rows.length === 1 && !labelRows ? (
+        <Text type="supporting">{rows[0].formattedValue}</Text>
+      ) : (
+        <VStack gap={2}>{rows.map(row)}</VStack>
       )}
     </VStack>
   );
@@ -853,19 +869,24 @@ export function ChartTooltip({
   const datum = activeIndex != null ? data[activeIndex] : undefined;
   const xValue = datum?.[xKey];
 
-  // Count only the series this tooltip shows.
-  const stacks = useMemo(() => groupedStacks(series), [series]);
-  const seriesValues = useMemo(
-    () =>
-      deriveTooltipSeriesValues(
-        rowSeries,
-        datum,
-        resolvedKeys,
-        textContext,
-        stacks,
-      ),
-    [rowSeries, datum, resolvedKeys, textContext, stacks],
+  // Count only the series this tooltip shows, in the chart's band order. The
+  // rows and their sections change only with the selected category.
+  const stacks = useMemo(
+    () => groupedStacks(series, chartSeries),
+    [series, chartSeries],
   );
+  const [seriesValues, sections] = useMemo(() => {
+    const placed = stacks && new Map<TooltipSeriesValue, StackPlace>();
+    const rows = deriveTooltipSeriesValues(
+      rowSeries,
+      datum,
+      resolvedKeys,
+      textContext,
+      stacks,
+      placed,
+    );
+    return [rows, placed && stackSections(rows, placed)] as const;
+  }, [rowSeries, datum, resolvedKeys, textContext, stacks]);
   // A custom render shows its own heading, so the x format does not run.
   const xText = useMemo(
     () =>
@@ -1036,6 +1057,7 @@ export function ChartTooltip({
         xText={xText}
         rows={seriesValues}
         labelRows={labelRows}
+        sections={render ? undefined : sections}
       />
     );
   const isCardHidden =

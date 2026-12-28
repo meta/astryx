@@ -43,14 +43,18 @@ import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
 import {streamGL} from './marks/streamGL';
-import {groupedStacks} from './stackSections';
+import {groupedStacks, stackSections} from './stackSections';
 import type * as StackSectionsModule from './stackSections';
 import type {TooltipSeriesValue} from './tooltip';
 
 // Wraps the real planner so a test can count how often the tooltip runs it.
 vi.mock('./stackSections', async importOriginal => {
   const actual = await importOriginal<typeof StackSectionsModule>();
-  return {...actual, groupedStacks: vi.fn(actual.groupedStacks)};
+  return {
+    ...actual,
+    groupedStacks: vi.fn(actual.groupedStacks),
+    stackSections: vi.fn(actual.stackSections),
+  };
 });
 import type {
   ChartContext,
@@ -1611,4 +1615,571 @@ describe('ChartTooltip grouped-stack rows', () => {
       unmount();
     }
   });
+});
+
+describe('ChartTooltip grouped-stack sections', () => {
+  const englishCatalog = JSON.parse(
+    readFileSync(join(__dirname, '../../core/locales/en.json'), 'utf8'),
+  ) as Record<string, {defaultMessage: string}>;
+  const NO_DATA = englishCatalog['@astryx.chart.noData'].defaultMessage;
+  const CATS = ['Jan', 'Feb', 'Mar'];
+
+  /**
+   * Renders the default card for the series at Feb. Each series reads its own
+   * key; `values` overrides a series' Feb value. `chart` is the chart's own
+   * series list when it differs from the shown series.
+   */
+  function renderCard(
+    series: SeriesDef[],
+    {
+      values = {},
+      chart,
+      props = {},
+    }: {
+      values?: Record<string, unknown>;
+      chart?: SeriesDef[];
+      props?: React.ComponentProps<typeof ChartTooltip>;
+    } = {},
+  ) {
+    const all = chart ?? series;
+    const data = CATS.map((month, i) => {
+      const datum: Record<string, unknown> = {month};
+      all.forEach((s, j) => {
+        datum[s.dataKeys[0]] =
+          i === 1 && s.key in values ? values[s.key] : 10 * j + i;
+      });
+      return datum;
+    });
+    const resolved = new Map<string, ResolvedPoint[]>();
+    all.forEach((s, j) => {
+      s._uid = `${j}:${s.key}`;
+      resolved.set(
+        s._uid,
+        CATS.map((_, i) => ({
+          px: 50 + 200 * i,
+          py: 80,
+          py0: 200,
+          dataIndex: i,
+        })),
+      );
+    });
+    const harness = makeHarness({data, resolved});
+    const tooltip = <ChartTooltip series={series} {...props} />;
+    const view = render(
+      <ChartHarness ctx={harness.ctx}>
+        <ChartPointModeContext.Provider
+          value={{series: all, inputRef: {current: null}}}>
+          <svg ref={harness.ctx.svgRef}>
+            <g>{tooltip}</g>
+          </svg>
+        </ChartPointModeContext.Provider>
+      </ChartHarness>,
+    );
+    harness.dispatch(hoverAt(1));
+    return {harness, ...view};
+  }
+
+  /** The card's rows list: the element after the x heading. */
+  const rowList = () =>
+    within(card()).getByText('Feb').parentElement!.children[1] as HTMLElement;
+  const rowText = (row: Element) =>
+    `${row.children[1].textContent} ${row.children[2].textContent}`;
+
+  /**
+   * The card as [heading, row texts] per section, or null for the flat card.
+   * The sections list is the one at the wider section gap (cardStyle FR2).
+   */
+  function sections(): Array<[string | null, string[]]> | null {
+    const list = rowList();
+    if (getComputedStyle(list).rowGap !== 'var(--spacing-3)') {
+      return null;
+    }
+    return Array.from(list.children).map(section => {
+      const items = Array.from(section.children);
+      const heading =
+        items[0]?.children.length === 0 ? items.shift()!.textContent : null;
+      return [heading, items.map(rowText)];
+    });
+  }
+
+  /** A valid bar series built by hand, without bar(). */
+  const handBar = (key: string, layout: SeriesDef['layout']) =>
+    makeSeries({type: 'bar', key, dataKeys: [key], label: key, layout});
+
+  it('shows one section per stack, headed by its name, in series order', () => {
+    renderCard([
+      bar('a1', {group: 'years', stack: '2025'}),
+      bar('a2', {group: 'years', stack: '2025'}),
+      bar('b1', {group: 'years', stack: '2026'}),
+      bar('b2', {group: 'years', stack: '2026'}),
+    ]);
+    expect(sections()).toEqual([
+      ['2025', ['a1 1', 'a2 11']],
+      ['2026', ['b1 21', 'b2 31']],
+    ]);
+  });
+
+  it('shows three stacks of one group in slot order', () => {
+    renderCard([
+      bar('c', {group: 'g', stack: 's3'}),
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(sections()).toEqual([
+      ['s3', ['c 1']],
+      ['s1', ['a 11']],
+      ['s2', ['b 21']],
+    ]);
+  });
+
+  it('collects interleaved series by stack and keeps each stack in series order', () => {
+    renderCard([
+      bar('a1', {group: 'g', stack: 'A'}),
+      bar('b1', {group: 'g', stack: 'B'}),
+      bar('a2', {group: 'g', stack: 'A'}),
+      bar('b2', {group: 'g', stack: 'B'}),
+    ]);
+    expect(sections()).toEqual([
+      ['A', ['a1 1', 'a2 21']],
+      ['B', ['b1 11', 'b2 31']],
+    ]);
+  });
+
+  it('gives an unstacked bar of the group its own section, with no heading, in its slot', () => {
+    renderCard([
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('solo', {group: 'g'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(sections()).toEqual([
+      ['s1', ['a 1']],
+      [null, ['solo 11']],
+      ['s2', ['b 21']],
+    ]);
+  });
+
+  it.each([
+    ['a single stack', [bar('a', {stack: 's'}), bar('b', {stack: 's'})]],
+    [
+      'stacks without a group',
+      [bar('a', {stack: 's1'}), bar('b', {stack: 's2'})],
+    ],
+    [
+      'grouped bars without stacks',
+      [bar('a', {group: 'g'}), bar('b', {group: 'g'})],
+    ],
+    [
+      'a group whose bars use one stack name',
+      [bar('a', {group: 'g', stack: 's'}), bar('b', {group: 'g', stack: 's'})],
+    ],
+    [
+      'empty stack names',
+      [bar('a', {group: 'g', stack: ''}), bar('b', {group: 'g', stack: 's'})],
+    ],
+  ])('keeps the flat card on %s', (_name, series) => {
+    renderCard(series);
+    expect(sections()).toBeNull();
+    expect(Array.from(rowList().children).map(rowText)).toEqual([
+      'a 1',
+      'b 11',
+    ]);
+  });
+
+  it.each([
+    ['before', ['a', 'x']],
+    ['after', ['x', 'a']],
+  ])(
+    'keeps an unstacked bar whose key is a stack name apart from that stack, declared %s it',
+    (_name, order) => {
+      const bars: Record<string, SeriesDef> = {
+        a: handBar('a', {group: 'g', stack: 'x'}),
+        x: handBar('x', {group: 'g'}),
+      };
+      renderCard([
+        ...order.map(key => bars[key]),
+        handBar('b', {group: 'g', stack: 'y'}),
+      ]);
+      const value = (key: string) => `${key} ${10 * order.indexOf(key) + 1}`;
+      // Both stand in the slot named x; each keeps its own section, in series order.
+      expect(sections()).toEqual([
+        ...order.map((key): [string | null, string[]] =>
+          key === 'a' ? ['x', [value('a')]] : [null, [value('x')]],
+        ),
+        ['y', ['b 21']],
+      ]);
+    },
+  );
+
+  it('gives each bar with an empty stack name its own section in a grouped stack', () => {
+    renderCard([
+      handBar('a', {group: 'g', stack: 'A'}),
+      handBar('e1', {group: 'g', stack: ''}),
+      handBar('e2', {group: 'g', stack: ''}),
+      handBar('b', {group: 'g', stack: 'B'}),
+    ]);
+    expect(sections()).toEqual([
+      ['A', ['a 1']],
+      [null, ['e1 11']],
+      [null, ['e2 21']],
+      ['B', ['b 31']],
+    ]);
+  });
+
+  it('numbers the sections among the shown stacks, not among every slot of the chart', () => {
+    const chart = Array.from({length: 1000}, (_, i) =>
+      bar(`k${i}`, {group: 'g', stack: `s${i}`}),
+    );
+    const places = groupedStacks([chart[999], chart[998]], chart);
+    expect(places?.get(chart[998])).toEqual(['g', 0, 's998']);
+    expect(places?.get(chart[999])).toEqual(['g', 1, 's999']);
+    expect(places?.size).toBe(2);
+  });
+
+  it.each([
+    ['a year', '2025'],
+    ['a code identifier', 'lastYear'],
+    ['leading spaces and mixed case', '  This YEAR'],
+    ['a right-to-left name', 'السنة الماضية'],
+  ])('shows %s as the heading, as written', (_name, stack) => {
+    renderCard([
+      bar('a', {group: 'g', stack}),
+      bar('b', {group: 'g', stack: 'other'}),
+    ]);
+    expect(sections()?.[0][0]).toBe(stack);
+  });
+
+  it('keeps a line before the bars above the sections and one after them below', () => {
+    renderCard([
+      line('before'),
+      bar('a', {group: 'g', stack: 's1'}),
+      line('middle'),
+      bar('b', {group: 'g', stack: 's2'}),
+      line('after'),
+    ]);
+    expect(sections()).toEqual([
+      [null, ['before 1']],
+      ['s1', ['a 11']],
+      ['s2', ['b 31']],
+      [null, ['middle 21', 'after 41']],
+    ]);
+  });
+
+  it('shows two grouped stacks each with their own sections', () => {
+    renderCard([
+      bar('a', {group: 'g1', stack: 'x'}),
+      bar('c', {group: 'g2', stack: 'p'}),
+      bar('b', {group: 'g1', stack: 'y'}),
+      bar('d', {group: 'g2', stack: 'q'}),
+    ]);
+    expect(sections()).toEqual([
+      ['x', ['a 1']],
+      ['y', ['b 21']],
+      ['p', ['c 11']],
+      ['q', ['d 31']],
+    ]);
+  });
+
+  it('shows missing, non-finite and formatted values as the flat card does, with no total', () => {
+    renderCard(
+      [
+        bar('a', {group: 'g', stack: 's1'}),
+        bar('b', {group: 'g', stack: 's1'}),
+        bar('c', {group: 'g', stack: 's2', formatValue: v => `${String(v)} u`}),
+      ],
+      {values: {a: null, b: Number.NaN}},
+    );
+    expect(sections()).toEqual([
+      ['s1', [`a ${NO_DATA}`, 'b NaN']],
+      ['s2', ['c 21 u']],
+    ]);
+  });
+
+  it('shows a section whose rows all have no value', () => {
+    renderCard(
+      [
+        bar('a', {group: 'g', stack: 's1'}),
+        bar('b', {group: 'g', stack: 's2'}),
+      ],
+      {values: {a: undefined}},
+    );
+    expect(sections()).toEqual([
+      ['s1', [`a ${NO_DATA}`]],
+      ['s2', ['b 11']],
+    ]);
+  });
+
+  it('sections hand-built bars and bars from bar() alike', () => {
+    renderCard([
+      handBar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+      handBar('c', {group: 'g', stack: 's1'}),
+    ]);
+    expect(sections()).toEqual([
+      ['s1', ['a 1', 'c 21']],
+      ['s2', ['b 11']],
+    ]);
+  });
+
+  it('sections a chart whose bars are all built by hand', () => {
+    renderCard([
+      handBar('a', {group: 'g', stack: 's1'}),
+      handBar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(sections()).toEqual([
+      ['s1', ['a 1']],
+      ['s2', ['b 11']],
+    ]);
+  });
+
+  it('orders a composed tooltip by the chart band and sections only the shown stacks', () => {
+    const chart = [
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+      bar('c', {group: 'g', stack: 's3'}),
+    ];
+    // The tooltip lists s3 before s1; the band order still decides.
+    renderCard([chart[2], chart[0]], {chart});
+    expect(sections()).toEqual([
+      ['s1', ['a 1']],
+      ['s3', ['c 21']],
+    ]);
+  });
+
+  it('keeps the flat card when the shown series hold one stack of a grouped stack', () => {
+    const chart = [
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ];
+    renderCard([chart[0]], {chart});
+    expect(sections()).toBeNull();
+  });
+
+  it('shows the same sections without a hover indicator', () => {
+    renderCard(
+      [
+        bar('a', {group: 'g', stack: 's1'}),
+        bar('b', {group: 'g', stack: 's2'}),
+      ],
+      {props: {hoverIndicator: false}},
+    );
+    expect(sections()).toEqual([
+      ['s1', ['a 1']],
+      ['s2', ['b 11']],
+    ]);
+  });
+
+  it('builds the sections once per category, not on every pointer move', () => {
+    const build = vi.mocked(stackSections);
+    build.mockClear();
+    const {harness} = renderCard([
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ]);
+    const calls = build.mock.calls.length;
+    expect(calls).toBeGreaterThan(0);
+    harness.dispatch({...hoverAt(1), x: hoverAt(1).x + 3});
+    harness.dispatch(hoverAt(1));
+    expect(build.mock.calls.length).toBe(calls);
+    harness.dispatch(hoverAt(2));
+    expect(build.mock.calls.length).toBeGreaterThan(calls);
+  });
+
+  it('gives a custom render the flat rows, not the sections', () => {
+    const renderFn = vi.fn((_x: unknown, rows: TooltipSeriesValue[]) => (
+      <span>{rows.map(row => row.key).join(',')}</span>
+    ));
+    renderCard(
+      [
+        bar('a1', {group: 'g', stack: 'A'}),
+        bar('b1', {group: 'g', stack: 'B'}),
+        bar('a2', {group: 'g', stack: 'A'}),
+      ],
+      {props: {render: renderFn}},
+    );
+    expect(within(card()).getByText('a1,b1,a2')).toBeTruthy();
+  });
+
+  it('draws each section row as the flat card draws that series row', () => {
+    const rowOf = (key: string) =>
+      Array.from(card().querySelectorAll('*')).find(
+        el => el.children.length === 3 && el.children[1].textContent === key,
+      )?.outerHTML;
+    const sectioned = renderCard([
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(sections()).not.toBeNull();
+    const inSection = rowOf('a');
+    sectioned.unmount();
+    renderCard([
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's1'}),
+    ]);
+    expect(sections()).toBeNull();
+    expect(inSection).toBeDefined();
+    expect(inSection).toBe(rowOf('a'));
+  });
+
+  it('adds no role or focus stop, and reads each heading before its rows', () => {
+    renderCard([
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's2'}),
+    ]);
+    expect(sections()?.map(([heading]) => heading)).toEqual(['s1', 's2']);
+    expect(card().querySelectorAll('[tabindex], [role]')).toHaveLength(0);
+    const text = card().textContent ?? '';
+    expect(text.indexOf('s1')).toBeLessThan(text.indexOf('a1'));
+    expect(text.indexOf('s2')).toBeLessThan(text.indexOf('b11'));
+    expect(text.indexOf('a1')).toBeLessThan(text.indexOf('s2'));
+  });
+
+  it('spaces sections and headings with the card-style gaps and type', () => {
+    renderCard([
+      bar('a', {group: 'g', stack: 's1'}),
+      bar('b', {group: 'g', stack: 's1'}),
+      bar('c', {group: 'g', stack: 's2'}),
+      line('after'),
+    ]);
+    const list = rowList();
+    const content = list.parentElement as HTMLElement;
+    expect(getComputedStyle(content).rowGap).toBe('var(--spacing-2)');
+    // Between sections, and between the sections and the row outside them.
+    expect(getComputedStyle(list).rowGap).toBe('var(--spacing-3)');
+    expect(list.children).toHaveLength(3);
+    for (const section of Array.from(list.children)) {
+      expect(getComputedStyle(section).rowGap).toBe('var(--spacing-2)');
+    }
+    const heading = getComputedStyle(within(card()).getByText('s1'));
+    expect(heading.fontSize).toBe('var(--text-supporting-size)');
+    expect(heading.lineHeight).toBe('var(--text-supporting-leading)');
+    expect(heading.fontWeight).toBe('var(--font-weight-semibold)');
+    expect(heading.color).toBe('var(--color-text-secondary)');
+  });
+
+  /** Deterministic PRNG, so a failing seed reproduces. */
+  function seededRandom(seed: number): () => number {
+    let state = seed >>> 0;
+    return () => {
+      state = (state + 0x6d2b79f5) >>> 0;
+      let t = state;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /**
+   * The expected card, from the series list alone: for each row in series
+   * order, a grouped-stack row stands at its group's first row, after the
+   * group's lower slots; other rows stand where they are.
+   */
+  function expectedSections(series: SeriesDef[]) {
+    const groupOf = (s: SeriesDef) => {
+      const {group} = s.layout;
+      if (s.type !== 'bar' || !group) {
+        return undefined;
+      }
+      const names = new Set(
+        series
+          .filter(
+            o => o.type === 'bar' && o.layout.group === group && o.layout.stack,
+          )
+          .map(o => o.layout.stack),
+      );
+      return names.size > 1 ? group : undefined;
+    };
+    const slotOf = (s: SeriesDef) => {
+      const slots: string[] = [];
+      for (const o of series) {
+        const slot = o.layout.stack ?? o.key;
+        if (
+          o.type === 'bar' &&
+          o.layout.group === s.layout.group &&
+          !slots.includes(slot)
+        ) {
+          slots.push(slot);
+        }
+      }
+      return slots.indexOf(s.layout.stack ?? s.key);
+    };
+    const firstOf = (group: string) =>
+      series.findIndex(o => groupOf(o) === group);
+    // A stack is one section; each unstacked bar is its own, in its slot.
+    // Layout stacks a bar whose stack name is not empty; its slot is
+    // `stack ?? key`. A stack is one section; every other bar is its own.
+    const identity = (s: SeriesDef) =>
+      s.layout.stack ? `stack:${s.layout.stack}` : `bar:${s.key}`;
+    const firstOfIdentity = (s: SeriesDef) =>
+      series.findIndex(
+        o => groupOf(o) === groupOf(s) && identity(o) === identity(s),
+      );
+    const keyed = series.map((s, i) => {
+      const group = groupOf(s);
+      return {
+        s,
+        i,
+        at: group ? firstOf(group) : i,
+        slot: group ? slotOf(s) : -1,
+        first: group ? firstOfIdentity(s) : i,
+        group,
+      };
+    });
+    keyed.sort(
+      (x, y) =>
+        x.at - y.at || x.slot - y.slot || x.first - y.first || x.i - y.i,
+    );
+    const out: Array<[string | null, string[], string]> = [];
+    for (const {s, i, group, slot} of keyed) {
+      const id = group ? `${group}/${slot}/${identity(s)}` : 'outside';
+      const text = `${s.key} ${10 * i + 1}`;
+      const last = out.at(-1);
+      if (last && last[2] === id) {
+        last[1].push(text);
+      } else {
+        out.push([group && s.layout.stack ? s.layout.stack : null, [text], id]);
+      }
+    }
+    return keyed.some(k => k.group) ? out.map(([h, rows]) => [h, rows]) : null;
+  }
+
+  it('matches generated charts against an order computed from the series list', () => {
+    for (let seed = 1; seed <= 150; seed++) {
+      const rnd = seededRandom(seed);
+      const pick = (n: number) => Math.floor(rnd() * n);
+      const series: SeriesDef[] = [];
+      for (let g = 0, groups = 1 + pick(2); g < groups; g++) {
+        const stacks = 1 + pick(4);
+        // In the first group, stack names include a lone space and a
+        // number-like name.
+        const nameOf = (k: number) =>
+          g === 0 && k === 1 ? ' ' : g === 0 && k === 2 ? '0' : `g${g}s${k}`;
+        for (let k = 0; k < stacks; k++) {
+          for (let j = 0, segments = 1 + pick(3); j < segments; j++) {
+            series.push(
+              bar(`g${g}s${k}x${j}`, {group: `g${g}`, stack: nameOf(k)}),
+            );
+          }
+        }
+        for (let u = pick(3); u > 0; u--) {
+          // Sometimes the key is a stack name, so both stand in one slot.
+          const key = pick(2) ? nameOf(pick(stacks)) : `g${g}u${u}`;
+          // An unstacked bar has no stack name, a null one or an empty one.
+          const stack = [undefined, null, ''][pick(3)] as string | undefined;
+          if (!series.some(s => s.key === key)) {
+            series.push(bar(key, {group: `g${g}`, stack}));
+          }
+        }
+      }
+      for (let l = pick(3); l > 0; l--) {
+        series.push(line(`line${l}`));
+      }
+      for (let i = series.length - 1; i > 0; i--) {
+        const j = pick(i + 1);
+        [series[i], series[j]] = [series[j], series[i]];
+      }
+      const {unmount} = renderCard(series);
+      expect(sections(), `seed ${seed}`).toEqual(expectedSections(series));
+      unmount();
+    }
+  }, 120_000);
 });
