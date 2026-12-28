@@ -709,8 +709,10 @@ contracts.
   order. The rest are an Effect hook (`useIsomorphicLayoutEffect`), a
   media-query read (`matchesMediaQuery`) and DOM reads and checks
   (`containsAlongFlatTree`, `deepActiveElement`, `takesFocusAsIs`,
-  `isHTMLElement`). The package entry and the other internal entries export
-  none of these. Internal: never in the package entry.
+  `isHTMLElement`). The package entry exports none of these; of the other
+  internal entries, only `internal/flat-tree` exports `containsAlongFlatTree`,
+  for Charts (`architecture:layer-runtime`). Internal: never in the package
+  entry.
 
 ## Deciding specs
 
