@@ -88,10 +88,7 @@ import {themeProps} from '../utils/themeProps';
 import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import type {DialogVariantMap} from './index';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {
-  isBeforeInput,
-  useInteractionModalityTracking,
-} from '../utils/interactionModality';
+import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   cancelLayerFocus,
   focusForLastInput,
@@ -809,16 +806,6 @@ export function Dialog({
           if (target.ownerDocument.activeElement === target) {
             break;
           }
-        }
-        const focused = dialog.ownerDocument.activeElement;
-        const opener = triggerElementRef.current;
-        if (
-          isBeforeInput(dialog) &&
-          (opener == null || opener === opener.ownerDocument.body) &&
-          focused?.matches('button, a') &&
-          !focused.hasAttribute('data-autofocus')
-        ) {
-          focusForLastInputTemporarily(dialog, {preventScroll: true});
         }
       }
       // Under a coarse primary pointer, a tap or a drag during the entrance

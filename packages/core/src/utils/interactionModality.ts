@@ -39,8 +39,6 @@ export type InteractionModality = 'keyboard' | 'pointer';
 
 type InteractionModalityStore = {
   modality: InteractionModality;
-  /** Whether a key or a pointer press set `modality`. */
-  hasInput?: boolean;
   /**
    * Whether every key since the last pointer press typed into a text-entry
    * field. Undefined in a store that an older bundle made.
@@ -75,7 +73,6 @@ function getStore(targetDocument: Document): InteractionModalityStore {
     isListening: false,
     onPointerDown: () => {
       store.modality = 'pointer';
-      store.hasInput = true;
       store.isTextEntrySincePointer = true;
     },
     onKeyDown: event => {
@@ -85,7 +82,6 @@ function getStore(targetDocument: Document): InteractionModalityStore {
         return;
       }
       store.modality = 'keyboard';
-      store.hasInput = true;
       if (!isTextEntryKey(event)) {
         store.isTextEntrySincePointer = false;
       }
@@ -336,16 +332,6 @@ export function getInteractionModality(
   return typeof document === 'undefined'
     ? 'keyboard'
     : getStore(document).modality;
-}
-
-/**
- * Whether the tracker saw no input yet in `node`'s document. A key pressed
- * before the first consumer mounted is not seen.
- */
-export function isBeforeInput(node: Node): boolean {
-  return (
-    node.ownerDocument != null && getStore(node.ownerDocument).hasInput !== true
-  );
 }
 
 /**
