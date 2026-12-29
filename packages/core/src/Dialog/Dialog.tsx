@@ -96,7 +96,6 @@ import {
   cancelLayerFocus,
   focusForLastInput,
   focusForLastInputTemporarily,
-  focusUntilFirstKey,
   isLayerFocusStranded,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
@@ -105,6 +104,7 @@ import {
   type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
+import {isTextEntryControl} from '../keyboard/keyboardHeight';
 import {isHTMLElement, isNode} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 import {
@@ -114,6 +114,51 @@ import {
 } from '../privateAttributes/reducedMotion.stylex';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+
+/**
+ * When the page opened the dialog before any input, hides the ring on the
+ * control that took focus until the first key, or until focus moves on.
+ * Returns the undo. A person who opened the dialog left focus on the opener,
+ * so focus on the body means that the page opened it. The style token hides
+ * the ring because `focus({focusVisible: false})` would need a blur and a
+ * second focus to show it again, which the control's owner would hear.
+ */
+function hideFocusRingUntilFirstKey(
+  dialog: HTMLDialogElement,
+  opener: HTMLElement | null,
+): (() => void) | undefined {
+  const doc = dialog.ownerDocument;
+  const focused = doc.activeElement;
+  if (
+    !isBeforeInput(dialog) ||
+    (opener != null && opener !== opener.ownerDocument.body) ||
+    !dialog.contains(focused) ||
+    isTextEntryControl(focused)
+  ) {
+    return undefined;
+  }
+  const show = () => {
+    dialog.style.removeProperty('--focus-outline-style');
+    doc.removeEventListener('keydown', handleKeyDown, {capture: true});
+    dialog.removeEventListener('focusin', handleFocusIn);
+  };
+  const handleKeyDown = () => {
+    // A shortcut chord is not navigation, so it is not input yet.
+    if (!isBeforeInput(dialog)) {
+      show();
+    }
+  };
+  const handleFocusIn = (event: FocusEvent) => {
+    // The same control takes focus again when its window does.
+    if (event.target !== focused) {
+      show();
+    }
+  };
+  dialog.style.setProperty('--focus-outline-style', 'none');
+  doc.addEventListener('keydown', handleKeyDown, {capture: true});
+  dialog.addEventListener('focusin', handleFocusIn);
+  return show;
+}
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
 
@@ -811,24 +856,20 @@ export function Dialog({
             break;
           }
         }
-        // A person who opened the dialog left focus on the opener. Focus on
-        // the body, and no input yet, means that the page opened it.
-        const opener = triggerElementRef.current;
-        const focused = dialog.ownerDocument.activeElement;
-        if (
-          isBeforeInput(dialog) &&
-          (opener == null || opener === opener.ownerDocument.body) &&
-          isHTMLElement(focused) &&
-          dialog.contains(focused)
-        ) {
-          focusUntilFirstKey(focused);
-        }
       }
       // Under a coarse primary pointer, a tap or a drag during the entrance
       // reaches nothing. Keys and assistive technology stay live. The hold
       // ends with the entrance, or with this effect's cleanup on a close or
       // unmount.
-      return holdEntranceInput(dialog) ?? undefined;
+      const releaseInput = holdEntranceInput(dialog);
+      const showFocusRing = hideFocusRingUntilFirstKey(
+        dialog,
+        triggerElementRef.current,
+      );
+      return () => {
+        releaseInput?.();
+        showFocusRing?.();
+      };
     } else {
       // The page stays inert until `close()`, so focus can return only after
       // it. Whether focus would be stranded is read first. The browser's own

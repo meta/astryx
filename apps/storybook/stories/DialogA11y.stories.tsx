@@ -5,12 +5,13 @@
  * @input Uses Dialog's shared modal-dialog state inventory and render map, and
  *   AlertDialog for the last-input focus fixture
  * @output One checked-in browser reproduction story for every bound state, plus
- *   PointerFocusVisibility
+ *   PointerFocusVisibility and OpenOnLoad
  * @position Stable real-browser fixtures required by AST-009 FR30 and AST-021.
  *
- * PointerFocusVisibility is the one fixture outside that inventory: it backs
- * Dialog.a11y.browser.spec.ts, the Chromium and WebKit proof that Dialog's
- * focus moves follow the last input (interaction-modality INV1).
+ * PointerFocusVisibility and OpenOnLoad are the fixtures outside that
+ * inventory: they back Dialog.a11y.browser.spec.ts, the Chromium and WebKit
+ * proof that Dialog's focus moves follow the last input
+ * (interaction-modality INV1).
  *
  * SYNC: A new row in Dialog.a11y.states.ts needs a named export here. The
  * Chromium binding catches a missing or renamed story by its stable storyId.
@@ -19,6 +20,9 @@
 import {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {AlertDialog} from '../../../packages/core/src/AlertDialog';
+import {Button} from '../../../packages/core/src/Button';
+import {Dialog} from '../../../packages/core/src/Dialog';
+import {TextInput} from '../../../packages/core/src/TextInput';
 import {DIALOG_MODAL_BINDING_STATES} from '../../../packages/core/src/Dialog/__tests__/Dialog.a11y.states';
 import {renderDialogModalState} from '../../../packages/core/src/Dialog/__tests__/Dialog.a11y.renders';
 
@@ -80,6 +84,48 @@ export const PointerFocusVisibility: StoryObj = {
           actionLabel="Delete"
           onAction={() => setIsOpen(false)}
         />
+      </>
+    );
+  },
+};
+
+type OpenOnLoadArgs = {
+  content: 'actions' | 'field' | 'alert';
+  isOpenOnLoad: boolean;
+  variant: 'standard' | 'fullscreen';
+};
+
+/** A dialog the page opens. Its first focus lands on a control, not a title. */
+export const OpenOnLoad: StoryObj<OpenOnLoadArgs> = {
+  args: {content: 'actions', isOpenOnLoad: true, variant: 'standard'},
+  render: function OpenOnLoadStory({content, isOpenOnLoad, variant}) {
+    const [isOpen, setIsOpen] = useState(isOpenOnLoad);
+    const close = () => setIsOpen(false);
+    return (
+      <>
+        <Button label="Open" onClick={() => setIsOpen(true)} />
+        {content === 'alert' ? (
+          <AlertDialog
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            title="Delete item?"
+            description="This action cannot be undone."
+            actionLabel="Delete"
+            onAction={close}
+          />
+        ) : (
+          <Dialog
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            aria-label="Invite teammates"
+            variant={variant}>
+            {content === 'field' && (
+              <TextInput label="Email" value="" onChange={() => {}} />
+            )}
+            <Button label="Close" onClick={close} />
+            <Button label="Invite" onClick={close} />
+          </Dialog>
+        )}
       </>
     );
   },

@@ -2571,3 +2571,68 @@ describe('Dialog focus region: a radio group is one Tab stop', () => {
     expectRadioGroupStartsTheCycle();
   });
 });
+
+describe('Dialog that the page opens before any input', () => {
+  const ringStyle = () =>
+    screen.getByRole('dialog').style.getPropertyValue('--focus-outline-style');
+  const renderOpen = () =>
+    render(
+      <Dialog isOpen onOpenChange={() => {}} aria-label="Welcome">
+        <button type="button" data-autofocus>
+          Close
+        </button>
+        <button type="button">Next</button>
+      </Dialog>,
+      {wrapper: StrictMode},
+    );
+
+  beforeEach(() => {
+    __resetInteractionModalityForTest();
+  });
+
+  it('hides the ring until the first key that is not a shortcut chord', () => {
+    renderOpen();
+    expect(ringStyle()).toBe('none');
+
+    fireEvent.keyDown(document.body, {key: 'c', ctrlKey: true});
+    expect(ringStyle()).toBe('none');
+
+    fireEvent.keyDown(document.body, {key: 'ArrowDown'});
+    expect(ringStyle()).toBe('');
+  });
+
+  it('shows the ring when focus moves on, not when the same control regains it', () => {
+    renderOpen();
+    fireEvent.focusIn(screen.getByRole('button', {name: 'Close'}));
+    expect(ringStyle()).toBe('none');
+
+    act(() => screen.getByRole('button', {name: 'Next'}).focus());
+    expect(ringStyle()).toBe('');
+  });
+
+  it('keeps the ring when focus was on a control that opened the dialog', () => {
+    const opener = document.createElement('button');
+    document.body.append(opener);
+    opener.focus();
+    renderOpen();
+    expect(ringStyle()).toBe('');
+    opener.remove();
+  });
+
+  it('keeps the ring after a key, and drops the override when it closes', () => {
+    const {rerender} = renderOpen();
+    const dialog = screen.getByRole('dialog');
+    expect(ringStyle()).toBe('none');
+    rerender(
+      <Dialog isOpen={false} onOpenChange={() => {}} aria-label="Welcome">
+        <button type="button">Close</button>
+      </Dialog>,
+    );
+    expect(dialog.style.getPropertyValue('--focus-outline-style')).toBe('');
+
+    cleanup();
+    fireEvent.keyDown(document.body, {key: 'k'});
+    renderOpen();
+    expect(ringStyle()).toBe('');
+  });
+});

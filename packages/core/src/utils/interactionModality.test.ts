@@ -393,6 +393,45 @@ describe('interactionModality', () => {
     });
   });
 
+  describe('before any input', () => {
+    const track = async () => {
+      const targetDocument = document.implementation.createHTMLDocument();
+      vi.stubGlobal('document', targetDocument);
+      const tracker = await loadTracker();
+      return {tracker, targetDocument};
+    };
+
+    it.each([
+      ['a key', new KeyboardEvent('keydown', {key: 'Shift'})],
+      ['a pointer press', new Event('pointerdown')],
+    ])('ends at %s, and a shortcut chord does not end it', async (_, input) => {
+      const {tracker, targetDocument} = await track();
+      tracker.__startInteractionModalityTrackingForTest();
+      targetDocument.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'c', ctrlKey: true}),
+      );
+      expect(tracker.isBeforeInput(targetDocument.body)).toBe(true);
+
+      targetDocument.dispatchEvent(input);
+
+      expect(tracker.isBeforeInput(targetDocument.body)).toBe(false);
+    });
+
+    it.each([undefined, false])(
+      'is false for the store of an older bundle, which starts at %s',
+      async isTextEntrySincePointer => {
+        const {tracker, targetDocument} = await track();
+        Object.defineProperty(
+          targetDocument,
+          Symbol.for('@astryxdesign/core/interaction-modality/v1'),
+          {value: {modality: 'keyboard', isTextEntrySincePointer}},
+        );
+
+        expect(tracker.isBeforeInput(targetDocument.body)).toBe(false);
+      },
+    );
+  });
+
   describe('text entry since the last pointer press', () => {
     async function trackIn(targetDocument: Document) {
       vi.stubGlobal('document', targetDocument);

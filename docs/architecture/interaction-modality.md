@@ -100,7 +100,7 @@ Astryx tracks the last input modality as one shared state:
 - a pointer press, including mouse, touch, or pen, sets `pointer`;
 - a key press with Meta, Alt, or Control held does not change modality; and
 - before any input, the state is `keyboard` so initial or restored focus remains
-  perceivable.
+  perceivable, except a Dialog's own opening focus (INV1).
 
 The same state records whether every key since the last pointer press typed
 into a text-entry field. Those keys still set `keyboard`; only a touch
@@ -151,7 +151,12 @@ work.
 
 - **INV1 — Last input owns programmatic focus visibility.** Programmatic focus
   preserves the current modality. After pointer input it does not show the shared
-  focus indicator; after keyboard input it does. A wrapper whose content would
+  focus indicator; after keyboard input it does. Before any input it does too,
+  with one exception: when the page itself opens a Dialog, AlertDialog
+  included, the control that takes the opening focus shows no shared indicator
+  until the first key press that sets the modality, or until focus moves to
+  another element. That key does not blur or refocus the control. A text-entry
+  field keeps its own focus treatment. A wrapper whose content would
   cover a ring it draws, such as a masked scroller that is its own stacking
   context, draws the shared ring as the focus-owner overlay
   (`focusWithinOwnerOverlay` in `privateAttributes/focusOwner.stylex.ts`), keyed
@@ -374,7 +379,7 @@ review (`architecture:knowledge-contracts` change coupling step 6).
 
 `spec:AST-100/DEC-1` decides one release velocity per kind of surface (INV10),
 and `spec:AST-094/DEC-17` decides one press tracking for every action group
-(INV13). `spec:AST-020/DEC-6` decides one-axis tracking (INV14). The held-key rule (INV15) is the owner's decision of 2026-12-23. Otherwise no separate specification changes this record. The last-input rule was approved as
+(INV13). `spec:AST-020/DEC-6` decides one-axis tracking (INV14). The held-key rule (INV15) is the owner's decision of 2026-12-23. The opening-focus exception (INV1) is the decision of `cixzhang` of 2026-12-29. Otherwise no separate specification changes this record. The last-input rule was approved as
 a system architecture decision by `cixzhang` on 2026-08-30. Essential-action
 reachability, newer-intent precedence, and the evidence/scope guard were approved by
 `cixzhang` on 2026-09-10.
@@ -383,7 +388,7 @@ reachability, newer-intent precedence, and the evidence/scope guard were approve
 
 | Invariant  | Evidence                                                                                                                                                                                                                                                                                                                                   | Failure signal                                                                                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV2 | Programmatic-focus cases after keyboard and pointer input in representative component tests                                                                                                                                                                                                                                                | Programmatic focus invents a modality, or pointer history paints the keyboard indicator                                                                                                                                                                                                                     |
+| INV1, INV2 | Programmatic-focus cases after keyboard and pointer input in representative component tests; `Dialog.a11y.browser.spec.ts` page-opened dialog cases                                                                                                                                                                                        | Programmatic focus invents a modality, or pointer history paints the keyboard indicator; a page-opened Dialog that rings before input, or that shows no ring after the first key                                                                                                                            |
 | INV3       | Direct-owner, wrapper-owner, replaceable-indicator, and nested-action cases, including a Token inside an Item and a control inside a card; `FocusRingOwner.a11y.chromium.spec.ts` covers the shared module in Selector and Thumbnail's Open, and `ChatComposerFocusRing.a11y.chromium.spec.ts` covers ChatComposer's editor and Send cases | No indicator, two indicators, replacement content that can opt out, or a component that writes the focus-owner attribute or selector itself                                                                                                                                                                 |
 | INV4       | Keyboard, mouse, touch, and pen browser paths where applicable; tap cases on an action trigger with a label tooltip and on a hint-only trigger under `touchTrigger="auto"`                                                                                                                                                                 | Hover-only behavior, sticky touch hover, unreachable action, a tap on an action trigger that opens its label tooltip, or hint-only information with no touch path                                                                                                                                           |
 | INV5       | Disabled, busy, and read-only DOM and activation assertions                                                                                                                                                                                                                                                                                | Inactive control reacts, eligible control loses focus, or state changes with modality                                                                                                                                                                                                                       |

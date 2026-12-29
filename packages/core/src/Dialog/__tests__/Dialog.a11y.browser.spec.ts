@@ -114,3 +114,106 @@ test('a pointer-opened form still shows where typing goes', async ({page}) => {
   await page.keyboard.type('Ada');
   await expect(field).toHaveValue('Ada');
 });
+
+async function mountOpenOnLoad(page: Page, args = ''): Promise<void> {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=a11y-dialog-modal-pattern--open-on-load&viewMode=story&args=${args}`,
+  );
+}
+
+async function drawsRing(locator: Locator): Promise<boolean> {
+  return locator.evaluate(
+    element => getComputedStyle(element).outlineStyle !== 'none',
+  );
+}
+
+function button(page: Page, name: string): Locator {
+  return page.getByRole('button', {name, exact: true});
+}
+
+for (const [summary, args, initial, next] of [
+  ['a dialog', '', 'Close', 'Invite'],
+  ['a full-screen dialog', 'variant:fullscreen', 'Close', 'Invite'],
+  ['an AlertDialog', 'content:alert', 'Cancel', 'Delete'],
+] as const) {
+  test.describe(`${summary} that the page opens at phone width`, () => {
+    test.use({viewport: {width: 390, height: 844}});
+
+    test.beforeEach(async ({page}) => {
+      await mountOpenOnLoad(page, args);
+      await expect(button(page, initial)).toBeFocused();
+      expect(await drawsRing(button(page, initial))).toBe(false);
+    });
+
+    for (const key of ['Shift', 'ArrowDown']) {
+      test(`${key} shows the ring where focus is`, async ({page}) => {
+        await page.keyboard.press(key);
+        await expect(button(page, initial)).toBeFocused();
+        expect(await drawsRing(button(page, initial))).toBe(true);
+      });
+    }
+
+    test('Tab shows the ring on the next control', async ({page}) => {
+      await page.keyboard.press('Tab');
+      await expect(button(page, next)).toBeFocused();
+      expect(await drawsRing(button(page, next))).toBe(true);
+    });
+
+    for (const key of ['Enter', 'Space', 'Escape']) {
+      test(`the first ${key} closes it`, async ({page}) => {
+        await page.keyboard.press(key);
+        await expect(button(page, initial)).toBeHidden();
+      });
+    }
+  });
+}
+
+test('the first key does not focus the control a second time', async ({
+  page,
+}) => {
+  await mountOpenOnLoad(page);
+  const close = button(page, 'Close');
+  await expect(close).toBeFocused();
+  expect(await drawsRing(close)).toBe(false);
+  await close.evaluate(element => {
+    for (const type of ['focus', 'blur']) {
+      element.addEventListener(type, () => {
+        element.dataset.refocused = 'true';
+      });
+    }
+  });
+  await page.keyboard.press('ArrowDown');
+  expect(await drawsRing(close)).toBe(true);
+  await expect(close).not.toHaveAttribute('data-refocused');
+});
+
+test('a key or a pointer that opens the dialog decides its ring', async ({
+  page,
+}) => {
+  await mountOpenOnLoad(page, 'isOpenOnLoad:!false');
+  await button(page, 'Open').focus();
+  await page.keyboard.press('Enter');
+  await expect(button(page, 'Close')).toBeFocused();
+  expect(await drawsRing(button(page, 'Close'))).toBe(true);
+
+  await page.reload();
+  await button(page, 'Open').click();
+  await expect(button(page, 'Close')).toBeFocused();
+  expect(await drawsRing(button(page, 'Close'))).toBe(false);
+});
+
+test('a text field that takes focus on load shows where typing goes', async ({
+  page,
+}) => {
+  await mountOpenOnLoad(page, 'content:field');
+  const field = page.getByRole('textbox', {name: 'Email', exact: true});
+  await expect(field).toBeFocused();
+  expect(await matchesFocusVisible(field)).toBe(true);
+  expect(
+    await field.evaluate(element =>
+      getComputedStyle(element.closest('dialog')!).getPropertyValue(
+        '--focus-outline-style',
+      ),
+    ),
+  ).not.toBe('none');
+});

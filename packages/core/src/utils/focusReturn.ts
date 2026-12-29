@@ -27,7 +27,6 @@ import {
 import {sharedState, sharedWeakMap} from './sharedRealm';
 import {
   getInteractionModality,
-  isBeforeInput,
   type InteractionModality,
 } from './interactionModality';
 import {isFocusDetached} from './isFocusDetached';
@@ -256,32 +255,6 @@ export function focusForLastInput(
     element.blur();
   }
   element.focus({...options, focusVisible: false});
-}
-
-/**
- * Focuses the element with no ring until a key reaches it. A browser draws a
- * ring on focus that comes before any input, and does not add one later to an
- * element that already has focus. So the first key gives the ring back.
- */
-export function focusUntilFirstKey(element: HTMLElement): void {
-  focusForLastInput(element, undefined, 'pointer');
-  const stop = () => {
-    element.removeEventListener('keydown', onKeyDown, {capture: true});
-    element.removeEventListener('blur', stop);
-  };
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (isBeforeInput(element)) {
-      return;
-    }
-    stop();
-    // Tab moves focus on, and the next control draws its own ring.
-    if (event.key !== 'Tab' && !element.matches(':focus-visible')) {
-      element.blur();
-      element.focus({preventScroll: true});
-    }
-  };
-  element.addEventListener('keydown', onKeyDown, {capture: true});
-  element.addEventListener('blur', stop);
 }
 
 /**
