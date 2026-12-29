@@ -7,9 +7,9 @@
  * `packages/cli/assets/templates/__generated__/themes/` so `astryx theme eject`
  * can scaffold a complete theme without the package installed. There is no
  * central catalog. `pnpm install` (prepare) and the CLI's prepack run it; the
- * output is never committed. `--out <dir>` writes the bundle to another folder;
- * it stops before writing or deleting anything when `--out` has no folder or
- * the folder holds anything but a theme bundle.
+ * output is never committed. `--out <dir>` writes the bundle to another folder,
+ * which must be missing or empty: otherwise, or with no folder, it stops before
+ * writing or deleting anything.
  */
 
 import * as fs from 'node:fs';
@@ -174,29 +174,17 @@ function main(outDir = CLI_THEMES_OUT) {
 }
 
 /**
- * The entries of `directory` that are not a bundled theme: anything but a
- * folder that holds its `<name>Theme.ts`. A missing folder has none.
+ * Whether `directory` does not exist yet or is an empty folder: the only
+ * places `--out` writes, so the cleanup can delete nothing it did not write.
  * @param {string} directory
- * @returns {string[]}
+ * @returns {boolean}
  */
-export function notThemeBundle(directory) {
-  if (!fs.existsSync(directory)) return [];
-  if (!fs.statSync(directory).isDirectory()) return [directory];
-  return fs
-    .readdirSync(directory, {withFileTypes: true})
-    .filter(
-      entry =>
-        !entry.isDirectory() ||
-        !fs.existsSync(
-          path.join(
-            directory,
-            entry.name,
-            `${toIdentifier(entry.name)}Theme.ts`,
-          ),
-        ),
-    )
-    .map(entry => entry.name)
-    .sort();
+function isMissingOrEmpty(directory) {
+  if (!fs.existsSync(directory)) return true;
+  return (
+    fs.statSync(directory).isDirectory() &&
+    fs.readdirSync(directory).length === 0
+  );
 }
 
 /**
@@ -236,9 +224,9 @@ if (isEntryPoint()) {
   if (flag !== -1 && (value == null || value === '' || value.startsWith('-'))) {
     console.error('generate-cli-themes: --out needs a folder.');
     process.exitCode = 1;
-  } else if (value != null && notThemeBundle(path.resolve(value)).length > 0) {
+  } else if (value != null && !isMissingOrEmpty(path.resolve(value))) {
     console.error(
-      `generate-cli-themes: --out ${value} already holds files that are not a theme bundle: ${notThemeBundle(path.resolve(value)).join(', ')}. Nothing was written or deleted.`,
+      `generate-cli-themes: --out ${value} is not an empty folder. Nothing was written or deleted.`,
     );
     process.exitCode = 1;
   } else {

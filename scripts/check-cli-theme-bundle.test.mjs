@@ -163,27 +163,41 @@ describe('the generated CLI theme bundle', () => {
     }
   });
 
-  it('--out into a folder that holds more than a theme bundle stops before writing or deleting anything', () => {
-    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-theme-out-'));
-    try {
-      fs.writeFileSync(path.join(out, 'notes.md'), 'mine');
-      fs.mkdirSync(path.join(out, 'src'));
-      fs.writeFileSync(path.join(out, 'src', 'index.ts'), 'mine');
-      const run = spawnSync(
-        process.execPath,
-        [
-          path.join(REPO_ROOT, 'scripts', 'generate-cli-themes.mjs'),
-          '--out',
-          out,
-        ],
-        {encoding: 'utf-8'},
-      );
-      expect(run.status).not.toBe(0);
-      expect(run.stderr).toContain('not a theme bundle: notes.md, src');
-      expect(fs.readdirSync(out).sort()).toEqual(['notes.md', 'src']);
-      expect(fs.readdirSync(path.join(out, 'src'))).toEqual(['index.ts']);
-    } finally {
-      fs.rmSync(out, {recursive: true, force: true});
+  it('--out into a folder that is not empty stops before writing or deleting anything', () => {
+    const generator = path.join(
+      REPO_ROOT,
+      'scripts',
+      'generate-cli-themes.mjs',
+    );
+    const cases = {
+      'a file beside the themes': {'notes.md': 'mine'},
+      'files inside theme-named folders': {
+        'neutral/neutralTheme.ts': '// edited',
+        'neutral/notes.md': 'mine',
+        'ocean/oceanTheme.ts': '// not a source theme',
+      },
+    };
+    for (const [name, files] of Object.entries(cases)) {
+      const out = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-theme-out-'));
+      try {
+        for (const [file, text] of Object.entries(files)) {
+          fs.mkdirSync(path.dirname(path.join(out, file)), {recursive: true});
+          fs.writeFileSync(path.join(out, file), text);
+        }
+        const run = spawnSync(process.execPath, [generator, '--out', out], {
+          encoding: 'utf-8',
+        });
+        expect(run.status, name).not.toBe(0);
+        expect(run.stderr, name).toContain('is not an empty folder');
+        expect(filesUnder(out), name).toEqual(Object.keys(files).sort());
+        for (const [file, text] of Object.entries(files)) {
+          expect(fs.readFileSync(path.join(out, file), 'utf-8'), name).toBe(
+            text,
+          );
+        }
+      } finally {
+        fs.rmSync(out, {recursive: true, force: true});
+      }
     }
   });
 

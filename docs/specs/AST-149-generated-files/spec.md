@@ -169,7 +169,7 @@ ships the same files and behaves the same.
   surface:
   - FR1 gap: apart from the sandbox's motion-lab data and the CLI's theme templates, no generated file lives in a `__generated__` directory; each other surface in the table below still writes to its committed location.
   - FR2 gap: no CI check fails a pull request that tracks a path inside a `__generated__` directory.
-  - FR3 gap: of the surfaces below, `pnpm install` generates only the CLI's theme templates, and a fresh checkout reads the others' committed copies; no package's `dev`, `build`, `test` or `typecheck` script regenerates its `__generated__` files first.
+  - FR3 gap: `pnpm install` generates the CLI's theme templates but none of the surfaces in the table below, and a fresh checkout reads their committed copies; apart from the sandbox, whose `dev`, `build` and `typecheck` scripts regenerate its motion-lab data, no package's `dev`, `build`, `test` or `typecheck` script regenerates its `__generated__` files first.
   - FR4 gap: no pack check installs each packed tarball and loads its entry
     points and bins.
   - FR5 and FR9 gap: a theme or Lab source change still rewrites the committed React Native and Swift copies in the same pull request.
