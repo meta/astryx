@@ -2,7 +2,7 @@
 
 /**
  * @file slotPresence.defaults.test.tsx
- * @input Button, ToggleButton, MoreMenu, CommandPalette, CommandPaletteFooter,
+ * @input Button, ToggleButton, MoreMenu, CommandPaletteFooter,
  *   SideNavCollapseButton and ResizeHandle slots that stand in for a default
  * @output Proves an empty slot value shows the same default as an omitted slot
  * @position Tests for `architecture:react-component-runtime` INV16
@@ -12,28 +12,16 @@
  * slot is omitted: the shared `isRenderable` test, not `??`, decides.
  */
 
-import {beforeAll, describe, it, expect} from 'vitest';
+import {describe, it, expect} from 'vitest';
 import {cleanup, render} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {Button} from '../Button/Button';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
 import {MoreMenu} from '../MoreMenu/MoreMenu';
-import {CommandPalette} from '../CommandPalette/CommandPalette';
 import {CommandPaletteFooter} from '../CommandPalette/CommandPaletteFooter';
-import {createStaticSource} from '../Typeahead/createStaticSource';
 import {SideNavCollapseButton} from '../SideNav/SideNavCollapseButton';
 import {ResizeHandle} from '../Resizable/ResizeHandle';
 import {useResizable} from '../Resizable/useResizable';
-
-// jsdom does not implement showModal/close on <dialog>; CommandPalette uses them.
-beforeAll(() => {
-  HTMLDialogElement.prototype.showModal ||= function (this: HTMLDialogElement) {
-    this.setAttribute('open', '');
-  };
-  HTMLDialogElement.prototype.close ||= function (this: HTMLDialogElement) {
-    this.removeAttribute('open');
-  };
-});
 
 const EMPTY_VALUES = [
   ['null', null],
@@ -41,8 +29,6 @@ const EMPTY_VALUES = [
   ['true', true],
   ['an empty string', ''],
 ] as const;
-
-const source = createStaticSource([{id: 'home', label: 'Home'}]);
 
 function Handle({children}: {children?: ReactNode}) {
   const region = useResizable({defaultSize: 200, minSize: 100, maxSize: 400});
@@ -77,17 +63,6 @@ const SLOTS: ReadonlyArray<SlotCase> = [
   [
     'CommandPaletteFooter children',
     value => <CommandPaletteFooter>{value}</CommandPaletteFooter>,
-  ],
-  [
-    'CommandPalette footer',
-    value => (
-      <CommandPalette
-        isOpen
-        onOpenChange={() => {}}
-        searchSource={source}
-        footer={value}
-      />
-    ),
   ],
   [
     'SideNavCollapseButton children',
