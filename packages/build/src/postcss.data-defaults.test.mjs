@@ -5,7 +5,7 @@
  * @input The documented `postcss(rootDir, overrides)` config, run in
  *   development and production modes over an app that has the real Core
  *   package installed and never imports `dataVars`
- * @output Proves the PostCSS source build declares Core's canonical 56
+ * @output Proves the PostCSS source build declares Core's canonical 57
  *   data-token defaults, names and values from the canonical source, once, on
  *   `:root` inside `@layer astryx-base`
  * @position Regression test for spec:AST-066 FR3 in @astryxdesign/build
@@ -139,8 +139,8 @@ function dataRules(css) {
 }
 
 describe('the PostCSS source build, without a dataVars import', () => {
-  it('reads 56 canonical tokens from Core source', () => {
-    expect(CANONICAL.size).toBe(56);
+  it('reads 57 canonical tokens from Core source', () => {
+    expect(CANONICAL.size).toBe(57);
   });
 
   for (const mode of /** @type {const} */ (['development', 'production'])) {
@@ -149,7 +149,7 @@ describe('the PostCSS source build, without a dataVars import', () => {
         const rules = dataRules(output[mode]);
         expect(rules).toHaveLength(1);
         const [{declarations}] = rules;
-        expect(declarations).toHaveLength(56);
+        expect(declarations).toHaveLength(57);
         expect(new Map(declarations)).toEqual(CANONICAL);
       });
 

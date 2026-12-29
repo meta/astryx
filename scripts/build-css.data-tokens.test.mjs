@@ -27,10 +27,12 @@ describe('prebuilt Core data variables (spec:AST-066)', () => {
     );
   }, 180_000);
 
-  it('defines all 56 defaults exactly once with canonical values', () => {
-    expect(Object.keys(dataTokenDefaults)).toHaveLength(56);
-    const declarations = [...css.matchAll(/(--color-data-[\w-]+):([^;}]+)/g)];
-    expect(declarations).toHaveLength(56);
+  it('defines all 57 defaults exactly once with canonical values', () => {
+    expect(Object.keys(dataTokenDefaults)).toHaveLength(57);
+    const declarations = [
+      ...css.matchAll(/(--(?:color|opacity)-data-[\w-]+):([^;}]+)/g),
+    ];
+    expect(declarations).toHaveLength(57);
     for (const [name, value] of Object.entries(dataTokenDefaults)) {
       const matches = declarations.filter(match => match[1] === name);
       expect(matches, name).toHaveLength(1);

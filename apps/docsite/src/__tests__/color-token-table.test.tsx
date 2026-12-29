@@ -149,11 +149,12 @@ describe('the All Tokens page', () => {
   const dataSection = tokensTopic?.sections.find(
     section => section.title === 'Data Visualization Tokens',
   );
-  // The rows the CLI's token doc lists for the section: each token and its
-  // Core default in light and in dark mode.
-  const dataRows = (dataSection?.content ?? []).flatMap(block =>
-    block.type === 'table' ? (block.rows ?? []) : [],
-  );
+  // The color rows the CLI's token doc lists for the section: each token and
+  // its Core default in light and in dark mode. The section also lists the
+  // data group's emphasis opacity, which the color table does not draw.
+  const dataRows = (dataSection?.content ?? [])
+    .flatMap(block => (block.type === 'table' ? (block.rows ?? []) : []))
+    .filter(row => String(row[0]).startsWith('--color-data-'));
   const dataTokens = dataRows.map(row => row[0]);
 
   function renderDataSection(): string {
