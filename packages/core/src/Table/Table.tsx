@@ -307,8 +307,8 @@ function TableScrollWrapper({
     // At its block ends the region hands wheel scrolling on to the page.
     isBlockOverscrollAllowed: true,
     // While only the columns scroll, the sections stick to the scroller around
-    // the Table in Chrome. Safari and Firefox compute `clip` as `hidden` here,
-    // and the sections stay in flow.
+    // the Table in Chrome 156 and later. Safari and Firefox compute `clip` as
+    // `hidden` here, and the sections stay in flow.
     isFittingBlockClipped: hasStickySection,
   });
   // The spread below replaces className and style. Merge the plugin's instead.
