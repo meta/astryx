@@ -41,6 +41,7 @@ import type {BaseProps} from '../BaseProps';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {useAnnounceRenderedText} from '../hooks/useAnnounceRenderedText';
 import {sharedKey} from '../utils/sharedRealm';
+import {isRenderable} from '../utils/isRenderable';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -813,7 +814,7 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
           }
           footer={
             <LayoutFooter hasDivider padding={0}>
-              {footer ?? <CommandPaletteFooter />}
+              {isRenderable(footer) ? footer : <CommandPaletteFooter />}
             </LayoutFooter>
           }
         />

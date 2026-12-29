@@ -41,7 +41,7 @@ import {
 } from '@astryxdesign/core/theme/tokens.stylex';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {Icon} from '@astryxdesign/core/Icon';
-import {mergeProps, themeProps} from '@astryxdesign/core/utils';
+import {isRenderable, mergeProps, themeProps} from '@astryxdesign/core/utils';
 import {tabBarItemMarker} from './tabBar.stylex';
 import {tabBar} from './uikitTabBar';
 import {useTabBarLens} from './TabBarTouch';
@@ -523,7 +523,9 @@ function ItemFace({
           styles.icon,
           styles.box(ICON_START, ICON_TOP, ICON_SIZE, ICON_SIZE),
         )}>
-        {isSelectedLook ? (item.selectedIcon ?? item.icon) : item.icon}
+        {isSelectedLook && isRenderable(item.selectedIcon)
+          ? item.selectedIcon
+          : item.icon}
       </span>
       <span
         aria-hidden={isCopy || undefined}

@@ -30,6 +30,7 @@ import {Icon} from '../Icon';
 import {Button} from '../Button';
 import type {BaseProps} from '../BaseProps';
 import {composeEventHandlers, rtlStyles} from '../utils';
+import {isRenderable} from '../utils/isRenderable';
 import {
   subscribeSideNavHandle,
   useSideNavCollapse,
@@ -209,7 +210,9 @@ export function SideNavCollapseButton({
       {...props}
       onClick={composeEventHandlers(onClickProp, toggle)}
       icon={
-        children ?? (
+        isRenderable(children) ? (
+          children
+        ) : (
           // The RTL mirror stays on its own element, wrapping (not merged
           // into) the state rotation: both are `transform`, so on a single
           // element one would overwrite the other and the chevron would stop

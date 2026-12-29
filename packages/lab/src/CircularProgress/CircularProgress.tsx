@@ -33,7 +33,7 @@ import {
   spinnerRotorStyles,
   syncRotationPhase,
 } from '@astryxdesign/core/internal/spinner-rotor';
-import {mergeProps} from '@astryxdesign/core/utils';
+import {isRenderable, mergeProps} from '@astryxdesign/core/utils';
 import type {BaseProps} from '@astryxdesign/core';
 import {themeProps} from '@astryxdesign/core/utils';
 
@@ -506,8 +506,14 @@ export function CircularProgress({
 
   const showLabel = !isLabelHidden;
   const showValueLabel = hasValueLabel && !isIndeterminate;
-  const centerContent =
-    children != null ? children : showValueLabel ? valueText : null;
+  // Empty children (`null`, `false`, `true`, `''`) leave the value label
+  // showing, as omitted children do.
+  const hasChildren = isRenderable(children);
+  const centerContent = hasChildren
+    ? children
+    : showValueLabel
+      ? valueText
+      : null;
 
   const fillVariant = isDisabled ? 'disabled' : variant;
 
@@ -750,7 +756,7 @@ export function CircularProgress({
 
         {centerContent != null && (
           <div {...stylex.props(styles.children)}>
-            {children != null ? (
+            {hasChildren ? (
               children
             ) : (
               <span
