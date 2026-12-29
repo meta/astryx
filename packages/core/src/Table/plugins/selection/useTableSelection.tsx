@@ -77,6 +77,8 @@ import {publishRowState} from '../../rowPaint';
 import {registerCountIndependentPlugin} from '../../tableRowContextUsage';
 import {useDevWarning} from '../../../hooks/useDevWarning';
 
+declare const process: {readonly env: {readonly NODE_ENV?: string}};
+
 // =============================================================================
 // Config Type
 // =============================================================================
