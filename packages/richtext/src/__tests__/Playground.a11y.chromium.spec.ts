@@ -125,22 +125,33 @@ test('every readout reports the editor beside it, and follows it as it is typed 
 test('selecting text in the playground opens the formatting toolbar', async ({
   page,
 }) => {
-  await openStory(page);
+  const errors = await openStory(page);
   const editor = page.locator(EDITOR);
   const toolbar = page.getByRole('toolbar', {name: 'Selected text'});
+  const heading = editor.getByRole('heading', {
+    name: 'Release notes',
+    exact: true,
+  });
+  const selectHeadingWord = () => heading.dblclick({position: {x: 10, y: 16}});
+  const selectedText = () =>
+    page.evaluate(() => window.getSelection()?.toString());
   await expect(toolbar).toBeHidden();
 
-  await editor.getByRole('heading', {level: 1}).dblclick();
+  await selectHeadingWord();
+  await expect.poll(selectedText).toBe('Release');
   await expect(toolbar).toBeVisible();
   await expect(editor).toBeFocused();
   await page.keyboard.press('Alt+F10');
   await expect(toolbar.getByRole('button', {name: 'Bold'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(editor).toBeFocused();
+  await expect.poll(selectedText).toBe('Release');
 
   await toggle(page, 'Read-only').click();
-  await editor.getByRole('heading', {level: 1}).dblclick();
+  await expect(editor).toHaveAttribute('contenteditable', 'false');
+  await selectHeadingWord();
   await expect(toolbar).toBeHidden();
+  expect(errors).toEqual([]);
 });
 
 test('the link popover switch controls actions on existing links', async ({
@@ -149,7 +160,7 @@ test('the link popover switch controls actions on existing links', async ({
   const errors = await openStory(page);
   const link = page
     .locator(EDITOR)
-    .getByRole('link', {name: 'link', exact: true});
+    .getByRole('link', {name: 'runbook', exact: true});
   const popover = page.getByRole('group', {name: 'Link', exact: true});
 
   await link.click();
@@ -246,14 +257,14 @@ test("the endContent controls disable with the editor, like the toolbar's own", 
   expect(errors).toEqual([]);
 });
 
-test('the shortcut table lists Cmd/Ctrl+K only while the toolbar registers it', async ({
+test('the shortcut table follows the static toolbar link button', async ({
   page,
 }) => {
   const errors = await openStory(page);
   const linkShortcut = settings(page).getByText('Insert or edit a link');
   await expect(linkShortcut).toBeVisible();
 
-  // The toolbar registers that key, and only while its link button is on.
+  // The row describes the static button; a selection can still offer the shortcut.
   await toggle(page, 'Link button').click();
   await expect(linkShortcut).toHaveCount(0);
   await toggle(page, 'Link button').click();
