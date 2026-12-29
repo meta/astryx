@@ -2504,6 +2504,35 @@ describe('canonical theme targets', () => {
   });
 });
 
+describe('color scheme rules for a build that lowers light-dark()', () => {
+  const RULES = [
+    ':scope[data-theme="light"] {\n    color-scheme: light;\n  }',
+    ':scope[data-theme="dark"] {\n    color-scheme: dark;\n  }',
+    ':is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;\n  }',
+  ];
+
+  it("writes each wrapper's color scheme for a theme whose values use light-dark()", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'scheme-values',
+        tokens: {'--color-accent': ['#0a58ca', '#6ea8fe']},
+      }),
+    ).join('\n');
+    for (const rule of RULES) {
+      expect(css).toContain(rule);
+    }
+    // A root system wrapper keeps the page's scheme.
+    expect(css).not.toMatch(/:scope\s*\{\s*color-scheme/);
+  });
+
+  it('writes no color scheme for a theme whose values do not depend on the scheme', () => {
+    const css = generateThemeRules(
+      defineTheme({name: 'scheme-free', tokens: {'--radius-element': '4px'}}),
+    ).join('\n');
+    expect(css).not.toContain('color-scheme');
+  });
+});
+
 describe('data visualization tokens', () => {
   const scopeBlock = (theme: Parameters<typeof generateThemeRules>[0]) =>
     generateThemeRules(theme).find(r => r.includes(':scope'));

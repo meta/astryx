@@ -156,34 +156,14 @@ const wrapperStyles = stylex.create({
     fontSize: typeScaleVars['--text-body-size'],
     lineHeight: typeScaleVars['--text-body-leading'],
   },
-  // A CSS build that lowers `light-dark()` (lightningcss, as Vite uses)
-  // rewrites it as two `var()` switches, `--lightningcss-light` and
-  // `--lightningcss-dark`, and sets them only where its own CSS declares a
-  // color scheme. A theme's stylesheet declares its tokens on each wrapper, so
-  // each wrapper sets the switches for the scheme it declares. Then a nested
-  // Theme's tokens resolve in its own mode. A build that also lowers Core's
-  // stylesheet writes the same switches. `/**/` is an empty value: StyleX
-  // refuses an empty string.
   light: {
     colorScheme: 'light',
-    '--lightningcss-light': 'initial',
-    '--lightningcss-dark': '/**/',
   },
   dark: {
     colorScheme: 'dark',
-    '--lightningcss-light': '/**/',
-    '--lightningcss-dark': 'initial',
   },
   system: {
     colorScheme: 'light dark',
-    '--lightningcss-light': {
-      default: 'initial',
-      '@media (prefers-color-scheme: dark)': '/**/',
-    },
-    '--lightningcss-dark': {
-      default: '/**/',
-      '@media (prefers-color-scheme: dark)': 'initial',
-    },
   },
   // The focus color is a focus token, not a color default, so a wrapper that
   // applies a theme declares it again here. Then a nested Theme's ring takes

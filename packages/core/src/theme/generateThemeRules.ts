@@ -1186,6 +1186,25 @@ export function generateThemeRules(
     parts.push(`  :scope {\n    font-family: var(--font-family-body);\n  }`);
   }
 
+  // 1c. Color scheme. Theme declares its wrapper's scheme in Core's
+  // stylesheet. A theme whose values depend on the scheme declares it again in
+  // its own stylesheet, so a build that lowers `light-dark()` there sets its
+  // own scheme switches on each wrapper, and a nested wrapper's values resolve
+  // in its own mode. A system wrapper under a forced one follows the reader's
+  // preference.
+  const holdsSchemeValue = (value: string) => value.includes('light-dark(');
+  if (
+    (tokenRules !== null && holdsSchemeValue(tokenRules)) ||
+    rules.some(rule => Object.values(rule.tokens).some(holdsSchemeValue))
+  ) {
+    const forced = `[${THEME_MODE_ATTR}="light"], [${THEME_MODE_ATTR}="dark"]`;
+    parts.push(
+      `  :scope[${THEME_MODE_ATTR}="light"] {\n    color-scheme: light;\n  }`,
+      `  :scope[${THEME_MODE_ATTR}="dark"] {\n    color-scheme: dark;\n  }`,
+      `  :is(${forced}) :scope:not(${forced}) {\n    color-scheme: light dark;\n  }`,
+    );
+  }
+
   // 2. Component overrides: stable .astryx-* target classes combined with
   // reflected data-* selectors for visual props and runtime states. A rule
   // source passed in directly can still hold undefined. Read it as every

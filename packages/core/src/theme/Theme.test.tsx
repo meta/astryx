@@ -157,31 +157,6 @@ describe('Theme', () => {
     }
   });
 
-  it('sets the lowered light-dark() switches for the scheme each wrapper declares', () => {
-    const {container} = render(
-      <Theme theme={testTheme} mode="system">
-        <Theme theme={testTheme} mode="light">
-          <Theme theme={testTheme} mode="dark">
-            <Theme theme={testTheme} mode="system">
-              <span>child</span>
-            </Theme>
-          </Theme>
-        </Theme>
-      </Theme>,
-    );
-    const [root, light, dark, system] = Array.from(
-      container.querySelectorAll('[data-astryx-theme="test"]'),
-    );
-    // A root system Theme declares no scheme, so it keeps the page's switches.
-    expect(declaredByClass(root, '--lightningcss-light')).toBeNull();
-    expect(declaredByClass(root, '--lightningcss-dark')).toBeNull();
-    expect(declaredByClass(light, '--lightningcss-light')).toBe('initial');
-    expect(declaredByClass(dark, '--lightningcss-dark')).toBe('initial');
-    // Under a forced Theme, a system Theme starts light and turns dark with the
-    // reader's preference.
-    expect(declaredByClass(system, '--lightningcss-light')).toBe('initial');
-  });
-
   it("declares Core's own color values again on a wrapper whose theme sets Core color tokens", () => {
     const {container} = render(
       <Theme theme={testTheme}>

@@ -122,7 +122,10 @@ standard width map.
   provider context. The fallback cannot recover a nested provider. One
   exception: a toast in the fallback toast viewport draws under the nearest
   Theme of the component that showed it, when one is present, and follows
-  that Theme while it is mounted. An in-place `uniqueID` overwrite between a
+  that Theme while it is mounted. When that Theme is a `system` Theme inside
+  one that forces a mode, and its theme uses `light-dark()`, the toast follows
+  the reader's preference, as that Theme does (`component:Theme` FR2,
+  `architecture:theme-compilation` INV25). An in-place `uniqueID` overwrite between a
   toast with a Theme and one without keeps the card's first drawing
   (`component:Toast` FR8).
 - **INV4 — Built themes are not compiled again.** A theme marked as built uses its

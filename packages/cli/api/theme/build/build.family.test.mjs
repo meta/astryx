@@ -186,15 +186,20 @@ describe('themeBuildFamily()', () => {
     // prettier-ignore
     for (const text of [':where(:scope:not([data-theme]):is(html[data-theme="dark"] *))', 'html[data-theme="dark"]:where([data-astryx-theme="ocean-calm"], [data-astryx-theme="ocean-calm-deep"])']) expect(css).toContain(text);
     // The two-mode members' page scheme is written once, and no scope sets
-    // `light dark`.
+    // `light dark` but a system wrapper inside a forced one.
     expect(count(css, ':root { color-scheme: light dark; }')).toBe(1);
     // A mode the page forces still wins on a page whose main theme is outside
     // the family.
     expect(css).toContain('html[data-theme="light"] { color-scheme: light; }');
     expect(css).toContain('html[data-theme="dark"] { color-scheme: dark; }');
-    expect(css.replace(':root { color-scheme: light dark; }', '')).not.toMatch(
-      /color-scheme:\s*light dark/,
-    );
+    expect(
+      css
+        .replace(':root { color-scheme: light dark; }', '')
+        .replaceAll(
+          ':is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;',
+          '',
+        ),
+    ).not.toMatch(/color-scheme:\s*light dark/);
     expect(css).not.toContain(':root:where(');
     // prettier-ignore
     expect(css).not.toContain('@scope (:where([data-astryx-theme="ocean-calm-deep"]))');

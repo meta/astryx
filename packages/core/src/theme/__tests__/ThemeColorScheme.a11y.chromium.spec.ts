@@ -26,6 +26,7 @@ import {
 
 const STORY = 'core-themes-colorscheme--cases';
 const FORCED_ROOT_STORY = 'core-themes-colorscheme--forced-root';
+const TOAST_STORY = 'core-themes-colorscheme--toast-under-forced';
 const LIGHT = 'rgb(1, 2, 3)';
 const DARK = 'rgb(4, 5, 6)';
 
@@ -263,3 +264,36 @@ test.describe('the reader prefers dark', () => {
       });
   });
 });
+
+/**
+ * The scheme the Theme that draws a toast resolves in: LIGHT or DARK. The
+ * toast's own surface is inverted, so the probe goes on that Theme's wrapper.
+ */
+async function toastScheme(page: Page): Promise<string> {
+  await page.getByRole('button', {name: 'Show toast'}).click();
+  const toast = page.getByText('toast-under-dark').first();
+  await toast.waitFor();
+  return toast.evaluate(element => {
+    const probe = document.createElement('span');
+    probe.style.color = 'light-dark(rgb(1, 2, 3), rgb(4, 5, 6))';
+    (element.closest('[data-astryx-theme]') ?? document.body).append(probe);
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return color;
+  });
+}
+
+for (const reader of ['light', 'dark'] as const) {
+  test.describe(`a ${reader} reader`, () => {
+    test.use({colorScheme: reader});
+
+    test("a toast shown from a system Theme inside a forced dark one takes that system Theme's scheme", async ({
+      page,
+    }) => {
+      await openStory(page, {story: TOAST_STORY});
+      const expected = reader === 'light' ? LIGHT : DARK;
+      expect((await schemes(page))['system-under-dark']).toBe(expected);
+      expect(await toastScheme(page)).toBe(expected);
+    });
+  });
+}
