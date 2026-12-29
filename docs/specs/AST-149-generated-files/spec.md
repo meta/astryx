@@ -116,8 +116,7 @@ ships the same files and behaves the same.
   `prepack` regenerates its `__generated__` files before packing, and the
   packed tarball contains every generated file that its exports, bin, or
   shipped assets read. A pack check installs each packed tarball into a clean
-  project and loads each entry point and bin. Moving a file into
-  `__generated__` changes no published entry point, asset path, or behavior.
+  project and loads each entry point and bin. Moving a file into `__generated__` changes no behavior, and no path that an export, a bin or the docs give to apps. A path that only the package itself reads may move.
 - **FR5 — Downstream outputs derive from their source packages.** The CLI's
   theme templates, swatch colors, and palette engine; React Native's themes,
   icon data, and contracts; and the Swift package's themes,
@@ -168,30 +167,23 @@ ships the same files and behaves the same.
 
 - Gaps against this record, each closed by the change that moves its
   surface:
-  - FR1 gap: apart from the sandbox's motion-lab data, no generated file lives
-    in a `__generated__` directory; each
-    surface in the table below still writes to its committed location.
-  - FR2 gap: the root `.gitignore` has no `__generated__/` rule, and no CI
-    check fails a pull request that tracks a path inside one.
-  - FR3 gap: `pnpm install` and the package scripts do not generate every
-    surface below; a fresh checkout reads the committed copies.
+  - FR1 gap: apart from the sandbox's motion-lab data and the CLI's theme templates, no generated file lives in a `__generated__` directory; each other surface in the table below still writes to its committed location.
+  - FR2 gap: no CI check fails a pull request that tracks a path inside a `__generated__` directory.
+  - FR3 gap: `pnpm install` and the package scripts generate only the CLI's theme templates among the surfaces below; a fresh checkout reads the others' committed copies.
   - FR4 gap: no pack check installs each packed tarball and loads its entry
     points and bins.
-  - FR5 and FR9 gap: a theme or Lab source change still rewrites the committed
-    CLI, React Native and Swift copies in the same pull request.
+  - FR5 and FR9 gap: a theme or Lab source change still rewrites the committed React Native and Swift copies in the same pull request.
   - FR6 gap: generated Swift is committed under the Swift package's
     `Sources/`, outside `__generated__` directories, and the Swift package
     builds from those committed files.
   - FR7 gap: the CLI README, the React Native platform README's generated API
     regions, and the docs site's agent block in `apps/docsite/AGENTS.md`
     carry generated sections.
-  - FR10 gap: the drift checks on the committed copies remain, and lane and
-    review scope still match their paths.
+  - FR10 gap: the drift checks on the committed React Native and Swift copies remain, and lane and review scope still match their paths.
 - Generated surfaces this record moves into `__generated__` and out of git:
 
   | Surface                                                  | Readers                         |
   | -------------------------------------------------------- | ------------------------------- |
-  | CLI theme templates                                      | `astryx theme eject`, CLI docs  |
   | CLI README generated tables                              | npm package page                |
   | React Native generated themes, icons, contracts, seams   | React Native package, docs site |
   | Swift generated props, themes, tokens, localized strings | Swift package                   |
@@ -206,21 +198,21 @@ ships the same files and behaves the same.
 
 ## Verification
 
-| Contract | Verification                                                                                                                                                  | Representative states                                        | Mutation or failure expectation                                                                                                                                             |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1      | Repository check lists the output paths of every generator of FR1's listed kinds, except the contract props types, and asserts each is inside `__generated__` | root scripts, package scripts, app scripts                   | A generator of a listed kind writing outside `__generated__` fails the check; the contract props types and the committed files of other kinds that FR1 names are outside it |
-| FR1      | Staleness check: regenerate the contract props types and compare with the committed `types/` directories                                                      | a changed spec block; an edited committed type               | A committed type that differs from what the spec blocks generate fails                                                                                                      |
-| FR2      | CI check over `git ls-files` at the pull request head                                                                                                         | tracked file in a nested `__generated__`                     | Committing any path inside a `__generated__` directory fails the check and names it; the committed contract props types, in `types/`, pass                                  |
-| FR3      | Fresh clone, `pnpm install`, then tests, type checks, Storybook build, sandbox build, `swift build`                                                           | clean clone; edited theme source with no explicit generate   | Removing the install hook or a package pre-step fails the clean run                                                                                                         |
-| FR3      | Generator rerun with unchanged inputs                                                                                                                         | second run after install                                     | A rewritten file or a stale leftover output fails                                                                                                                           |
-| FR4      | Pack check: pack, install into a clean project, load every entry point and bin                                                                                | CLI `theme eject`, React Native import, Swift `apple/` build | A generated file missing from a tarball fails the load                                                                                                                      |
-| FR4      | Packed file list compared with the last published version's                                                                                                   | every published package                                      | A dropped or moved published path fails                                                                                                                                     |
-| FR5      | Theme-source change in a pull request                                                                                                                         | Neutral palette edit                                         | Any changed path outside the theme package, its tests, or Changeset fails                                                                                                   |
-| FR6      | `swift build` from a checkout after install and from the packed `apple/` directory                                                                            | Astryx and AstryxNative products                             | Missing generated Swift fails the build                                                                                                                                     |
-| FR7      | README check                                                                                                                                                  | CLI README                                                   | A generated marker in a committed document fails                                                                                                                            |
-| FR8      | Baseline check on a change that fixes a listed violation                                                                                                      | lint baseline with a fixed entry                             | Requiring the entry's removal fails the case                                                                                                                                |
-| FR9      | Lab change classification                                                                                                                                     | new Lab component with blocks and a story                    | A generated file changed outside `packages/lab/` fails                                                                                                                      |
-| FR10     | Scope classifier cases                                                                                                                                        | theme source change; `__generated__` path in a list          | A lane, owner, or review rule keyed on `__generated__` fails                                                                                                                |
+| Contract | Verification                                                                                                                                                  | Representative states                                                                | Mutation or failure expectation                                                                                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1      | Repository check lists the output paths of every generator of FR1's listed kinds, except the contract props types, and asserts each is inside `__generated__` | root scripts, package scripts, app scripts                                           | A generator of a listed kind writing outside `__generated__` fails the check; the contract props types and the committed files of other kinds that FR1 names are outside it |
+| FR1      | Staleness check: regenerate the contract props types and compare with the committed `types/` directories                                                      | a changed spec block; an edited committed type                                       | A committed type that differs from what the spec blocks generate fails                                                                                                      |
+| FR2      | CI check over `git ls-files` at the pull request head                                                                                                         | tracked file in a nested `__generated__`                                             | Committing any path inside a `__generated__` directory fails the check and names it; the committed contract props types, in `types/`, pass                                  |
+| FR3      | Fresh clone, `pnpm install`, then tests, type checks, Storybook build, sandbox build, `swift build`                                                           | clean clone; edited theme source with no explicit generate                           | Removing the install hook or a package pre-step fails the clean run                                                                                                         |
+| FR3      | Generator rerun with unchanged inputs                                                                                                                         | second run after install                                                             | A rewritten file or a stale leftover output fails                                                                                                                           |
+| FR4      | Pack check: pack, install into a clean project, load every entry point and bin                                                                                | CLI `theme eject`, React Native import, Swift `apple/` build                         | A generated file missing from a tarball fails the load                                                                                                                      |
+| FR4      | Packed file list compared with the last published version's                                                                                                   | every published package; a file only its own package reads, moved within the tarball | A dropped or moved path that an export, a bin or the docs give to apps fails; a moved file that only its own package reads passes                                           |
+| FR5      | Theme-source change in a pull request                                                                                                                         | Neutral palette edit                                                                 | Any changed path outside the theme package, its tests, or Changeset fails                                                                                                   |
+| FR6      | `swift build` from a checkout after install and from the packed `apple/` directory                                                                            | Astryx and AstryxNative products                                                     | Missing generated Swift fails the build                                                                                                                                     |
+| FR7      | README check                                                                                                                                                  | CLI README                                                                           | A generated marker in a committed document fails                                                                                                                            |
+| FR8      | Baseline check on a change that fixes a listed violation                                                                                                      | lint baseline with a fixed entry                                                     | Requiring the entry's removal fails the case                                                                                                                                |
+| FR9      | Lab change classification                                                                                                                                     | new Lab component with blocks and a story                                            | A generated file changed outside `packages/lab/` fails                                                                                                                      |
+| FR10     | Scope classifier cases                                                                                                                                        | theme source change; `__generated__` path in a list                                  | A lane, owner, or review rule keyed on `__generated__` fails                                                                                                                |
 
 ## Decision log
 

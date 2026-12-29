@@ -6,8 +6,10 @@
  * `scripts/generate-cli-themes.mjs` copies each public theme's source,
  * strongly typed same-stem descriptor, and supported authoring artifacts into
  * the CLI bundle under `__generated__`, at `pnpm install` and at the CLI's
- * prepack; the bundle is never committed. These tests check the generator's
- * output against its sources and reject the obsolete central catalog.
+ * prepack; the bundle is never committed. These tests build the bundle into a
+ * temporary folder and check that output against its sources, never the copy
+ * on disk: building the bundle is the check, so a theme edit never fails them
+ * for a stale bundle. They also reject the obsolete central catalog.
  */
 
 import {spawnSync} from 'node:child_process';
@@ -15,22 +17,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {describe, it, expect} from 'vitest';
-import {discoverBundledThemes} from '../packages/cli/foundation/discovery/theme-discovery.mjs';
+import {afterAll, beforeAll, describe, it, expect} from 'vitest';
+import {
+  BUNDLED_THEME_PACKAGE,
+  discoverThemeDirectory,
+} from '../packages/cli/foundation/discovery/theme-discovery.mjs';
 import {listThemeSlugs} from './generate-cli-themes.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const THEMES_SRC_ROOT = path.join(REPO_ROOT, 'packages', 'themes');
-const CLI_THEMES_OUT = path.join(
-  REPO_ROOT,
-  'packages',
-  'cli',
-  'assets',
-  'templates',
-  '__generated__',
-  'themes',
-);
+/** The temporary folder each run builds the bundle into. */
+let CLI_THEMES_OUT = '';
 
 const toIdentifier = slug =>
   slug.replace(/-([a-z])/g, (_, character) => character.toUpperCase());
@@ -116,7 +114,26 @@ function privateThemeSlugs() {
     .sort();
 }
 
-describe('CLI theme bundle is in sync with source', () => {
+describe('the generated CLI theme bundle', () => {
+  beforeAll(() => {
+    CLI_THEMES_OUT = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'astryx-theme-bundle-'),
+    );
+    const run = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts', 'generate-cli-themes.mjs'),
+        '--out',
+        CLI_THEMES_OUT,
+      ],
+      {encoding: 'utf-8'},
+    );
+    expect(run.status, run.stderr).toBe(0);
+  });
+  afterAll(() => {
+    fs.rmSync(CLI_THEMES_OUT, {recursive: true, force: true});
+  });
+
   const slugs = themeSlugs();
 
   it('discovers at least one theme to check', () => {
@@ -167,7 +184,14 @@ describe('CLI theme bundle is in sync with source', () => {
       expect(run.status, run.stderr).toBe(0);
       expect(
         fs.readdirSync(
-          path.join(cli, 'assets', 'templates', '__generated__', 'themes', 'ocean'),
+          path.join(
+            cli,
+            'assets',
+            'templates',
+            '__generated__',
+            'themes',
+            'ocean',
+          ),
         ),
       ).toEqual(['oceanTheme.doc.mjs', 'oceanTheme.ts']);
     } finally {
@@ -225,7 +249,7 @@ describe('CLI theme bundle is in sync with source', () => {
   });
 
   for (const slug of slugs) {
-    it(`${slug}: bundled directory matches source (run \`pnpm bundle:cli-themes\`)`, () => {
+    it(`${slug}: the generated directory holds its source files, byte for byte`, () => {
       const bundledDir = path.join(CLI_THEMES_OUT, slug);
       const expected = expectedFiles(slug);
       expect(filesUnder(bundledDir)).toEqual(
@@ -251,7 +275,9 @@ describe('CLI theme bundle is in sync with source', () => {
 
   it('theme eject copies each bundled theme in bundle order, with its descriptor', () => {
     const discovered = new Map(
-      discoverBundledThemes().map(theme => [theme.slug, theme.files]),
+      discoverThemeDirectory(CLI_THEMES_OUT, BUNDLED_THEME_PACKAGE, {
+        bundled: true,
+      }).map(theme => [theme.slug, theme.files]),
     );
     for (const slug of slugs) {
       expect(discovered.get(slug), slug).toEqual(
