@@ -37,8 +37,9 @@ import {isTextEntryControl} from '../keyboard/keyboardHeight';
 
 /**
  * `none` until the first key or pointer press. A screen reader can click and
- * move focus with neither, so `none` can last a whole visit. Only the focus
- * ring asks for `keyboard`. Behavior asks whether it is `pointer`.
+ * move focus with neither, so `none` can last a whole visit. The focus ring
+ * and a tooltip that keyboard focus opens ask for `keyboard`. Other behavior
+ * asks whether it is `pointer`.
  */
 export type InteractionModality = 'keyboard' | 'none' | 'pointer';
 

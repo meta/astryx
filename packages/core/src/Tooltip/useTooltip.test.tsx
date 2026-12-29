@@ -512,6 +512,7 @@ describe('useTooltip — a trigger that detaches and attaches again', () => {
 
     // The menu closes on Escape and focus returns to the trigger, so the
     // tooltip shows again on reattach.
+    fireEvent.keyDown(document, {key: 'Escape'});
     const matches = trigger().matches.bind(trigger());
     vi.spyOn(trigger(), 'matches').mockImplementation(
       selector => selector === ':focus-visible' || matches(selector),

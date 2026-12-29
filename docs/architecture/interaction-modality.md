@@ -103,9 +103,10 @@ Astryx tracks the last input modality as one shared state:
 - before any input, the state is `none`. A press that came before the first
   tracking component mounted reads as `keyboard`, because its kind is unknown.
 
-Only the focus indicator asks whether the state is `keyboard`. Other behavior
-asks whether it is `pointer`: a screen reader can activate a control and move
-focus with no key press and no pointer press, so `none` can last.
+The focus indicator, and a tooltip that keyboard focus opens, ask whether the
+state is `keyboard`. Other behavior asks whether it is `pointer`: a screen
+reader can activate a control and move focus with no key press and no pointer
+press, so `none` can last.
 
 The same state records whether every key since the last pointer press typed
 into a text-entry field. Those keys still set `keyboard`; only a touch
@@ -160,8 +161,8 @@ work.
   when Astryx moves focus into a layer that opens, or returns focus from one that
   closes, the control shows no shared indicator until the first key press that
   sets the modality, or until focus moves to another element. Hiding it moves no
-  focus, and the control still matches `:focus-visible`, so a tooltip that opens
-  on that focus still opens. Two limits: a text-entry field keeps its own focus
+  focus. A tooltip that keyboard focus opens stays closed on that focus as well
+  (`component:Tooltip` FR4). Two limits: a text-entry field keeps its own focus
   treatment, and focus that an app or the browser places keeps the browser's
   answer. A wrapper whose content would
   cover a ring it draws, such as a masked scroller that is its own stacking
