@@ -88,11 +88,15 @@ import {themeProps} from '../utils/themeProps';
 import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import type {DialogVariantMap} from './index';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
-import {useInteractionModalityTracking} from '../utils/interactionModality';
+import {
+  isBeforeInput,
+  useInteractionModalityTracking,
+} from '../utils/interactionModality';
 import {
   cancelLayerFocus,
   focusForLastInput,
   focusForLastInputTemporarily,
+  focusUntilFirstKey,
   isLayerFocusStranded,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
@@ -806,6 +810,18 @@ export function Dialog({
           if (target.ownerDocument.activeElement === target) {
             break;
           }
+        }
+        // A person who opened the dialog left focus on the opener. Focus on
+        // the body, and no input yet, means that the page opened it.
+        const opener = triggerElementRef.current;
+        const focused = dialog.ownerDocument.activeElement;
+        if (
+          isBeforeInput(dialog) &&
+          (opener == null || opener === opener.ownerDocument.body) &&
+          isHTMLElement(focused) &&
+          dialog.contains(focused)
+        ) {
+          focusUntilFirstKey(focused);
         }
       }
       // Under a coarse primary pointer, a tap or a drag during the entrance

@@ -58,6 +58,26 @@ export const Controls = storyOf(([isOpen, setIsOpen]) => (
   </Dialog>
 ));
 
+/** The Dialog mounts with the press, so nothing tracked that press. */
+export const MountedOpen: StoryObj = {
+  render: function MountedOpenStory() {
+    const [isOpen, setIsOpen] = useState(false);
+    Object.assign(window, {setLayerOpen: setIsOpen});
+    return (
+      <>
+        <button type="button" onClick={() => setIsOpen(true)}>
+          Open
+        </button>
+        {isOpen && (
+          <Dialog isOpen onOpenChange={setIsOpen} aria-label="Welcome">
+            <Button label="Close" onClick={() => setIsOpen(false)} />
+          </Dialog>
+        )}
+      </>
+    );
+  },
+};
+
 export const Header = storyOf(([isOpen, setIsOpen]) => (
   <Dialog isOpen={isOpen} onOpenChange={setIsOpen}>
     <DialogHeader title="Welcome" onOpenChange={setIsOpen} />
