@@ -98,7 +98,9 @@ toast shown with no Theme around its caller follows `<html>`. An in-place
 `uniqueID` overwrite takes the new toast's Theme when both toasts have one;
 between a toast with a Theme and one without, the card keeps drawing as it did:
 under its first Theme, or following `<html>`. A Theme in `system` mode resolves
-the toast's scheme against the page root.
+the toast's scheme against the page root, except a `system` Theme inside one
+that forces a mode, whose theme uses `light-dark()`: its toast follows the
+reader's preference, as that Theme does (INV3).
 
 `MediaTheme` marks a local surface as dark, light, automatically detected, or
 off. Compiled theme CSS uses that marker to switch surface tokens while keeping

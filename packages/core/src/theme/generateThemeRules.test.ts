@@ -2508,7 +2508,7 @@ describe('color scheme rules for a build that lowers light-dark()', () => {
   const RULES = [
     ':scope[data-theme="light"] {\n    color-scheme: light;\n  }',
     ':scope[data-theme="dark"] {\n    color-scheme: dark;\n  }',
-    ':is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;\n  }',
+    '[data-astryx-theme]:not(:root):is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;\n  }',
   ];
 
   it("writes each wrapper's color scheme for a theme whose values use light-dark()", () => {
@@ -2523,6 +2523,26 @@ describe('color scheme rules for a build that lowers light-dark()', () => {
     }
     // A root system wrapper keeps the page's scheme.
     expect(css).not.toMatch(/:scope\s*\{\s*color-scheme/);
+  });
+
+  it('writes the color scheme for a theme whose light-dark() is only in a component override or written in capitals', () => {
+    for (const theme of [
+      defineTheme({
+        name: 'scheme-component',
+        components: {
+          button: {base: {backgroundColor: 'light-dark(#ffffff, #000000)'}},
+        },
+      }),
+      defineTheme({
+        name: 'scheme-capitals',
+        tokens: {'--color-accent': 'LIGHT-DARK(#0a58ca, #6ea8fe)'},
+      }),
+    ]) {
+      const css = generateThemeRules(theme).join('\n');
+      for (const rule of RULES) {
+        expect(css).toContain(rule);
+      }
+    }
   });
 
   it('writes no color scheme for a theme whose values do not depend on the scheme', () => {

@@ -283,6 +283,16 @@ async function toastScheme(page: Page): Promise<string> {
   });
 }
 
+test.describe('a host that forces dark on the root and on its body', () => {
+  test.use({colorScheme: 'light'});
+
+  test("a root system Theme keeps the host's dark scheme", async ({page}) => {
+    await openStory(page, {hostScheme: 'dark'});
+    await page.evaluate(() => document.body.setAttribute('data-theme', 'dark'));
+    expect((await schemes(page))['root-system']).toBe(DARK);
+  });
+});
+
 for (const reader of ['light', 'dark'] as const) {
   test.describe(`a ${reader} reader`, () => {
     test.use({colorScheme: reader});

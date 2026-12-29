@@ -1186,22 +1186,28 @@ export function generateThemeRules(
     parts.push(`  :scope {\n    font-family: var(--font-family-body);\n  }`);
   }
 
-  // 1c. Color scheme. Theme declares its wrapper's scheme in Core's
-  // stylesheet. A theme whose values depend on the scheme declares it again in
-  // its own stylesheet, so a build that lowers `light-dark()` there sets its
-  // own scheme switches on each wrapper, and a nested wrapper's values resolve
-  // in its own mode. A system wrapper under a forced one follows the reader's
-  // preference.
-  const holdsSchemeValue = (value: string) => value.includes('light-dark(');
+  // 1c. Color scheme. Core's stylesheet sets each wrapper's scheme. A build
+  // that lowers `light-dark()` sets its switches only where the theme's own
+  // stylesheet sets a scheme. So a scheme-dependent theme sets the wrapper's
+  // scheme again here. A system wrapper under a forced one follows the
+  // reader's preference. The forced ancestor is one that carries a theme name
+  // and is not the page root, so a host's own `data-theme` is left alone. A
+  // false match on text such as a comment only repeats the wrapper's scheme.
   if (
-    (tokenRules !== null && holdsSchemeValue(tokenRules)) ||
-    rules.some(rule => Object.values(rule.tokens).some(holdsSchemeValue))
+    /light-dark\(/i.test(
+      JSON.stringify([
+        theme.tokens,
+        theme.localTokens,
+        theme.components,
+        rules,
+      ]),
+    )
   ) {
     const forced = `[${THEME_MODE_ATTR}="light"], [${THEME_MODE_ATTR}="dark"]`;
     parts.push(
       `  :scope[${THEME_MODE_ATTR}="light"] {\n    color-scheme: light;\n  }`,
       `  :scope[${THEME_MODE_ATTR}="dark"] {\n    color-scheme: dark;\n  }`,
-      `  :is(${forced}) :scope:not(${forced}) {\n    color-scheme: light dark;\n  }`,
+      `  [data-${dataAttrNamespace}-theme]:not(:root):is(${forced}) :scope:not(${forced}) {\n    color-scheme: light dark;\n  }`,
     );
   }
 

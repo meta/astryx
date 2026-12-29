@@ -196,7 +196,7 @@ describe('themeBuildFamily()', () => {
       css
         .replace(':root { color-scheme: light dark; }', '')
         .replaceAll(
-          ':is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;',
+          '[data-astryx-theme]:not(:root):is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;',
           '',
         ),
     ).not.toMatch(/color-scheme:\s*light dark/);
