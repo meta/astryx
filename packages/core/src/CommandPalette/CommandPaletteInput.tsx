@@ -230,7 +230,7 @@ export function CommandPaletteInput({
   const {ref: modalityRef, readModality} = useInteractionModalityTracking();
   const handleFocus = useCallback(
     (event: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(readModality() === 'keyboard');
+      setIsKeyboardFocus(readModality() !== 'pointer');
       onFocus?.(event);
     },
     [onFocus, readModality],
