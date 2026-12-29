@@ -86,13 +86,9 @@ import {
 // room, and stacks once larger text would squeeze it narrower.
 const lessonStyles = stylex.create({
   main: {
-    flexGrow: 1,
-    flexShrink: 1,
     flexBasis: '12rem',
   },
   title: {
-    flexGrow: 1,
-    flexShrink: 1,
     flexBasis: '6rem',
   },
 });
@@ -714,11 +710,11 @@ function SyllabusSection() {
                       vAlign="center"
                       hAlign="between"
                       wrap="wrap">
-                      <StackItem xstyle={lessonStyles.main}>
+                      <StackItem size="fill" xstyle={lessonStyles.main}>
                         <HStack gap={2} vAlign="center">
                           <Icon icon={PlayIcon} size="sm" />
                           <HStack gap={2} vAlign="center" wrap="wrap">
-                            <StackItem xstyle={lessonStyles.title}>
+                            <StackItem size="fill" xstyle={lessonStyles.title}>
                               <Text type="body">{lesson.title}</Text>
                             </StackItem>
                             {lesson.badge && (
