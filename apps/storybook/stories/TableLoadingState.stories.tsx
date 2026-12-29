@@ -1,7 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react-vite';
-import {Button, Table, VStack, useTableLoadingState} from '@astryxdesign/core';
+import {
+  Button,
+  Table,
+  VStack,
+  useTableCellPlaceholder,
+  useTableLoadingState,
+} from '@astryxdesign/core';
 const rows = Array.from({length: 4}, (_, index) => ({
   id: String(index),
   name: `Product ${index + 1}`,
@@ -48,4 +54,33 @@ function Reload() {
 }
 export const ReloadKeepsRows: StoryObj = {
   render: () => <Reload />,
+};
+type PricedRow = {id: string; name: string; status: string; price?: string};
+// At module scope, so the plugin stays the same across renders.
+const isPricePending = (row: PricedRow, key: string) =>
+  key === 'price' && row.price == null;
+function PendingPrices() {
+  const [data, setData] = useState<PricedRow[]>(rows);
+  const placeholder = useTableCellPlaceholder<PricedRow>({
+    isPending: isPricePending,
+  });
+  useEffect(() => {
+    const timer = setTimeout(
+      () =>
+        setData(previous => previous.map(row => ({...row, price: '$10.00'}))),
+      1500,
+    );
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <Table<PricedRow>
+      data={data}
+      columns={[...columns, {key: 'price', header: 'Price', align: 'end'}]}
+      idKey="id"
+      plugins={{placeholder}}
+    />
+  );
+}
+export const PendingCells: StoryObj = {
+  render: () => <PendingPrices />,
 };
