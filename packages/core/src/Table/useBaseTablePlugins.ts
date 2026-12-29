@@ -38,6 +38,7 @@
 
 import {useEffect, useRef} from 'react';
 import {internByIdentity} from './internByIdentity';
+import {readTableFallback} from './tableFallbacks';
 import {resolveTableHeaderGroups} from './tableHeaderGroupRows';
 import type {TablePlugin} from './types';
 import {devWarn} from '../utils/devWarning';
@@ -165,6 +166,7 @@ function validatePlugin<T extends Record<string, unknown>>(
     !hasTransforms &&
     plugin.renderState == null &&
     plugin.accessibility == null &&
+    readTableFallback(plugin) == null &&
     resolveTableHeaderGroups([plugin]) == null
   ) {
     devWarn(
