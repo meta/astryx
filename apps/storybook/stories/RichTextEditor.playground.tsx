@@ -486,9 +486,8 @@ const OUTPUT_TABS: ReadonlyArray<{value: OutputTab; label: string}> = [
  * The shortcuts this surface actually answers. Bold, italic and underline are
  * Lexical core's own key handling, and history, task checking and indentation
  * come from plugins the editor always renders — so those rows are true however
- * the switches stand. Cmd/Ctrl+K is registered by `RichTextEditorToolbar`, and
- * only while its link button is on, so that row is marked and listed only then:
- * a shortcut table that lists a dead key teaches the wrong thing.
+ * the switches stand. The Cmd/Ctrl+K row follows the static toolbar's link
+ * button. The selection toolbar can also answer that key over selected text.
  */
 const SHORTCUTS: ReadonlyArray<{
   keys: string;
