@@ -63,9 +63,9 @@ import {
   preloadMenuBottomSheetActionList,
 } from '../DropdownMenu/lazyMenuBottomSheet';
 import {useLongPressDetector} from '../hooks/useLongPress';
+import {attemptFocus} from '../utils/focusReturn';
 import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
 import {isRtlElement} from '../hooks/isRtlElement';
-import {attemptFocus} from '../hooks/useFocusTrap';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import type {BaseProps} from '../BaseProps';

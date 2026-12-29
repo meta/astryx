@@ -251,6 +251,23 @@ export function hideRingBeforeInput(node: Node): void {
 }
 
 /**
+ * Attempt to focus an element. Returns true if focus was successful.
+ * Internal.
+ */
+export function attemptFocus(
+  element: HTMLElement,
+  options?: FocusOptions,
+): boolean {
+  try {
+    element.focus(options);
+    hideRingBeforeInput(element);
+  } catch {
+    // Some elements may throw on focus
+  }
+  return element.ownerDocument.activeElement === element;
+}
+
+/**
  * Move focus programmatically so its ring follows the last input. After pointer input the browser's
  * focus option keeps the element from matching `:focus-visible`, which is the
  * one way to reach an element the overlay does not render: the consumer's

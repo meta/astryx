@@ -21,7 +21,7 @@ import {HStack, VStack} from '../Stack';
 import {Icon} from '../Icon';
 import {TreeList, type TreeListItemData} from '../TreeList';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
-import {attemptFocus} from '../hooks/useFocusTrap';
+import {attemptFocus} from '../utils/focusReturn';
 import {isImeKeyEvent} from '../utils/ime';
 import {spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {

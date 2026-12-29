@@ -67,7 +67,6 @@ import {Item} from '../Item/Item';
 import {useLayer} from '../Layer/useLayer';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import {surfaceEdgeStyles} from '../Popover/surfaceEdge.stylex';
-import {attemptFocus} from '../hooks/useFocusTrap';
 import {useInternalListFocus} from '../hooks/useListFocus';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import {useMenuHover} from '../hooks/useMenuHover';
@@ -92,6 +91,7 @@ import {
   focusVars,
 } from '../theme/tokens.stylex';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {attemptFocus} from '../utils/focusReturn';
 import {isImeKeyEvent} from '../utils/ime';
 import {isRenderable} from '../utils/isRenderable';
 import {mergeProps} from '../utils/mergeProps';
