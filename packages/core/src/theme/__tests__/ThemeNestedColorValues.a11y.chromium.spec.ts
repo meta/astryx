@@ -8,7 +8,8 @@
  *   sets no accent, in a built Storybook, in Chromium, with stylesheets served
  *   as built and as a CSS build that lowers `light-dark()` serves them
  * @output Real-engine proof that Core's color defaults inside a nested Theme
- *   follow that Theme's color mode where the build lowers `light-dark()`: a
+ *   follow that Theme's color mode where the build lowers `light-dark()`,
+ *   also where it lowers only the theme's stylesheet and keeps Core's: a
  *   Tooltip in the dark pane keeps 4.5:1 text, and a theme with no accent of
  *   its own draws a focus ring that contrasts with its surface and pairs
  *   Core's accent with Core's on-accent color; and that a theme's own token
@@ -94,11 +95,19 @@ async function openStory(
   storyId: string,
   {
     lowered,
+    themeOnly = false,
     themeText = false,
     pageMode = 'light',
-  }: {lowered: boolean; themeText?: boolean; pageMode?: 'light' | 'dark'},
+  }: {
+    lowered: boolean;
+    themeOnly?: boolean;
+    themeText?: boolean;
+    pageMode?: 'light' | 'dark';
+  },
 ): Promise<void> {
-  if (lowered) {
+  // `themeOnly` keeps Core's stylesheet as shipped, as a Vite build does: it
+  // lowers the stylesheets it imports, but StyleX writes Core's separately.
+  if (lowered && !themeOnly) {
     await page.route('**/*.css', async route => {
       const response = await route.fetch();
       await route.fulfill({response, body: lower(await response.text())});
@@ -167,6 +176,37 @@ async function colors(
     return {color: getComputedStyle(element).color, background};
   }, selector);
 }
+
+/** Each Theme wrapper's resolved colors, in document order. */
+async function paneColors(page: Page): Promise<string[][]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-theme]'), pane => {
+      const probe = document.createElement('span');
+      pane.append(probe);
+      const values = [
+        'var(--color-text-primary)',
+        'var(--color-background-card)',
+        'var(--color-accent)',
+      ].map(value => {
+        probe.style.color = value;
+        return getComputedStyle(probe).color;
+      });
+      probe.remove();
+      return values;
+    }),
+  );
+}
+
+test("where a build lowers only the theme's stylesheet, a light, a dark and a light-in-dark Theme each take their own mode", async ({
+  page,
+}) => {
+  await openStory(page, stories.matrix, {lowered: false});
+  const shipped = await paneColors(page);
+  expect(shipped.length).toBeGreaterThanOrEqual(3);
+  await page.unrouteAll();
+  await openStory(page, stories.matrix, {lowered: true, themeOnly: true});
+  expect(await paneColors(page)).toEqual(shipped);
+});
 
 for (const lowered of [false, true]) {
   const build = lowered
