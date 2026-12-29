@@ -852,10 +852,9 @@ export function Typeahead<T extends SearchableItem>({
                   // FormLayout default hides the visible marker (component:FormLayout
                   // FR5, AR2).
                   aria-required={isEffectivelyRequired || rest['aria-required']}
-                  // An error status is exposed on the combobox as on every other field
-                  // (WCAG 4.1.2; spec:AST-020 FR9). The field's own status decides.
-                  // Without one, a group error marks the combobox invalid.
-                  // Otherwise a caller's own aria-invalid applies.
+                  // The field's own status decides (WCAG 4.1.2). Without one, a
+                  // group error marks the combobox invalid. Otherwise a caller's
+                  // own aria-invalid applies.
                   aria-invalid={isMemberInvalid || rest['aria-invalid']}
                   defaultQuery={defaultQuery}
                   onChangeQuery={onChangeQuery}

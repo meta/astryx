@@ -118,7 +118,6 @@ import {
   labelFieldLineStyles,
   labelFieldStyles,
 } from '../SelectableCard/labelFieldHost';
-import type {BaseProps} from '../BaseProps';
 import {
   type FieldInputBaseProps,
   useFieldInputStyling,

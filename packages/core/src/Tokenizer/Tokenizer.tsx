@@ -2188,9 +2188,9 @@ export function Tokenizer<T extends SearchableItem>({
                     aria-required={
                       isEffectivelyRequired || rest['aria-required']
                     }
-                    // Standalone, the field's own status decides (WCAG 4.1.2;
-                    // spec:AST-020 FR9). In a group, the group's error does. A
-                    // caller's own aria-invalid also applies.
+                    // Standalone, the field's own status decides (WCAG 4.1.2).
+                    // In a group, the group's error does. A caller's own
+                    // aria-invalid also applies.
                     aria-invalid={isMemberInvalid || rest['aria-invalid']}
                     __queryEntries={createEntries}
                     debounceMs={debounceMs}

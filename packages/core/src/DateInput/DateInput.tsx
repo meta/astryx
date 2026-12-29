@@ -776,8 +776,8 @@ function PointerDateField({
   });
   // A date the locale formats reads in the locale's direction.
   const textDirection = getLocaleDirection(useLocale());
-  // Pass `fieldStatus`, not `status`: it carries the rejected-entry error, which
-  // is the field's own status and so wins over the group's.
+  // Pass `fieldStatus`, not `status`: it carries the rejected-entry error. That
+  // error is the field's own status, so it wins over the group's.
   const isMemberInvalid = useIsMemberInvalid(fieldStatus);
 
   const {statusIcon, describedBy: statusTooltipDescribedBy} =
