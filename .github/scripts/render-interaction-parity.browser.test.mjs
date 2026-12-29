@@ -938,7 +938,7 @@ export default function Page() {
 
     it('keeps a dark-only theme dark: Core\'s track and fill colors resolve to their dark values', async () => {
       fs.cpSync(
-        path.join(REPO_ROOT, 'packages/cli/assets/templates/themes/gothic'),
+        path.join(REPO_ROOT, 'packages/cli/assets/templates/__generated__/themes/gothic'),
         path.join(home, 'gothic'),
         {recursive: true},
       );
