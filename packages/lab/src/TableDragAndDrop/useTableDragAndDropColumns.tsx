@@ -58,6 +58,7 @@ import {
   useTouchHitArea,
   useTouchPresentation,
 } from '@astryxdesign/core/internal/touch';
+import {stableClassName} from '@astryxdesign/core/naming';
 import type {TableColumn, TablePlugin} from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
 import {focusOutlineStyles, mergeProps} from '@astryxdesign/core/utils';
@@ -88,6 +89,8 @@ export interface UseTableDragAndDropColumnsConfig {
    */
   columnKeys: ReadonlyArray<string>;
 }
+
+const SCROLL_WRAPPER_SELECTOR = `.${stableClassName('table-scroll-wrapper')}`;
 
 // A List row's reorder handle: its grip, and the target round it.
 const HANDLE_SIZE = `calc(${reorderHandle.grip} + 2 * ${reorderHandle.targetReach})`;
@@ -380,10 +383,9 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
   const attachLine = useCallback(
     (line: HTMLDivElement | null) => {
       reorder.setLine(line);
-      // The line lives in the scroll area, including after Table remounts
-      // the header. No scroll-wrapper ref has to be read or replaced.
+      // Use the Table's scroll-wrapper target; plugins can change its ARIA role.
       reorder.setDragArea(
-        line?.closest<HTMLElement>('[role="group"]') ?? null,
+        line?.closest<HTMLElement>(SCROLL_WRAPPER_SELECTOR) ?? null,
         isTouch,
       );
     },

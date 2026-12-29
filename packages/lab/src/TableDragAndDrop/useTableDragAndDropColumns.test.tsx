@@ -162,8 +162,10 @@ function SettingsTasks({
 /** The hook in the component that renders, and the Table in a child that shows it later. */
 function LaterTasks({
   onReorder,
+  scrollRole,
 }: {
   onReorder: ReorderableOptions['onReorder'];
+  scrollRole?: 'region';
 }): ReactNode {
   const reorderable = useMemo(
     () => createReorderable({onReorder}),
@@ -173,15 +175,23 @@ function LaterTasks({
     reorderable,
     columnKeys: COLUMNS.map(column => column.key),
   });
-  return <Disclosure dragColumns={dragColumns} />;
+  return <Disclosure dragColumns={dragColumns} scrollRole={scrollRole} />;
 }
 
 function Disclosure({
   dragColumns,
+  scrollRole,
 }: {
   dragColumns: TablePlugin<Task>;
+  scrollRole?: 'region';
 }): ReactNode {
   const [isOpen, setIsOpen] = useState(false);
+  const scrollWrapper: TablePlugin<Task> = {
+    transformScrollWrapper: props => ({
+      ...props,
+      htmlProps: {...props.htmlProps, role: scrollRole},
+    }),
+  };
   return (
     <>
       <button type="button" onClick={() => setIsOpen(open => !open)}>
@@ -193,7 +203,9 @@ function Disclosure({
           data={TASKS}
           columns={COLUMNS}
           idKey="id"
-          plugins={{dragColumns}}
+          plugins={
+            scrollRole == null ? {dragColumns} : {scrollWrapper, dragColumns}
+          }
         />
       ) : null}
     </>
@@ -729,35 +741,45 @@ describe('useTableDragAndDropColumns', () => {
     expect(listeners()).toBe(0);
   });
 
-  it('moves a column in a table a child shows later and releases the drag when hidden', async () => {
-    const user = userEvent.setup();
-    const onReorder = vi.fn();
-    render(<LaterTasks onReorder={onReorder} />);
-    const toggle = screen.getByRole('button', {name: 'Tasks'});
-    await user.click(toggle);
-    const table = screen.getByRole('table');
-    const area = table.closest('[role="group"]');
-    if (area == null) {
-      throw new Error('Expected the table scroll area');
-    }
-    const bounds = () =>
-      DOMRect.fromRect({x: 0, y: 0, width: 400, height: 120});
-    area.getBoundingClientRect = bounds;
-    table.getBoundingClientRect = bounds;
-    screen.getAllByRole('columnheader').forEach((header, index) => {
-      header.getBoundingClientRect = () =>
-        DOMRect.fromRect({x: index * 100, y: 0, width: 100, height: 40});
-    });
-    const mouse = {pointerType: 'mouse', pointerId: 1, button: 0, clientY: 20};
-    fireEvent.pointerDown(handleOf('Owner'), {...mouse, clientX: 150});
-    fireEvent.pointerMove(area, {...mouse, clientX: 160});
-    fireEvent.pointerUp(area, {...mouse, clientX: 265});
-    expect(onReorder).toHaveBeenCalledExactlyOnceWith({key: 'owner', to: 2});
-    await user.click(toggle);
-    expect(screen.queryByRole('table')).toBeNull();
-    fireEvent.pointerUp(area, {...mouse, clientX: 320});
-    expect(onReorder).toHaveBeenCalledTimes(1);
-  });
+  it.each(['group', 'region'] as const)(
+    'moves a column in a %s a child shows later and releases the drag when hidden',
+    async role => {
+      const user = userEvent.setup();
+      const onReorder = vi.fn();
+      render(
+        <LaterTasks
+          onReorder={onReorder}
+          scrollRole={role === 'region' ? role : undefined}
+        />,
+      );
+      const toggle = screen.getByRole('button', {name: 'Tasks'});
+      await user.click(toggle);
+      const table = screen.getByRole('table');
+      const area = screen.getByRole(role, {name: 'Tasks'});
+      const bounds = () =>
+        DOMRect.fromRect({x: 0, y: 0, width: 400, height: 120});
+      area.getBoundingClientRect = bounds;
+      table.getBoundingClientRect = bounds;
+      screen.getAllByRole('columnheader').forEach((header, index) => {
+        header.getBoundingClientRect = () =>
+          DOMRect.fromRect({x: index * 100, y: 0, width: 100, height: 40});
+      });
+      const mouse = {
+        pointerType: 'mouse',
+        pointerId: 1,
+        button: 0,
+        clientY: 20,
+      };
+      fireEvent.pointerDown(handleOf('Owner'), {...mouse, clientX: 150});
+      fireEvent.pointerMove(area, {...mouse, clientX: 160});
+      fireEvent.pointerUp(area, {...mouse, clientX: 265});
+      expect(onReorder).toHaveBeenCalledExactlyOnceWith({key: 'owner', to: 2});
+      await user.click(toggle);
+      expect(screen.queryByRole('table')).toBeNull();
+      fireEvent.pointerUp(area, {...mouse, clientX: 320});
+      expect(onReorder).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('counts the active columns of column settings, which own the order', async () => {
     const onReorder = vi.fn();
