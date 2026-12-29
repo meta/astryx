@@ -7,12 +7,12 @@
  * @input A reorderable object made by createReorderable, the keys of the
  *   columns it orders, and a Table's header cells
  * @output `useTableDragAndDropColumns`, a Table plugin that puts a reorder
- *   handle in the header cell of each of those columns. A column moves by
- *   keyboard or by the hint's buttons in reorder mode, and each move reports
+ *   handle in the header cell of each of those columns. A column drags by
+ *   its handle, or moves by keyboard in reorder mode, and each move reports
  *   its key and its index after the move among the keys
  * @position Lab Table plugin. Core's reorder session moves rows along the
- *   block axis only, so this plugin runs the same reorder mode, strings and
- *   hint along the inline axis
+ *   block axis only, so this plugin runs the same reorder mode, strings,
+ *   hint and pointer input along the inline axis
  */
 
 import {
@@ -47,6 +47,7 @@ import {
 import {
   getNodeText,
   ReorderModeHint,
+  reorderingHandleStyles,
   reorderMessagesFrom,
   type ReorderHintMove,
 } from '@astryxdesign/core/internal/reorder-mode';
@@ -55,6 +56,7 @@ import {
   isRtlElement,
   touchHitAreaStyles,
   useTouchHitArea,
+  useTouchPresentation,
 } from '@astryxdesign/core/internal/touch';
 import type {TableColumn, TablePlugin} from '@astryxdesign/core/Table';
 import {colorVars, spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
@@ -126,11 +128,14 @@ const styles = stylex.create({
     borderRadius: 4,
     backgroundColor: 'transparent',
     color: colorVars['--color-icon-secondary'],
-    cursor: {
-      default: 'grab',
-      ':is(:disabled,[aria-disabled="true"])': 'default',
-    },
     userSelect: 'none',
+    // Until a finger's hold claims the drag, a flick on the handle scrolls
+    // the table, as a List row's handle does.
+    touchAction: {
+      default: null,
+      '@media (pointer: coarse)': 'manipulation',
+    },
+    WebkitTapHighlightColor: 'transparent',
   },
   pressed: {
     backgroundColor: {
@@ -150,7 +155,7 @@ const styles = stylex.create({
     position: 'relative',
   },
   // The insertion line: it stands between two header cells, the full height
-  // of the table, while reorder mode marks a column's new place.
+  // of the table, while a drag or reorder mode marks a column's new place.
   line: {
     position: 'absolute',
     insetBlockStart: 0,
@@ -211,6 +216,9 @@ function ColumnHandle({
         stylex.props(
           focusOutlineStyles.focusVisible,
           styles.handle,
+          // The open hand, and the grabbing one while a drag marks the
+          // table, as a List row's handle shows.
+          reorderingHandleStyles.cursor,
           isAtStart ? styles.handleAtStart : styles.handleAtEnd,
           isInMode && styles.pressed,
           touchHitAreaStyles.layer,
@@ -320,10 +328,12 @@ function ColumnReorderHost({
 }
 
 /**
- * Makes a Table's columns reorderable by keyboard and by taps. Each
+ * Makes a Table's columns reorderable by dragging and by keyboard. Each
  * column in `columnKeys` gets a reorder handle at the end of its header
- * cell, or at its start, as the reorderable's `handle.placement` says.
- * Activating the handle turns on reorder mode: Left and
+ * cell, or at its start, as the reorderable's `handle.placement` says. A
+ * mouse drags a column by its handle at once, and a finger after a hold: a
+ * line marks where it will land, and the columns move once, at the drop.
+ * Activating the handle without a drag turns on reorder mode: Left and
  * Right move the column one place at a time, mirrored in right-to-left, and
  * Escape ends the mode. Screen readers hear each move with the column's place
  * and neighbours.
@@ -363,6 +373,22 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
   useLayoutEffect(() => {
     reorder.commit();
   });
+
+  // A finger drags after a hold under every primary pointer; a pen does
+  // where the primary pointer is coarse.
+  const {isTouch} = useTouchPresentation();
+  const attachLine = useCallback(
+    (line: HTMLDivElement | null) => {
+      reorder.setLine(line);
+      // The line lives in the scroll area, including after Table remounts
+      // the header. No scroll-wrapper ref has to be read or replaced.
+      reorder.setDragArea(
+        line?.closest<HTMLElement>('[role="group"]') ?? null,
+        isTouch,
+      );
+    },
+    [reorder, isTouch],
+  );
 
   const {handle} = reorderableOptions(reorderable);
   const isAtStart = handle?.placement === 'start';
@@ -447,7 +473,7 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
           beforeTable: (
             <>
               <div
-                ref={reorder.setLine}
+                ref={attachLine}
                 aria-hidden
                 hidden
                 {...stylex.props(styles.line)}
@@ -470,6 +496,7 @@ export function useTableDragAndDropColumns<T extends Record<string, unknown>>({
     columnKeys,
     isAtStart,
     isRevealed,
+    attachLine,
     getContainerProps,
     getContentRevealProps,
   ]);

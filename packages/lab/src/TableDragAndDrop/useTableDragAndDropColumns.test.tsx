@@ -35,6 +35,7 @@ import {
   useTableColumnSettingsState,
   useTableSelection,
   type TableColumn,
+  type TablePlugin,
 } from '@astryxdesign/core/Table';
 import {useTableDragAndDropColumns} from './useTableDragAndDropColumns';
 
@@ -156,6 +157,97 @@ function SettingsTasks({
       plugins={{columnSettings, dragColumns}}
     />
   );
+}
+
+/** The hook in the component that renders, and the Table in a child that shows it later. */
+function LaterTasks({
+  onReorder,
+}: {
+  onReorder: ReorderableOptions['onReorder'];
+}): ReactNode {
+  const reorderable = useMemo(
+    () => createReorderable({onReorder}),
+    [onReorder],
+  );
+  const dragColumns = useTableDragAndDropColumns<Task>({
+    reorderable,
+    columnKeys: COLUMNS.map(column => column.key),
+  });
+  return <Disclosure dragColumns={dragColumns} />;
+}
+
+function Disclosure({
+  dragColumns,
+}: {
+  dragColumns: TablePlugin<Task>;
+}): ReactNode {
+  const [isOpen, setIsOpen] = useState(false);
+  return (
+    <>
+      <button type="button" onClick={() => setIsOpen(open => !open)}>
+        Tasks
+      </button>
+      {isOpen ? (
+        <Table
+          aria-label="Tasks"
+          data={TASKS}
+          columns={COLUMNS}
+          idKey="id"
+          plugins={{dragColumns}}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * Counts the listeners added to elements and not removed since. React's own
+ * root listeners, bound functions it keeps for the page's life, are left out.
+ */
+function trackListeners(): () => number {
+  const live = new Map<EventTarget, Set<string>>();
+  const ids = new WeakMap<object, number>();
+  let count = 0;
+  const idOf = (value: object) => {
+    let id = ids.get(value);
+    if (id == null) {
+      count += 1;
+      id = count;
+      ids.set(value, id);
+    }
+    return id;
+  };
+  const keyOf = (
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | EventListenerOptions,
+  ) =>
+    `${type}:${idOf(listener)}:${typeof options === 'boolean' ? options : options?.capture === true}`;
+  const add = EventTarget.prototype.addEventListener;
+  const remove = EventTarget.prototype.removeEventListener;
+  vi.spyOn(EventTarget.prototype, 'addEventListener').mockImplementation(
+    function (this: EventTarget, type, listener, options) {
+      if (
+        this instanceof Element &&
+        listener != null &&
+        !String(listener).includes('[native code]')
+      ) {
+        const keys = live.get(this) ?? new Set<string>();
+        keys.add(keyOf(type, listener, options));
+        live.set(this, keys);
+      }
+      add.call(this, type, listener, options);
+    },
+  );
+  vi.spyOn(EventTarget.prototype, 'removeEventListener').mockImplementation(
+    function (this: EventTarget, type, listener, options) {
+      if (listener != null) {
+        live.get(this)?.delete(keyOf(type, listener, options));
+      }
+      remove.call(this, type, listener, options);
+    },
+  );
+  return () => [...live.values()].reduce((sum, keys) => sum + keys.size, 0);
 }
 
 const handleOf = (name: string) =>
@@ -627,6 +719,44 @@ describe('useTableDragAndDropColumns', () => {
     expect(handleOf('Owner')).toHaveAttribute('aria-pressed', 'true');
     await user.keyboard('{ArrowRight}');
     expect(headers()).toEqual(['Name', 'Status', 'Owner', 'Due']);
+  });
+
+  it('removes every listener of its drags at unmount', () => {
+    const listeners = trackListeners();
+    render(<Tasks onReorder={vi.fn()} />);
+    expect(listeners()).toBeGreaterThan(0);
+    cleanup();
+    expect(listeners()).toBe(0);
+  });
+
+  it('moves a column in a table a child shows later and releases the drag when hidden', async () => {
+    const user = userEvent.setup();
+    const onReorder = vi.fn();
+    render(<LaterTasks onReorder={onReorder} />);
+    const toggle = screen.getByRole('button', {name: 'Tasks'});
+    await user.click(toggle);
+    const table = screen.getByRole('table');
+    const area = table.closest('[role="group"]');
+    if (area == null) {
+      throw new Error('Expected the table scroll area');
+    }
+    const bounds = () =>
+      DOMRect.fromRect({x: 0, y: 0, width: 400, height: 120});
+    area.getBoundingClientRect = bounds;
+    table.getBoundingClientRect = bounds;
+    screen.getAllByRole('columnheader').forEach((header, index) => {
+      header.getBoundingClientRect = () =>
+        DOMRect.fromRect({x: index * 100, y: 0, width: 100, height: 40});
+    });
+    const mouse = {pointerType: 'mouse', pointerId: 1, button: 0, clientY: 20};
+    fireEvent.pointerDown(handleOf('Owner'), {...mouse, clientX: 150});
+    fireEvent.pointerMove(area, {...mouse, clientX: 160});
+    fireEvent.pointerUp(area, {...mouse, clientX: 265});
+    expect(onReorder).toHaveBeenCalledExactlyOnceWith({key: 'owner', to: 2});
+    await user.click(toggle);
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.pointerUp(area, {...mouse, clientX: 320});
+    expect(onReorder).toHaveBeenCalledTimes(1);
   });
 
   it('counts the active columns of column settings, which own the order', async () => {
