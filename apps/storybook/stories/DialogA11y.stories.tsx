@@ -10,8 +10,8 @@
  *
  * PointerFocusVisibility and OpenOnLoad are the fixtures outside that
  * inventory: they back Dialog.a11y.browser.spec.ts, the Chromium and WebKit
- * proof that Dialog's focus moves follow the last input
- * (interaction-modality INV1).
+ * proof that the focus moves of Dialog, Popover and Lightbox follow the last
+ * input (interaction-modality INV1).
  *
  * SYNC: A new row in Dialog.a11y.states.ts needs a named export here. The
  * Chromium binding catches a missing or renamed story by its stable storyId.
@@ -22,6 +22,8 @@ import type {Meta, StoryObj} from '@storybook/react';
 import {AlertDialog} from '../../../packages/core/src/AlertDialog';
 import {Button} from '../../../packages/core/src/Button';
 import {Dialog} from '../../../packages/core/src/Dialog';
+import {Lightbox} from '../../../packages/core/src/Lightbox';
+import {Popover} from '../../../packages/core/src/Popover';
 import {TextInput} from '../../../packages/core/src/TextInput';
 import {DIALOG_MODAL_BINDING_STATES} from '../../../packages/core/src/Dialog/__tests__/Dialog.a11y.states';
 import {renderDialogModalState} from '../../../packages/core/src/Dialog/__tests__/Dialog.a11y.renders';
@@ -90,20 +92,39 @@ export const PointerFocusVisibility: StoryObj = {
 };
 
 type OpenOnLoadArgs = {
-  content: 'actions' | 'field' | 'alert';
+  content: 'actions' | 'field' | 'alert' | 'popover' | 'sheet' | 'lightbox';
   isOpenOnLoad: boolean;
   variant: 'standard' | 'fullscreen';
 };
 
-/** A dialog the page opens. Its first focus lands on a control, not a title. */
+/** A layer the page opens. Its first focus lands on a control, not a title. */
 export const OpenOnLoad: StoryObj<OpenOnLoadArgs> = {
   args: {content: 'actions', isOpenOnLoad: true, variant: 'standard'},
   render: function OpenOnLoadStory({content, isOpenOnLoad, variant}) {
     const [isOpen, setIsOpen] = useState(isOpenOnLoad);
     const close = () => setIsOpen(false);
+    const openButton = <Button label="Open" onClick={() => setIsOpen(true)} />;
+    const actions = (
+      <>
+        <Button label="Close" tooltip="Discards the draft" onClick={close} />
+        <Button label="Invite" onClick={close} />
+      </>
+    );
+    if (content === 'popover' || content === 'sheet') {
+      return (
+        <Popover
+          isOpen={isOpen}
+          onOpenChange={setIsOpen}
+          label="Invite teammates"
+          presentation={content === 'sheet' ? 'bottom-sheet' : 'popover'}
+          content={actions}>
+          {openButton}
+        </Popover>
+      );
+    }
     return (
       <>
-        <Button label="Open" onClick={() => setIsOpen(true)} />
+        {openButton}
         {content === 'alert' ? (
           <AlertDialog
             isOpen={isOpen}
@@ -112,6 +133,15 @@ export const OpenOnLoad: StoryObj<OpenOnLoadArgs> = {
             description="This action cannot be undone."
             actionLabel="Delete"
             onAction={close}
+          />
+        ) : content === 'lightbox' ? (
+          <Lightbox
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            media={{
+              src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"/>',
+              alt: 'Forest path',
+            }}
           />
         ) : (
           <Dialog
@@ -122,8 +152,7 @@ export const OpenOnLoad: StoryObj<OpenOnLoadArgs> = {
             {content === 'field' && (
               <TextInput label="Email" value="" onChange={() => {}} />
             )}
-            <Button label="Close" onClick={close} />
-            <Button label="Invite" onClick={close} />
+            {actions}
           </Dialog>
         )}
       </>

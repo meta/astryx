@@ -566,6 +566,17 @@ describe('interactionModality', () => {
     });
   });
 
+  it('leaves the ring to the browser when a press mounts the first consumer', async () => {
+    const targetDocument = document.implementation.createHTMLDocument();
+    vi.stubGlobal('document', targetDocument);
+    vi.spyOn(targetDocument, 'defaultView', 'get').mockReturnValue({
+      navigator: {userActivation: {isActive: true}},
+    } as unknown as Window & typeof globalThis);
+    const tracker = await loadTracker();
+
+    expect(tracker.getInteractionModality()).toBe('keyboard');
+  });
+
   it('uses the no-input default without a document', async () => {
     vi.stubGlobal('document', undefined);
     const serverModule = await loadTracker();

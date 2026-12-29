@@ -29,6 +29,8 @@ import {
   getInteractionModality,
   type InteractionModality,
 } from './interactionModality';
+import {subscribeInput} from './inputStream';
+import {isTextEntryControl} from '../keyboard/keyboardHeight';
 import {isFocusDetached} from './isFocusDetached';
 import {
   isElement,
@@ -206,6 +208,49 @@ export function focusForLastInputTemporarily(
 }
 
 /**
+ * Before the first input, hides the ring of the focus that Astryx just moved
+ * in `node`'s document, until the first key or until focus moves on. Call it
+ * after the move. The token hides the ring and leaves the element matching
+ * `:focus-visible`, so a tooltip still opens. A text field keeps its ring.
+ * Internal.
+ */
+export function hideRingBeforeInput(node: Node): void {
+  const doc = node.ownerDocument;
+  const view = doc?.defaultView;
+  const focused = doc?.activeElement;
+  if (
+    view == null ||
+    focused == null ||
+    isTextEntryControl(focused) ||
+    getInteractionModality(node) !== 'none'
+  ) {
+    return;
+  }
+  // A theme scope can set the token again, so the nearest scope takes it.
+  const {style} =
+    focused.closest<HTMLElement>('[data-astryx-theme]') ??
+    focused.ownerDocument.documentElement;
+  const show = () => {
+    style.removeProperty('--focus-outline-style');
+    stopKeys();
+    stopFocus();
+  };
+  const stopKeys = subscribeInput(view, 'keydown', event => {
+    // A shortcut chord does not set the modality.
+    if (!event.metaKey && !event.altKey && !event.ctrlKey) {
+      show();
+    }
+  });
+  const stopFocus = subscribeInput(view, 'focusin', event => {
+    // The same control takes focus again when its window does.
+    if (event.target !== focused) {
+      show();
+    }
+  });
+  style.setProperty('--focus-outline-style', 'none');
+}
+
+/**
  * Move focus programmatically so its ring follows the last input. After pointer input the browser's
  * focus option keeps the element from matching `:focus-visible`, which is the
  * one way to reach an element the overlay does not render: the consumer's
@@ -242,6 +287,7 @@ export function focusForLastInput(
     } else {
       element.focus(options);
     }
+    hideRingBeforeInput(element);
     return;
   }
   // Focusing the element that already has focus does nothing, so a ring the

@@ -37,6 +37,7 @@ import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
 import {
+  hideRingBeforeInput,
   isLayerFocusStranded,
   ownsFocus,
   prepareFocusReturnOnRemoval,
@@ -177,6 +178,7 @@ export function useDrawerDialogPresence({
         // is visible, so it silently fails — honour data-autofocus instead (same
         // contract as Dialog).
         dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+        hideRingBeforeInput(dialog);
       }
       // Under a coarse primary pointer, a tap or a drag during the slide-in
       // reaches nothing. A non-modal drawer holds only its panel, so its page
@@ -218,6 +220,7 @@ export function useDrawerDialogPresence({
         isLayerFocusStranded(record, {isStranded: isFocusStrandedByHiding})
       ) {
         triggerElementRef.current?.focus();
+        hideRingBeforeInput(dialog);
       } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
         focusedOutside.focus({preventScroll: true});
       }

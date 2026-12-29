@@ -70,7 +70,11 @@ function getStore(targetDocument: Document): InteractionModalityStore {
   }
 
   const store: InteractionModalityStore = {
-    modality: 'none',
+    // The press that mounts the first tracking component came before the
+    // store. Its kind is unknown, so the browser decides the ring.
+    modality: targetDocument.defaultView?.navigator.userActivation?.isActive
+      ? 'keyboard'
+      : 'none',
     isTextEntrySincePointer: false,
     isListening: false,
     onPointerDown: () => {

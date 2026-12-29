@@ -163,11 +163,6 @@ theming owners. FR9 sets the backdrop's appearance.
 - `architecture:interaction-modality` INV1 decides whether initial focus and the
   focus returned on close show the shared focus indicator; Dialog's
   `Dialog.a11y.browser.spec.ts` verifies both after pointer and keyboard input.
-  A Dialog that the page opens before any input is INV1's one exception: its
-  opening focus shows no shared indicator until the first key, or until focus
-  moves on. The same file verifies it for a standard and a full-screen Dialog
-  and for AlertDialog. Focus on the page body as the Dialog opens, with no
-  input yet, identifies that case; focus on any other element is an opener.
 - This component owns the destination and return outcome for Dialog's modal focus
   lifecycle.
 

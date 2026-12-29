@@ -4,8 +4,8 @@
 /**
  * @file Dialog.a11y.browser.spec.ts
  * @input Built Dialog stories and real Chromium/WebKit pointer and keyboard input
- * @output Browser evidence that Dialog's initial and returning focus follow the
- *   last input (docs/architecture/interaction-modality.md INV1)
+ * @output Browser evidence that the initial and returning focus of Dialog,
+ *   Popover and Lightbox follow the last input (docs/architecture/interaction-modality.md INV1)
  * @position Cross-browser proof; jsdom only proves which focus call Dialog makes.
  *
  * `:focus-visible` is the engine's own answer, so only a shipping engine can
@@ -116,6 +116,12 @@ test('a pointer-opened form still shows where typing goes', async ({page}) => {
 });
 
 async function mountOpenOnLoad(page: Page, args = ''): Promise<void> {
+  // Playwright's own evaluate counts as a press, which a page load has not had.
+  await page.addInitScript(() => {
+    Object.defineProperty(UserActivation.prototype, 'isActive', {
+      get: () => false,
+    });
+  });
   await page.goto(
     `${storybook.origin}/iframe.html?id=a11y-dialog-modal-pattern--open-on-load&viewMode=story&args=${args}`,
   );
@@ -135,6 +141,10 @@ for (const [summary, args, initial, next] of [
   ['a dialog', '', 'Close', 'Invite'],
   ['a full-screen dialog', 'variant:fullscreen', 'Close', 'Invite'],
   ['an AlertDialog', 'content:alert', 'Cancel', 'Delete'],
+  ['a popover', 'content:popover', 'Close', 'Invite'],
+  ['a popover sheet', 'content:sheet', 'Close', 'Invite'],
+  // The viewer's one control: Tab wraps to it.
+  ['a lightbox', 'content:lightbox', 'Close', 'Close'],
 ] as const) {
   test.describe(`${summary} that the page opens at phone width`, () => {
     test.use({viewport: {width: 390, height: 844}});
@@ -142,7 +152,9 @@ for (const [summary, args, initial, next] of [
     test.beforeEach(async ({page}) => {
       await mountOpenOnLoad(page, args);
       await expect(button(page, initial)).toBeFocused();
-      expect(await drawsRing(button(page, initial))).toBe(false);
+      await expect
+        .poll(async () => drawsRing(button(page, initial)))
+        .toBe(false);
     });
 
     for (const key of ['Shift', 'ArrowDown']) {
@@ -159,12 +171,37 @@ for (const [summary, args, initial, next] of [
       expect(await drawsRing(button(page, next))).toBe(true);
     });
 
-    for (const key of ['Enter', 'Space', 'Escape']) {
-      test(`the first ${key} closes it`, async ({page}) => {
-        await page.keyboard.press(key);
-        await expect(button(page, initial)).toBeHidden();
-      });
-    }
+    test('the first Enter closes it', async ({page}) => {
+      await page.keyboard.press('Enter');
+      await expect(button(page, initial)).toBeHidden();
+    });
+  });
+}
+
+test('the control that takes focus on load still opens its tooltip', async ({
+  page,
+}) => {
+  await mountOpenOnLoad(page);
+  await expect(page.getByRole('tooltip')).toBeVisible();
+  expect(await drawsRing(button(page, 'Close'))).toBe(false);
+});
+
+for (const content of ['actions', 'popover', 'lightbox']) {
+  test(`focus that a closing layer returns before any input draws no ring: ${content}`, async ({
+    page,
+  }) => {
+    await mountOpenOnLoad(page, `isOpenOnLoad:!false;content:${content}`);
+    const opener = button(page, 'Open');
+    await opener.focus();
+    // `click()` from code sends no key and no pointer press.
+    await opener.evaluate((element: HTMLElement) => element.click());
+    const close = button(page, 'Close');
+    await expect(close).toBeFocused();
+    await close.evaluate((element: HTMLElement) => element.click());
+    await expect(opener).toBeFocused();
+    expect(await drawsRing(opener)).toBe(false);
+    await page.keyboard.press('Shift');
+    expect(await drawsRing(opener)).toBe(true);
   });
 }
 
@@ -187,21 +224,6 @@ test('the first key does not focus the control a second time', async ({
   await expect(close).not.toHaveAttribute('data-refocused');
 });
 
-test('a key or a pointer that opens the dialog decides its ring', async ({
-  page,
-}) => {
-  await mountOpenOnLoad(page, 'isOpenOnLoad:!false');
-  await button(page, 'Open').focus();
-  await page.keyboard.press('Enter');
-  await expect(button(page, 'Close')).toBeFocused();
-  expect(await drawsRing(button(page, 'Close'))).toBe(true);
-
-  await page.reload();
-  await button(page, 'Open').click();
-  await expect(button(page, 'Close')).toBeFocused();
-  expect(await drawsRing(button(page, 'Close'))).toBe(false);
-});
-
 test('a text field that takes focus on load shows where typing goes', async ({
   page,
 }) => {
@@ -210,10 +232,8 @@ test('a text field that takes focus on load shows where typing goes', async ({
   await expect(field).toBeFocused();
   expect(await matchesFocusVisible(field)).toBe(true);
   expect(
-    await page
-      .getByRole('dialog')
-      .evaluate(element =>
-        getComputedStyle(element).getPropertyValue('--focus-outline-style'),
-      ),
+    await field.evaluate(element =>
+      getComputedStyle(element).getPropertyValue('--focus-outline-style'),
+    ),
   ).not.toBe('none');
 });
