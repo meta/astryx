@@ -29,6 +29,7 @@ import {
   useEffect,
   useRef,
   type Dispatch,
+  type FocusEvent,
   type RefObject,
   type SetStateAction,
 } from 'react';
@@ -43,6 +44,7 @@ import {
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
+import {isHTMLElement} from '../utils/nodeType';
 import {
   ancestorsAbove,
   focusedOutsideFrames,
@@ -145,10 +147,16 @@ export function useDrawerDialogPresence({
   isOpen,
   isModal,
   setIsRendered,
-}: UseDrawerDialogPresenceOptions): void {
+}: UseDrawerDialogPresenceOptions): {
+  onFocusCapture: (event: FocusEvent<HTMLDialogElement>) => void;
+} {
   // Element focused when the drawer opened. A close that strands focus
   // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
+  // A field with `autoFocus` takes focus while React commits it, before the
+  // effect below runs. The focus event it fires names the element that lost
+  // focus, which is the opener.
+  const autoFocusOpenerRef = useRef<HTMLElement | null>(null);
   // Whether focus entered the drawer during this open cycle.
   const focusRecordRef = useRef<LayerFocusRecord | null>(null);
 
@@ -162,8 +170,15 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        const focused = document.activeElement as HTMLElement | null;
+        // With focus already inside, the opener is the element that lost it.
+        // A StrictMode replay has none to report and keeps the first one.
+        if (focused == null || !dialog.contains(focused)) {
+          triggerElementRef.current = focused;
+        } else if (autoFocusOpenerRef.current != null) {
+          triggerElementRef.current = autoFocusOpenerRef.current;
+        }
+        autoFocusOpenerRef.current = null;
         focusRecordRef.current?.stopListening();
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialog,
@@ -260,6 +275,21 @@ export function useDrawerDialogPresence({
       returnFocusOnRemoval?.(triggerElementRef.current);
     };
   }, [dialogRef, isModal]);
+
+  return {
+    onFocusCapture: event => {
+      const dialog = event.currentTarget;
+      const from = event.relatedTarget;
+      if (
+        autoFocusOpenerRef.current == null &&
+        !isDrawerHostOpen(dialog, isModal) &&
+        isHTMLElement(from) &&
+        !dialog.contains(from)
+      ) {
+        autoFocusOpenerRef.current = from;
+      }
+    },
+  };
 }
 
 /**
