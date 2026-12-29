@@ -2153,7 +2153,7 @@ function DropdownMenuPopover({
               )?.(event);
               if (event.target === event.currentTarget) {
                 setIsMenuKeyboardFocused(
-                  getInteractionModality(event.currentTarget) === 'keyboard',
+                  getInteractionModality(event.currentTarget) !== 'pointer',
                 );
               }
             }}

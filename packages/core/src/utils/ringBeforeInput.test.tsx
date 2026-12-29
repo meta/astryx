@@ -10,13 +10,17 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {act, fireEvent, render, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {ReactNode} from 'react';
+import {ChatComposer} from '../Chat';
+import {CommandPaletteInput} from '../CommandPalette';
 import {Dialog} from '../Dialog';
 import {Drawer} from '../Drawer';
 import {Lightbox} from '../Lightbox';
 import {MobileNav} from '../MobileNav';
+import {PanelSearchInput} from '../Field/PanelSearchInput';
 import {Popover} from '../Popover';
+import {Slider} from '../Slider';
 import {focusForLastInput} from './focusReturn';
 import {
   __resetInteractionModalityForTest,
@@ -171,4 +175,46 @@ describe('focus that Astryx moves before any input', () => {
     focusForLastInput(addButton());
     expect(token()).toBe('');
   });
+
+  it.each<[string, ReactNode, string]>([
+    ['ChatComposer', <ChatComposer key="chat" onSubmit={noop} />, 'textbox'],
+    [
+      'CommandPaletteInput',
+      <CommandPaletteInput key="palette" label="Search" hasAutoFocus={false} />,
+      'searchbox',
+    ],
+    [
+      'PanelSearchInput',
+      <PanelSearchInput
+        key="panel"
+        label="Search"
+        clearLabel="Clear"
+        value=""
+        onValueChange={noop}
+      />,
+      'textbox',
+    ],
+    ['Slider', <Slider key="slider" label="Size" value={5} />, 'slider'],
+  ])(
+    'draws the own ring of a focused %s, as after a key',
+    async (_name, field, role) => {
+      const {container} = render(<>{field}</>);
+      const control = await screen.findByRole(role);
+      const elements = Array.from(container.querySelectorAll('*'));
+      const classesAfter = (input: () => void) => {
+        input();
+        act(() => control.focus());
+        const classes = elements.map(element => element.getAttribute('class'));
+        act(() => control.blur());
+        return classes;
+      };
+      const before = classesAfter(noop);
+      const press = classesAfter(() => fireEvent.pointerDown(document.body));
+      const key = classesAfter(() =>
+        fireEvent.keyDown(document.body, {key: 'Tab'}),
+      );
+      expect(before).toEqual(key);
+      expect(before).not.toEqual(press);
+    },
+  );
 });

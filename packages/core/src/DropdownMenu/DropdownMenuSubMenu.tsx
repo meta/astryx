@@ -1291,7 +1291,7 @@ export function DropdownMenuSubMenu(
   const handleMenuFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     if (hasRegions && event.target === event.currentTarget) {
       setIsMenuKeyboardFocused(
-        getInteractionModality(event.currentTarget) === 'keyboard',
+        getInteractionModality(event.currentTarget) !== 'pointer',
       );
     }
   };

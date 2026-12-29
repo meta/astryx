@@ -999,7 +999,7 @@ export function Slider({ref, ...props}: SliderProps) {
   const handleThumbFocus = useCallback(
     (thumbIndex: number, _e: FocusEvent<HTMLDivElement>) => {
       // A focused disabled thumb still shows the ring.
-      setKeyboardFocusThumb(readModality() === 'keyboard' ? thumbIndex : null);
+      setKeyboardFocusThumb(readModality() !== 'pointer' ? thumbIndex : null);
     },
     [readModality],
   );
