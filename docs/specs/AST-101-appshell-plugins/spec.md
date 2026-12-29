@@ -21,62 +21,55 @@ affects_consumer_docs: [AppShell, useAppShellMobile]
 
 ## Intent
 
-An application can temporarily remove its navigation chrome while keeping its
-page content and navigation state. AppShell owns the coordinated region change;
-a caller supplies the task state that determines when it applies. Named plugins
-transform shell-owned region descriptions without requiring the caller to
-replace the shell, inspect its DOM, or discard its navigation children.
+An app can compose independent features that adapt the same AppShell slots. For
+example, a workflow adds a banner and a task feature wraps the resulting shell in
+a provider. Each feature receives the preceding feature's result. AppShell alone
+resolves responsive presentation and navigation visibility.
 
-`component:AppShell` owns the
-aggregate shell contract; this record owns only the coordination boundary
-between shell-region visibility and a cooperating navigation drawer's modal
-lifecycle. The built-in preset's independent behavior belongs to its module.
+This record owns how plugin outputs compose with one another and with shell
+inputs. `component:AppShell` owns the aggregate API and the resolved shell;
+`component:MobileNav` owns the native dialog. The Focus Mode hook owns only its
+mapping from app state to a plugin.
 
 ## Non-goals
 
-- Presence-based slot removal does not acquire buffering or exit animation.
-- SideNav collapse, resize, saved width, and navigation-item behavior stay with
-  SideNav; Focus Mode does not write their state.
-- Focus Mode is not browser fullscreen, a modal focus trap, or a global
-  keyboard shortcut, and AppShell renders no activation or exit control of its
-  own for it.
-- No animation tuning props, new theme targets, preset augmentation, or changes
-  to the package's React or browser support floor are introduced.
-- Existing AppShell conformance gaps unrelated to transformed visibility remain
-  outside this decision.
-- Equivalent internal implementations remain valid when they satisfy this
-  contract. Rendering helpers, transition bookkeeping, and resource topology are
-  private; the observable public boundary is the region description.
+- `hiddenRegions` remains the controlled list for hiding top and side navigation.
+  Plugins do not add another visibility lifecycle or hide banner or main content
+  while keeping it mounted. An empty replacement is slot removal, not hiding.
+- No additional drawer state, focus policy, animation controls, theme targets,
+  supported React or browser floor, or changes to SideNav's collapse and resize.
+- Focus Mode is not browser fullscreen, a focus trap, a keyboard shortcut, or a
+  shell-rendered toggle. AppShell does not set the app's focus-mode state.
+- Equivalent implementations satisfy this record. Rendering helpers and
+  transition bookkeeping remain private.
 
 ## Requirements
 
-- **FR1 — Named plugins are optional.** `AppShellProps.plugins` accepts
+- **FR1 — Plugins are optional.** `AppShellProps.plugins` accepts
   `Record<string, AppShellPlugin>`. An omitted or empty record preserves the
-  existing shell behavior. Hooks are called by the consumer, not by the shell
-  while iterating the record.
-- **FR2 — Transforms describe shell regions, not child-component props.**
-  `AppShellPlugin` has optional `transformShellContext`, `transformBanner`,
-  `transformTopNav`, `transformSideNav`, `transformContent`, and
-  `transformMobileNav` methods. Region transforms synchronously return a
-  description of the same region. They do not require Banner, TopNav, SideNav,
-  or MobileNav elements in a slot and do not clone or reinterpret arbitrary
-  caller nodes as those components.
-
-  The exported region types are:
+  existing shell. AppShell calls the transforms, not the hooks that produce them.
+  A transform can run again for the same inputs during render, including on the
+  server. Its result does not depend on effects or access to the mounted DOM.
+- **FR2 — Transforms describe shell regions.** A region transform synchronously
+  returns a description of the same region. The description works for any
+  renderable slot node without casting it to a named component. The entry point
+  exports these public types:
 
   ```ts
   interface AppShellRegionProps {
     children: ReactNode;
+  }
+
+  interface AppShellNavigationRegionProps extends AppShellRegionProps {
     isHidden?: boolean;
   }
 
   type AppShellBannerProps = AppShellRegionProps;
-  type AppShellTopNavProps = AppShellRegionProps;
-  type AppShellSideNavProps = AppShellRegionProps;
+  type AppShellTopNavProps = AppShellNavigationRegionProps;
+  type AppShellSideNavProps = AppShellNavigationRegionProps;
   type AppShellMobileNavProps = AppShellRegionProps;
 
-  interface AppShellContentProps {
-    children: ReactNode;
+  interface AppShellContentProps extends AppShellRegionProps {
     padding: SpacingStep;
   }
 
@@ -92,253 +85,133 @@ lifecycle. The built-in preset's independent behavior belongs to its module.
   }
   ```
 
-  All types and `AppShellPlugin` are exported from the AppShell entry point.
-  Region visibility defaults to visible for supplied content. Content has no
-  visibility switch: the shell retains one main landmark and its skip target.
-  Padding starts from `contentPadding ?? 0`; transforms can replace it with a
-  supported spacing step. Replacing `children` is deliberate caller replacement,
-  not a state-preservation promise for a different child.
+  Initial descriptions carry the app's slot children and `contentPadding ?? 0`.
+  Changing a child's type or key does not preserve its state. The shell's main
+  landmark, skip target and safe-area padding remain AppShell's.
 
-- **FR3 — Ordering is deterministic and explicit.** The first-party `focusMode`
-  entry runs before custom entries. Custom entries follow JavaScript own-entry
-  enumeration order. Each transform receives the preceding transform's output;
-  the last write to a field wins. The `focusMode` name controls ordering only;
-  a caller can put a custom plugin there without acquiring built-in semantics.
-  Registering the built-in hook under another name makes it a custom entry.
-  There is no hidden priority inferred from a function name or object identity.
-  A custom transform can deliberately override Focus Mode's output under this
-  same rule. Every slot description receives its transforms even when the
-  original slot is absent; the final `children` value determines presence using
-  AppShell's existing renderability rule. A hidden description does not count
-  as present for a region that renders only when a slot is present, so a header
-  region whose banner and top nav are both hidden or absent does not render,
-  while FR6 keeps the hidden content mounted. Transforms can populate an absent
-  slot. A mobile transform can replace supplied drawer content but cannot enable
-  mobile navigation explicitly disabled by `mobileNav={false}`.
-- **FR4 — One visibility decision covers every presentation of a slot.** Banner,
-  top-nav, side-nav, and content descriptions are transformed before responsive
-  presentation is selected. A hidden top or side slot is unavailable in its full,
-  mobile-bar, drawer, and drawer-content presentations. A side-nav-only generated
-  mobile top bar does not reintroduce a hidden side slot. Mobile-nav transforms
-  receive the final composed drawer node, including a supplied node or config
-  content, without gaining control of the existing mobile config or open-state
-  API. No generated toggle advertises a hidden or unavailable drawer.
-  In `height="auto"`, the side nav's sticky offset follows the header region's
-  measured height whenever the transformed banner and top-nav descriptions make
-  that region appear, leave, or change size, whether a transform or a change to
-  the caller's own slots causes it: for example, a custom transform that shows
-  a top nav it hid while no banner renders, fills an absent banner, or hides
-  the banner, or a caller's banner that arrives or leaves while a transform
-  hides the top nav. The side nav sticks below the header rather than at the
-  block start, and its first rows stay clear of it.
-  Modal-close and focus guarantees apply to the generated drawer and supplied
-  MobileNav content that uses shell context without an explicit `isOpen`
-  override. FR4 limit: AppShell does not close an independently controlled or
-  portalled custom modal, or move its focus, when a transform suppresses that
-  modal's region; the modal-close and focus guarantees reach the generated
-  drawer and shell-context MobileNav content only. A plugin does not discover
-  or close arbitrary portals by traversing slot nodes. The public docs name
-  this cooperation boundary.
-- **FR5 — Context wrappers include the complete shell.** `transformShellContext`
-  receives the shell subtree, including its skip link and mobile presentation,
-  inside the shell's existing mobile context. Context wrappers compose so the
-  first plugin is outermost, matching Table's context-transform convention.
-  Region field writes still follow FR3's forward transform order. Wrappers
-  cannot replace the existing provider contract or make a hook called outside
-  the wrapper read that wrapper's context. Stable provider type, key, and
-  placement preserve descendant state; replacing them is an explicit consumer
-  remount.
-- **FR6 — Hidden regions retain state and become unavailable to interaction.**
-  A visibility transform does not remove the supplied region's child identity.
-  A fully hidden region retains React state, occupies no layout space, has no
-  active effects, and is absent from tab order and the accessibility tree.
-  React Activity's hidden mode supplies this lifecycle where available. A
-  renderer without Activity must provide the same state and interaction safety;
-  any effect-lifecycle reduction needs an explicit compatibility ruling (OQ3).
-  A fragment-only fallback that leaves hidden navigation exposed is invalid.
-- **FR7 — Transitions preserve interaction safety.** A later visibility change
-  coordinates navigation and the content presentation on one clock
-  (`spec:AST-108` FR4a). Content takes its settled layout width; its old and new
-  wraps swap in place under `component:AppShell` FR17 and `spec:AST-105` FR8.
-  The content area never animates its width. A departing region becomes
-  non-interactive when the change takes effect, remains painted only for its
-  exit, and reaches FR6 after the exit. An entering region does not expose
-  hidden controls before it is visible. Rapid reversal follows the latest
-  visibility value and cannot leave stale timers or a stuck hidden region.
-  MobileNav's native dialog closes and releases page inertness before its
-  Activity boundary suspends cleanup. Its ordinary restoration to the opener
-  does not target navigation that is becoming hidden: the cooperating drawer
-  completes native close, suppresses that obsolete restoration, and hands focus
-  to main before its region becomes fully hidden. No invisible modal remains
-  in the top layer or blocks the page. During a delayed modal exit, focus stays
-  in the closing modal until native blocking ends; main is not focused while
-  it is inert.
-- **FR8 — Initial presentation is settled.** First client render and server
-  hydration render the supplied active or inactive state without a navigation
-  entry animation or a flash of the opposite state. Only subsequent visibility
-  changes animate. A post-hydration breakpoint correction alone does not count
-  as a Focus Mode action. `spec:AST-013` FR9 and FR13 remain applicable.
-- **FR9 — Motion remains theme-owned.** Shell motion uses the theme-generated
-  duration tokens and the job-named `--ease-entrance`, `--ease-move`, and
-  `--ease-exit` curves (`spec:AST-108` FR2). Coordinated presentation changes
-  follow one clock, not independent durations (`spec:AST-108` FR4a). Coordinated
-  region-layout transitions use curves rather than springs. MobileNav retains
-  its component-owned drawer motion; a paired shell animation follows that
-  motion's timing rather than a separate clock. Movement follows rendered
-  writing direction.
-  Reduced motion follows `design:reduced-motion` DR1-DR3: under every pointer,
-  an appearing or disappearing region uses an opacity-only cross-fade of at
-  most 200 ms, and no pointer keeps another presentation.
-  There is no travel, scaling, or resizing under reduced motion. Theme
-  `reducedMotion: 'always'` enforces the same rules regardless of the person's
-  setting, including through nested themes (`spec:AST-108` FR4, FR6).
-  Tempo can shorten the cross-fade but cannot exceed its cap. Missing motion
-  capabilities do not remove the required final layout, state, focus, or
-  reduced-motion presentation. CSS entry rules such as `@starting-style` are
-  not themselves proof that first paint or exit behavior meets FR7 and FR8.
-- **FR10 — Focus Mode has one controlled meaning.**
-  `useFocusMode({isActive, preset?: 'focus'})` returns an `AppShellPlugin`; the
-  preset defaults to `focus`. Inactive transforms preserve their inputs. The
-  active preset hides top navigation, side navigation, and mobile navigation,
-  keeps the banner, and retains content and its padding. A hidden top nav does
-  not keep an otherwise empty header region alive: the header region renders
-  only for a present, visible banner or top nav (FR3), so with a banner it
-  still renders and keeps its banner landmark and safe-area padding, and with
-  no banner it does not render, which leaves the shell in
-  `component:AppShell` FR3's no-header state and its recorded top-inset
-  consequence. In `height="auto"`, FR4's sticky-offset rule covers every Focus
-  Mode case: a shell that mounts with Focus Mode already active, a Focus Mode
-  turned on after the first render, a banner that appears or leaves while it
-  is on, and every exit.
-  Content takes the space released by navigation in both height modes. There is
-  no additional internal active state, toggle component, preset map, or implicit
-  shortcut.
-- **FR11 — Focus and recovery remain usable.** If focus is in departing
-  non-modal navigation, it moves to the existing main focus target before the
-  region becomes fully hidden. A cooperating modal drawer uses FR7's native
-  close and focus-handoff sequence instead. Focus already in content is
-  untouched. Revealing navigation does not steal focus back, except a drawer
-  that FR12 opens again when its region returns: it takes focus as
-  `component:MobileNav` FR3 opens it. The skip link
-  remains first in the shell's focus order. FR11 limit: AppShell provides no
-  exit affordance of its own for Focus Mode, and a control inside a hidden
-  navigation slot is unreachable while that slot is hidden.
-- **FR12 — Drawer intent and visibility are separate.** A visibility transform
-  suppresses the drawer's effective presentation without rewriting controlled
-  `mobileNav.isOpen`, calling `onOpenChange` solely because a transform changed,
-  or changing uncontrolled requested state. While suppressed,
-  `useAppShellMobile().isMobileNavOpen` and `isMobileNavEnabled` report false;
-  drawer presentation and any retained toggle's `aria-expanded` follow that
-  effective state, never a stale requested true. The breakpoint's `isMobile`
-  value is unchanged. Open and toggle commands do nothing while the drawer is
-  unavailable; explicit close commands retain their existing requested-state
-  semantics. After visibility returns, the drawer follows
-  the existing requested open state. FR12 limit: AppShell does not clear a
-  requested open state while a region is suppressed, so a drawer requested
-  open before suppression is open again when its region returns. Close cleanup
-  still meets FR7, and reopening cannot strand focus or reuse a stale close
-  timer.
-- **FR13 — Invalid transforms cannot silently damage the frame.** Public types
-  reject wrong method signatures and malformed region descriptions. At runtime,
-  a recognized non-function method or malformed result fails with a diagnostic
-  identifying the plugin and region instead of committing a broken shell.
-  Unknown method names are diagnosed and ignored. Missing optional transforms
-  are identity operations. Transform exceptions propagate; the shell does not
-  present a partial successful result as a healthy plugin run.
-- **FR14 — Visibility does not rewrite theming or state ownership.** Existing
-  shell, header, side-nav, content, and drawer targets retain their owner and
-  semantic variant in every visible presentation. Hiding does not change
-  SideNav's collapse/resize state, reset content input values, or change the
-  theme. No new target or public custom property follows from adding a plugin.
+- **FR3 — Composition is ordered.** The `focusMode` entry runs first. The other
+  own enumerable string entries run in JavaScript own-entry order. Each region
+  transform receives the preceding result. The last result supplies the fields
+  AppShell reads for that region. The key affects order, not identity: a custom
+  plugin at `focusMode` runs first, and a Focus Mode plugin at another key runs
+  in record order. Banner, top-nav and side-nav transforms can fill absent slots;
+  the final children determine presence under AppShell's existing renderability
+  rule.
+- **FR4 — The shell resolves each presentation once.** Banner, top-nav, side-nav
+  and content transforms resolve before the shell selects responsive
+  presentation. AppShell calls the mobile-nav transform only when the app
+  supplies a drawer node or configured drawer content, and mobile navigation
+  is not explicitly disabled. When a transform returns empty children,
+  AppShell treats that input as absent and applies its existing fallback for an
+  absent custom drawer. A shell-generated drawer uses the resolved top-nav and
+  side-nav descriptions and retains its own structure. It is not a custom drawer
+  input. `mobileNav={false}` stays disabled. Transforms do not set the breakpoint,
+  drawer configuration, or requested open state. They do not control independent
+  modals in portals.
+
+  In `height="auto"`, a plugin that changes the banner or top nav's resolved
+  presentation uses the resulting header geometry for the inline side nav's
+  sticky offset. The offset follows the header as it appears, resizes or leaves
+  while that change applies and when it ends. This includes a caller's banner
+  arriving or leaving while a plugin hides the top nav. With no header the side
+  nav sticks at the block start. This rule does not change the measurement
+  contract for shells without a plugin-driven header change.
+
+- **FR5 — Context wrappers include the whole shell.** `transformShellContext`
+  receives the shell subtree, including the skip link and mobile presentation,
+  within the existing AppShell mobile provider. Wrappers run in reverse of FR3
+  order, so the first plugin is outermost, as with `Table`. AppShell retains
+  ownership of its provider value. The wrapper cannot change what a hook outside
+  it reads.
+- **FR6 — There is one navigation visibility result.** The initial plugin
+  `isHidden` request is unset. A top or side region is hidden when the app lists
+  it in `hiddenRegions` or the final description sets `isHidden: true`. A later
+  transform can clear an earlier plugin request but cannot reveal a region the
+  app lists. An absent final child adds no region. Both inputs feed the same
+  AppShell visibility contract. State retention, Activity support and fallback,
+  inertness, and the visibility of generated controls follow `component:AppShell`
+  FR19 and its hidden-regions decision.
+- **FR7 — Plugins preserve the shell's focus and drawer policy.** Navigation
+  hidden through a plugin follows `component:AppShell` FR20 and
+  `component:MobileNav` FR5-FR6. A drawer closed by hiding a region stays shut
+  when the region returns. Only the existing open action opens it again.
+  Transform visibility does not write `mobileNav.isOpen` or produce a synthetic
+  `onOpenChange`. The mobile context reports the resolved state, not a stale
+  requested state. There is no separate policy for the Focus Mode plugin.
+- **FR8 — Initial render and motion follow the current visibility contract.** A
+  plugin-induced hide or reveal follows `component:AppShell` FR21 for first
+  render, hydration, reversal and coordinated motion. The plugin does not choose
+  a duration, curve, or reduced-motion policy. The existing motion owners apply
+  the same rules to either source of visibility.
+- **FR10 — Focus Mode maps one controlled state to navigation visibility.**
+  `useFocusMode({isActive, preset?: 'focus'})` returns an `AppShellPlugin`, with
+  `focus` as the default preset. Inactive transforms preserve their inputs. The
+  active preset requests hidden top and side navigation. It passes banner,
+  content and padding, and the app's own drawer input through unchanged. AppShell
+  resolves generated mobile navigation, focus and the space the nav releases
+  through the same visibility result as other callers. An independently supplied
+  drawer is not treated as another region for the preset to hide.
+- **FR13 — Invalid transforms do not commit partial results.** An omitted
+  method is an identity operation. Unknown method names do not run and produce a
+  development diagnostic. A recognized non-function method or malformed region
+  result fails with a diagnostic naming the plugin and method. A thrown
+  transform error propagates. Missing descriptions, non-boolean navigation
+  flags, and unsupported padding values do not become a partial shell.
+- **FR14 — Existing owners retain state and theme contracts.** The shell keeps
+  its landmark and theme anatomy. Omitted and identity plugins preserve
+  layouts, focus and control behavior in both height modes. Hiding navigation
+  preserves SideNav state and content state under the same contract as using
+  `hiddenRegions` without a plugin.
 
 ### Platform support
 
-- Browser support inherits `spec:AST-013` and the public Browser Support guide;
-  this contract does not raise their floor.
-- The React support floor remains the Core package's peer dependency. Activity
-  capability and effect-lifecycle compatibility are separate from CSS support.
-- Reduced motion follows FR9's cross-fade under every pointer. An unsupported
-  transition enhancement does not remove the required reduced-motion result.
-  State retention, focus, and a closed native modal are not optional
-  enhancements.
-- Browser evidence covers paint, layout, native dialog cleanup, focus, first
-  paint, hydration, and reversal in the actual engines needed for each claim.
-  Source and jsdom evidence do not prove those browser-owned outcomes.
+- `spec:AST-013` and the Core React support floor apply.
+- React Activity compatibility, the reduced-motion policy and native dialog
+  cleanup follow the current AppShell, reduced-motion and MobileNav records.
+- Real-browser evidence checks visible and hidden controls, focus and native
+  dialog state, first paint, geometry, and reduced motion. Unit tests alone do
+  not establish those outcomes.
 
 ## Current-state impact
 
-- `component:AppShell` owns aggregate ordering, region visibility, responsive
-  composition, skip-link behavior, and drawer intent. Its current contract does
-  not settle coordinated suppression of a native modal or the focus handoff to
-  page content. Those cross-component coordination claims are this record's
-  distinct boundary; component-local API and preset claims are projections to
-  their direct owners, not a second aggregate owner.
-- `component:MobileNav` FR6 returns focus to a connected recorded opener.
-  FR7's Focus Mode suppression has one explicit amendment: when that opener
-  belongs to navigation being hidden, the cooperating drawer releases native
-  modal blocking and hands focus to the shell's main region instead. Ordinary
-  drawer closes keep FR6's current return rule. `component:MobileNav` FR6 and
-  AR2 remain the canonical owners of that return rule, and this amendment
-  belongs to them.
-- `component:AppShell` FR17 and `spec:AST-105` FR8 own the content-wrap swap
-  without animated content width. FR7 applies those geometry and shared-clock
-  constraints to coordinated region visibility. `spec:AST-108` and
-  `design:reduced-motion` retain the theme and reduced-motion rules in FR9.
-- A `module:AppShell/useFocusMode` record owns the built-in preset's
-  independent controlled behavior. It does not own aggregate plugin ordering
-  or redefine MobileNav.
-- FR2 gap: the AppShell entry point exports shell and mobile configuration
-  types without the region-transform types, and its slots accept arbitrary
-  React nodes, so component props do not describe a shell-region boundary.
-- AppShell's current closed-drawer Activity hold protects MobileNav's delayed
-  native close. Coordinated visibility preserves that guarantee rather than
-  suspending the native close operation early.
-- `family:layout-regions` owns structural scrolling and content continuity;
-  `family:overlay-dismissal` owns overlay dismissal. Their rules are inherited,
-  not rewritten for a shell plugin.
-- AppShell consumer docs describe plugin registration, region descriptions,
-  precedence, the one preset, and drawer-state responsibility. The public module
-  owns a same-stem `useFocusMode.doc.mjs` when discoverable.
-- `architecture:react-component-runtime` and
-  `architecture:component-theming-surface` retain lifecycle and theme
-  ownership.
+- The AppShell component record owns the public prop and projections for
+  transformed regions. The transform-driven sticky offset in FR4 extends that
+  record's `auto` contract; it does not change its no-plugin behavior. The
+  existing hidden-regions decision and FR19-FR21 own the visibility path.
+- `component:MobileNav` retains native close and opener restoration, including
+  the hidden-opener fallback. This record does not amend its focus policy.
+- FR1 gap: AppShell takes its slots directly; independent features cannot
+  transform the same shell's inputs in a named order through the component API.
+- `family:layout-regions` and `family:overlay-dismissal` retain structural
+  scrolling and overlay dismissal. Runtime and theme rules remain with
+  `architecture:react-component-runtime` and
+  `architecture:component-theming-surface`.
+- AppShell consumer docs name transform order, visibility precedence and the
+  mobile boundary. The Focus Mode hook has a public hook doc and a runnable
+  example. `useAppShellMobile` keeps its existing API.
 
 ## Verification
 
-| Contract      | Verification                                                                              | Representative states                                                                                                                                                                                                                                                                                                                                                     | Mutation or failure expectation                                                                                                                                                                                                                                                                                                                                  |
-| ------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1-FR3, FR13 | Public type fixtures and component tests through AppShell                                 | No plugins; empty record; two conflicting custom transforms; canonical and renamed Focus Mode; malformed method and result                                                                                                                                                                                                                                                | Reversed ordering, incorrect region types, or a bad result accepted as success fails                                                                                                                                                                                                                                                                             |
-| FR4-FR5       | Component tests through real shell composition                                            | All slots; side-only/top-only/combined navigation; supplied drawer node; config content; nested context wrappers; in `auto`, a custom transform that shows a top nav it hid while no banner renders, fills an absent banner, or hides the banner, and a caller's banner that arrives or leaves while a transform hides the top nav                                        | A hidden slot reappearing in a drawer, a dangling toggle, the wrong wrapper order, or a header region that leaves the side nav sticking at the block start in any of those `auto` cases fails                                                                                                                                                                    |
-| FR6-FR7       | Stateful child tests and real-browser interaction/native-dialog checks                    | Activity present and absent; transition capability absent; visible-hidden-visible; context-cooperating and independently controlled drawers; repeated reversal; unmount; StrictMode                                                                                                                                                                                       | Unmounting a visibility-hidden child resets its input; early suspension leaves a modal open; stale cleanup hides a reopened region; main focused while inert or focus restored to a hidden opener fails                                                                                                                                                          |
-| FR8-FR9       | Server markup plus hydrated and client-only browser captures; canonical visual regression | Initially active and inactive; later enter/exit; each theme tempo/character; system and always reduced motion; coarse and fine pointers; both writing directions                                                                                                                                                                                                          | First-paint animation, false-state flash, animated content width, independently timed paired motion, travel under reduced motion, or, under reduced motion and any pointer, a cross-fade over 200 ms, an animated property other than opacity, or a change at once instead of a cross-fade fails                                                                 |
-| FR10-FR12     | Component interaction tests and browser focus checks                                      | Focus inside top/side/drawer/content; connected visible and suppressed openers; active preset with and without a banner; in `auto`, mounting already active, turning on after first render, a banner appearing or leaving while on, and every exit; controlled true/false and uncontrolled drawer; a drawer requested open before suppression; an exit control in content | Losing content focus other than to a drawer FR12 opens again, changing ordinary connected-opener return, keeping an empty header region or dropping a banner's landmark and safe-area padding, a header region that leaves the side nav sticking at the block start in any of those `auto` cases, firing a synthetic callback, or changing requested state fails |
-| FR14          | Canonical visual regression and stateful component fixtures                               | Every shell variant; light/dark; fill/auto; collapsed/resized side nav; both sides of the mobile breakpoint                                                                                                                                                                                                                                                               | Lost targets, altered variants, content remount, or overwritten side state fails                                                                                                                                                                                                                                                                                 |
+| Contract      | Verification                                                                    | Representative states                                                                                                                                                                                       | Mutation or failure expectation                                                                                                                                                   |
+| ------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1-FR3, FR13 | Public type fixtures and AppShell component tests                               | Omitted and empty plugins, two writes to one field, canonical and renamed Focus Mode, absent slot populated, malformed output                                                                               | Reversed order, wrong exported types, or a malformed result accepted as success fails                                                                                             |
+| FR4-FR5       | AppShell composition and browser geometry checks                                | Generated drawer; app node and config drawer; empty replacement; disabled drawer; nested wrappers; `auto` header added, removed or resized; caller banner enters or leaves while a plugin hides the top nav | A transform enables a disabled drawer, an empty custom result skips the existing fallback, a wrapper order reverses, or the sticky side nav overlaps the transformed header fails |
+| FR6-FR8       | AppShell state fixtures and real-browser interaction checks                     | App-listed hide plus later plugin `false`; cancelling a plugin-only hide; mobile open and control state; first render, hydration, reversal and reduced motion                                               | Plugin reveals an app-hidden slot, loses mounted state, reopens a suppressed drawer on reveal, or takes a different motion path from direct visibility fails                      |
+| FR10, FR14    | Hook example, rendered story and browser comparison with direct `hiddenRegions` | Inactive and active, phone and desktop, custom drawer retained as an input, side nav state, keyboard entry and exit                                                                                         | Preset drops the banner, changes content padding, bypasses the shell's drawer policy, or changes the no-plugin rendering fails                                                    |
 
-Each behavior
-check drives the shipped AppShell path. Removing the relevant implementation
-must invalidate the check; direct tests of an extracted transform alone are
-insufficient. Visual contracts extend the canonical visual regression harness
-before adding any separate guard.
+Each verification drives the public AppShell path. Removing the behavior under
+test must fail the check. A helper-only test does not establish shell behavior.
 
 ## Decision log
 
-Status: in progress.
+The AppShell record's hidden-regions decision applies to visibility from either
+input. Plugin composition does not replace that decision.
 
 ## Open questions
 
-- **OQ1 — Are the region descriptors and composition order admitted?**
-  (`human-api`) FR2 preserves arbitrary node slots instead of exporting child
-  component props as region props. FR3 gives custom transforms explicit final
-  precedence. The AppShell owner must approve both public boundaries.
-- **OQ2 — Is the single Focus Mode preset admitted?** (`human-design`) FR10
-  retains announcements and padding while removing navigation. A presentation
-  or immersive preset is not included without separate caller-need evidence.
-- **OQ3 — What effect lifecycle is supported without React Activity?**
-  (`human-api`) The existing React floor cannot silently rise. Either hidden
-  regions have equivalent effect suspension on that floor, or the owner admits
-  and documents retained effects as a narrow compatibility reduction while
-  preserving state, layout, inertness, focus, and modal cleanup.
-- **OQ4 — Does drawer visibility restore the requested open state?**
-  (`human-api`) FR12 preserves controlled intent and makes a caller-requested
-  close explicit. Clearing uncontrolled intent or suppressing a still-true
-  controlled value instead needs an owner-approved state contract.
+- **OQ1 — Are these region descriptors, ordering, and prop precedence admitted?**
+  (`human-api`) The public boundary is the ordered transform pipeline and the
+  resolution of plugin requests together with `hiddenRegions`.
+- **OQ2 — Is the single preset admitted with the existing custom-drawer
+  boundary?** (`human-design`) The preset requests two hides and does not
+  suppress a separate app drawer through a new modal policy.
