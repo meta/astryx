@@ -26,18 +26,13 @@ export function TableHeader({
   ...rest
 }: TableHeaderProps) {
   const sticky = use(TableStickySectionsContext);
-  // A stuck section's size keeps the body rows' scroll margins clear of it.
   const mergedRef = useMergedRefs(ref, sticky?.headerRef ?? undefined);
   return (
     <thead
       ref={mergedRef}
       {...mergeProps(
         themeProps('table-header'),
-        stylex.props(
-          // `sticky` brings the stuck section's styles.
-          sticky?.header,
-          xstyle,
-        ),
+        stylex.props(sticky?.header, xstyle),
         className,
         style,
       )}

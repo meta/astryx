@@ -25,18 +25,13 @@ export function TableFooter({
   ...rest
 }: TableFooterProps) {
   const sticky = use(TableStickySectionsContext);
-  // A stuck section's size keeps the body rows' scroll margins clear of it.
   const mergedRef = useMergedRefs(ref, sticky?.footerRef ?? undefined);
   return (
     <tfoot
       ref={mergedRef}
       {...mergeProps(
         themeProps('table-footer'),
-        stylex.props(
-          // `sticky` brings the stuck section's styles.
-          sticky?.footer,
-          xstyle,
-        ),
+        stylex.props(sticky?.footer, xstyle),
         className,
         style,
       )}

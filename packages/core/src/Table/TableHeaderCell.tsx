@@ -236,7 +236,6 @@ export function TableHeaderCell({
         themeProps('table-header-cell', {density: ctx?.density}),
         stylex.props(
           ...mergeXStyle(cellStyles, xstyle),
-          // After a plugin's styles, so a pinned cell takes the surface too.
           ctx != null && stickyHeader?.cellSurface,
         ),
         incomingClassName,

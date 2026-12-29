@@ -144,7 +144,6 @@ export function TableHeaderFillerCell({
             ? []
             : buildDividerStyles(context, null, tableColumnDividerStyles.cell)),
           ...xstyle,
-          // After a plugin's styles, so a pinned filler takes the surface too.
           stickyHeader?.cellSurface,
         ),
         className,
