@@ -5,6 +5,41 @@ import {expect, it, vi} from 'vitest';
 import type * as PopoverModule from '../Popover/usePopover';
 import {WidthAdaptivePowerSearch} from './WidthAdaptive';
 
+it.each([undefined, null, false, true, ''])(
+  'uses the default funnel when startIcon is %p',
+  startIcon => {
+    const clientWidth = vi
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(390);
+    try {
+      const {rerender} = render(
+        <WidthAdaptivePowerSearch
+          label="Find records"
+          config={{name: 'Records', fields: []}}
+          filters={[]}
+          onChange={() => {}}
+        />,
+      );
+      const trigger = () =>
+        screen.getByRole('button', {name: 'Find records Filters'});
+      const defaultIcon = trigger().querySelector('svg');
+      expect(defaultIcon).not.toBeNull();
+      rerender(
+        <WidthAdaptivePowerSearch
+          label="Find records"
+          config={{name: 'Records', fields: []}}
+          filters={[]}
+          onChange={() => {}}
+          startIcon={startIcon}
+        />,
+      );
+      expect(trigger().querySelector('svg')).toEqual(defaultIcon);
+    } finally {
+      clientWidth.mockRestore();
+    }
+  },
+);
+
 const hooks = vi.hoisted(() => ({
   onHide: undefined as (() => void) | undefined,
 }));

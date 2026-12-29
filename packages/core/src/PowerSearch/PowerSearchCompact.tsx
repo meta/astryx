@@ -282,7 +282,7 @@ export function PowerSearchCompact({
             ref={mergedTriggerRef}
             label={triggerText}
             icon={
-              startIcon != null ? (
+              isRenderable(startIcon as ReactNode) ? (
                 renderIconSlot(startIcon, {size: 'sm'})
               ) : (
                 <Icon icon="funnel" size="sm" />
