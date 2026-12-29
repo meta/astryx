@@ -7,9 +7,8 @@
  * @input Global pointerdown/keydown events
  * @output useInteractionModalityTracking, useInteractionModalityTrackingFor,
  *   and getInteractionModality, which reads how the user last interacted in a
- *   document; isBeforeInput, which reads whether nothing was pressed yet; and
- *   isTextEntrySincePointer, which reads whether every key since the last
- *   pointer press typed into a text-entry field
+ *   document, and isTextEntrySincePointer, which reads whether every key
+ *   since the last pointer press typed into a text-entry field
  * @position Internal document-wide singleton; used where `:focus-visible`
  *   alone is too broad
  */
@@ -25,7 +24,7 @@
 // so input between consumers is not lost. A second document (a same-origin
 // iframe, a Document Picture-in-Picture window) gets its own store while a
 // consumer there is mounted. Importing this module has no DOM side effects,
-// and server rendering keeps the keyboard-safe default.
+// and server rendering reads `none`.
 
 import {
   useCallback,
@@ -36,16 +35,20 @@ import {
 } from 'react';
 import {isTextEntryControl} from '../keyboard/keyboardHeight';
 
-export type InteractionModality = 'keyboard' | 'pointer';
+/**
+ * `none` until the first key or pointer press. A screen reader can click and
+ * move focus with neither, so `none` can last a whole visit. Only the focus
+ * ring asks for `keyboard`. Behavior asks whether it is `pointer`.
+ */
+export type InteractionModality = 'keyboard' | 'none' | 'pointer';
 
 type InteractionModalityStore = {
   modality: InteractionModality;
   /**
    * Whether every key since the last pointer press typed into a text-entry
-   * field. Null before any input. Undefined in a store that an older bundle
-   * made.
+   * field. Undefined in a store that an older bundle made.
    */
-  isTextEntrySincePointer?: boolean | null;
+  isTextEntrySincePointer?: boolean;
   isListening: boolean;
   /** Mounted consumers holding a second document's listeners. */
   consumers?: number;
@@ -66,12 +69,9 @@ function getStore(targetDocument: Document): InteractionModalityStore {
     return existingStore;
   }
 
-  // Default to keyboard: with no interaction yet, focus arrived
-  // programmatically or from the browser restoring it, and showing a ring is
-  // the safe error.
   const store: InteractionModalityStore = {
-    modality: 'keyboard',
-    isTextEntrySincePointer: null,
+    modality: 'none',
+    isTextEntrySincePointer: false,
     isListening: false,
     onPointerDown: () => {
       store.modality = 'pointer';
@@ -84,8 +84,9 @@ function getStore(targetDocument: Document): InteractionModalityStore {
         return;
       }
       store.modality = 'keyboard';
-      store.isTextEntrySincePointer =
-        store.isTextEntrySincePointer === true && isTextEntryKey(event);
+      if (!isTextEntryKey(event)) {
+        store.isTextEntrySincePointer = false;
+      }
     },
   };
   Object.defineProperty(singletonDocument, interactionModalityStoreKey, {
@@ -330,17 +331,7 @@ export function getInteractionModality(
   if (targetDocument != null) {
     return getStore(targetDocument).modality;
   }
-  return typeof document === 'undefined'
-    ? 'keyboard'
-    : getStore(document).modality;
-}
-
-/**
- * Whether nothing was pressed yet in the element's document. False for a store
- * that an older bundle made, which cannot tell.
- */
-export function isBeforeInput(element: Element): boolean {
-  return getStore(element.ownerDocument).isTextEntrySincePointer === null;
+  return typeof document === 'undefined' ? 'none' : getStore(document).modality;
 }
 
 /**
@@ -371,8 +362,8 @@ export function isTextEntrySincePointer(
 export function __resetInteractionModalityForTest(): void {
   if (typeof document !== 'undefined') {
     const store = getStore(document);
-    store.modality = 'keyboard';
-    store.isTextEntrySincePointer = null;
+    store.modality = 'none';
+    store.isTextEntrySincePointer = false;
   }
 }
 

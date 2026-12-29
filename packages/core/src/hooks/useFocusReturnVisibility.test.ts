@@ -26,6 +26,10 @@ describe('useFocusReturnVisibility in a second document', () => {
       result.current.modality.ref(trigger);
     });
 
+    // Neither document saw any input.
+    act(() => result.current.prepareFocusReturn());
+    expect(result.current.isFocusRingSuppressed).toBe(true);
+
     // The page saw a key; the trigger's document saw a pointer.
     document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab'}));
     secondDocument.dispatchEvent(new Event('pointerdown'));

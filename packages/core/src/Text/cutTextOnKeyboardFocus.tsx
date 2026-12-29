@@ -78,7 +78,7 @@ export function useCutTextOnKeyboardFocus({
       !isEnabled ||
       !isElement(target) ||
       !target.matches(':focus-visible') ||
-      readModality() !== 'keyboard'
+      readModality() === 'pointer'
     ) {
       return;
     }

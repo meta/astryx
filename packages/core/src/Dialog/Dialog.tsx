@@ -89,7 +89,7 @@ import {LayoutContainerContext} from '../Layout/LayoutContainerContext';
 import type {DialogVariantMap} from './index';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {
-  isBeforeInput,
+  getInteractionModality,
   useInteractionModalityTracking,
 } from '../utils/interactionModality';
 import {
@@ -131,7 +131,7 @@ function hideFocusRingUntilFirstKey(
   const doc = dialog.ownerDocument;
   const focused = doc.activeElement;
   if (
-    !isBeforeInput(dialog) ||
+    getInteractionModality(dialog) !== 'none' ||
     (opener != null && opener !== opener.ownerDocument.body) ||
     !dialog.contains(focused) ||
     isTextEntryControl(focused)

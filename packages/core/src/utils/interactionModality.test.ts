@@ -393,44 +393,26 @@ describe('interactionModality', () => {
     });
   });
 
-  describe('before any input', () => {
-    const track = async () => {
+  it.each([
+    ['keyboard', new KeyboardEvent('keydown', {key: 'Shift'})],
+    ['pointer', new Event('pointerdown')],
+  ] as const)(
+    'reads none until the first input sets %s, and a shortcut chord sets nothing',
+    async (modality, input) => {
       const targetDocument = document.implementation.createHTMLDocument();
       vi.stubGlobal('document', targetDocument);
       const tracker = await loadTracker();
-      return {tracker, targetDocument};
-    };
-
-    it.each([
-      ['a key', new KeyboardEvent('keydown', {key: 'Shift'})],
-      ['a pointer press', new Event('pointerdown')],
-    ])('ends at %s, and a shortcut chord does not end it', async (_, input) => {
-      const {tracker, targetDocument} = await track();
       tracker.__startInteractionModalityTrackingForTest();
       targetDocument.dispatchEvent(
         new KeyboardEvent('keydown', {key: 'c', ctrlKey: true}),
       );
-      expect(tracker.isBeforeInput(targetDocument.body)).toBe(true);
+      expect(tracker.getInteractionModality()).toBe('none');
 
       targetDocument.dispatchEvent(input);
 
-      expect(tracker.isBeforeInput(targetDocument.body)).toBe(false);
-    });
-
-    it.each([undefined, false])(
-      'is false for the store of an older bundle, which starts at %s',
-      async isTextEntrySincePointer => {
-        const {tracker, targetDocument} = await track();
-        Object.defineProperty(
-          targetDocument,
-          Symbol.for('@astryxdesign/core/interaction-modality/v1'),
-          {value: {modality: 'keyboard', isTextEntrySincePointer}},
-        );
-
-        expect(tracker.isBeforeInput(targetDocument.body)).toBe(false);
-      },
-    );
-  });
+      expect(tracker.getInteractionModality()).toBe(modality);
+    },
+  );
 
   describe('text entry since the last pointer press', () => {
     async function trackIn(targetDocument: Document) {
@@ -584,11 +566,11 @@ describe('interactionModality', () => {
     });
   });
 
-  it('uses the keyboard-safe default without a document', async () => {
+  it('uses the no-input default without a document', async () => {
     vi.stubGlobal('document', undefined);
     const serverModule = await loadTracker();
 
-    expect(serverModule.getInteractionModality()).toBe('keyboard');
+    expect(serverModule.getInteractionModality()).toBe('none');
     expect(() =>
       serverModule.__startInteractionModalityTrackingForTest()(),
     ).not.toThrow();
