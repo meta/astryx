@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {useState, type CSSProperties} from 'react';
+import {useState, type CSSProperties, type ReactNode} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import {
   Table,
@@ -24,6 +24,8 @@ import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import type {
   TableColumn,
   TableColumnHeaderGroup,
+  TableProps,
+  UseTableStickyConfig,
 } from '@astryxdesign/core/Table';
 import {VStack} from '@astryxdesign/core/Layout';
 import {AppShell} from '@astryxdesign/core/AppShell';
@@ -94,6 +96,53 @@ const meta: Meta = {
 };
 export default meta;
 
+type ServicesTableProps = Omit<TableProps<Service>, 'data' | 'columns'> &
+  Partial<Pick<TableProps<Service>, 'data' | 'columns'>>;
+
+function ServicesTable(props: ServicesTableProps) {
+  return (
+    <Table data={services} columns={narrowColumns} idKey="id" {...props} />
+  );
+}
+
+/** A ServicesTable with `sticky`, set up by `config`. */
+function StickyServicesTable({
+  config,
+  ...props
+}: Omit<ServicesTableProps, 'sticky'> & {config?: UseTableStickyConfig}) {
+  return <ServicesTable sticky={useTableSticky(config)} {...props} />;
+}
+
+function Pad({children}: {children: ReactNode}) {
+  return <div style={{padding: 16}}>{children}</div>;
+}
+
+/** A Stack with a set height, which squeezes the Table in it. */
+function PaddedStack({
+  height,
+  children,
+}: {
+  height: number;
+  children: ReactNode;
+}) {
+  return (
+    <Pad>
+      <VStack gap={3} height={height}>
+        {children}
+      </VStack>
+    </Pad>
+  );
+}
+
+/** A Card with a set height, which scrolls its own content. */
+function PaddedCard({children}: {children: ReactNode}) {
+  return (
+    <Pad>
+      <Card height={400}>{children}</Card>
+    </Pad>
+  );
+}
+
 /**
  * A Stack with a set height squeezes the Table below its rows' height, so the
  * Table scrolls its rows and the toolbar above and the footer below stay in
@@ -111,23 +160,17 @@ export const InPanel: StoryObj = {
       onColumnResizeEnd: updates =>
         setColumnWidths(previous => ({...previous, ...updates})),
     });
-    const sticky = useTableStickyColumns<Service>({startKeys: ['name']});
-    const stickySections = useTableSticky();
+    const pinned = useTableStickyColumns<Service>({startKeys: ['name']});
     return (
-      <div style={{padding: 16}}>
-        <VStack gap={3} height={420}>
-          <Heading level={2}>Services</Heading>
-          <Table
-            aria-label="Services in a panel"
-            data={services}
-            columns={wideColumns}
-            idKey="id"
-            plugins={{columnResize: resize, sticky}}
-            sticky={stickySections}
-          />
-          <Text>40 services</Text>
-        </VStack>
-      </div>
+      <PaddedStack height={420}>
+        <Heading level={2}>Services</Heading>
+        <StickyServicesTable
+          aria-label="Services in a panel"
+          columns={wideColumns}
+          plugins={{columnResize: resize, sticky: pinned}}
+        />
+        <Text>40 services</Text>
+      </PaddedStack>
     );
   },
 };
@@ -138,44 +181,42 @@ export const InPanel: StoryObj = {
  */
 export const ComposedInPanel: StoryObj = {
   render: function ComposedInPanelStory() {
-    const stickySections = useTableSticky({isFooterSticky: true});
+    const sticky = useTableSticky({isFooterSticky: true});
     return (
-      <div style={{padding: 16}}>
-        <VStack gap={3} height={360}>
-          <Heading level={2}>Composed</Heading>
-          <Table aria-label="Composed services" sticky={stickySections}>
-            <TableHeader>
-              <TableRow>
-                <TableHeaderCell>Service</TableHeaderCell>
-                <TableHeaderCell>Owner</TableHeaderCell>
-                <TableHeaderCell>Action</TableHeaderCell>
+      <PaddedStack height={360}>
+        <Heading level={2}>Composed</Heading>
+        <Table aria-label="Composed services" sticky={sticky}>
+          <TableHeader>
+            <TableRow>
+              <TableHeaderCell>Service</TableHeaderCell>
+              <TableHeaderCell>Owner</TableHeaderCell>
+              <TableHeaderCell>Action</TableHeaderCell>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {services.map(service => (
+              <TableRow key={service.id}>
+                <TableCell>{service.name}</TableCell>
+                <TableCell>{service.owner}</TableCell>
+                <TableCell>
+                  <Button
+                    label={`Edit ${service.name}`}
+                    size="sm"
+                    variant="ghost"
+                  />
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {services.map(service => (
-                <TableRow key={service.id}>
-                  <TableCell>{service.name}</TableCell>
-                  <TableCell>{service.owner}</TableCell>
-                  <TableCell>
-                    <Button
-                      label={`Edit ${service.name}`}
-                      size="sm"
-                      variant="ghost"
-                    />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow>
-                <TableCell>Total</TableCell>
-                <TableCell>{services.length} services</TableCell>
-                <TableCell />
-              </TableRow>
-            </TableFooter>
-          </Table>
-        </VStack>
-      </div>
+            ))}
+          </TableBody>
+          <TableFooter>
+            <TableRow>
+              <TableCell>Total</TableCell>
+              <TableCell>{services.length} services</TableCell>
+              <TableCell />
+            </TableRow>
+          </TableFooter>
+        </Table>
+      </PaddedStack>
     );
   },
 };
@@ -187,298 +228,107 @@ export const ComposedInPanel: StoryObj = {
 export const InDialog: StoryObj = {
   render: function InDialogStory() {
     const [isOpen, setIsOpen] = useState(false);
-    const stickySections = useTableSticky();
     return (
-      <div style={{padding: 16}}>
+      <Pad>
         <Button label="Open services" onClick={() => setIsOpen(true)} />
         <Dialog isOpen={isOpen} onOpenChange={setIsOpen} width={560}>
           <DialogHeader title="Services" onOpenChange={setIsOpen} />
           <VStack height={360}>
-            <Table
-              aria-label="Services in a dialog"
-              data={services}
-              columns={narrowColumns}
-              idKey="id"
-              sticky={stickySections}
-            />
+            <StickyServicesTable aria-label="Services in a dialog" />
           </VStack>
         </Dialog>
-      </div>
+      </Pad>
     );
   },
 };
 
-const fortyRows = services;
-const oneRow = services.slice(0, 1);
-const noRows: Service[] = [];
-
-/** 1. On a page, narrow columns: the header sticks to the top of the page. */
-export const PageNarrow: StoryObj = {
-  render: () => (
-    <div style={{padding: 16}}>
-      <Text>Scroll the page: the header sticks to its top.</Text>
-      <Table
-        aria-label="Services on the page"
-        data={fortyRows}
-        columns={narrowColumns}
-        idKey="id"
-      />
-    </div>
-  ),
-};
-
-/**
- * 1. On a page, wide columns: the columns scroll inside the Table, which makes
- * it the header's scroll container, so the header stays in flow.
- */
+/** On a page, wide columns scroll inside the Table, and the page its rows. */
 export const PageWide: StoryObj = {
   render: () => (
-    <div style={{padding: 16}}>
+    <Pad>
       <Text>
         The columns scroll inside the Table; the rows scroll with the page.
       </Text>
-      <Table
+      <ServicesTable
         aria-label="Wide services on the page"
-        data={fortyRows}
         columns={wideColumns}
-        idKey="id"
       />
-    </div>
+    </Pad>
   ),
 };
 
-/**
- * 1. On a page, wide columns with `isScrollable={false}`: the page scrolls
- * both ways, and the header sticks to its top.
- */
+/** On a page with `isScrollable={false}`: the page scrolls both ways. */
 export const PageWideUnscrolled: StoryObj = {
   render: () => (
-    <div style={{padding: 16}}>
+    <Pad>
       <Text>The page scrolls both ways; the header sticks to its top.</Text>
-      <Table
+      <ServicesTable
         aria-label="Wide services, page scrolls"
-        data={fortyRows}
         columns={wideColumns}
-        idKey="id"
         isScrollable={false}
       />
-    </div>
-  ),
-};
-
-function StackWithText({
-  label,
-  data,
-  columns,
-}: {
-  label: string;
-  data: Service[];
-  columns: TableColumn<Service>[];
-}) {
-  return (
-    <div style={{padding: 16}}>
-      <VStack gap={3} height={400}>
-        <Text>Text above the Table, in a Stack 400px tall.</Text>
-        <Table aria-label={label} data={data} columns={columns} idKey="id" />
-        <Text>Text below the Table.</Text>
-      </VStack>
-    </div>
-  );
-}
-
-/** 2. In a Stack with a set height: the Table scrolls its rows. */
-export const StackNarrow: StoryObj = {
-  render: () => (
-    <StackWithText
-      label="Services in a Stack"
-      data={fortyRows}
-      columns={narrowColumns}
-    />
+    </Pad>
   ),
 };
 
 /**
- * 2. In a Stack with a set height, wide columns: the Stack shrinks the Table,
+ * In a Stack with a set height, wide columns: the Stack shrinks the Table,
  * whose region already scrolls the columns, so it also scrolls the rows and
  * none are cut off.
  */
 export const StackWide: StoryObj = {
   render: () => (
-    <StackWithText
-      label="Wide services in a Stack"
-      data={fortyRows}
-      columns={wideColumns}
-    />
-  ),
-};
-
-/** 2. In a Stack with a set height, one row: the Table keeps its own height. */
-export const StackOneRow: StoryObj = {
-  render: () => (
-    <StackWithText
-      label="One service in a Stack"
-      data={oneRow}
-      columns={narrowColumns}
-    />
-  ),
-};
-
-/** 2. In a Stack with a set height, no rows: the empty state shows. */
-export const StackNoRows: StoryObj = {
-  render: () => (
-    <StackWithText
-      label="No services in a Stack"
-      data={noRows}
-      columns={narrowColumns}
-    />
+    <PaddedStack height={400}>
+      <Text>Text above the Table, in a Stack 400px tall.</Text>
+      <ServicesTable
+        aria-label="Wide services in a Stack"
+        columns={wideColumns}
+      />
+      <Text>Text below the Table.</Text>
+    </PaddedStack>
   ),
 };
 
 /**
- * 3. In a plain `overflow: auto` pane with a heading: the pane scrolls the
- * rows, and the header sticks to the pane's top.
- */
-export const PlainPane: StoryObj = {
-  render: () => (
-    <div style={{padding: 16}}>
-      <div style={{height: 400, overflow: 'auto'}}>
-        <Heading level={2}>Services</Heading>
-        <Table
-          aria-label="Services in a pane"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </div>
-    </div>
-  ),
-};
-
-/**
- * 4. In `<ScrollableArea axis="both">`, wide columns with
+ * In `<ScrollableArea axis="both">`, wide columns with
  * `isScrollable={false}`: the area scrolls both ways. A default Table in
  * `axis="both"` has a known, separate width bug, which this story does not
  * cover.
  */
 export const ScrollableAreaBothUnscrolled: StoryObj = {
   render: () => (
-    <div style={{padding: 16}}>
+    <Pad>
       <ScrollableArea axis="both" height={400} label="Wide services">
-        <Table
+        <ServicesTable
           aria-label="Wide services in a scrollable area"
-          data={fortyRows}
           columns={wideColumns}
-          idKey="id"
           isScrollable={false}
         />
       </ScrollableArea>
-    </div>
+    </Pad>
   ),
 };
 
-/**
- * 4b. The same with columns that fit: with `isScrollable={false}` the Table
- * still fills the area.
- */
+/** The same with columns that fit: the Table still fills the area. */
 export const ScrollableAreaBothUnscrolledNarrow: StoryObj = {
   render: () => (
-    <div style={{padding: 16}}>
+    <Pad>
       <ScrollableArea axis="both" height={400} width={640} label="Services">
-        <Table
+        <ServicesTable
           aria-label="Services in a scrollable area"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
           isScrollable={false}
         />
       </ScrollableArea>
-    </div>
+    </Pad>
   ),
 };
 
-/**
- * 5. In a Card with a set height: the Card scrolls, and the header sticks at
- * the Card's padding edge, so row 1 is never covered. While the rows scroll,
- * a band as tall as the Card's padding shows rows above the stuck header: a
- * sticky part stays inside its scroller's padding.
- */
+/** In a Card with a set height: the Card scrolls the rows and the header. */
 export const InCard: StoryObj = {
   render: () => (
-    <div style={{padding: 16}}>
-      <Card height={400}>
-        <Table
-          aria-label="Services in a card"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </Card>
-    </div>
-  ),
-};
-
-/**
- * 6. In a Stack with a set height, beside tall content that can't shrink: the
- * Table keeps a minimum height and scrolls its rows.
- */
-export const StackBesideTallContent: StoryObj = {
-  render: () => (
-    <div style={{padding: 16}}>
-      <VStack gap={3} height={400}>
-        <div style={{height: 340, flexShrink: 0}}>
-          <Text>Content 340px tall that can't shrink.</Text>
-        </div>
-        <Table
-          aria-label="Services beside tall content"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
-        />
-      </VStack>
-    </div>
-  ),
-};
-
-function AppBar() {
-  return (
-    <TopNav
-      label="Main navigation"
-      heading={<TopNavHeading heading="Acme Ops" />}
-      startContent={<TopNavItem label="Services" href="#" isSelected />}
-    />
-  );
-}
-
-/** 7. In an AppShell with `height="fill"`: its content area scrolls. */
-export const AppShellFill: StoryObj = {
-  render: () => (
-    <AppShell height="fill" topNav={<AppBar />} contentPadding={4}>
-      <Heading level={2}>Services</Heading>
-      <Table
-        aria-label="Services in a fill shell"
-        data={fortyRows}
-        columns={narrowColumns}
-        idKey="id"
-      />
-    </AppShell>
-  ),
-};
-
-/**
- * 7. In an AppShell with `height="auto"`: the page scrolls, and the app bar
- * paints above the stuck header.
- */
-export const AppShellAuto: StoryObj = {
-  render: () => (
-    <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
-      <Heading level={2}>Services</Heading>
-      <Table
-        aria-label="Services in an auto shell"
-        data={fortyRows}
-        columns={narrowColumns}
-        idKey="id"
-      />
-    </AppShell>
+    <PaddedCard>
+      <ServicesTable aria-label="Services in a card" />
+    </PaddedCard>
   ),
 };
 
@@ -492,393 +342,287 @@ const manyRows: Service[] = Array.from({length: 400}, (_, i) => ({
   name: `Service ${String(i + 1).padStart(3, '0')}`,
 }));
 
-/** The plugin on a page: the header sticks to the top of the page. */
+/** On a page: the header sticks to the top of the page. */
 export const StickyOnPage: StoryObj = {
-  render: function StickyOnPageStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <Text>Scroll the page: the header sticks to its top.</Text>
-        <Table
-          aria-label="Sticky services on the page"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
-          sticky={sticky}
-        />
-      </div>
-    );
-  },
+  render: () => (
+    <Pad>
+      <Text>Scroll the page: the header sticks to its top.</Text>
+      <StickyServicesTable aria-label="Sticky services on the page" />
+    </Pad>
+  ),
 };
 
 /**
- * The plugin with wide columns on a page: in Chromium the header sticks to the
+ * Wide columns on a page: in Chromium the header sticks to the
  * page while the columns scroll inside the Table. In Safari and Firefox the
  * header scrolls away with the rows; see StickyWideUnscrolledInPane for a
  * wide Table whose header sticks in every browser.
  */
 export const StickyWideOnPage: StoryObj = {
-  render: function StickyWideOnPageStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <Text>
-          Wide columns scroll inside the Table; the page scrolls rows.
-        </Text>
-        <Table
-          aria-label="Sticky wide services on the page"
-          data={fortyRows}
-          columns={wideColumns}
-          idKey="id"
-          sticky={sticky}
-        />
-      </div>
-    );
-  },
+  render: () => (
+    <Pad>
+      <Text>Wide columns scroll inside the Table; the page scrolls rows.</Text>
+      <StickyServicesTable
+        aria-label="Sticky wide services on the page"
+        columns={wideColumns}
+      />
+    </Pad>
+  ),
 };
 
-/** The plugin with wide columns in a ScrollableArea. */
+/** Wide columns in a ScrollableArea. */
 export const StickyWideInScrollableArea: StoryObj = {
-  render: function StickyWideInScrollableAreaStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <ScrollableArea height={400} label="Services">
-          <Table
-            aria-label="Sticky wide services in a scrollable area"
-            data={fortyRows}
-            columns={wideColumns}
-            idKey="id"
-            sticky={sticky}
-          />
-        </ScrollableArea>
-      </div>
-    );
-  },
+  render: () => (
+    <Pad>
+      <ScrollableArea height={400} label="Services">
+        <StickyServicesTable
+          aria-label="Sticky wide services in a scrollable area"
+          columns={wideColumns}
+        />
+      </ScrollableArea>
+    </Pad>
+  ),
 };
 
-/** The plugin in a Stack with a set height: the header sticks in the Table. */
+/** In a Stack with a set height: the header sticks in the Table. */
 export const StickyInStack: StoryObj = {
-  render: function StickyInStackStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <VStack gap={3} height={400}>
-          <Text>Text above the Table.</Text>
-          <Table
-            aria-label="Sticky services in a Stack"
-            data={fortyRows}
-            columns={wideColumns}
-            idKey="id"
-            sticky={sticky}
-          />
-          <Text>Text below the Table.</Text>
-        </VStack>
-      </div>
-    );
-  },
+  render: () => (
+    <PaddedStack height={400}>
+      <Text>Text above the Table.</Text>
+      <StickyServicesTable
+        aria-label="Sticky services in a Stack"
+        columns={wideColumns}
+      />
+      <Text>Text below the Table.</Text>
+    </PaddedStack>
+  ),
+};
+
+const appBarStyle: CSSProperties = {
+  position: 'sticky',
+  zIndex: 1,
+  display: 'flex',
+  alignItems: 'center',
+  background: 'var(--color-background-body)',
 };
 
 /**
- * The plugin under an app's own sticky toolbar: the toolbar takes a z-index,
+ * Under an app's own sticky toolbar: the toolbar takes a z-index,
  * and headerOffset keeps the header below it.
  */
 export const StickyUnderAppToolbar: StoryObj = {
-  render: function StickyUnderAppToolbarStory() {
-    const sticky = useTableSticky({headerOffset: 48});
-    return (
-      <div style={{padding: 16}}>
-        <div
-          style={{
-            position: 'sticky',
-            top: 0,
-            zIndex: 1,
-            height: 48,
-            display: 'flex',
-            alignItems: 'center',
-            background: 'var(--color-background-body)',
-          }}>
-          <Button label="Add service" size="sm" />
-        </div>
-        <Table
-          aria-label="Sticky services under a toolbar"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
-          sticky={sticky}
-        />
+  render: () => (
+    <Pad>
+      <div style={{...appBarStyle, top: 0, height: 48}}>
+        <Button label="Add service" size="sm" />
       </div>
-    );
-  },
+      <StickyServicesTable
+        aria-label="Sticky services under a toolbar"
+        config={{headerOffset: 48}}
+      />
+    </Pad>
+  ),
 };
 
 /**
- * The plugin in an AppShell with `height="auto"`: the app bar stays above,
+ * In an AppShell with `height="auto"`: the app bar stays above,
  * and `headerOffset` keeps the header below it.
  */
 export const StickyInAppShellAuto: StoryObj = {
-  render: function StickyInAppShellAutoStory() {
-    const sticky = useTableSticky({headerOffset: 48});
-    return (
-      <AppShell height="auto" topNav={<AppBar />} contentPadding={4}>
-        <Heading level={2}>Services</Heading>
-        <Table
-          aria-label="Sticky services in an auto shell"
-          data={fortyRows}
-          columns={narrowColumns}
-          idKey="id"
-          sticky={sticky}
+  render: () => (
+    <AppShell
+      height="auto"
+      topNav={
+        <TopNav
+          label="Main navigation"
+          heading={<TopNavHeading heading="Acme Ops" />}
+          startContent={<TopNavItem label="Services" href="#" isSelected />}
         />
-      </AppShell>
-    );
-  },
+      }
+      contentPadding={4}>
+      <Heading level={2}>Services</Heading>
+      <StickyServicesTable
+        aria-label="Sticky services in an auto shell"
+        config={{headerOffset: 48}}
+      />
+    </AppShell>
+  ),
 };
 
 /**
- * The plugin in a muted Card with a set height: the header sticks to the
+ * In a muted Card with a set height: the header sticks to the
  * Card's top edge. `--table-sticky-background` set to the Card's color makes
  * the stuck header match it.
  */
 export const StickyInMutedCard: StoryObj = {
-  render: function StickyInMutedCardStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <Card
-          height={400}
-          variant="muted"
-          style={
-            {
-              '--table-sticky-background': 'var(--color-background-muted)',
-            } as CSSProperties
-          }>
-          <Table
-            aria-label="Sticky services in a muted card"
-            data={fortyRows}
-            columns={narrowColumns}
-            idKey="id"
-            sticky={sticky}
-          />
-        </Card>
-      </div>
-    );
-  },
+  render: () => (
+    <Pad>
+      <Card
+        height={400}
+        variant="muted"
+        style={
+          {
+            '--table-sticky-background': 'var(--color-background-muted)',
+          } as CSSProperties
+        }>
+        <StickyServicesTable aria-label="Sticky services in a muted card" />
+      </Card>
+    </Pad>
+  ),
 };
 
 /**
- * The plugin on a translucent surface over a pattern: `--table-sticky-background`
+ * On a translucent surface over a pattern: `--table-sticky-background`
  * takes a solid color close to the surface, so the stuck header hides the rows
  * under it.
  */
 export const StickyOnTranslucentSurface: StoryObj = {
-  render: function StickyOnTranslucentSurfaceStory() {
-    const sticky = useTableSticky();
-    return (
+  render: () => (
+    <div
+      style={{
+        padding: 32,
+        backgroundImage:
+          'repeating-linear-gradient(45deg, var(--color-background-blue) 0 24px, var(--color-background-pink) 24px 48px)',
+      }}>
       <div
         style={{
-          padding: 32,
-          backgroundImage:
-            'repeating-linear-gradient(45deg, var(--color-background-blue) 0 24px, var(--color-background-pink) 24px 48px)',
+          height: 400,
+          overflow: 'auto',
+          background:
+            'color-mix(in srgb, var(--color-background-card) 60%, transparent)',
+          ['--table-sticky-background' as string]:
+            'var(--color-background-card)',
         }}>
-        <div
-          style={{
-            height: 400,
-            overflow: 'auto',
-            background:
-              'color-mix(in srgb, var(--color-background-card) 60%, transparent)',
-            ['--table-sticky-background' as string]:
-              'var(--color-background-card)',
-          }}>
-          <Table
-            aria-label="Sticky services on a translucent surface"
-            data={fortyRows}
-            columns={narrowColumns}
-            idKey="id"
-            sticky={sticky}
-          />
-        </div>
+        <StickyServicesTable aria-label="Sticky services on a translucent surface" />
       </div>
-    );
-  },
+    </div>
+  ),
 };
 
-/** The plugin with a footer: the composed Table's footer sticks too. */
+/** A Table built from parts, whose footer sticks too. */
+function StickyTotalsTable({
+  config,
+  getRowId,
+  ...props
+}: {
+  'aria-label': string;
+  config?: UseTableStickyConfig;
+  getRowId?: (service: Service) => string;
+}) {
+  const sticky = useTableSticky({isFooterSticky: true, ...config});
+  return (
+    <Table sticky={sticky} {...props}>
+      <TableHeader>
+        <TableRow isHeaderRow>
+          <TableHeaderCell>Service</TableHeaderCell>
+          <TableHeaderCell>Owner</TableHeaderCell>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {services.map(service => (
+          <TableRow key={service.id} id={getRowId?.(service)}>
+            <TableCell>{service.name}</TableCell>
+            <TableCell>{service.owner}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+      <TableFooter>
+        <TableRow>
+          <TableCell>Total</TableCell>
+          <TableCell>{services.length} services</TableCell>
+        </TableRow>
+      </TableFooter>
+    </Table>
+  );
+}
+
+/** With a footer: the composed Table's footer sticks too. */
 export const StickyWithFooter: StoryObj = {
-  render: function StickyWithFooterStory() {
-    const sticky = useTableSticky({isFooterSticky: true});
-    return (
-      <div style={{padding: 16}}>
-        <Table aria-label="Sticky services with a footer" sticky={sticky}>
-          <TableHeader>
-            <TableRow>
-              <TableHeaderCell>Service</TableHeaderCell>
-              <TableHeaderCell>Owner</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {fortyRows.map(service => (
-              <TableRow key={service.id}>
-                <TableCell>{service.name}</TableCell>
-                <TableCell>{service.owner}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell>Total</TableCell>
-              <TableCell>{fortyRows.length} services</TableCell>
-            </TableRow>
-          </TableFooter>
-        </Table>
-      </div>
-    );
-  },
+  render: () => (
+    <Pad>
+      <StickyTotalsTable aria-label="Sticky services with a footer" />
+    </Pad>
+  ),
 };
 
-/** The plugin with pinned columns in a Stack. */
+/** With pinned columns in a Stack. */
 export const StickyWithPinnedColumns: StoryObj = {
   render: function StickyWithPinnedColumnsStory() {
-    const sticky = useTableSticky();
     const pinned = useTableStickyColumns<Service>({
       startKeys: ['name'],
       endKeys: ['id'],
     });
     return (
-      <div style={{padding: 16}}>
-        <VStack gap={3} height={400}>
-          <Table
-            aria-label="Sticky services with pinned columns"
-            data={fortyRows}
-            columns={wideColumns}
-            idKey="id"
-            plugins={{pinned}}
-            sticky={sticky}
-          />
-        </VStack>
-      </div>
+      <PaddedStack height={400}>
+        <StickyServicesTable
+          aria-label="Sticky services with pinned columns"
+          columns={wideColumns}
+          plugins={{pinned}}
+        />
+      </PaddedStack>
     );
   },
 };
 
-/** The plugin with row virtualization in a Stack. */
-export const StickyVirtualizedInStack: StoryObj = {
-  render: function StickyVirtualizedInStackStory() {
-    const sticky = useTableSticky();
-    const virtualization = useTableRowsVirtualization({
-      rowHeight: 48,
-      initialViewportHeight: 360,
-    });
-    return (
-      <div style={{padding: 16}}>
-        <VStack gap={3} height={400}>
-          <Text>400 rows, windowed.</Text>
-          <Table
-            aria-label="Sticky windowed services"
-            data={manyRows}
-            columns={narrowColumns}
-            idKey="id"
-            virtualization={virtualization}
-            sticky={sticky}
-          />
-        </VStack>
-      </div>
-    );
-  },
-};
-
-/** The plugin in a Card with a set height, the Table wrapped in a div. */
+/** In a Card with a set height, the Table wrapped in a div. */
 export const StickyInCardWrapped: StoryObj = {
-  render: function StickyInCardWrappedStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <Card height={400}>
-          <div>
-            <Table
-              aria-label="Sticky services wrapped in a card"
-              data={fortyRows}
-              columns={narrowColumns}
-              idKey="id"
-              sticky={sticky}
-            />
-          </div>
-        </Card>
+  render: () => (
+    <PaddedCard>
+      <div>
+        <StickyServicesTable aria-label="Sticky services wrapped in a card" />
       </div>
-    );
-  },
+    </PaddedCard>
+  ),
 };
 
-/** The plugin with windowed rows in a Card with a set height. */
+/** With windowed rows in a Card with a set height. */
 export const StickyVirtualizedInCard: StoryObj = {
   render: function StickyVirtualizedInCardStory() {
-    const sticky = useTableSticky();
     const virtualization = useTableRowsVirtualization({
       rowHeight: 48,
       initialViewportHeight: 360,
     });
     return (
-      <div style={{padding: 16}}>
-        <Card height={400}>
-          <Table
-            aria-label="Sticky windowed services in a card"
-            data={manyRows}
-            columns={narrowColumns}
-            idKey="id"
-            virtualization={virtualization}
-            sticky={sticky}
-          />
-        </Card>
-      </div>
+      <PaddedCard>
+        <StickyServicesTable
+          aria-label="Sticky windowed services in a card"
+          data={manyRows}
+          virtualization={virtualization}
+        />
+      </PaddedCard>
     );
   },
 };
 
-/** The plugin in a Card with a set height whose Stack squeezes the Table. */
+/** In a Card with a set height whose Stack squeezes the Table. */
 export const StickySqueezedInCard: StoryObj = {
-  render: function StickySqueezedInCardStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <Card height={400}>
-          <VStack gap={3} height="100%">
-            <Text>Text above the Table.</Text>
-            <Table
-              aria-label="Sticky squeezed services in a card"
-              data={fortyRows}
-              columns={narrowColumns}
-              idKey="id"
-              sticky={sticky}
-            />
-          </VStack>
-        </Card>
-      </div>
-    );
-  },
+  render: () => (
+    <PaddedCard>
+      <VStack gap={3} height="100%">
+        <Text>Text above the Table.</Text>
+        <StickyServicesTable aria-label="Sticky squeezed services in a card" />
+      </VStack>
+    </PaddedCard>
+  ),
 };
 
 /**
- * The plugin with wide columns and `isScrollable={false}` in a scrolling pane:
+ * Wide columns and `isScrollable={false}` in a scrolling pane:
  * the pane scrolls both ways, and the header sticks to its top in every
  * browser.
  */
 export const StickyWideUnscrolledInPane: StoryObj = {
-  render: function StickyWideUnscrolledInPaneStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <div style={{height: 400, overflow: 'auto'}}>
-          <Table
-            aria-label="Sticky wide services in a pane"
-            data={fortyRows}
-            columns={wideColumns}
-            idKey="id"
-            isScrollable={false}
-            sticky={sticky}
-          />
-        </div>
+  render: () => (
+    <Pad>
+      <div style={{height: 400, overflow: 'auto'}}>
+        <StickyServicesTable
+          aria-label="Sticky wide services in a pane"
+          columns={wideColumns}
+          isScrollable={false}
+        />
       </div>
-    );
-  },
+    </Pad>
+  ),
 };
 
 const themedHeaderTheme = defineTheme({
@@ -898,49 +642,34 @@ const themedHeaderTheme = defineTheme({
  */
 export const StickyThemedHeaderWithPinnedColumn: StoryObj = {
   render: function StickyThemedHeaderWithPinnedColumnStory() {
-    const sticky = useTableSticky();
     const pinned = useTableStickyColumns<Service>({startKeys: ['name']});
     return (
       <Theme theme={themedHeaderTheme}>
-        <div style={{padding: 16}}>
-          <VStack gap={3} height={400}>
-            <Table
-              aria-label="Sticky services with a themed header"
-              data={fortyRows}
-              columns={wideColumns}
-              idKey="id"
-              plugins={{pinned}}
-              sticky={sticky}
-            />
-          </VStack>
-        </div>
+        <PaddedStack height={400}>
+          <StickyServicesTable
+            aria-label="Sticky services with a themed header"
+            columns={wideColumns}
+            plugins={{pinned}}
+          />
+        </PaddedStack>
       </Theme>
     );
   },
 };
 
 /**
- * The plugin with grid keyboard access in a Stack: Page Up and Page Down move
+ * With grid keyboard access in a Stack: Page Up and Page Down move
  * by the rows the stuck header and footer leave visible.
  */
 export const StickyGridInStack: StoryObj = {
-  render: function StickyGridInStackStory() {
-    const sticky = useTableSticky();
-    return (
-      <div style={{padding: 16}}>
-        <VStack gap={3} height={380}>
-          <Table
-            aria-label="Sticky services in a grid"
-            data={fortyRows}
-            columns={narrowColumns}
-            idKey="id"
-            accessibility={tableAccessibilityGrid}
-            sticky={sticky}
-          />
-        </VStack>
-      </div>
-    );
-  },
+  render: () => (
+    <PaddedStack height={380}>
+      <StickyServicesTable
+        aria-label="Sticky services in a grid"
+        accessibility={tableAccessibilityGrid}
+      />
+    </PaddedStack>
+  ),
 };
 
 function TwoHeaderRowsTable({label}: {label: string}) {
@@ -961,7 +690,7 @@ function TwoHeaderRowsTable({label}: {label: string}) {
           </TableRow>
         </TableHeader>
         <TableBody>
-          {fortyRows.map(row => (
+          {services.map(row => (
             <TableRow key={row.id}>
               <TableCell>
                 {row.name} in {row.region}
@@ -993,54 +722,29 @@ export const StickyTwoHeaderRows: StoryObj = {
 
 /**
  * Scrolling to a row: the page scrolls under an app toolbar (headerOffset 48)
- * and above a bottom bar (footerOffset 24). A row brought into view, by
- * scrollIntoView or a #link, stops clear of the stuck header and footer.
+ * and above a bottom bar (footerOffset 24). "Go to row 20" brings that row
+ * into view, and it stops clear of the stuck header, as it does for a #link.
  */
 export const StickyScrollToRow: StoryObj = {
-  render: function StickyScrollToRowStory() {
-    const sticky = useTableSticky({
-      isFooterSticky: true,
-      headerOffset: 48,
-      footerOffset: 24,
-    });
-    const bar: CSSProperties = {
-      position: 'sticky',
-      zIndex: 1,
-      display: 'flex',
-      alignItems: 'center',
-      background: 'var(--color-background-body)',
-    };
-    return (
-      <div style={{padding: 16}}>
-        <div style={{...bar, top: 0, height: 48}}>
-          <Button label="Add service" size="sm" />
-        </div>
-        <Table aria-label="Sticky services, scroll to a row" sticky={sticky}>
-          <TableHeader>
-            <TableRow isHeaderRow>
-              <TableHeaderCell>Service</TableHeaderCell>
-              <TableHeaderCell>Owner</TableHeaderCell>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {fortyRows.map(row => (
-              <TableRow key={row.id} id={`service-${row.id}`}>
-                <TableCell>{row.name}</TableCell>
-                <TableCell>{row.owner}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-          <TableFooter>
-            <TableRow>
-              <TableCell>Total</TableCell>
-              <TableCell>{fortyRows.length} services</TableCell>
-            </TableRow>
-          </TableFooter>
-        </Table>
-        <div style={{...bar, bottom: 0, height: 24}} />
+  render: () => (
+    <Pad>
+      <div style={{...appBarStyle, top: 0, height: 48}}>
+        <Button
+          label="Go to row 20"
+          size="sm"
+          onClick={() =>
+            document.getElementById('service-svc-20')?.scrollIntoView()
+          }
+        />
       </div>
-    );
-  },
+      <StickyTotalsTable
+        aria-label="Sticky services, scroll to a row"
+        config={{headerOffset: 48, footerOffset: 24}}
+        getRowId={service => `service-${service.id}`}
+      />
+      <div style={{...appBarStyle, bottom: 0, height: 24}} />
+    </Pad>
+  ),
 };
 
 const IDENTITY = {key: 'identity', header: 'Identity'};
@@ -1072,7 +776,6 @@ function HeaderGroupsTable({
   label: string;
   columns: TableColumn<Service>[];
 }) {
-  const sticky = useTableSticky();
   const groups = useTableHeaderGroups<Service>();
   const pinned = useTableStickyColumns<Service>({
     startKeys: ['name'],
@@ -1080,13 +783,10 @@ function HeaderGroupsTable({
   });
   return (
     <VStack height={360} width={800}>
-      <Table
+      <StickyServicesTable
         aria-label={label}
-        data={fortyRows}
         columns={columns}
-        idKey="id"
         plugins={{pinned, groups}}
-        sticky={sticky}
         dividers="grid"
       />
     </VStack>
@@ -1135,7 +835,6 @@ const metricColumns: TableColumn<Service>[] = [
 /** `sticky` with column header groups, and rows and columns windowed. */
 export const StickyHeaderGroupsWindowed: StoryObj = {
   render: function StickyHeaderGroupsWindowedStory() {
-    const sticky = useTableSticky();
     const groups = useTableHeaderGroups<Service>();
     const pinned = useTableStickyColumns<Service>({startKeys: ['name']});
     const rows = useTableRowsVirtualization({
@@ -1144,19 +843,17 @@ export const StickyHeaderGroupsWindowed: StoryObj = {
     });
     const columns = useTableColumnsVirtualization({initialViewportWidth: 800});
     return (
-      <div style={{padding: 16}}>
+      <Pad>
         <VStack height={400} width={800}>
-          <Table
+          <StickyServicesTable
             aria-label="Sticky windowed services in header groups"
             data={manyRows}
             columns={metricColumns}
-            idKey="id"
             plugins={{pinned, groups}}
             virtualization={[rows, columns]}
-            sticky={sticky}
           />
         </VStack>
-      </div>
+      </Pad>
     );
   },
 };
