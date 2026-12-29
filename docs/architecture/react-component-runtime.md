@@ -182,8 +182,9 @@ those contracts, and one user-facing rule that no component owns: how a
   once its motion ends; `useTableCursorPagination`, which uses one Effect to request
   the first page on mount or when the reset key or page size changes, and aborts
   the in-flight cursor request in cleanup; `useTableRelayPagination`, which uses
-  one Effect to request the page's missing edges one call at a time as the
-  connection or the client's loading flag changes, including after a refetch.
+  one Effect to request the page's missing edges one call at a time when a
+  press changes the requested page, or when the connection or the client's
+  loading flag changes, including after a refetch.
   The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
