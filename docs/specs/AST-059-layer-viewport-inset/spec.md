@@ -259,7 +259,15 @@ the app reaches every layer instead of the components that happen to read it.
   engine resolves the clamp again in Chrome 144 and later (DEC-11). FR4 gap:
   in Chrome 134 to 143, an anchored layer that the clamp holds at the gutter
   when a scroll starts stays cut off at the viewport edge after the scroll
-  stops, until it reopens; the runtime still owes the re-placement there. The runtime does not make the
+  stops, until it reopens; the runtime still owes the re-placement there.
+  FR4 gap: in Chromium before 135, an anchored layer tries no flip. Chromium
+  133 crashes the tab on a flip tactic, and no CSS feature tells Chromium 133
+  from 134, so those engines get the layer's named options alone
+  (`spec:AST-013` FR6). There a layer slides or keeps its position instead of
+  flipping, and two cases stay partly off screen: a Popover whose trigger meets
+  the viewport's inline end, and a Tooltip whose trigger sits in the corner at
+  the top and the inline end. The gap closes when Chromium 134 leaves the
+  supported range. The runtime does not make the
   engine choose a fallback again at the stop: a layer that flipped keeps its
   flipped side at a scroll stop, even where its first-choice side has room
   again, because the browser keeps the option it last used while that option

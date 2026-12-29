@@ -44,8 +44,10 @@ export const DEFAULT_MAX_LABEL_LINES = 2;
  */
 export const MINIMUM_KEEP = 4;
 
-const LABEL_GAP = 8;
-const EDGE_GAP = 2;
+/** The least room between two labels along an axis. */
+export const LABEL_GAP = 8;
+/** The least room between a label and the svg's edge. */
+export const EDGE_GAP = 2;
 // The font's ascent and descent can occupy more than one em.
 export function estimatedLineBox(fontSize: number): number {
   return fontSize * (4 / 3);
@@ -410,7 +412,7 @@ function planRotated(
   });
 }
 
-function keptByMaxTicks(count: number, maxTicks: number): number[] {
+export function keptByMaxTicks(count: number, maxTicks: number): number[] {
   const all = Array.from({length: count}, (_, i) => i);
   // The legacy cap: a falsy value keeps every label.
   return maxTicks && count > maxTicks ? thinTicks(all, maxTicks) : all;

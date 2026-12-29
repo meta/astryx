@@ -176,8 +176,12 @@ function trackInteractionModality(): () => void {
  * window gets input there that never reaches the page's listeners. The first
  * consumer installs the document's listener pair and the last one's cleanup
  * removes it. The page's own document keeps its document-lifetime listeners.
+ * Internal: a consumer that is not a hook calls it with its node's document
+ * and calls the returned release when the node goes.
  */
-function trackInteractionModalityIn(targetDocument: Document): () => void {
+export function trackInteractionModalityIn(
+  targetDocument: Document,
+): () => void {
   if (typeof document !== 'undefined' && targetDocument === document) {
     return trackInteractionModality();
   }

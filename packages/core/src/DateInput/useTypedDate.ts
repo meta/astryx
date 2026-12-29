@@ -5,7 +5,7 @@
 /**
  * @file useTypedDate.ts
  * @input Provider locale and calendar, a field's format, bounds and constraints;
- *   calendarDateParser, parseDateInput for other Gregorian text,
+ *   calendarDateParser, parseKnownDateInput for other Gregorian text,
  *   Field/useEntryErrorReport for the rejection status, alert and report,
  *   Field/useValueReplacesEntry for when a new value replaces a kept entry, and
  *   the field's resolved entry error behavior
@@ -46,7 +46,7 @@ import {
   parseCalendarDate,
 } from '../utils/calendarDateParser';
 import type {ISODateString, PlainDate} from '../utils/dateTypes';
-import {parseDateInput} from '../utils/dateParser';
+import {parseKnownDateInput} from '../utils/dateParser';
 import {
   type SharedDateFormat,
   nearestAcceptedDate,
@@ -58,6 +58,15 @@ import {
 } from '../utils/plainDate';
 
 registerEnglishFallback(english);
+
+// The date is the one written: a time or an offset never moves it.
+const UTC_ZONE = String.raw`(?:UTC|GMT)(?:[+\-\u2212]\d{1,2}(?::?[0-5]\d)?)?`;
+const TRAILING_TIME = new RegExp(
+  String.raw`(\d\.?)(?:T|(?:\s*,\s*|\s+)(?:at\s+)?)(?:${UTC_ZONE}\s*)?` +
+    String.raw`(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:\s*[ap]m)?` +
+    String.raw`(?:\s*(?:Z|${UTC_ZONE}|[+\-\u2212][01]\d(?::?[0-5]\d)?|[ECMP][SD]T))?(?:\s*\([^)]*\))?\s*$`,
+  'i',
+);
 
 /** A rejected typed date, by the message it announces. */
 export type TypedDateError = 'unreadable' | 'nonexistent' | 'outOfRange';
@@ -212,23 +221,30 @@ export function useTypedDate({
   }, [locale, calendar]);
 
   const parse = useCallback(
-    (text: string): CalendarDateParseResult => {
+    (typed: string): CalendarDateParseResult => {
+      const text = isGregorian ? typed.replace(TRAILING_TIME, '$1') : typed;
       const result = parseCalendarDate(
         text,
         getCalendarDateLexicon(locale, calendar),
-        {isoIsGregorian: format === 'system_date', isDateDisabled},
+        {
+          isoIsGregorian: format === 'system_date' || text !== typed,
+          isDateDisabled,
+        },
       );
       if (
         !isGregorian ||
         (result.kind !== 'unreadable' && result.kind !== 'nonexistent')
       ) {
-        return result;
+        // Text with a time commits on Enter or blur only.
+        return text !== typed && 'isComplete' in result
+          ? {...result, isComplete: false}
+          : result;
       }
-      // Gregorian text that only parseDateInput reads still commits, on Enter
-      // or blur only: it is never complete while the person types. This
+      // Gregorian text that only parseKnownDateInput reads still commits, on
+      // Enter or blur only: it is never complete while the person types. This
       // includes a day-first date in a month-first locale, which
-      // parseDateInput reads by swapping the order.
-      const date = parseDateInput(text, locale);
+      // parseKnownDateInput reads by swapping the order.
+      const date = parseKnownDateInput(text, locale);
       if (date == null) {
         return result;
       }

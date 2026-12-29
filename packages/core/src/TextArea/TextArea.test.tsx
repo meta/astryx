@@ -563,6 +563,28 @@ describe('TextArea', () => {
   });
 
   describe('maxLength prop', () => {
+    it('keeps focus in the textarea on a press on the counter strip, even while busy', () => {
+      for (const isLoading of [false, true]) {
+        const {unmount} = render(
+          <TextArea
+            label="Description"
+            value="Hello"
+            onChange={() => {}}
+            maxLength={20}
+            isLoading={isLoading}
+          />,
+        );
+        const textarea = screen.getByRole('textbox');
+        const box = textarea.parentElement as HTMLElement;
+        textarea.focus();
+        // fireEvent returns false when a handler prevents the default.
+        expect(fireEvent.mouseDown(box)).toBe(false);
+        expect(fireEvent.mouseDown(textarea)).toBe(true);
+        expect(textarea).toHaveFocus();
+        unmount();
+      }
+    });
+
     it('displays character counter when maxLength is provided', () => {
       render(
         <TextArea

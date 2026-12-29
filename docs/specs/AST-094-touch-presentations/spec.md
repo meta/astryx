@@ -46,6 +46,7 @@ verified_by:
     "packages/core/src/gestures/pageHold.ts",
     "packages/core/src/gestures/touchAction.ts",
     "packages/core/src/gestures/touchActionRule.ts",
+    "packages/core/src/gestures/touchHold.ts",
     "packages/core/src/gestures/types.ts",
     "packages/core/src/gestures/useGestureRecognizer.ts",
     "packages/core/src/gestures/usePressTracker.ts",
@@ -562,6 +563,10 @@ a measured, sourced difference exists.
   on the same event, the innermost element's recognizer MUST win. Watchers
   are exempt from this exclusivity: they recognize alongside a claiming
   winner, which never fails or cancels them (DEC-7).
+  A toast's swipe takes no part in this arbitration: it holds its touch
+  with the gestures module's one-way touch hold on its own card, not through
+  the gesture host. A recognizer an app attaches above the toast stack (with
+  `isTopLayer={false}`) still sees the toast's touch (FR19).
 - **FR16 — Gestures keep the event clock.** Recognizers MUST read time from the
   input events' timestamps. Durations (a long press, the interval between
   taps) MUST be deadlines on that clock, so a blocked main thread delays the
@@ -625,7 +630,9 @@ a measured, sourced difference exists.
   a tap's wobble before cancelling MUST still cancel before a kept move could
   commit the native pan (DEC-29). A toast's swipe MAY cancel its
   touch's moves from a first move toward its dismiss edge (`component:Toast`
-  FR4).
+  FR4). It holds that touch with the gestures module's one-way touch hold,
+  `holdOneWayTouch`, which reads the first move as a one-way pan does and ends the hold when the
+  browser takes the touch, judged as the gesture host judges it (FR20).
   A recognizer that is cancelled while its touch is moving, other than by the
   browser taking that touch (FR20), such as a long press dragged past its
   tolerance after it began, keeps owning that touch until it lifts and MAY
@@ -637,7 +644,7 @@ a measured, sourced difference exists.
   travel, before the browser commits to the scroll; a screen-edge pan on an
   element within its band, which leaves the browser no horizontal scroll,
   decides within 15 px, and one on a wider element within 10 px (FR18). Only an element with a
-  recognizer that must claim mid-gesture registers that blocking listener; an
+  recognizer that must claim mid-gesture, or a toast card's one-way touch hold, registers that blocking listener; an
   element whose recognizers decide only at the lift keeps its `touchmove`
   listener passive, and its `touchend` listener stays cancelable so the
   gesture can cancel the click (FR21). While an element that holds, or sits inside, an element with a recognizer that claims moving touches moves on the compositor (iOS WebKit), the document MAY carry a non-passive `touchmove` listener; it cancels only the moves of a touch a recognizer owns under this rule and comes off when the motion ends. While it is on, a native scroll that starts anywhere on the page waits for a free main thread. Known limit: a native scroll that starts on an element with a
@@ -843,8 +850,8 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   text whose hold does nothing, such as a checkbox row's label, a long press
   selects natively, with the browser's handles; any other element follows its
   own record.
-  A finger held on a control's own box (its non-text part) starts no text selection; lifting it activates the control as a tap does. Text beside it keeps native selection.
-  Keyboard and assistive-technology selection are unchanged. A pen's hold
+  A finger held on a control's own box (its non-text part) starts no text selection; lifting it activates the control as a tap does. Text beside it keeps native selection. On a device whose every pointer is coarse, with no mouse, trackpad or pen, the label of a Button that renders a `<button>` takes no selection either (DEC-9); where a fine pointer exists, it selects as before from every input, and a link Button keeps its selection.
+  Keyboard and assistive-technology selection are unchanged, except the label of a `<button>` Button on a device whose every pointer is coarse. A pen's hold
   acts as a finger's; a mouse makes the context request by a right click, not
   a long press (FR43), and otherwise keeps its released behavior
   (`spec:AST-017` FR59; DEC-9). A mouse or pen drag that a recognizer claims
@@ -917,11 +924,15 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   row takes the taps above and below the control. Nothing reads layout for
   hit areas before a press. A visible box under the finger wins; the band
   only claims empty space. A target marked as a grown hit input, such as a
-  switch's, shows its parent's box. While the primary pointer is coarse, at
-  the click of a finger's, a pen's or a mouse's tap, a press-time check reads
-  the pressed control's box, and only when the finger landed on its band outside
-  that box, the elements under the finger within the control's container, in
-  one read. Where the finger is on another target's visible box, that target
+  switch's, shows its parent's box. While the primary pointer is coarse, when
+  a finger's, a pen's or a mouse's press begins, a press check reads the
+  pressed control's own box. When the control moves between the press
+  and the click and still gets the click, a finger that went down on that box
+  keeps the tap for the control. At
+  the click, only when the finger landed on the control's band outside its
+  box, the check reads the control's box again and the elements under the
+  finger within the control's container, in one read; a finger that is now on
+  the control's box keeps the tap. Where the finger is on another target's visible box, that target
   takes the tap, as it does without the band. In empty space where bands
   overlap, the target whose box is nearest the finger takes the tap. A target
   that takes a tap this way takes it as a native tap does: it takes the
@@ -945,12 +956,14 @@ under a finger, and a mouse follows `module:DropdownMenu/useMenuPress` FR3 and
   nor a pressable surface (it has only a click handler, without
   `usePressFeedback`'s marker) is not a press-check target, so a neighbor's
   band can take a tap that lands on it.
+  A disabled Link, clickable Token or Item row with an action takes pointer
+  events, so a tap on its visible box lands on it, not on a neighbor's band,
+  as it does without the band.
   Implementation gap: **Unseen controls under a band.** The press check sees
-  only what the browser hit-tests, so a control styled `pointer-events: none`
-  (such as a disabled Link, Item row or Token), a control in an `inert`
-  subtree, and a control inside a shadow root that does not hold the band,
-  or inside an iframe, are not press-check targets, and a neighbor's band can
-  take a tap that lands on them.
+  only what the browser hits, so a control styled `pointer-events: none`, a
+  control in an `inert` subtree, and a control inside a shadow root that
+  does not hold the band, or inside an iframe, are not press-check targets,
+  and a neighbor's band can take a tap that lands on them.
 - **FR43 — Gestures work on the web.** Gestures attach for every pointer, a
   mouse, a pen, and a finger, not only a coarse primary pointer. A part that
   follows a pointer's drag, such as a switch's or a slider's thumb, a sheet, a
@@ -1277,6 +1290,7 @@ Motion that FR45 moves, by component. Each component's record carries its own li
 | FR36–FR40           | Release tests on synthetic touch streams with explicit timestamps, per use                                                                                                                                                                                                           | below and past each commit point; a flick that projects past it; a slow drag past it; a release moving back; Reduce Motion; keyboard and mouse paths                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a decision that changes mid-settle, a release moving back that commits, a settle that does not start at the release velocity (a paging release starts its settle per FR6's paging paragraph, DEC-25), or an action with no keyboard or mouse path fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | FR41                | Browser tests with real touch input (`spec:AST-013` FR10)                                                                                                                                                                                                                            | a tap; a long press on a ContextMenu trigger, a DropdownMenu trigger the caller renders, a row with a context menu, and a slider thumb; a long press on a checkbox row's label and on plain text; a cancelled press; mouse and keyboard selection; a pen long press; a mouse long press, which makes no context request; a mouse drag a recognizer claims, with and without a page selection; a mouse drag that starts on selectable text                                                                                                                                                                                                                                                                                                                                                                                                  | a tap that selects, a hold with an action that starts a selection or callout, a label or plain text whose long press does not select natively, a suppression that outlives the press, a change to native selection elsewhere, to keyboard or assistive-technology selection, or to mouse selection outside a drag a recognizer claims, a claimed drag that takes a new selection or after which an existing one does not survive, or a drag starting on text that does not select text fails                                                                                                                                                                                                                                                                                                                                            |
 | FR41 (box)          | Browser tests with real touch input (`spec:AST-013` FR10), and Mobile Safari on an iOS simulator                                                                                                                                                                                     | a finger held on the box of a checkbox, a CheckboxList row, a radio option and a switch, then lifted still; the same hold on the label beside it; a tap on the box; a hold that moves away; a mouse press on the box                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a hold on a box that starts a selection or the callout, a still lift that does not activate the control exactly once, a label whose long press does not select natively, a suppression that outlives the press, or a change to a mouse press fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| FR41 (Button)       | `Button.test.tsx` coarse-pointer selection case; Mobile Safari on an iOS simulator                                                                                                                                                                                                   | a finger's long press on a `<button>` Button's label; the same long press on text beside it; a link Button                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | A long press selects the `<button>` Button's label, or text beside the Button no longer selects                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | FR42                | Default-theme geometry tests under a coarse and a fine pointer, real-browser hit-testing between adjacent targets, and resource counts before a press                                                                                                                                | every component at phone width with a finger and with a mouse; a 24 px button tapped 10 and 11 px past its edge; a 4 px gap in a group; a link just before an InfoTip; a dense toolbar; a chip and its remove button; a Switch beside a label link; a Switch end control in a 33 px List row; a button 4 px under a List; two loose 24 px buttons 4 px apart; a page of controls before and during a press                                                                                                                                                                                                                                                                                                                                                                                                                                 | a default-theme box that grows under touch or at phone width other than with its text; where no component or module record sets the hit area, a touch target under 44 px where its room allows it; a tap on another target's visible box that acts on a band's control instead, or on nothing; or a layout read, observer or element listener for hit areas before a press, fails                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | FR43                | Browser tests with a mouse, a trackpad, a pen, a finger, and the keyboard, and resource counts                                                                                                                                                                                       | a pan by drag and by wheel; a slider's thumb under a wheel and a trackpad scroll; a ctrl-wheel pinch; a long press, a right click, and Shift+F10; a mouse press; a handle drag; a row swipe with a mouse and a trackpad; a component with no gesture                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | a gesture missing under a mouse or pen, a mouse-drag swipe action, a pen pinch, an edge pan under a mouse, a trackpad, or a pen, a press delay under a fine pointer, a wheel or trackpad scroll that changes a thumb's value or does not reach the scroll under it, an idle listener in a component with no gesture, or added stylesheet bytes, fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | FR43 trackpad       | Unit tests on timed wheel streams; WebKit browser tests with trackpad streams (Chromium's driver wheels read as a mouse wheel)                                                                                                                                                       | a form and a required sheet pulled 30 to 240 px by a finger and by a trackpad; mouse lines, notches, ticks and accelerated deltas over a sheet, a pager and a row; ten swipes each starting mid-momentum, ten whose momentum ends, and a slow drag with 150 ms pauses; a trackpad flick and a slow stopped drag on an info sheet; a fling, a slow 60 px swipe, a 42 px spike and back-to-back swipes on a pager; a row opened and swiped back within one gesture, and a long fast swipe; a pinch ending; a trackpad pan through a window blur and through a hidden page                                                                                                                                                                                                                                                                    | a trackpad stretch that differs from a finger's for the same travel (120 px gives 54 px on the reference sheet), a mouse wheel that moves a sheet, a pager or a row, splitter counts other than ten, ten and one, momentum that moves a surface, a flick released with no velocity, a pager that travels past one page or pages on a spike, an info sheet a flick leaves open or a slow stopped drag closes, an open row that reveals its other side within one gesture, a trackpad pan a window blur or a hidden page leaves mid-gesture, or a pinch that ends after 100 ms fails                                                                                                                                                                                                                                                      |
@@ -1393,9 +1407,15 @@ and controls and Android's long clicks do. A long press on a label or plain text
 hold does nothing selects natively, so labels stay selectable; other elements
 follow their own records. Text on a menu
 element is not selectable by a long press, and the system adds no Copy item,
-so a caller that wants copying puts a Copy action in its own menu.
+so a caller that wants copying puts a Copy action in its own menu. On a
+device whose every pointer is coarse, the label of a Button that renders a
+`<button>` takes no selection, by CSS alone; where a mouse, a trackpad or a
+pen exists, it selects as before (owner, 2026-12-09: no selection by CSS,
+under a coarse pointer only). Every other control's text, and text beside a
+control, keeps the rule above.
 
-Rejected: a system Copy item; suppressing selection on every press-tracked control.
+Rejected: a system Copy item; suppressing selection on every press-tracked
+control other than a Button.
 
 ### DEC-11 — Touch motion roles stay internal until the public set is decided
 
@@ -1796,6 +1816,14 @@ A tap that the band hands to a neighbor is a click on that neighbor: it
 cannot place the text cursor where the finger landed, and it cannot start a
 text selection or the long-press menu. The rule above holds in every other
 respect.
+
+**Amended:** `cixzhang`, `2026-12-27`: the pressed control's own
+box is read when the press begins. When the press began on its band, its box
+and its neighbors' boxes are read again at the click. So a
+control that moves between the press and the click and still gets the click,
+such as the Done button of List's reorder hint while the hint follows its moved
+row, keeps the tap the finger began on.
+The rule above holds in every other respect.
 
 ### DEC-34 — An owner pass is the last owner step, and no later merge voids it
 

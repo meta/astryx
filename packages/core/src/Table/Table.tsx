@@ -31,6 +31,7 @@ import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {BaseTable} from './BaseTable';
 import {TableContext} from './TableContext';
+import {TableOwnContext} from './TableOwnContext';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
 import {useScrollableArea} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
@@ -106,8 +107,9 @@ interface TableAppearanceProps<T extends Record<string, unknown>> extends Omit<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
-   *   virtualization capability
+   * @default 'wrap', or 'truncate' when the table is windowed and no column
+   *   has a `renderCell` other than the row-number and selection columns, or
+   *   when it has a columns virtualization capability
    *
    * @example
    * ```
@@ -134,6 +136,16 @@ export interface TableProps<
    * with diagnostics.
    */
   virtualization?: BaseTableProps<T>['virtualization'];
+  /**
+   * Makes the Table scroll its own rows inside the height its parent's layout
+   * gives it (a flex or grid child, or a parent with a definite height), so a
+   * toolbar or pager beside it stays in view. Its header (and a footer) stick
+   * to the Table's own scroll area while the rows scroll under them. Without a
+   * definite height from its parent, the Table grows with its rows, as
+   * without this prop.
+   * @default false
+   */
+  isScrollable?: boolean;
 }
 
 // =============================================================================
@@ -224,17 +236,6 @@ const scrollWrapperStyles = stylex.create({
   },
 });
 
-/**
- * The Table's own name, for the scroll region that names itself after it.
- * Internal to Table: the scroll wrapper is not given it as a prop, so it adds
- * nothing to the public table types.
- */
-const TableNameContext = createSharedContext<{
-  label?: string;
-  labelledBy?: string;
-} | null>('TableNameContext', 1, null);
-TableNameContext.displayName = 'TableNameContext';
-
 function TableScrollWrapper({
   children,
   htmlProps,
@@ -251,7 +252,7 @@ function TableScrollWrapper({
   afterTable?: React.ReactNode;
 }) {
   const t = useComponentTranslator();
-  const tableName = use(TableNameContext);
+  const tableName = use(TableOwnContext);
   // The focusable scroll region takes the table's own name, so two tables are
   // not two groups both named "Table". It is named the way the table is:
   // `aria-labelledby` wins over `aria-label`, as it does in accessible-name
@@ -262,7 +263,8 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
-  const hasBlockViewport = runtime?.isBlockViewport === true;
+  const isScrollable = tableName?.isScrollable === true;
+  const hasBlockViewport = isScrollable || runtime?.isBlockViewport === true;
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: hasBlockViewport ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -291,6 +293,12 @@ function TableScrollWrapper({
     // Reads the corner its container publishes (scrollWrapperStyles).
     'data-container-corner': '',
     ...restHtmlProps,
+    onFocus: !isScrollable
+      ? restHtmlProps.onFocus
+      : (event: React.FocusEvent<HTMLDivElement>) => {
+          restHtmlProps.onFocus?.(event);
+          keepClearOfStuckHeader(event);
+        },
     ref: wrapperRef,
     ...mergeProps(
       themeProps('table-scroll-wrapper'),
@@ -322,6 +330,28 @@ function TableScrollWrapper({
       </div>
     </div>
   );
+}
+
+/**
+ * Focus that lands under the stuck header or footer scrolls until the
+ * focused element sits clear of them. Browsers bring focus into view but do
+ * not know that the header and footer cover part of it. The element's scroll
+ * margins take their heights for one nearest-edge scroll.
+ */
+function keepClearOfStuckHeader(event: React.FocusEvent<HTMLDivElement>): void {
+  const target = event.target as HTMLElement;
+  const region = event.currentTarget;
+  const table = region.querySelector('table');
+  // Focus on the region, in the header or footer, or in a layer a row opens,
+  // is not a row's. A layer around the whole Table contains the region.
+  const owner = target.closest('thead, tfoot, dialog, [popover]');
+  if (table && target !== region && owner?.contains(region) !== false) {
+    const {style} = target;
+    style.scrollMarginTop = `${table.tHead?.offsetHeight ?? 0}px`;
+    style.scrollMarginBottom = `${table.tFoot?.offsetHeight ?? 0}px`;
+    target.scrollIntoView({block: 'nearest', inline: 'nearest'});
+    style.scrollMarginTop = style.scrollMarginBottom = '';
+  }
 }
 
 // =============================================================================
@@ -358,6 +388,7 @@ function TableInner<T extends Record<string, unknown>>({
   verticalAlign = 'middle',
   textOverflow: textOverflowProp,
   virtualization,
+  isScrollable,
   plugins: userPlugins,
   columns,
   data,
@@ -386,15 +417,15 @@ function TableInner<T extends Record<string, unknown>>({
   const tableLabel = rest['aria-label'];
   const tableLabelledBy = rest['aria-labelledby'];
   const tableName = useMemo(
-    () => ({label: tableLabel, labelledBy: tableLabelledBy}),
-    [tableLabel, tableLabelledBy],
+    () => ({label: tableLabel, labelledBy: tableLabelledBy, isScrollable}),
+    [tableLabel, tableLabelledBy, isScrollable],
   );
 
   return (
     <TableContext value={contextValue}>
       {/* A table nested in a body cell starts outside any body again. */}
       <TableRowPlacementContext value={NOT_BODY_ROW}>
-        <TableNameContext value={tableName}>
+        <TableOwnContext value={tableName}>
           <BaseTable<T>
             ref={ref}
             data={data}
@@ -405,7 +436,7 @@ function TableInner<T extends Record<string, unknown>>({
             scrollWrapper={TableScrollWrapper}
             {...rest}
           />
-        </TableNameContext>
+        </TableOwnContext>
       </TableRowPlacementContext>
     </TableContext>
   );

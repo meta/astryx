@@ -151,6 +151,36 @@ function staticRoutes(): Plugin {
   };
 }
 
+/** Serves the licences that must ship with the code that the site bundles. */
+function packageLicenses(): Plugin {
+  const names = ['pathkit-wasm'];
+  const textOf = (name: string) =>
+    fs.readFileSync(require.resolve(`${name}/LICENSE`));
+  return {
+    name: 'sandbox-package-licenses',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const name = names.find(
+          entry => req.url === `${base}licenses/${entry}.txt`,
+        );
+        if (!name) return next();
+        res.setHeader('Content-Type', 'text/plain; charset=UTF-8');
+        res.end(textOf(name));
+      });
+    },
+    generateBundle() {
+      if (this.environment.config.consumer !== 'client') return;
+      for (const name of names) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `licenses/${name}.txt`,
+          source: textOf(name),
+        });
+      }
+    },
+  };
+}
+
 // Lexical's source export contains declare fields; use the built ESM entry
 // for browser builds while preserving its environment-selecting wrapper.
 const require = createRequire(import.meta.url);
@@ -213,6 +243,7 @@ export default defineConfig({
       },
     }),
     staticRoutes(),
+    packageLicenses(),
   ],
   resolve: {
     ...(process.env.ASTRYX_SOURCE === '1' ? {conditions: ['source']} : {}),

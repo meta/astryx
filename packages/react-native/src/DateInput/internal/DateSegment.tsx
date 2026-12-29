@@ -61,6 +61,7 @@ import {
 import type {BaseTargetProps} from '../../internal/base';
 import {useFormInteraction} from '../../internal/interaction';
 import {Popover} from '../../Popover/Popover';
+import {SwitchesWhileOpenContext} from '../../internal/floatingReserve';
 import {PopoverAnchorContext} from '../../Popover/internal/anchored';
 import {PickerTrigger} from '../../Calendar/internal/PickerTrigger';
 import type {PointerKind} from '../../Calendar/internal/presentation';
@@ -136,6 +137,12 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
   const form = useFormInteraction();
   const [draft, setDraft] = React.useState<string | null>(null);
   const [isOpen, setOpenState] = React.useState(false);
+  // The month the open calendar shows, kept here: when the popover switches to the bottom sheet (its room shrank) the
+  // calendar mounts again there on the same month. Each opening starts at the value's month (else today's).
+  const [shownMonth, setShownMonth] = React.useState<string | null>(null);
+  if (!isOpen && shownMonth !== null) {
+    setShownMonth(null);
+  }
   const toggle = React.useRef<HostInstance>(null);
   // The control box: the popover's anchor (core anchors the calendar to the field, never over its text).
   const box = React.useRef<HostInstance>(null);
@@ -277,7 +284,12 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       {...(max !== undefined ? {max} : null)}
       numberOfMonths={numberOfMonths}
       weekStartsOn={weekStartsOn}
-      // The popover sizes to the month it shows (four to six week rows); the sheet keeps six, so it never changes height.
+      focusDate={
+        shownMonth ?? (isValue ? value : clampISO(todayISO(), min, max))
+      }
+      onFocusDateChange={setShownMonth}
+      // The popover sizes to the month it shows (four to six week rows) and is placed for six (the surface's reserve);
+      // the sheet keeps six, so it never changes height.
       hasVariableRowCount={surface === 'popover'}
       hasArrowSlopInset={surface === 'popover'}
       isAutoFocus
@@ -289,17 +301,19 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
       // anchors to the whole field.
       <View style={own.popoverToggle}>
         <PopoverAnchorContext.Provider value={box}>
-          <Popover
-            label={label}
-            presentation="popover"
-            placement="below"
-            alignment="start"
-            isOpen={isOpen && editable}
-            onOpenChange={next => setOpen(next && editable)}
-            isEnabled={editable}
-            content={calendar}>
-            {toggleButton}
-          </Popover>
+          <SwitchesWhileOpenContext.Provider value>
+            <Popover
+              label={label}
+              presentation="popover"
+              placement="below"
+              alignment="start"
+              isOpen={isOpen && editable}
+              onOpenChange={next => setOpen(next && editable)}
+              isEnabled={editable}
+              content={calendar}>
+              {toggleButton}
+            </Popover>
+          </SwitchesWhileOpenContext.Provider>
         </PopoverAnchorContext.Provider>
       </View>
     ) : (
@@ -357,18 +371,20 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
         {surface === 'popover' ? (
           // Opened from the field's own press (touch, keyboard and screen reader alike), so the popover's tap-on-wrapper
           // opener stays off; the whole box is its anchor.
-          <Popover
-            label={label}
-            presentation="popover"
-            placement="below"
-            alignment="start"
-            triggerWidth="fill"
-            isOpen={isOpen && editable}
-            onOpenChange={next => setOpen(next && editable)}
-            isEnabled={false}
-            content={calendar}>
-            {field}
-          </Popover>
+          <SwitchesWhileOpenContext.Provider value>
+            <Popover
+              label={label}
+              presentation="popover"
+              placement="below"
+              alignment="start"
+              triggerWidth="fill"
+              isOpen={isOpen && editable}
+              onOpenChange={next => setOpen(next && editable)}
+              isEnabled={false}
+              content={calendar}>
+              {field}
+            </Popover>
+          </SwitchesWhileOpenContext.Provider>
         ) : (
           field
         )}

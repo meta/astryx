@@ -29,8 +29,10 @@ import {
   keepsPressOutsideCoarse,
   layerOnlyWhilePressed,
   releasesOnLayer,
+  rulesDeclaredFor,
   showsLayerPress,
 } from '../__tests__/pressState';
+import {getAllInjectedCss} from '../__tests__/forcedColors';
 import {PRESS_FADE_MS} from '../utils/pressGesture';
 import {Badge} from '../Badge/Badge';
 import {ButtonGroup} from '../ButtonGroup';
@@ -45,6 +47,30 @@ const narrowRowProbe = stylex.create({
 });
 
 describe('Button', () => {
+  it('takes no text selection on a device whose every pointer is coarse, unless it renders a link', () => {
+    render(
+      <>
+        <Button label="Save" />
+        <Button label="Docs" href="/docs" />
+      </>,
+    );
+    const underCoarseOnly = {
+      insideMedia: /\(pointer: coarse\) and \(not \(any-pointer: fine\)\)/,
+    };
+    const noSelection = (el: Element) =>
+      rulesDeclaredFor(el, underCoarseOnly).some(rule =>
+        /user-select:\s*none/.test(rule),
+      );
+    expect(noSelection(screen.getByRole('button', {name: 'Save'}))).toBe(true);
+    expect(noSelection(screen.getByRole('link', {name: 'Docs'}))).toBe(false);
+    // Outside that query the label selects as before.
+    expect(
+      rulesDeclaredFor(screen.getByRole('button', {name: 'Save'}), {
+        outsideMedia: /pointer/,
+      }).some(rule => rule.includes('user-select')),
+    ).toBe(false);
+  });
+
   it('gives a Latin label its own direction, so a cut label keeps its start, and gives a right-to-left label its own right-to-left direction', () => {
     render(
       <div dir="rtl">
@@ -164,6 +190,27 @@ describe('Button', () => {
     expect(button).not.toHaveAttribute('aria-label');
     expect(button).toHaveTextContent('Settings');
     expect(screen.getByTestId('icon')).toBeInTheDocument();
+  });
+
+  it('hides a themed text shadow with the label while loading, at once and after the delay', () => {
+    const contentOf = (name: string) =>
+      screen.getByText(name).closest<HTMLElement>('span[aria-hidden]')!;
+    render(
+      <div style={{textShadow: '0 1px 0 red'}}>
+        <Button label="Now" isLoading />
+        <Button label="Later" isLoading isInterruptible />
+      </div>,
+    );
+    expect(getComputedStyle(contentOf('Now')).textShadow).toBe('none');
+
+    const {animationName} = getComputedStyle(contentOf('Later'));
+    // jsdom reports an animation name in lower case.
+    expect(getAllInjectedCss()).toMatch(
+      new RegExp(
+        `@keyframes ${animationName} \\{[^@]*to \\{[^}]*text-shadow: none;`,
+        'i',
+      ),
+    );
   });
 
   it('shows isLoading state with spinner', () => {
@@ -1244,6 +1291,51 @@ describe('Button', () => {
       platformSpy.mockRestore();
     },
   );
+
+  it.each([
+    {platform: 'MacIntel', keys: 'Shift', modifiers: {shiftKey: true}},
+    {platform: 'Win32', keys: 'Shift', modifiers: {shiftKey: true}},
+  ] as const)(
+    'on $platform leaves a $keys click on a busy-only anchor to the browser, and runs no activation',
+    ({platform, modifiers}) => {
+      const platformSpy = vi
+        .spyOn(navigator, 'platform', 'get')
+        .mockReturnValue(platform);
+      const handleClick = vi.fn();
+      const handleAction = vi.fn();
+      const ancestorClick = vi.fn();
+      render(
+        <div onClick={ancestorClick}>
+          <Button
+            label="Docs"
+            href="https://example.com"
+            isLoading
+            onClick={handleClick}
+            clickAction={handleAction}
+          />
+        </div>,
+      );
+      const link = screen.getByRole('link', {name: 'Docs'});
+      const event = createEvent.click(link, modifiers);
+      fireEvent(link, event);
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(handleClick).not.toHaveBeenCalled();
+      expect(handleAction).not.toHaveBeenCalled();
+      expect(ancestorClick).not.toHaveBeenCalled();
+      platformSpy.mockRestore();
+    },
+  );
+
+  it('still cancels a Shift-click on a busy button that is not a link', () => {
+    render(<Button label="Save" isLoading />);
+    const button = screen.getByRole('button');
+
+    const event = createEvent.click(button, {shiftKey: true});
+    fireEvent(button, event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
 
   it('still cancels a Control-click on a busy button that is not a link', () => {
     render(<Button label="Save" isLoading />);

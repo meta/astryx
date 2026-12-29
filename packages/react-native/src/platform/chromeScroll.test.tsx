@@ -129,7 +129,7 @@ describe('bounds, attaching', () => {
     off();
   });
 
-  it('one scroll view feeds a source: a second one replaces the first with a development warning, and the offset starts at 0', () => {
+  it('one scroll view feeds a source: a second one replaces the first with a development warning, and a new one starts at 0', () => {
     const warn = jest
       .spyOn(console, 'warn')
       .mockImplementation(() => undefined);
@@ -145,6 +145,58 @@ describe('bounds, attaching', () => {
     ).toBe(0);
     source.scrollViewRef(second); // the same one again: nothing
     expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
+  it('a list that takes over the source starts the value at the offset it reported; one with no report (not laid out) starts at 0', () => {
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const valueNow = (source: ReturnType<typeof createChromeScroll>) =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const list = (offset: number, visibleLength = 700) => ({
+      _scrollMetrics: {offset, visibleLength},
+    });
+    const source = createChromeScroll();
+    // A VirtualizedList, a FlatList (its _listRef) and a SectionList (its wrapper's getListRef()).
+    source.scrollViewRef(list(3100));
+    expect(valueNow(source)).toBe(3100);
+    source.scrollViewRef({_listRef: list(-116)});
+    expect(valueNow(source)).toBe(-116);
+    source.scrollViewRef({_wrapperListRef: {getListRef: () => list(820)}});
+    expect(valueNow(source)).toBe(820);
+    source.scrollViewRef(list(500, 0));
+    expect(valueNow(source)).toBe(0);
+    // An Animated list fed through scrollProps' ref starts there too.
+    const animated = createChromeScroll();
+    animated.scrollProps.ref(list(2400));
+    expect(valueNow(animated)).toBe(2400);
+    warn.mockRestore();
+  });
+
+  it('a scroll view that is no list comes back at the offset it left at while a reader kept the value exact; else at 0', () => {
+    const warn = jest
+      .spyOn(console, 'warn')
+      .mockImplementation(() => undefined);
+    const valueNow = (source: ReturnType<typeof createChromeScroll>) =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    const off = source.subscribe(() => undefined);
+    const a = {a: true};
+    const b = {b: true};
+    source.scrollViewRef(a);
+    act(() => source.scrollY.setValue(900));
+    source.scrollViewRef(b);
+    expect(valueNow(source)).toBe(0);
+    source.scrollViewRef(a);
+    expect(valueNow(source)).toBe(900);
+    expect(source.getState().isAtTop).toBe(false);
+    off();
+    // A leaves again while nothing reads the value: its old offset is dropped, so it comes back at 0.
+    act(() => source.scrollY.setValue(2000));
+    source.scrollViewRef(b);
+    source.scrollViewRef(a);
+    expect(valueNow(source)).toBe(0);
     warn.mockRestore();
   });
 });
@@ -245,6 +297,116 @@ describe('StrictMode', () => {
     attach.mockClear();
     source.scrollViewRef({notAHost: true});
     expect(attach).not.toHaveBeenCalled();
+    attach.mockRestore();
+  });
+
+  it('a list that replaces its native scroll view under the same instance starts at 0, not at what the old view reported', () => {
+    const attach = jest
+      .spyOn(Animated, 'attachNativeEvent')
+      .mockImplementation(() => ({detach: () => undefined}) as never);
+    const valueNow = () =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    let host: object = {__nativeTag: 7};
+    const list = {
+      getNativeScrollRef: () => host,
+      _listRef: {_scrollMetrics: {offset: 3100, visibleLength: 700}},
+    };
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(3100);
+    // Given again with a new host (re-keyed inside, or remounted after a search's Cancel): the new view is at its top.
+    host = {__nativeTag: 8};
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(0);
+    // Found on its next layout: the same.
+    act(() => source.scrollY.setValue(500));
+    host = {__nativeTag: 9};
+    source.boundsProps.onLayout({
+      nativeEvent: {layout: {x: 0, y: 0, width: 390, height: 800}},
+    } as never);
+    expect(valueNow()).toBe(0);
+    // Another list, then this one again with no scroll since: its metrics still hold the old view's 3100, and it is at 0.
+    const other = {
+      getNativeScrollRef: () => ({__nativeTag: 20}),
+      _listRef: {_scrollMetrics: {offset: 0, visibleLength: 700}},
+    };
+    source.scrollViewRef(null);
+    source.scrollViewRef(other);
+    expect(valueNow()).toBe(0);
+    source.scrollViewRef(null);
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(0);
+    // Its next scroll replaces the metrics: from then on it is read where it is.
+    list._listRef._scrollMetrics = {offset: 640, visibleLength: 700};
+    source.scrollViewRef(null);
+    source.scrollViewRef(other);
+    source.scrollViewRef(null);
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(640);
+    source.scrollViewRef(null);
+    attach.mockRestore();
+  });
+
+  it('through scrollProps too: a list whose native scroll view is replaced while another list feeds the source is not read at the old offset', () => {
+    const valueNow = () =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    let host: object = {__nativeTag: 7};
+    const list = {
+      getNativeScrollRef: () => host,
+      _listRef: {_scrollMetrics: {offset: 3100, visibleLength: 700}},
+    };
+    const other = {
+      getNativeScrollRef: () => ({__nativeTag: 20}),
+      _listRef: {_scrollMetrics: {offset: 0, visibleLength: 700}},
+    };
+    source.scrollProps.ref(list);
+    expect(valueNow()).toBe(3100);
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(other);
+    expect(valueNow()).toBe(0);
+    // While the other list feeds the source, this one replaces its native scroll view (a refresh control comes or goes).
+    host = {__nativeTag: 8};
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(list);
+    expect(valueNow()).toBe(0);
+    // Its next scroll replaces the metrics: from then on it is read where it is.
+    list._listRef._scrollMetrics = {offset: 640, visibleLength: 700};
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(other);
+    source.scrollProps.ref(null);
+    source.scrollProps.ref(list);
+    expect(valueNow()).toBe(640);
+    source.scrollProps.ref(null);
+  });
+
+  it('a list whose native scroll view is replaced while another list feeds the source comes back at 0', () => {
+    const attach = jest
+      .spyOn(Animated, 'attachNativeEvent')
+      .mockImplementation(() => ({detach: () => undefined}) as never);
+    const valueNow = () =>
+      (source.scrollY as unknown as {__getValue(): number}).__getValue();
+    const source = createChromeScroll();
+    let host: object = {__nativeTag: 7};
+    const list = {
+      getNativeScrollRef: () => host,
+      _listRef: {_scrollMetrics: {offset: 3100, visibleLength: 700}},
+    };
+    const other = {
+      getNativeScrollRef: () => ({__nativeTag: 20}),
+      _listRef: {_scrollMetrics: {offset: 0, visibleLength: 700}},
+    };
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(3100);
+    source.scrollViewRef(null);
+    source.scrollViewRef(other);
+    expect(valueNow()).toBe(0);
+    // While the other list feeds the source, this one replaces its native scroll view (a refresh control comes or goes).
+    host = {__nativeTag: 8};
+    source.scrollViewRef(null);
+    source.scrollViewRef(list);
+    expect(valueNow()).toBe(0);
+    source.scrollViewRef(null);
     attach.mockRestore();
   });
 

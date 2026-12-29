@@ -17,5 +17,6 @@ export const thumbnail: NativeAdditions = {
   sameMeaning: {onClick: 'a press, as in Compose'},
   webOnly: {
     'data-testid': 'web test selector; native platforms use the base id',
+    htmlLoading: "the web image's native loading attribute",
   },
 };

@@ -364,7 +364,8 @@ export interface DefineThemeInput<
    * Radius configuration. Generates radius token overrides
    * from a base unit and multiplier.
    *
-   * --radius-none and --radius-full are always fixed (never affected by multiplier).
+   * --radius-none, --radius-full and --radius-data-key are always fixed (never
+   * affected by multiplier).
    * --radius-inner through --radius-page = base * step * multiplier.
    *
    * When omitted, themes use the hardcoded defaults (base=4, multiplier=1).

@@ -98,6 +98,7 @@ apps/docsite/public/shadcn/
 packages/core/locales/pseudo.json
 packages/core/src/i18n/generated-locales/
 packages/core/src/i18n/generated-english/
+packages/charts/src/i18n/generated-english/
 
 # Generated lab readiness report (rebuild with `pnpm lab:readiness`).
 # Deliberately not committed: a checked-in snapshot goes stale the moment the

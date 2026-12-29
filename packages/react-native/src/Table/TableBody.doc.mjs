@@ -17,7 +17,7 @@ export default {
     {
       name: "children",
       type: "React.ReactNode",
-      description: "The body rows.",
+      description: "Its TableRow children, one per data row.",
       required: true,
     },
   ],

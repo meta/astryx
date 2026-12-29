@@ -539,8 +539,17 @@ describe('drawn date popover layout', () => {
   });
 });
 
-/** A Popover whose content fits neither side: whole, slid over its trigger and placed by its top. */
+/**
+ * A Popover whose content fits neither side, on a wide window: whole, slid over its trigger and placed by its top (a
+ * compact window opens the sheet instead: Popover/noSideSheet.test).
+ */
 function slidOverTrigger() {
+  const get = Dimensions.get.bind(Dimensions);
+  jest
+    .spyOn(Dimensions, 'get')
+    .mockImplementation(dim =>
+      dim === 'window' ? {...get('window'), width: 1024} : get(dim),
+    );
   const {height: H} = Dimensions.get('window');
   const tree = renderWithTheme(
     <LayerProvider id="layers">
@@ -639,12 +648,13 @@ describe.each(['ios', 'android'] as const)('Popover placement on %s', os => {
   beforeEach(() =>
     Object.defineProperty(Platform, 'OS', {value: os, configurable: true}),
   );
-  afterEach(() =>
+  afterEach(() => {
+    jest.restoreAllMocks();
     Object.defineProperty(Platform, 'OS', {
       value: original,
       configurable: true,
-    }),
-  );
+    });
+  });
   it(
     'content that fits neither side shows whole, slid over its trigger and placed by its top',
     slidOverTrigger,

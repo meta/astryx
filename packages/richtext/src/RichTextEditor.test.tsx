@@ -350,6 +350,7 @@ describe('RichTextEditor', () => {
     expect([...(target?.visualProps ?? [])].sort()).toEqual(reflected);
     // The reflected values are the props, not stale defaults.
     expect(wrapper).toHaveAttribute('data-size', 'lg');
+    expect(wrapper).toHaveClass('astryx-field-box');
     expect(wrapper).toHaveAttribute('data-status', 'error');
   });
 

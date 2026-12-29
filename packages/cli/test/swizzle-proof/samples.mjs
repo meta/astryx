@@ -308,6 +308,7 @@ export const samples = {
   },
   richtext__RichTextEditorAutoLinkPlugin: editorPluginSample,
   richtext__RichTextEditorLinkPopoverPlugin: editorPluginSample,
+  richtext__RichTextEditorSelectionToolbar: editorPluginSample,
   richtext__RichTextEditorTablePlugin: ({C, React, Pkg}) =>
     React.createElement(Pkg.RichTextEditor, {
       label: 'Notes',

@@ -672,7 +672,15 @@ test('the bounded pressed matrix paints only enabled transient surfaces', async 
     }
 
     await page.mouse.move(1, 1);
+    const disabledState = await mounted.disabledState();
+    // Focus the disabled target, then press and release it once, so the rest
+    // and held shots share the pointer's focus state. A disabled control that
+    // stays focusable (an aria-disabled radio) then shows no keyboard focus
+    // ring in either shot.
     await focusForComparison(mounted.disabledTarget);
+    await press(page, mounted.disabledTarget);
+    await page.mouse.up();
+    await page.mouse.move(1, 1);
     await settle(page);
     const disabledRest = await captureSurfaces(
       mounted.disabledSurfaces,
@@ -680,7 +688,6 @@ test('the bounded pressed matrix paints only enabled transient surfaces', async 
       'disabled-rest',
       result.shots,
     );
-    const disabledState = await mounted.disabledState();
     await press(page, mounted.disabledTarget);
     const disabledPressed = await captureSurfaces(
       mounted.disabledSurfaces,

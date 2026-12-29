@@ -47,6 +47,7 @@ import {
   type LogicalOverflowGeometry,
 } from './scrollGeometry';
 import {publishScrollGeometry} from './scrollGeometrySubscriptions';
+import {scrollStopTabIndex} from './scrollStopTabIndex';
 import {
   registerScrollOwner,
   unregisterScrollOwner,
@@ -865,7 +866,7 @@ export function useScrollableArea({
           ? {
               role: keyboardAccess.role ?? 'group',
               'aria-label': keyboardAccess.label,
-              tabIndex: hasEffectiveAxis ? 0 : mayHoldFocus ? -1 : undefined,
+              tabIndex: scrollStopTabIndex(hasEffectiveAxis, mayHoldFocus),
             }
           : {};
 

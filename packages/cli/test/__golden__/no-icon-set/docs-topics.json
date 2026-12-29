@@ -104,7 +104,7 @@
         "theme-api-reference",
         "usetheme-hook"
       ],
-      "skeleton": "b1998b47b0625d29ecb2426fe852087d740a4d336d902317ffdd70cb9e08d461",
+      "skeleton": "7372767c29da3e0543d89bdb844abadab980cdd7a27c343fba1aef8164995154",
       "mentions": []
     },
     "browser-support": {
@@ -228,7 +228,7 @@
         "concentric-radius",
         "best-practices"
       ],
-      "skeleton": "f656eee5271a84e4b83cc3bbd7b09fdc47f3f308131882865f594b59581318fc",
+      "skeleton": "d752da403bb53bffa9f780cb1acb99a80905e3937b952fb34aa1a492a077a4bf",
       "mentions": []
     },
     "spacing": {

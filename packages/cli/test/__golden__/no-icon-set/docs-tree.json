@@ -975,7 +975,8 @@
     "type": "docs.detail",
     "sections": [
       "quick-start",
-      "runtime-language-swap"
+      "runtime-language-swap",
+      "locales-your-browser-does-not-cover"
     ],
     "mentions": []
   },

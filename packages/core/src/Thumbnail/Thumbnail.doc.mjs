@@ -19,6 +19,11 @@ export const docs = {
       description: 'Alt text for the image. When omitted, the image is explicitly decorative (alt="", role="presentation", aria-hidden) and hidden from screen readers; a dev warning fires when src is set with no alt, label, aria-label or aria-labelledby.',
     },
     {
+      name: 'htmlLoading',
+      type: "'eager' | 'lazy'",
+      description: "The image's native loading attribute. Use 'lazy' for thumbnails outside the first viewport, such as in a long list. Left out, the image has no loading attribute.",
+    },
+    {
       name: 'label',
       type: 'string',
       description: 'Accessible label (e.g. file name). Shown as a tooltip on hover and when the open or remove button has keyboard focus. While the open button can act, a tap on it opens the thumbnail and does not show it.',
@@ -106,6 +111,7 @@ export const docsZh = {
   propDescriptions: {
     src: '\u56FE\u7247\u6E90 URL\u3002',
     alt: '\u56FE\u7247\u7684\u66FF\u4EE3\u6587\u672C\u3002\u7701\u7565\u65F6\u56FE\u7247\u4F1A\u88AB\u663E\u5F0F\u6807\u8BB0\u4E3A\u88C5\u9970\u6027\uFF08alt=""\u3001role="presentation"\u3001aria-hidden\uFF09\u5E76\u5BF9\u5C4F\u5E55\u9605\u8BFB\u5668\u9690\u85CF\uFF1B\u8BBE\u7F6E\u4E86 src \u4F46\u672A\u8BBE\u7F6E alt\u3001label\u3001aria-label \u6216 aria-labelledby \u65F6\uFF0C\u5F00\u53D1\u73AF\u5883\u4F1A\u53D1\u51FA\u8B66\u544A\u3002',
+    htmlLoading: '\u56FE\u7247\u539F\u751F loading \u5C5E\u6027\u3002\u5BF9\u4E0D\u5728\u9996\u5C4F\u7684\u7F29\u7565\u56FE\uFF08\u5982\u957F\u5217\u8868\u4E2D\uFF09\u4F7F\u7528 \'lazy\'\u3002\u7701\u7565\u65F6\u56FE\u7247\u4E0D\u5E26 loading \u5C5E\u6027\u3002',
     label: '\u65E0\u969C\u788D\u6807\u7B7E\uFF08\u5982\u6587\u4EF6\u540D\uFF09\u3002\u60AC\u505C\u65F6\u4EE5\u63D0\u793A\u5DE5\u5177\u663E\u793A\u3002',
     onRemove: '\u8986\u76D6\u5C42\u79FB\u9664\u6309\u94AE\u7684\u56DE\u8C03\u3002',
     onClick: '\u70B9\u51FB\u5904\u7406\u5668\u3002\u6DFB\u52A0\u6309\u94AE\u8BED\u4E49\u548C\u60AC\u505C\u8986\u76D6\u5C42\u3002',
@@ -147,6 +153,7 @@ export const docsDense = {
   propDescriptions: {
     src: 'Image source URL.',
     alt: 'Alt text for image. Omitted → explicitly decorative (alt="" + role="presentation" + aria-hidden); dev warn when src set with no alt and no label.',
+    htmlLoading: "Image's native loading attribute; 'lazy' for thumbnails outside the first viewport. Omitted → no loading attribute.",
     label: 'Accessible label (file name). Tooltip on hover, aria-label.',
     onRemove: '(e) => void. Overlaid remove button callback.',
     onClick: '(e) => void. Adds button semantics + hover overlay.',

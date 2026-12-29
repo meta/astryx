@@ -394,13 +394,15 @@ describe('visual, accessibility and RTL owners', () => {
       'persist-credentials': false,
     });
     expect(gate.steps[0].with.ref).toBeUndefined();
-    expect(gate.steps[1].with.script).toContain(
+    // The step after the checkout's tries reads the checked-out script.
+    const decide = gate.steps.find(s => s.id === 'decide');
+    expect(decide.with.script).toContain(
       '.run-labels/.github/scripts/run-labels.cjs',
     );
     // It runs for the release check too, so its owners' needs succeed there.
     // `!cancelled()` keeps it running when heavy-ci skips.
     expect(ungated(gate.if)).toBe(
-      "!cancelled() && (needs.admission.result == 'success' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))",
+      "!cancelled() && (needs.admission.outputs.go == 'true' && (github.event_name != 'workflow_dispatch' || inputs.operation == 'release-check'))",
     );
   });
 

@@ -59,6 +59,7 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import type {TranslatorFn} from '../i18n';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
@@ -159,6 +160,13 @@ const styles = stylex.create({
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-background-surface'],
     transitionProperty: 'border-color, box-shadow, background-color',
@@ -171,7 +179,10 @@ const styles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    outline: 'none',
+    // This box draws no focus ring, so its border is its only focus paint, and
+    // a theme can remove it. The outline draws the same line over the border.
+    outline: '1px dashed var(--_field-focus-border)',
+    outlineOffset: -1,
   },
   dropzoneHover: {
     boxShadow: {
@@ -194,6 +205,13 @@ const styles = stylex.create({
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
     },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   compact: {
     boxSizing: 'border-box',
@@ -208,6 +226,13 @@ const styles = stylex.create({
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
     borderRadius: radiusVars['--radius-element'],
     backgroundColor: colorVars['--color-background-surface'],
@@ -228,7 +253,8 @@ const styles = stylex.create({
       default: 'pointer',
       ':is(:disabled,[aria-disabled="true"])': 'default',
     },
-    outline: 'none',
+    outline: '1px solid var(--_field-focus-border)',
+    outlineOffset: -1,
   },
   compactDisabled: {
     cursor: 'default',
@@ -238,6 +264,13 @@ const styles = stylex.create({
     borderColor: {
       default: colorVars['--color-border-control'],
       ':focus-within': colorVars['--color-accent'],
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
     },
   },
   busy: {
@@ -343,12 +376,33 @@ export type FileInputSize = keyof typeof compactSizeStyles;
 const statusBorderStyles = stylex.create({
   warning: {
     borderColor: colorVars['--color-border-warning'],
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   error: {
     borderColor: colorVars['--color-border-error'],
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
   success: {
     borderColor: colorVars['--color-border-success'],
+    '--_field-focus-border': {
+      default: 'initial',
+      ':focus-within': {
+        default: 'initial',
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
   },
 });
 
@@ -692,6 +746,17 @@ export function FileInput({
 
       if (valid.length === 0) {
         onChange(null);
+        // Rejecting every file clears the selection. The Action runs, as it
+        // does for the clear button. An empty field has no change to save.
+        const hasSelection = Array.isArray(value)
+          ? value.length > 0
+          : value != null;
+        if (changeAction && hasSelection) {
+          startTransition(async () => {
+            setOptimisticValue(null);
+            await changeAction(null);
+          });
+        }
         return;
       }
 
@@ -724,6 +789,7 @@ export function FileInput({
       isMultiple,
       maxFiles,
       maxSize,
+      value,
       onChange,
       changeAction,
       startTransition,
@@ -1005,11 +1071,13 @@ export function FileInput({
         {...fieldFrameProps}
         {...dragDropProps}
         {...mergeProps(
-          themeProps('file-input', {
-            mode,
-            size,
-            status: status?.type ?? null,
-          }),
+          withFieldBox(
+            themeProps('file-input', {
+              mode,
+              size,
+              status: status?.type ?? null,
+            }),
+          ),
           stylex.props(
             isDropzone ? styles.dropzone : styles.compact,
             !isDropzone && compactSizeStyles[size],

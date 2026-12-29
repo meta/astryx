@@ -40,7 +40,7 @@ import {
   type ScrollOverscroll,
   type ScrollStickyContainment,
 } from '../hooks/useScrollableArea';
-import {colorVars} from '../theme/tokens.stylex';
+import {scrollbarPresentationStyles} from '../internal/scrollbarPresentation.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
@@ -50,14 +50,6 @@ const styles = stylex.create({
     boxSizing: 'border-box',
     maxInlineSize: '100%',
     maxBlockSize: '100%',
-    scrollbarColor: {
-      default: `${colorVars['--color-neutral']} transparent`,
-      // Touch screens keep the platform's own scroll indicator, which iOS
-      // shows only while scrolling, as UIScrollView does. A custom colour
-      // turns it into a faint bar that also shows in the gap a pull opens.
-      '@media (pointer: coarse)': 'auto',
-      '@media (forced-colors: active)': 'auto',
-    },
     // Chromium can resolve CSS-only stuck/edge presentation for descendants.
     // Unsupported engines keep the hook state as the behavior source of truth.
     containerType: {
@@ -198,6 +190,7 @@ export function ScrollableArea({
     themeProps('scrollable-area', {axis}),
     stylex.props(
       styles.viewport,
+      scrollbarPresentationStyles.native,
       isFullBleed && styles.fullBleed,
       focusOutlineStyles.focusVisible,
       dynamicStyles.sizing(

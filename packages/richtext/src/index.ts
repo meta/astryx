@@ -4,7 +4,8 @@
 
 /**
  * @file index.ts
- * @input Imports RichTextEditor and RichTextView components and their types
+ * @input Imports RichTextEditor, RichTextView, the toolbars, and the
+ *   Markdown and link helpers, with their types
  * @output Public API surface for @astryxdesign/richtext
  * @position Package entry point (barrel) for @astryxdesign/richtext — the
  *   Lexical-based rich text editor and viewer, promoted out of
@@ -48,6 +49,9 @@ export {
   RICHTEXT_ICON_KEYS,
 } from './RichTextEditorToolbar';
 export type {RichTextEditorToolbarProps} from './RichTextEditorToolbar';
+
+export {RichTextEditorSelectionToolbar} from './RichTextEditorSelectionToolbar';
+export type {RichTextEditorSelectionToolbarProps} from './RichTextEditorSelectionToolbar';
 
 export {
   RichTextEditorAutoLinkPlugin,

@@ -15,7 +15,13 @@
  *   and numeral is formatted by `Intl` for `useStrings().locale` (`intl.ts`).
  */
 import React from 'react';
-import {PanResponder, Text, View, useWindowDimensions} from 'react-native';
+import {
+  PanResponder,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import type {LayoutChangeEvent} from 'react-native';
 import {Pressable} from '../../platform/Pressable';
 import type {HostInstance} from 'react-native';
@@ -72,6 +78,7 @@ import {
 } from './intl';
 import {carryInspect} from '../../platform/inspect/registry';
 import {screenReaderElementProps} from '../../internal/screenReaderElement';
+import {FloatingReserveContext} from '../../internal/floatingReserve';
 
 /** The month swipe's directions (hasSwipeNavigation). */
 const MONTH_SWIPE_OWNS = Object.freeze({left: true, right: true});
@@ -438,6 +445,8 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
       setOwnFocus(next);
     }
     onFocusDateChange?.(next);
+    // Reported with the page itself, so the surface fits the new month's reserve in the same update.
+    reportReserveFor(next, rowHeight);
   };
 
   const marks = React.useMemo(() => {
@@ -567,6 +576,57 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
   const monthFloor = isCompactLayout
     ? {minWidth: DAYS_PER_WEEK * columnFloor + weekNumbers}
     : {flexBasis: DAYS_PER_WEEK * columnFloor};
+  // A floating surface places a variable-row calendar for six rows. The calendar reports the rows it does not show as the
+  // surface's reserve. Months side by side grow only to the taller one, so they count six less the taller month's rows;
+  // months stacked add up. Side by side is decided from the width the layout uses: two month floors and the gap.
+  const reportReserve = React.useContext(FloatingReserveContext);
+  const monthsWidth =
+    given > 0
+      ? given - 2 * ownInset
+      : Math.max(0, windowWidth - 2 * Number(s.standalone.padding));
+  const sideBySide =
+    numberOfMonths > 1 &&
+    !isCompactLayout &&
+    monthsWidth >=
+      2 * (DAYS_PER_WEEK * columnFloor + weekNumbers) +
+        Number(StyleSheet.flatten(s.months)?.gap ?? 0);
+  const missingRowsFrom = (first: string) => {
+    if (!hasVariableRowCount) {
+      return 0;
+    }
+    const rows = Array.from(
+      {length: numberOfMonths},
+      (_, index) =>
+        monthGrid(addMonths(first, index), weekStartsOn as WeekStart, true)
+          .length,
+    );
+    return sideBySide
+      ? 6 - Math.max(...rows)
+      : rows.reduce((sum, count) => sum + (6 - count), 0);
+  };
+  const reportReserveFor = (first: string, height: number) => {
+    if (reportReserve !== null && height > 0) {
+      reportReserve(missingRowsFrom(first) * height);
+    }
+  };
+  const [rowHeight, setRowHeight] = React.useState(0);
+  // Reported from the row's own layout, so it reaches the surface in the update of the surface's first layout.
+  const onRowLayout =
+    reportReserve !== null && hasVariableRowCount
+      ? (event: LayoutChangeEvent) => {
+          const height = event.nativeEvent.layout.height;
+          setRowHeight(previous =>
+            Math.abs(previous - height) < 0.5 ? previous : height,
+          );
+          reportReserveFor(focusMonth, height);
+        }
+      : undefined;
+  const reserve = missingRowsFrom(focusMonth) * rowHeight;
+  // A month changed from outside (a controlled focusDate), or the months' layout changed, is reported after it renders.
+  React.useEffect(() => {
+    reportReserve?.(reserve);
+  }, [reportReserve, reserve]);
+  React.useEffect(() => () => reportReserve?.(0), [reportReserve]);
   const baseOnLayout = (
     props as {onLayout?: (event: LayoutChangeEvent) => void}
   ).onLayout;
@@ -920,8 +980,13 @@ export function CalendarView(props: CalendarViewProps): React.JSX.Element {
                   </View>
                 ) : null}
               </View>
-              {weeks.map(week => (
-                <View key={week.days[0]?.iso} style={s.row}>
+              {weeks.map((week, row) => (
+                <View
+                  key={week.days[0]?.iso}
+                  style={s.row}
+                  {...(isFirst && row === 0 && onRowLayout
+                    ? {onLayout: onRowLayout}
+                    : null)}>
                   {hasWeekNumbers ? (
                     <View
                       style={s.weekNumberCell}

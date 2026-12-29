@@ -222,6 +222,7 @@ import {
   SheetTitleReportContext,
 } from '../internal/sheetTitle';
 import {OverMaterialContext} from '../internal/overMaterial';
+import {PageScrollCleared} from '../internal/pageScrollCleared';
 import {SheetFooterRow} from './internal/footerRow';
 import {reportUnknownProps} from '../../platform/src/warnings';
 
@@ -2075,6 +2076,7 @@ function DrawnBottomSheet({
   // Selector's list) floats over the sheet. The app's LayerProvider is under this Modal's window, so its layers would
   // draw behind the sheet.
   // While open the window's layer is the topmost one: a toast raised on the page under the sheet shows in it.
+  // Nothing in the window scrolls the page under the sheet (PageScrollCleared).
   // Android: the window root is at least the window's height. React Native's Android Modal lays its content out first at
   // the screen size less the status and navigation bars (Fabric's ModalHostView initial state,
   // getEncodedScreenSizeWithoutVerticalInsets, whatever statusBarTranslucent/navigationBarTranslucent say) and takes the
@@ -2083,46 +2085,57 @@ function DrawnBottomSheet({
   // the first frame is laid out in the full window; afterwards the root is the window and the floor changes nothing.
   const windowContent = (
     <PresentedLayerContext.Provider value={open}>
-      <LayerProvider toast={sheetToast}>
-        {/* The window root takes the VoiceOver escape the panel does not see: focus inside the window but outside the
+      <PageScrollCleared>
+        <LayerProvider toast={sheetToast}>
+          {/* The window root takes the VoiceOver escape the panel does not see: focus inside the window but outside the
             panel (a layer the sheet opened, its toast). Same action as the panel's escape. */}
-        <View
-          style={[
-            styles.host.fill,
-            !sharesWindow && {minHeight: window.height},
-            !liftsNatively && keyboardLift > 0 && {paddingBottom: keyboardLift},
-          ]}
-          {...(id !== undefined ? {testID: `${id}-modal`} : null)}
-          {...(onEscape ? {onAccessibilityEscape: onEscape} : null)}>
-          <Animated.View
-            {...(id !== undefined ? {testID: `${id}-scrim`} : null)}
+          <View
             style={[
-              styles.scrim.box,
-              paintsScrim ? styles.scrim.paint : null,
-              {opacity: scrimOpacity},
+              styles.host.fill,
+              !sharesWindow && {minHeight: window.height},
+              !liftsNatively &&
+                keyboardLift > 0 && {paddingBottom: keyboardLift},
             ]}
-            accessible={false}
-            importantForAccessibility="no"
-            onStartShouldSetResponder={() => true}
-            onResponderRelease={onScrim ?? NOTHING}
-          />
-          {liftsNatively ? (
-            // The native lift (above): a keyboard dock filling the window over the scrim (which never moves), touch-through
-            // where the panel is not, laid out with the settled lift. Its translation is its laid-out inset (`bottomInset`:
-            // the lift plus the part under the IME) less where the IME's animated inset puts the panel (KeyboardDockMath:
-            // max(`restingInset`, IME now)), so the panel's bottom stands `liftUnder` below the IME's top on every frame —
-            // the body's bottom inset — and the translation is 0 once the lift laid out matches.
-            <KeyboardDockView
-              pointerEvents="box-none"
-              bottomInset={keyboardLift + liftUnder}
-              restingInset={liftUnder}
-              onKeyboardDockChange={onLiftDockChange}
+            {...(id !== undefined ? {testID: `${id}-modal`} : null)}
+            {...(onEscape ? {onAccessibilityEscape: onEscape} : null)}>
+            <Animated.View
+              {...(id !== undefined ? {testID: `${id}-scrim`} : null)}
               style={[
-                StyleSheet.absoluteFill,
-                styles.host.lift,
-                {paddingBottom: keyboardLift},
+                styles.scrim.box,
+                paintsScrim ? styles.scrim.paint : null,
+                {opacity: scrimOpacity},
               ]}
-              {...(id !== undefined ? {testID: `${id}-lift`} : null)}>
+              accessible={false}
+              importantForAccessibility="no"
+              onStartShouldSetResponder={() => true}
+              onResponderRelease={onScrim ?? NOTHING}
+            />
+            {liftsNatively ? (
+              // The native lift (above): a keyboard dock filling the window over the scrim (which never moves), touch-through
+              // where the panel is not, laid out with the settled lift. Its translation is its laid-out inset (`bottomInset`:
+              // the lift plus the part under the IME) less where the IME's animated inset puts the panel (KeyboardDockMath:
+              // max(`restingInset`, IME now)), so the panel's bottom stands `liftUnder` below the IME's top on every frame —
+              // the body's bottom inset — and the translation is 0 once the lift laid out matches.
+              <KeyboardDockView
+                pointerEvents="box-none"
+                bottomInset={keyboardLift + liftUnder}
+                restingInset={liftUnder}
+                onKeyboardDockChange={onLiftDockChange}
+                style={[
+                  StyleSheet.absoluteFill,
+                  styles.host.lift,
+                  {paddingBottom: keyboardLift},
+                ]}
+                {...(id !== undefined ? {testID: `${id}-lift`} : null)}>
+                <Animated.View
+                  style={recede.level}
+                  pointerEvents="box-none"
+                  {...(id !== undefined ? {testID: `${id}-level`} : null)}>
+                  {skirt}
+                  {panel}
+                </Animated.View>
+              </KeyboardDockView>
+            ) : (
               <Animated.View
                 style={recede.level}
                 pointerEvents="box-none"
@@ -2130,18 +2143,10 @@ function DrawnBottomSheet({
                 {skirt}
                 {panel}
               </Animated.View>
-            </KeyboardDockView>
-          ) : (
-            <Animated.View
-              style={recede.level}
-              pointerEvents="box-none"
-              {...(id !== undefined ? {testID: `${id}-level`} : null)}>
-              {skirt}
-              {panel}
-            </Animated.View>
-          )}
-        </View>
-      </LayerProvider>
+            )}
+          </View>
+        </LayerProvider>
+      </PageScrollCleared>
     </PresentedLayerContext.Provider>
   );
   // iOS: every drawn modal sheet draws in one shared Modal (internal/modalHost): React Native's iOS Modal cannot present

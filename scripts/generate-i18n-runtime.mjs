@@ -8,8 +8,8 @@
  * translator descriptions. Each generated module exports only the
  * key-to-defaultMessage map used at runtime.
  *
- * It also derives Core's per-module English fallback maps (see
- * scripts/i18n-english-fallback.mjs) and fails when a Core module that names
+ * It also derives the per-module English fallback maps of Core and Charts (see
+ * scripts/i18n-english-fallback.mjs) and fails when a module that names
  * catalog keys does not import and register its own map.
  */
 
@@ -19,7 +19,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createPseudoCatalog} from '../packages/core/scripts/build-pseudo-locale.mjs';
 import {
-  CORE_SRC_DIR,
+  ENGLISH_FALLBACK_PACKAGES,
   collectEnglishFallbackSlices,
   findWiringProblems,
   isShippedSourceModule,
@@ -156,12 +156,23 @@ export function isSourceLocaleFile(file) {
 export async function generateRuntimeCatalogs({check = false} = {}) {
   const runtimeCatalogs = createRuntimeCatalogs(readSourceCatalogs());
   const english = runtimeCatalogs[EN_FILE];
-  const slices = collectEnglishFallbackSlices(english);
-  const wiringProblems = findWiringProblems(slices);
+  const partitions = ENGLISH_FALLBACK_PACKAGES.map(fallbackPackage => ({
+    fallbackPackage,
+    slices: collectEnglishFallbackSlices(english, fallbackPackage.srcDir),
+  }));
+  const sliceCount = partitions.reduce(
+    (count, {slices}) => count + slices.size,
+    0,
+  );
+  const wiringProblems = partitions.flatMap(({fallbackPackage, slices}) =>
+    findWiringProblems(slices, fallbackPackage.srcDir, fallbackPackage).map(
+      problem => `${fallbackPackage.label}/${problem}`,
+    ),
+  );
   const failOnWiringProblems = () => {
     if (wiringProblems.length === 0) return;
     throw new Error(
-      `${wiringProblems.length} Core module(s) do not reach their English fallback:\n` +
+      `${wiringProblems.length} module(s) do not reach their English fallback:\n` +
         wiringProblems.map(problem => `  - ${problem}`).join('\n'),
     );
   };
@@ -172,7 +183,7 @@ export async function generateRuntimeCatalogs({check = false} = {}) {
       `✓ ${Object.keys(runtimeCatalogs).length} authored locale catalogs produce metadata-free runtime maps`,
     );
     console.log(
-      `✓ All ${slices.size} Core modules that name catalog keys reach their English`,
+      `✓ All ${sliceCount} Core and Charts modules that name catalog keys reach their English`,
     );
     return;
   }
@@ -188,11 +199,21 @@ export async function generateRuntimeCatalogs({check = false} = {}) {
     if (writeIfChanged(getGeneratedModulePath(file), output)) changed += 1;
   }
 
-  const fallback = writeEnglishFallbackSlices(english, slices);
+  const fallback = {changed: 0, removed: 0};
+  for (const {fallbackPackage, slices} of partitions) {
+    const written = writeEnglishFallbackSlices(
+      english,
+      slices,
+      fallbackPackage.outDir,
+      fallbackPackage.label,
+    );
+    fallback.changed += written.changed;
+    fallback.removed += written.removed;
+  }
 
   console.log(
     `Generated ${Object.keys(runtimeCatalogs).length} runtime locale modules ` +
-      `(${changed} changed, ${removed} stale removed) and ${slices.size} ` +
+      `(${changed} changed, ${removed} stale removed) and ${sliceCount} ` +
       `English fallback maps (${fallback.changed} changed, ${fallback.removed} stale removed)`,
   );
   // Written first so a development server still gets current maps; a module
@@ -255,17 +276,15 @@ export async function watchRuntimeCatalogs(
     if (fileName !== null && !isSourceLocaleFile(fileName)) return;
     scheduleGeneration();
   });
-  // Core modules decide which keys each English fallback map holds, so a
-  // module edit regenerates the maps too.
-  const sourceWatcher = watch(
-    CORE_SRC_DIR,
-    {recursive: true},
-    (_event, file) => {
+  // Core and Charts modules decide which keys each English fallback map
+  // holds, so a module edit regenerates the maps too.
+  const sourceWatchers = ENGLISH_FALLBACK_PACKAGES.map(({srcDir}) =>
+    watch(srcDir, {recursive: true}, (_event, file) => {
       const fileName =
         file == null ? null : String(file).split(path.sep).join('/');
       if (fileName !== null && !isShippedSourceModule(fileName)) return;
       scheduleGeneration();
-    },
+    }),
   );
 
   try {
@@ -276,7 +295,7 @@ export async function watchRuntimeCatalogs(
   } finally {
     clearTimeout(debounce);
     watcher.close();
-    sourceWatcher.close();
+    for (const sourceWatcher of sourceWatchers) sourceWatcher.close();
   }
 }
 

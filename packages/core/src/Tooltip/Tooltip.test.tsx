@@ -39,6 +39,7 @@ import {IconButton} from '../IconButton/IconButton';
 import {Toolbar} from '../Toolbar/Toolbar';
 import {TestIcon} from '../__tests__/TestIcon';
 import {getTooltip} from '../__tests__/tooltipDescription';
+import {layerFlipTactics} from '../Layer/layerViewportFallbacks.stylex';
 
 // Store original matches to restore later
 const originalMatches = HTMLElement.prototype.matches;
@@ -208,7 +209,7 @@ describe('Tooltip', () => {
         return el;
       });
       expect(tooltip.style.positionTryFallbacks).toBe(
-        'flip-block, --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-below, --astryx-layer-fit-above',
+        `${layerFlipTactics.clear} --astryx-layer-beside-end, --astryx-layer-beside-start, --astryx-layer-fit-below, --astryx-layer-fit-above`,
       );
     });
   });

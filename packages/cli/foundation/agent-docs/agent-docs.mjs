@@ -748,7 +748,7 @@ export function generateCompressedIndex(
   lines.push('RULES:');
   lines.push('- No <div> — components handle all layout and spacing.');
   lines.push('- Read `astryx docs layout` before changing a template\'s frame.');
-  lines.push('- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = counts only.');
+  lines.push('- Dense data = rows (Table, List/Item), not Card-wrapped lists. Badge = a status (Active, Failed) or a category tag; dates, counts and durations are supporting text.');
   // Styling guidance tailored to the project's configured system — never
   // recommend a path that isn't compiled here (xstyle needs the StyleX compiler;
   // utilities need Tailwind). Tokens are always the source of truth.

@@ -28,9 +28,20 @@ import {AppHeader, headerLayout} from '../../AppHeader/AppHeader';
 import {HeaderHeightReportContext} from '../../AppHeader/internal/heightReport';
 
 const os = Platform.OS;
-afterEach(() =>
-  Object.defineProperty(Platform, 'OS', {value: os, configurable: true}),
-);
+// A wide window: there a popover that fits neither side slides over its field (a compact one opens as a sheet,
+// Popover/noSideSheet.test), which these cases read to tell a freed room from a covered one.
+beforeEach(() => {
+  const get = Dimensions.get.bind(Dimensions);
+  jest
+    .spyOn(Dimensions, 'get')
+    .mockImplementation(dim =>
+      dim === 'window' ? {...get('window'), width: 1024} : get(dim),
+    );
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+});
 const onOS = (value: 'ios' | 'android') =>
   Object.defineProperty(Platform, 'OS', {value, configurable: true});
 

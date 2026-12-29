@@ -88,7 +88,9 @@ interface ToggleButtonGroupBaseProps extends Omit<
 
   /**
    * Default size for buttons in the group.
-   * Individual buttons can override this with their own `size` prop.
+   * Individual buttons can override this with their own `size` prop. Without
+   * it, buttons take the nearest size provider's size (such as a Toolbar's),
+   * then `md`.
    * @default 'md'
    */
   size?: ButtonSize;

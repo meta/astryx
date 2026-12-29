@@ -34,6 +34,7 @@ import {
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/hooks/useKeyboardHint.generated';
+import {sharedWeakSet} from '../utils/sharedRealm';
 import {anchoredHintStyles, renderAnchoredHint} from './anchoredHint';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 
@@ -79,8 +80,10 @@ export interface UseKeyboardHintReturn {
   hintElement: ReactNode;
 
   /**
-   * Attach to the composite container's `onFocus`. Shows the hint on the first
-   * keyboard-focus (`:focus-visible`) entry from outside.
+   * Attach to the composite container's `onFocus`. The hint can appear once
+   * when keyboard focus (`:focus-visible`) enters the group's own controls
+   * from outside or from a nested group with an enabled hint. When that group
+   * handles focus, this hint stays hidden or closes if open.
    */
   onFocus: (e: React.FocusEvent) => void;
 
@@ -108,6 +111,11 @@ const ARROW_HINT_KEYS: Record<
   vertical: ['up', 'down'],
   both: ['left', 'right', 'up', 'down'],
 };
+
+const claimedFocusEvents = sharedWeakSet<FocusEvent>(
+  'hooks/keyboard-hint/claimed-focus',
+  1,
+);
 
 /**
  * Shows an ephemeral visual hint ("← → to navigate") anchored to the focused
@@ -140,6 +148,7 @@ export function useKeyboardHint(
   const t = useComponentTranslator();
   const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dismissedRef = useRef(false);
+  const focusWasNestedRef = useRef(false);
   const isVisibleRef = useRef(false);
   const anchorRef = useRef<HTMLElement | null>(null);
   const layerAnchorRef = useRef<(el: HTMLElement | null) => void>(() => {});
@@ -232,13 +241,10 @@ export function useKeyboardHint(
 
   const onFocus = useCallback(
     (e: React.FocusEvent) => {
-      if (dismissedRef.current || !isEnabled) {
+      if (!isEnabled) {
         return;
       }
       const target = e.target as HTMLElement;
-      if (!target.matches(':focus-visible')) {
-        return;
-      }
       const container = e.currentTarget as HTMLElement;
       // React bubbles focus from portaled children (a sheet or popover opened
       // from the row) to the container; that focus is not in the row, where
@@ -246,7 +252,24 @@ export function useKeyboardHint(
       if (!container.contains(target)) {
         return;
       }
+      // Focus bubbles through nested composites. The innermost enabled group
+      // owns it, even after its hint is dismissed.
+      const fromNestedGroup = focusWasNestedRef.current;
+      focusWasNestedRef.current = claimedFocusEvents.has(e.nativeEvent);
+      if (focusWasNestedRef.current) {
+        if (isVisibleRef.current) {
+          dismiss();
+        }
+        return;
+      }
+      claimedFocusEvents.add(e.nativeEvent);
+      // Only show on keyboard focus (focus-visible)
+      if (dismissedRef.current || !target.matches(':focus-visible')) {
+        return;
+      }
+      // A move from a nested group enters this group's own controls.
       if (
+        !fromNestedGroup &&
         e.relatedTarget instanceof Node &&
         container.contains(e.relatedTarget)
       ) {
@@ -254,7 +277,7 @@ export function useKeyboardHint(
       }
       show(target);
     },
-    [show, isEnabled],
+    [show, isEnabled, dismiss],
   );
 
   const onBlur = useCallback(

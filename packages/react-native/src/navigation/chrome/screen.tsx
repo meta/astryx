@@ -558,16 +558,12 @@ function useScreenScrollPropsWithFill(
 }
 
 /**
- * The screen's content padding (what `useScreenScrollProps().contentContainerStyle` carries), or undefined when there is
- * none: drawn top chrome (a drawn header, the header search row, an app-reported band under a native bar) on both
- * platforms; on Android also a native bar the content lies under (a large title, a transparent bar: its height and the
- * status bar it covers; nothing below an opaque small bar, which is outside the screen), or with no bar the part of the
- * status bar over the scroll view (`key`: its measured window top); at the bottom on Android the navigation bar and any
- * bar over it (a native or drawn tab bar, a docked band; iOS's automatic adjustment clears the window and native bars and
- * takes drawn ones as a content inset); the side insets.
+ * Android's part of the content's top padding below the host's base, which the content lies under (0 on iOS, whose
+ * automatic adjustment clears it): a native bar over the content (a large title, a transparent bar: its height and the
+ * status bar it covers; nothing below an opaque small bar, which is outside the screen), or with no native bar the part
+ * of the status bar over the scroll view (`key`: its measured window top).
  */
-function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
-  const screen = useScreenInsets();
+function useAndroidTopUnderBars(key: FrameKey | null): number {
   const window = useInsets();
   const ios = isIOS();
   const baseTop = useScreenBaseInsets().top;
@@ -580,10 +576,33 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
   const windowTop = useScreenScrollWindowTop(key);
   const uncoveredTop =
     !ios && nativeTop <= 0 ? uncoveredStatusPadding(baseTop, windowTop) : 0;
+  return coveredTop + uncoveredTop;
+}
+
+/**
+ * The same part for the screen's own scroll view (the route's frame), for a sticky header inside it: its pin line is the
+ * content's top padding at rest, so on Android the bars the content lies under count too (stickyHeader.tsx).
+ */
+export function useScreenAndroidTopUnderBars(): number {
+  return useAndroidTopUnderBars(React.useContext(RouteContext)?.key ?? null);
+}
+
+/**
+ * The screen's content padding (what `useScreenScrollProps().contentContainerStyle` carries), or undefined when there is
+ * none: drawn top chrome (a drawn header, the header search row, an app-reported band under a native bar) on both
+ * platforms; on Android also a native bar the content lies under (a large title, a transparent bar: its height and the
+ * status bar it covers; nothing below an opaque small bar, which is outside the screen), or with no bar the part of the
+ * status bar over the scroll view (`key`: its measured window top); at the bottom on Android the navigation bar and any
+ * bar over it (a native or drawn tab bar, a docked band; iOS's automatic adjustment clears the window and native bars and
+ * takes drawn ones as a content inset); the side insets.
+ */
+function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
+  const screen = useScreenInsets();
+  const baseTop = useScreenBaseInsets().top;
   const top =
     Math.max(useHeaderSearchInset(), Math.max(0, screen.top - baseTop)) +
-    coveredTop +
-    uncoveredTop;
+    useAndroidTopUnderBars(key);
+  const ios = isIOS();
   // Android has no automatic adjustment, and the content runs edge to edge. So the content pads the bottom room its
   // screen provides.
   const scrollBottom = useScrollContentBottomInset();

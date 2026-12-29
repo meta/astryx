@@ -310,6 +310,50 @@ describe('ChartAxis top and right positions', () => {
   });
 });
 
+describe('ChartAxis guide paint', () => {
+  function expectGuideStroke(lines: Element[]) {
+    expect(lines.length).toBeGreaterThan(1);
+    for (const l of lines) {
+      const css = getComputedStyle(l);
+      expect(css.getPropertyValue('stroke')).toBe(
+        'var(--color-border-emphasized)',
+      );
+      expect(css.getPropertyValue('stroke-width')).toBe('var(--border-width)');
+    }
+  }
+
+  it('paints the category axis line and its tick marks in the emphasized border color', () => {
+    renderChart(<ChartAxis position="bottom" showTicks />);
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    // One axis line plus one tick mark per category.
+    expect(axis.querySelectorAll('line')).toHaveLength(4);
+    expectGuideStroke(Array.from(axis.querySelectorAll('line')));
+  });
+
+  it('paints a value axis line and its tick marks in the emphasized border color', () => {
+    renderChart(<ChartAxis position="left" showAxisLine showTicks />);
+    const axis = screen.getByRole('group', {name: 'left axis'});
+    expectGuideStroke(Array.from(axis.querySelectorAll('line')));
+  });
+
+  it('paints the zero line it draws when the y range crosses zero', () => {
+    renderChart(<ChartAxis position="bottom" />, [
+      {month: 'Jan', sales: -4},
+      {month: 'Feb', sales: 10},
+      {month: 'Mar', sales: 2},
+    ]);
+    const axis = screen.getByRole('group', {name: 'bottom axis'});
+    const [zeroLine] = Array.from(axis.querySelectorAll('line'));
+    // The line sits above the plot's bottom edge, at y = 0.
+    expect(Number(zeroLine.getAttribute('y1'))).toBeLessThan(0);
+    const css = getComputedStyle(zeroLine);
+    expect(css.getPropertyValue('stroke')).toBe(
+      'var(--color-border-emphasized)',
+    );
+    expect(css.getPropertyValue('stroke-width')).toBe('var(--border-width)');
+  });
+});
+
 describe('ChartAxis tick label style', () => {
   it('uses Supporting type and Secondary color on category and numeric ticks', () => {
     renderChart(

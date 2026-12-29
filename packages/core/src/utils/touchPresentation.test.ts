@@ -287,6 +287,8 @@ describe('touch presentation', () => {
       touchKeys.iosSupports,
       '@media (any-pointer: coarse)',
       '@media (pointer: fine)',
+      // Every pointer is coarse: a Button's label on a phone.
+      '@media (pointer: coarse) and (not (any-pointer: fine))',
       reducedMotionKeys.reduce,
     ]);
     const references = new Set<string>([...pointerKeys, touchKeys.compact]);

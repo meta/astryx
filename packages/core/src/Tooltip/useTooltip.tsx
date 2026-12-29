@@ -25,6 +25,8 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type RefCallback,
   type RefObject,
@@ -174,6 +176,30 @@ export type TooltipFocusTrigger = 'auto' | 'always' | 'never';
  */
 export type TooltipTouchTrigger = LayerTouchTrigger;
 
+/**
+ * Whether a click on the trigger toggles the tooltip
+ */
+export type TooltipClickTrigger = 'none' | 'toggle';
+
+/**
+ * Props to spread on the trigger element. With `clickTrigger: 'toggle'` they
+ * also carry `aria-expanded` and the click that toggles the tooltip, and on
+ * an element that is not a native button, the button role, one Tab stop, and
+ * Enter and Space as a click.
+ */
+// A returned prop bag to spread on the caller's trigger, not a component's props.
+// eslint-disable-next-line @astryx/require-base-props
+export interface TooltipTriggerProps {
+  ref: RefCallback<HTMLElement>;
+  'aria-describedby': string | undefined;
+  'aria-expanded'?: boolean;
+  onClick?: (event: ReactMouseEvent<HTMLElement>) => void;
+  role?: 'button';
+  tabIndex?: number;
+  onKeyDown?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+  onKeyUp?: (event: ReactKeyboardEvent<HTMLElement>) => void;
+}
+
 export interface TooltipOptions {
   /**
    * Position placement relative to anchor
@@ -223,6 +249,18 @@ export interface TooltipOptions {
    * @default 'auto'
    */
   touchTrigger?: TooltipTouchTrigger;
+
+  /**
+   * What a click on the trigger does:
+   * - `none`: a press on the trigger closes a showing preview, and nothing
+   *   pins it; hover and focus show the tooltip
+   * - `toggle`: the trigger is your own button, and a click pins the tooltip
+   *   open or closes it. Spread `triggerProps` on that button, which keeps its
+   *   own accessible name. Hover and focus previews keep their behavior.
+   *
+   * @default 'none'
+   */
+  clickTrigger?: TooltipClickTrigger;
 
   /**
    * Whether the tooltip is enabled.
@@ -352,6 +390,17 @@ export interface TooltipReturn {
    * `isOpen`, it calls `onHide` and does not change `isOpen`.
    */
   hide: () => void;
+
+  /**
+   * Props to spread on the trigger: `ref` and `aria-describedby`. With
+   * `clickTrigger: 'toggle'` while the tooltip is enabled, also
+   * `aria-expanded` (true while the tooltip is pinned open) and an `onClick`
+   * that pins the tooltip or closes it; on an element that is not a native
+   * button, also `role="button"`, `tabIndex` 0, and `onKeyDown` and `onKeyUp`
+   * that make Enter and Space a click. Compose a caller `onClick`,
+   * `onKeyDown` or `aria-describedby` yourself.
+   */
+  triggerProps: TooltipTriggerProps;
 }
 
 /**
@@ -407,6 +456,8 @@ export interface TooltipLayerInternals {
    * attaches the trigger elements through it.
    */
   layerRef?: RefObject<TooltipLayerReturn | null>;
+  /** Reports whether a click or `show()` has pinned the tooltip open. */
+  onPinChange?: (isPinned: boolean) => void;
 }
 
 /**
@@ -444,6 +495,7 @@ function useTooltip(
     hideDelay = 0,
     focusTrigger = 'auto',
     touchTrigger = 'auto',
+    clickTrigger = 'none',
     isEnabled = true,
     isOpen,
     isDefaultOpen = false,
@@ -529,10 +581,24 @@ function useTooltip(
   // scroll outside, or focus leaving the trigger and the tooltip.
   const isHeldRef = useRef(false);
   const [isHeldState, setIsHeldState] = useState(false);
-  const setHeld = useCallback((next: boolean) => {
-    isHeldRef.current = next;
-    setIsHeldState(next);
-  }, []);
+  // Under `clickTrigger: 'toggle'`, a mouse or pen press holds a showing
+  // preview until its click pins it. The trigger reports the pin only.
+  const isPressHoldingRef = useRef(false);
+  const onPinChangeRef = useCommittedRef(internals.onPinChange);
+  const reportPin = useCallback(() => {
+    onPinChangeRef.current?.(isHeldRef.current && !isPressHoldingRef.current);
+  }, [onPinChangeRef]);
+  const setHeld = useCallback(
+    (next: boolean) => {
+      isHeldRef.current = next;
+      if (!next) {
+        isPressHoldingRef.current = false;
+      }
+      setIsHeldState(next);
+      reportPin();
+    },
+    [reportPin],
+  );
 
   // Whether the current hold began during a press on the trigger. Such a
   // hold ends with the press when the press ends off the trigger, as no click
@@ -877,12 +943,58 @@ function useTooltip(
     stopPressTrackingRef.current = stop;
   }, []);
 
+  const show = useCallback(() => {
+    // A pin keeps a hover-opened tooltip in its group: the hand-off then
+    // opens the next tooltip at once and leaves the pinned one open.
+    hover.cancel();
+    if (!isEnabled) {
+      return;
+    }
+    setHeld(true);
+    armOutsideDismiss();
+    isHoldFromPressRef.current = isTriggerPressedRef.current;
+    isHoldInThisTaskRef.current = true;
+    triggerRef.current?.ownerDocument.defaultView?.setTimeout(() => {
+      isHoldInThisTaskRef.current = false;
+    }, 0);
+    const latest = latestRef.current;
+    if (latest.isOpen !== undefined) {
+      latest.onShow?.();
+      return;
+    }
+    showLayer();
+  }, [hover, isEnabled, setHeld, armOutsideDismiss, showLayer, latestRef]);
+
+  // Under `clickTrigger: 'toggle'`, whether the tooltip was pinned when the
+  // press on the trigger began. The press's click reads it, because a mouse
+  // or pen press pins a showing preview at once.
+  const pressHeldRef = useRef<boolean | null>(null);
+
   const handlePointerDown = useCallback(
     (event: PointerEvent) => {
       // A press before the first move ends that arrival too, so a later move
       // over the pressed trigger opens nothing until the pointer leaves.
       isArrivalUnmovedRef.current = false;
       trackTriggerPress();
+      if (clickTrigger === 'toggle') {
+        const wasHeld = isHeldOpen();
+        pressHeldRef.current = wasHeld;
+        // A mouse or pen press holds the preview, so the click pins it with
+        // no flicker. A press that ends off the trigger with no click lets
+        // it go (the show() hold rule). Only a showing preview of an
+        // uncontrolled tooltip is held.
+        if (
+          !wasHeld &&
+          isOpen === undefined &&
+          latestRef.current.isLayerOpen &&
+          event.pointerType !== 'touch' &&
+          event.button === 0
+        ) {
+          isPressHoldingRef.current = true;
+          show();
+          return;
+        }
+      }
       // The app's hide() closes a held tooltip. A press neither hides it here
       // nor waits for a tap verdict. A show() in a capture handler of this
       // press runs before this listener. Tie that hold to the press.
@@ -907,7 +1019,11 @@ function useTooltip(
     [
       handleTouchPointerDown,
       trackTriggerPress,
+      clickTrigger,
+      isHeldOpen,
+      show,
       isOpen,
+      latestRef,
       hover,
       clearTimeouts,
       hideLayer,
@@ -1345,32 +1461,28 @@ function useTooltip(
     ],
   );
 
-  const show = useCallback(() => {
-    // A pin keeps a hover-opened tooltip in its group: the hand-off then
-    // opens the next tooltip at once and leaves the pinned one open.
-    hover.cancel();
-    if (!isEnabled) {
-      return;
-    }
-    setHeld(true);
-    armOutsideDismiss();
-    isHoldFromPressRef.current = isTriggerPressedRef.current;
-    isHoldInThisTaskRef.current = true;
-    triggerRef.current?.ownerDocument.defaultView?.setTimeout(() => {
-      isHoldInThisTaskRef.current = false;
-    }, 0);
-    const latest = latestRef.current;
-    if (latest.isOpen !== undefined) {
-      latest.onShow?.();
-      return;
-    }
-    showLayer();
-  }, [hover, isEnabled, setHeld, armOutsideDismiss, showLayer, latestRef]);
-
   const hide = useCallback(() => {
     clearTimeouts();
     releaseHold();
   }, [clearTimeouts, releaseHold]);
+
+  // A pointer's click has a detail of 1 or more and follows its press. A
+  // keyboard or assistive-technology click has none and reads the hold now.
+  const toggleClick = useCallback(
+    (event: ReactMouseEvent<HTMLElement>) => {
+      const pressHeld = pressHeldRef.current;
+      pressHeldRef.current = null;
+      isPressHoldingRef.current = false;
+      const wasHeld =
+        event.detail > 0 && pressHeld !== null ? pressHeld : isHeldOpen();
+      if (wasHeld) {
+        hide();
+      } else {
+        show();
+      }
+    },
+    [isHeldOpen, hide, show],
+  );
 
   const answerTriggerInterest = useCallback(() => {
     const el = triggerRef.current;
@@ -1389,6 +1501,7 @@ function useTooltip(
     show,
     hide,
     answerPresentInterest: answerTriggerInterest,
+    toggleClick,
   };
   // The trigger part reads the committed layer when it attaches its trigger
   // elements. This write runs before any ref callback in the same commit.
@@ -1399,7 +1512,12 @@ function useTooltip(
 }
 
 /** The layer's trigger API, with the call the trigger part makes on it. */
-export interface TooltipLayerReturn extends TooltipReturn {
+export interface TooltipLayerReturn extends Omit<
+  TooltipReturn,
+  'triggerProps'
+> {
+  /** A click on a `clickTrigger: 'toggle'` trigger: pins or closes. */
+  toggleClick: (event: ReactMouseEvent<HTMLElement>) => void;
   /**
    * Answers an interaction the trigger part recorded after the trigger attached
    * (a tap whose press came before the layer mounted).
