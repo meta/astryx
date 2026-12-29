@@ -364,7 +364,7 @@ export function Layout({
   const isFill = height === 'fill';
   // Children are a shorthand for the content slot; an explicit `content` prop
   // wins when both are provided.
-  const resolvedContent = isRenderable(content) ? content : children;
+  const resolvedContent = content ?? children;
 
   const dividerCtxValue = useMemo(
     () => (defaultHasDividers != null ? {defaultHasDividers} : null),

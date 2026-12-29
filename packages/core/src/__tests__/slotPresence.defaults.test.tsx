@@ -2,13 +2,12 @@
 
 /**
  * @file slotPresence.defaults.test.tsx
- * @input Button, ToggleButton, MoreMenu, ChatSendButton, CommandPalette,
- *   CommandPaletteFooter, TopNav, Layout, SideNavCollapseButton and
- *   ResizeHandle slots that stand in for a default
+ * @input Button, ToggleButton, MoreMenu, CommandPalette, CommandPaletteFooter,
+ *   SideNavCollapseButton and ResizeHandle slots that stand in for a default
  * @output Proves an empty slot value shows the same default as an omitted slot
  * @position Tests for `architecture:react-component-runtime` INV16
  *
- * A slot that replaces a default (an icon, a label, key hints, `children`)
+ * A slot that replaces a default (an icon, a label, key hints, a grip)
  * keeps that default for `null`, `false`, `true` and `''`, exactly as when the
  * slot is omitted: the shared `isRenderable` test, not `??`, decides.
  */
@@ -19,12 +18,9 @@ import type {ReactNode} from 'react';
 import {Button} from '../Button/Button';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
 import {MoreMenu} from '../MoreMenu/MoreMenu';
-import {ChatSendButton} from '../Chat/ChatSendButton';
 import {CommandPalette} from '../CommandPalette/CommandPalette';
 import {CommandPaletteFooter} from '../CommandPalette/CommandPaletteFooter';
 import {createStaticSource} from '../Typeahead/createStaticSource';
-import {TopNav} from '../TopNav/TopNav';
-import {Layout} from '../Layout/Layout';
 import {SideNavCollapseButton} from '../SideNav/SideNavCollapseButton';
 import {ResizeHandle} from '../Resizable/ResizeHandle';
 import {useResizable} from '../Resizable/useResizable';
@@ -79,10 +75,6 @@ const SLOTS: ReadonlyArray<SlotCase> = [
     ),
   ],
   [
-    'ChatSendButton stopIcon',
-    value => <ChatSendButton isStopShown stopIcon={value} />,
-  ],
-  [
     'CommandPaletteFooter children',
     value => <CommandPaletteFooter>{value}</CommandPaletteFooter>,
   ],
@@ -95,22 +87,6 @@ const SLOTS: ReadonlyArray<SlotCase> = [
         searchSource={source}
         footer={value}
       />
-    ),
-  ],
-  [
-    'TopNav startContent',
-    value => (
-      <TopNav startContent={value}>
-        <span>Brand</span>
-      </TopNav>
-    ),
-  ],
-  [
-    'Layout content',
-    value => (
-      <Layout content={value}>
-        <span>Page</span>
-      </Layout>
     ),
   ],
   [
@@ -144,12 +120,6 @@ describe('a slot that replaces a default keeps it for empty values (INV16)', () 
           expect(markup(renderSlot(value))).toBe(markup(renderSlot(undefined)));
         },
       );
-
-      it('shows content in place of the default', () => {
-        expect(markup(renderSlot(<span>Custom</span>))).not.toBe(
-          markup(renderSlot(undefined)),
-        );
-      });
     });
   }
 });

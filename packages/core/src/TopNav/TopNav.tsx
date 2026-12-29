@@ -257,9 +257,7 @@ export function TopNav({
   const mobile = useTopNavMobileContent();
   const mobileContent = mobile?.content;
   const {hasAutoToggle} = useAppShellMobile();
-  const resolvedStartContent = isRenderable(startContent)
-    ? startContent
-    : children;
+  const resolvedStartContent = startContent ?? children;
   // The layout flags use the same test as the slots they gate.
   const hasCenterContent = isRenderable(centerContent);
   const hasStartContent = isRenderable(resolvedStartContent);

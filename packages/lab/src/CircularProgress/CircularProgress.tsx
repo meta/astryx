@@ -506,8 +506,6 @@ export function CircularProgress({
 
   const showLabel = !isLabelHidden;
   const showValueLabel = hasValueLabel && !isIndeterminate;
-  // Empty children (`null`, `false`, `true`, `''`) leave the value label
-  // showing, as omitted children do.
   const hasChildren = isRenderable(children);
   const centerContent = hasChildren
     ? children

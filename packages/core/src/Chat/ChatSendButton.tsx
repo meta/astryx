@@ -27,7 +27,6 @@ import {useChatComposerContext} from './ChatContext';
 
 import type {BaseProps} from '../BaseProps';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
-import {isRenderable} from '../utils/isRenderable';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {radiusVars} from '../theme/tokens.stylex';
@@ -126,11 +125,7 @@ export function ChatSendButton(props: ChatSendButtonProps): ReactNode {
       size={size}
       icon={
         isStopShown ? (
-          isRenderable(stopIcon) ? (
-            stopIcon
-          ) : (
-            defaultStopIcon
-          )
+          (stopIcon ?? defaultStopIcon)
         ) : (
           <ComponentIcon
             slot="chat-send-button-send"

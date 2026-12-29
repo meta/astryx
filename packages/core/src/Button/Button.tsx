@@ -814,8 +814,6 @@ export function Button({
   // re-click can land and interrupt the in-flight action with a fresh one.
   const actionInFlightRef = useRef(false);
   const isLoadingState = isLoading || isPending;
-  // Empty children (`null`, `false`, `true`, `''`) leave the label showing,
-  // as omitted children do.
   const hasChildren = isRenderable(children);
   const visibleLabel = hasChildren ? children : label;
   // The loading live region must exist empty before it receives "Loading":
