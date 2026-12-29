@@ -2525,7 +2525,7 @@ describe('color scheme rules for a build that lowers light-dark()', () => {
     expect(css).not.toMatch(/:scope\s*\{\s*color-scheme/);
   });
 
-  it('writes the color scheme for a theme whose light-dark() is only in a component override or written in capitals', () => {
+  it('writes the color scheme for a theme whose light-dark() is only in a component override, written in capitals, or only in generated status roles', () => {
     for (const theme of [
       defineTheme({
         name: 'scheme-component',
@@ -2536,6 +2536,17 @@ describe('color scheme rules for a build that lowers light-dark()', () => {
       defineTheme({
         name: 'scheme-capitals',
         tokens: {'--color-accent': 'LIGHT-DARK(#0a58ca, #6ea8fe)'},
+      }),
+      // Plain status fills, whose generated text and surface roles use
+      // light-dark().
+      defineTheme({
+        name: 'scheme-status',
+        tokens: {
+          '--color-success': '#1d873c',
+          '--color-error': '#c81e1e',
+          '--color-warning': '#b45309',
+          '--color-info': '#0a58ca',
+        },
       }),
     ]) {
       const css = generateThemeRules(theme).join('\n');

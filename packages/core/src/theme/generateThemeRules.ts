@@ -1190,9 +1190,22 @@ export function generateThemeRules(
   // that lowers `light-dark()` sets its switches only where the theme's own
   // stylesheet sets a scheme. So a scheme-dependent theme sets the wrapper's
   // scheme again here. A system wrapper under a forced one follows the
-  // reader's preference. The forced ancestor is one that carries a theme name
-  // and is not the page root, so a host's own `data-theme` is left alone. A
-  // false match on text such as a comment only repeats the wrapper's scheme.
+  // reader's preference. The forced ancestor must carry a theme name and must
+  // not be the page root. A host's own `data-theme` does not count. Generated
+  // status roles count as values the theme writes. A false match on text such
+  // as a comment only repeats the wrapper's scheme.
+  const adaptationAliases =
+    context != null
+      ? adaptationStatusRoleDefaults(context)
+      : rules.length > 0
+        ? generatedAdaptationStatusRoleDefaults(
+            theme.tokens,
+            theme.localTokens,
+            rules,
+            rootAliases,
+            generatedScopedRoles(theme),
+          )
+        : [];
   if (
     /light-dark\(/i.test(
       JSON.stringify([
@@ -1200,6 +1213,8 @@ export function generateThemeRules(
         theme.localTokens,
         theme.components,
         rules,
+        rootAliases,
+        adaptationAliases,
       ]),
     )
   ) {
