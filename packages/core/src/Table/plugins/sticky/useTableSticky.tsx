@@ -82,15 +82,9 @@ const wrapperStyles = stylex.create({
   },
 });
 
-// While only the columns scroll, this lets the sections stick to the scroller
-// around the Table in Chrome. Safari and Firefox compute it as `hidden`, and
-// the sections stay in flow.
-const CLIP_BLOCK = Object.freeze({overflowY: 'clip'} as const);
-
 const WRAPPER = Object.freeze({
   squeezable: wrapperStyles.squeezable,
   rowScroller: wrapperStyles.rowScroller,
-  clipBlock: CLIP_BLOCK,
 });
 
 const bodyRowStyles = stylex.create({

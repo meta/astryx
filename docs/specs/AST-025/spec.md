@@ -145,11 +145,10 @@ the behavior.
   possible; fixed header/footer slots are not a general substitute.
   Exception: while a Table's own Scroll region scrolls its columns inline,
   `module:Table/useTableSticky` clips the region's block axis
-  (`overflow: auto clip`). In Chrome the Table's header and footer then use the
-  outer block owner; in Safari and Firefox it computes to `auto hidden`, the
-  region becomes their nearest CSS scroll container on both axes, and they stay
-  in flow
-  (`module:Table/useTableSticky` FR8).
+  (`overflow: auto clip`). In Chrome 156 and later the Table's header and footer
+  then use the outer block owner; in Safari and Firefox it computes to
+  `auto hidden`, the region becomes their nearest CSS scroll container on both
+  axes, and they stay in flow (`module:Table/useTableSticky` FR8).
 - **FR11 — Native CSS sticky is conditional implementation detail.** Native
   `position: sticky` MAY be used when the browser's nearest CSS scroll container
   is also the system's effective owner on the requested axis. The implementation
@@ -210,9 +209,10 @@ the behavior.
 - **FR17 — Axis combinations are closed.** The system MUST NOT expose arbitrary
   pairs of `visible`, `clip`, `hidden`, `auto`, and `scroll`. CSS computes
   `visible` to `auto` and `clip` to `hidden` when paired with a non-visible value on
-  the other axis, so those apparent combinations do not preserve independent-axis
-  semantics. Content that must escape the non-scrolling axis requires separate
-  structure or a Layer.
+  the other axis, except that Chrome 156 and later keeps `clip` beside `auto`
+  (FR10), so those apparent combinations do not preserve independent-axis
+  semantics in every browser. Content that must escape the non-scrolling axis
+  requires separate structure or a Layer.
 - **FR18 — Nested ownership is deterministic.** The nearest effective owner on the
   applicable axis wins. Orthogonal nested areas MAY coexist. Same-axis nesting MUST
   preserve chaining by default and MUST be deliberate in the owning component's

@@ -582,6 +582,24 @@ test('with sticky, a narrow Table sticks to the page, and a wide one where the b
   }
 });
 
+test('a wide sticky Table that gets shorter later scrolls its rows', async ({
+  page,
+}) => {
+  const table = await openStory(
+    page,
+    'sticky-wide-on-page',
+    'Sticky wide services on the page',
+  );
+  const region = page.locator('.astryx-table-scroll-wrapper');
+  await expect(region).toHaveAttribute('data-scrollable-inline', 'true');
+  await region.evaluate(element => {
+    element.style.maxHeight = '150px';
+  });
+  await expect(region).toHaveAttribute('data-scrollable-block', 'true');
+  await region.evaluate(element => element.scrollTo(0, element.scrollHeight));
+  await expect(table.getByRole('row').last()).toBeInViewport();
+});
+
 for (const deviceScaleFactor of [1, 2]) {
   test(`no row shows between two stuck header rows (DPR ${deviceScaleFactor})`, async ({
     browser,

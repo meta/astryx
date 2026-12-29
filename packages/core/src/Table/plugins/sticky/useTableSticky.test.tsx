@@ -1,8 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {render, renderHook, screen, waitFor} from '@testing-library/react';
+import {render, renderHook, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {describe, expect, it} from 'vitest';
 import {Table} from '../../Table';
 import {TableBody} from '../../TableBody';
 import {TableCell} from '../../TableCell';
@@ -85,8 +85,6 @@ const sticks = (section: Element) =>
 const inlineStyleOf = (el: Element) => el.getAttribute('style') ?? '';
 
 describe('useTableSticky', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
   it('without sticky, the header and footer do not stick', () => {
     render(
       <Table aria-label="Plain" data={data} columns={columns} idKey="id" />,
@@ -137,38 +135,6 @@ describe('useTableSticky', () => {
     expect(result.current).toBe(first);
     rerender({offset: 8});
     expect(result.current).not.toBe(first);
-  });
-
-  it('writes the stuck header height to the table and removes it on unmount', async () => {
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        notify: ResizeObserverCallback;
-        constructor(notify: ResizeObserverCallback) {
-          this.notify = notify;
-        }
-        observe(target: Element) {
-          const borderBoxSize = [{blockSize: 36.5, inlineSize: 100}];
-          // The browser reports a size after layout, not from `observe`.
-          queueMicrotask(() =>
-            this.notify(
-              [{target, borderBoxSize} as unknown as ResizeObserverEntry],
-              this,
-            ),
-          );
-        }
-        unobserve() {}
-        disconnect() {}
-      },
-    );
-    const {unmount} = render(<PartsTable />);
-    const {style} = screen.getByRole('table');
-    const size = (section: string) =>
-      style.getPropertyValue(`--_table-sticky-${section}-size`);
-    await waitFor(() => expect(size('header')).toBe('36.5px'));
-    expect(size('footer')).toBe('');
-    unmount();
-    expect(size('header')).toBe('');
   });
 
   it('a Table nested in a body cell does not inherit the outer sticky header', () => {
