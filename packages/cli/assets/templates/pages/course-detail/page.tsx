@@ -12,7 +12,8 @@
 // Authored to the template contract: the page composes from core components
 // and every value rides a token or a component prop. The custom styles are
 // the sticky purchase rail below — Astryx layout primitives expose no sticky
-// prop yet (core issue #2613) — and one fixed width for the rating counts;
+// prop yet (core issue #2613) — one fixed width for the rating counts, the
+// size container on the next-course rail, and the lesson rows' title widths;
 // nothing else in the file is styled by hand. Every glyph goes through the Icon wrapper, each icon chosen for its
 // meaning so an icon set can draw it; directional icons mirror under RTL;
 // the images are sample fixtures a copy replaces with its own.
@@ -77,8 +78,20 @@ import {
 } from '@astryxdesign/template-icons/24/solid';
 
 // Custom styling: the sticky rail, because Astryx layout primitives expose no
-// sticky prop yet and a rail that scrolls away stops being the rail, and one
-// width for the rating counts.
+// sticky prop yet and a rail that scrolls away stops being the rail; one width
+// for the rating counts; a size container so the next-course cards size from
+// their rail; and the lesson rows' title widths.
+
+// A lesson row stays on one line while its title column keeps this much
+// room, and stacks once larger text would squeeze it narrower.
+const lessonStyles = stylex.create({
+  main: {
+    flex: '1 1 12rem',
+  },
+  title: {
+    flex: '1 1 8rem',
+  },
+});
 
 const railStyles = stylex.create({
   sticky: {
@@ -526,14 +539,12 @@ function CourseHead() {
           />
         </AspectRatio>
         <HStack gap={2} vAlign="center" wrap="wrap">
-          <StackItem>
-            <Button
-              label="See the preview lessons"
-              variant="secondary"
-              icon={<Icon icon={BookIcon} size="sm" />}
-              onClick={() => setPreviewOpen(true)}
-            />
-          </StackItem>
+          <Button
+            label="See the preview lessons"
+            variant="secondary"
+            icon={<Icon icon={BookIcon} size="sm" />}
+            onClick={() => setPreviewOpen(true)}
+          />
           <Text type="supporting" color="secondary">
             {`${capitalize(previewLessons(PREVIEW_LESSONS.length))} · no card needed`}
           </Text>
@@ -699,24 +710,28 @@ function SyllabusSection() {
                       vAlign="center"
                       hAlign="between"
                       wrap="wrap">
-                      <HStack gap={2} vAlign="center">
-                        <Icon icon={PlayIcon} size="sm" />
-                        <HStack gap={2} vAlign="center" wrap="wrap">
-                          <Text type="body">{lesson.title}</Text>
-                          {lesson.badge && (
-                            <StackItem>
-                              <Badge
-                                label={lesson.badge}
-                                variant={
-                                  lesson.badge === 'Project'
-                                    ? 'warning'
-                                    : 'info'
-                                }
-                              />
+                      <StackItem xstyle={lessonStyles.main}>
+                        <HStack gap={2} vAlign="center">
+                          <Icon icon={PlayIcon} size="sm" />
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <StackItem xstyle={lessonStyles.title}>
+                              <Text type="body">{lesson.title}</Text>
                             </StackItem>
-                          )}
+                            {lesson.badge && (
+                              <StackItem>
+                                <Badge
+                                  label={lesson.badge}
+                                  variant={
+                                    lesson.badge === 'Project'
+                                      ? 'warning'
+                                      : 'info'
+                                  }
+                                />
+                              </StackItem>
+                            )}
+                          </HStack>
                         </HStack>
-                      </HStack>
+                      </StackItem>
                       <Text
                         type="supporting"
                         color="secondary"
@@ -753,19 +768,21 @@ function InstructorSection() {
                 size="xl"
                 tooltip={false}
               />
-              <VStack gap={1}>
-                <Text type="large" weight="bold">
-                  {INSTRUCTOR.name}
-                </Text>
-                <Text type="body" color="secondary">
-                  {INSTRUCTOR.role}
-                </Text>
-                <HStack gap={2} wrap="wrap">
-                  {INSTRUCTOR.credentials.map(credential => (
-                    <Badge key={credential} label={credential} />
-                  ))}
-                </HStack>
-              </VStack>
+              <StackItem size="fill">
+                <VStack gap={1}>
+                  <Text type="large" weight="bold">
+                    {INSTRUCTOR.name}
+                  </Text>
+                  <Text type="body" color="secondary">
+                    {INSTRUCTOR.role}
+                  </Text>
+                  <HStack gap={2} wrap="wrap">
+                    {INSTRUCTOR.credentials.map(credential => (
+                      <Badge key={credential} label={credential} />
+                    ))}
+                  </HStack>
+                </VStack>
+              </StackItem>
             </HStack>
             <HStack gap={5} vAlign="center" wrap="wrap">
               <HStack gap={1} vAlign="center">
