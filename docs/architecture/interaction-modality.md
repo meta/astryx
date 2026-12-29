@@ -101,7 +101,9 @@ Astryx tracks the last input modality as one shared state:
 - a pointer press, including mouse, touch, or pen, sets `pointer`;
 - a key press with Meta, Alt, or Control held does not change modality; and
 - before any input, the state is `none`. A key press that came while no
-  component tracked input, such as before hydration, still sets `keyboard`.
+  component tracked input, such as before hydration, sets `keyboard`, even with
+  Meta, Alt, or Control held, because the browser's count does not record
+  modifiers.
 
 The focus indicator, and a tooltip that keyboard focus opens, ask whether the
 state is `keyboard`. Other behavior asks whether it is `pointer`: a screen

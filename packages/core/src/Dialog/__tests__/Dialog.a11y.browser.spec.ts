@@ -253,6 +253,12 @@ for (const [summary, key, ring] of [
   ['no press before hydration draws no ring', null, false],
 ] as const) {
   test(`${summary} of a dialog that hydrates open`, async ({page}) => {
+    // The key came long before: a press stays "active" for only some seconds.
+    await page.addInitScript(() => {
+      Object.defineProperty(UserActivation.prototype, 'isActive', {
+        get: () => false,
+      });
+    });
     await mount(page, 'open-on-hydration');
     const hydrate = button(page, 'Hydrate');
     await expect(hydrate).toBeVisible();
@@ -266,3 +272,25 @@ for (const [summary, key, ring] of [
     await expect(page.locator('output')).toHaveAttribute('data-errors', '0');
   });
 }
+
+test('a key on the page before it draws no ring in a dialog that the next page opens', async ({
+  page,
+}) => {
+  await mount(page, 'pointer-focus-visibility');
+  await expect(button(page, 'Delete item')).toBeVisible();
+  await page.evaluate(() => {
+    const next = document.createElement('a');
+    next.href = location.href.replace(
+      'pointer-focus-visibility',
+      'open-on-load',
+    );
+    next.textContent = 'Next page';
+    document.body.prepend(next);
+  });
+  const next = page.getByRole('link', {name: 'Next page'});
+  await next.focus();
+  await page.keyboard.press('Enter');
+  const close = button(page, 'Close');
+  await expect(close).toBeFocused();
+  expect(await drawsRing(close)).toBe(false);
+});
