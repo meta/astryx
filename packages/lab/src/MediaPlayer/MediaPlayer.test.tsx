@@ -479,7 +479,7 @@ describe('VideoPlayer', () => {
     Object.assign(
       Reflect.get(
         document,
-        Symbol.for('@astryxdesign/core/interaction-modality/v1'),
+        Symbol.for('@astryxdesign/core/interaction-modality/v2'),
       ),
       {modality: 'none'},
     );

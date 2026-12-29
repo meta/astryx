@@ -566,15 +566,23 @@ describe('interactionModality', () => {
     });
   });
 
-  it('leaves the ring to the browser when a press mounts the first consumer', async () => {
-    const targetDocument = document.implementation.createHTMLDocument();
-    vi.stubGlobal('document', targetDocument);
-    vi.spyOn(targetDocument, 'defaultView', 'get').mockReturnValue({
-      navigator: {userActivation: {isActive: true}},
-    } as unknown as Window & typeof globalThis);
-    const tracker = await loadTracker();
+  it('counts a key that came while nothing listened, before or after the first read', async () => {
+    for (const isReadFirst of [false, true]) {
+      const targetDocument = document.implementation.createHTMLDocument();
+      vi.stubGlobal('document', targetDocument);
+      const eventCounts = new Map([['keydown', 0]]);
+      vi.spyOn(targetDocument, 'defaultView', 'get').mockReturnValue({
+        performance: {eventCounts},
+      } as unknown as Window & typeof globalThis);
+      const tracker = await loadTracker();
+      if (isReadFirst) {
+        expect(tracker.getInteractionModality()).toBe('none');
+      }
 
-    expect(tracker.getInteractionModality()).toBe('keyboard');
+      eventCounts.set('keydown', 1);
+
+      expect(tracker.getInteractionModality()).toBe('keyboard');
+    }
   });
 
   it('uses the no-input default without a document', async () => {

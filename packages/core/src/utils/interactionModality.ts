@@ -58,8 +58,19 @@ type InteractionModalityStore = {
 };
 
 const interactionModalityStoreKey = Symbol.for(
-  '@astryxdesign/core/interaction-modality/v1',
+  '@astryxdesign/core/interaction-modality/v2',
 );
+
+/**
+ * The modality while no listener is on: the browser counts the page's key
+ * presses from its load, so a key before hydration or before the first
+ * tracking component still counts. A test's fake clock can replace
+ * `eventCounts` with an object that has no `get`.
+ */
+function modalityUnheard(targetDocument: Document): InteractionModality {
+  const counts = targetDocument.defaultView?.performance?.eventCounts;
+  return counts?.get?.('keydown') ? 'keyboard' : 'none';
+}
 
 function getStore(targetDocument: Document): InteractionModalityStore {
   const singletonDocument = targetDocument as Document & {
@@ -67,15 +78,14 @@ function getStore(targetDocument: Document): InteractionModalityStore {
   };
   const existingStore = singletonDocument[interactionModalityStoreKey];
   if (existingStore != null) {
+    if (!existingStore.isListening && existingStore.modality === 'none') {
+      existingStore.modality = modalityUnheard(targetDocument);
+    }
     return existingStore;
   }
 
   const store: InteractionModalityStore = {
-    // The press that mounts the first tracking component came before the
-    // store. Its kind is unknown, so the browser decides the ring.
-    modality: targetDocument.defaultView?.navigator.userActivation?.isActive
-      ? 'keyboard'
-      : 'none',
+    modality: modalityUnheard(targetDocument),
     isTextEntrySincePointer: false,
     isListening: false,
     onPointerDown: () => {

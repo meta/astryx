@@ -208,10 +208,10 @@ export function focusForLastInputTemporarily(
 }
 
 /**
- * Before the first input, hides the ring of the focus that Astryx just moved
- * in `node`'s document, until the first key or until focus moves on. Call it
- * after the move. The token hides the ring and leaves the element matching
- * `:focus-visible`. A text field keeps its ring. Internal.
+ * Hides the ring of focus that Astryx moved before the first input. The ring
+ * comes back at the first key or when focus moves on. Call it after the move,
+ * with a node of the same document. The token hides the ring and leaves the
+ * element matching `:focus-visible`. A text field keeps its ring. Internal.
  */
 export function hideRingBeforeInput(node: Node): void {
   const doc = node.ownerDocument;
