@@ -8,7 +8,14 @@
  */
 
 import {Component, Suspense, use, type ReactNode} from 'react';
-import {act, cleanup, render, renderHook, screen} from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Table} from '../../Table';
 import type {TableColumn, TablePlugin} from '../../types';
@@ -442,7 +449,7 @@ describe('useTableCellPlaceholder', () => {
     resolve('src');
   });
 
-  it('keeps a caller plugin that wraps the tree column renderer', () => {
+  describe('when a caller plugin wraps the tree column renderer', () => {
     interface Node extends Record<string, unknown> {
       id: string;
       name: string;
@@ -451,7 +458,15 @@ describe('useTableCellPlaceholder', () => {
     const nodes: Node[] = [
       {id: 'src', name: 'src', children: [{id: 'app', name: 'app.ts'}]},
     ];
-    // A caller plugin after the tree wraps every column renderer.
+    const pendingName = new Promise<string>(() => {});
+    function SuspendedName() {
+      return use(pendingName);
+    }
+    const readyColumns: TableColumn<Node>[] = [{key: 'name', header: 'Name'}];
+    const suspendedColumns: TableColumn<Node>[] = [
+      {...readyColumns[0], renderCell: () => <SuspendedName />},
+    ];
+    const renderBadge = vi.fn<(node: Node) => void>();
     const badge: TablePlugin<Node> = {
       transformColumns: columns =>
         columns.map(column => {
@@ -460,37 +475,85 @@ describe('useTableCellPlaceholder', () => {
             ? column
             : {
                 ...column,
-                renderCell: (node: Node) => (
-                  <span data-badge="">{render(node)}</span>
-                ),
+                renderCell: (node: Node) => {
+                  renderBadge(node);
+                  return <span data-badge="">{render(node)}</span>;
+                },
               };
         }),
     };
-    function Tree({hasPlaceholder}: {hasPlaceholder: boolean}) {
+    function Tree({
+      hasPlaceholder = true,
+      mode = 'ready',
+    }: {
+      hasPlaceholder?: boolean;
+      mode?: 'ready' | 'pending' | 'suspended';
+    }) {
       const {visibleData, treeConfig} = useTableTreeState<Node>({
         data: nodes,
         idKey: 'id',
         defaultExpandedIds: ['src'],
       });
       const tree = useTableTreeData(treeConfig);
-      const placeholder = useTableCellPlaceholder<Node>();
+      const placeholder = useTableCellPlaceholder<Node>({
+        isPending:
+          mode === 'pending' ? (_node, key) => key === 'name' : undefined,
+      });
       return (
         <Table<Node>
+          aria-label="Files"
           data={visibleData}
-          columns={[{key: 'name', header: 'Name'}]}
+          columns={mode === 'suspended' ? suspendedColumns : readyColumns}
           idKey="id"
           plugins={hasPlaceholder ? {tree, badge, placeholder} : {tree, badge}}
         />
       );
     }
-    const without = render(<Tree hasPlaceholder={false} />).container;
-    expect(
-      bodyCells(without, 2)[0].querySelector('[data-badge]'),
-    ).not.toBeNull();
-    const plain = bodyCells(without, 2)[0].innerHTML;
-    cleanup();
-    const withHook = render(<Tree hasPlaceholder />).container;
-    expect(bodyCells(withHook, 2)[0].innerHTML).toBe(plain);
+
+    it('keeps the caller wrapper around ready tree cells', () => {
+      const without = render(<Tree hasPlaceholder={false} />).container;
+      expect(
+        bodyCells(without, 2)[0].querySelector('[data-badge]'),
+      ).not.toBeNull();
+      const plain = bodyCells(without, 2)[0].innerHTML;
+      cleanup();
+      const withHook = render(<Tree />).container;
+      expect(bodyCells(withHook, 2)[0].innerHTML).toBe(plain);
+    });
+
+    it.each(['pending', 'suspended'] as const)(
+      'shows a bare placeholder for %s tree cells',
+      async mode => {
+        renderBadge.mockClear();
+        await act(async () => {
+          render(
+            <Suspense fallback={<span>Whole table suspended</span>}>
+              <Tree mode={mode} />
+            </Suspense>,
+          );
+        });
+        const table = screen.getByRole('table', {name: 'Files'});
+        const rows = within(table).getAllByRole('row').slice(1);
+        expect(rows).toHaveLength(2);
+        for (const row of rows) {
+          const cell = within(row).getByRole('cell');
+          const loading = within(cell).getByText('Loading', {exact: true});
+          expect(within(cell).queryByRole('button')).not.toBeInTheDocument();
+          expect(cell.querySelector('[data-badge]')).toBeNull();
+          expect(loading.parentElement).toBe(cell);
+        }
+        if (mode === 'pending') {
+          expect(renderBadge).not.toHaveBeenCalled();
+        } else {
+          expect(renderBadge).toHaveBeenCalledWith(
+            expect.objectContaining({id: 'src'}),
+          );
+          expect(renderBadge).toHaveBeenCalledWith(
+            expect.objectContaining({id: 'app'}),
+          );
+        }
+      },
+    );
   });
 
   it('keeps fixed-height row windowing for pending default cells', () => {
