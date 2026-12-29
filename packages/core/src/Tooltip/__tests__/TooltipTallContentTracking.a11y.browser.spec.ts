@@ -214,6 +214,7 @@ test('a trigger that moves in layout while its tooltip is open, without resizing
     window.scrollBy(0, el.getBoundingClientRect().top - 650);
   }, TRIGGER);
   // Opened from the keyboard, so no pointer is involved.
+  await page.keyboard.press('Shift');
   await trigger.focus();
   await expect(page.getByRole('tooltip')).toBeVisible();
   // Its content becomes 368px tall: it still fits above the trigger.
@@ -313,6 +314,7 @@ async function focusTallTriggerOnPhone(page: Page, triggerY: number) {
     },
     [TRIGGER, triggerY],
   );
+  await page.keyboard.press('Shift');
   await trigger.focus();
   await expect(page.getByRole('tooltip')).toBeVisible();
   await expectPlacedClear(page);
@@ -475,6 +477,7 @@ test('a scroll never switches a tooltip that fits, so it still flips below when 
     const r = el.getBoundingClientRect();
     window.scrollBy(0, r.top + r.height / 2 - 200);
   }, TRIGGER);
+  await page.keyboard.press('Shift');
   await button.focus();
   await expect(page.getByRole('tooltip')).toBeVisible();
   await page.waitForTimeout(200);
@@ -713,6 +716,7 @@ test('placing a shown tooltip afresh never replays its entry animation', async (
     const el = document.querySelector(sel) as HTMLElement;
     window.scrollBy(0, el.getBoundingClientRect().top - 650);
   }, TRIGGER);
+  await page.keyboard.press('Shift');
   await button.focus();
   await expect(page.getByRole('tooltip')).toBeVisible();
   // Let the entry fade finish.
