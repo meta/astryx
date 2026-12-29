@@ -675,7 +675,12 @@ export const StickyGridInStack: StoryObj = {
 function TwoHeaderRowsTable({label}: {label: string}) {
   const sticky = useTableSticky();
   return (
-    <Card height={300}>
+    // The rows hold nothing focusable, so the Card is the tab stop that scrolls.
+    <Card
+      height={300}
+      role="group"
+      aria-label={`${label}, scrolls`}
+      tabIndex={0}>
       <Table aria-label={label} sticky={sticky}>
         <TableHeader>
           <TableRow isHeaderRow>
