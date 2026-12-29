@@ -1,0 +1,6 @@
+---
+'@astryxdesign/cli': patch
+---
+
+[docs] The `visualization` docs now have their chart guidance. The Data visualization page covers whether you need a chart, how to match the data to a chart type, with each chart recommendation linked to its guide, and what each part of a chart does (title, text alternative, axes and grid, legends, tooltips, annotations), and its summary now says so. The website includes a numbered chart anatomy example. A new "Chart types" page, at `visualization/chart-types`, covers bar, line, area, and scatter charts and heatmaps, with runnable examples that show when to use each. Each Chart types example subtitle gives the unit and, where the data has one, the period. A "Defaults by chart type" page, at `visualization/chart-types/chart-defaults`, gives each chart type one default orientation, non-color cue, dots, value labels, legend, separators, and corner radius, a standard chart frame, and a "Show data" control, and every example that hides its data table now opens it from "Show data". Layout & interactions adds Recharts, D3, and Vega-Lite recipes: bar corners, stacked separators, and bars with a line under "Chart type recipes", and keyboard inspection of lines, a legend, and "Show data" under "Line, legend, and data recipes".
+@marie-lucas @rubyycheung

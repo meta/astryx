@@ -121,16 +121,20 @@ export function DocPageLayout({
   description,
   children,
   outline,
+  navigation,
+  hasTabs = false,
 }: {
   title: string;
   description?: string;
   children: ReactNode;
+  navigation?: ReactNode;
   /**
    * Optional on-this-page navigation items. When non-empty, an Outline aside
    * (desktop) or Selector jump menu (mobile) is rendered. Each item id must
    * match a heading/section element id in `children`.
    */
   outline?: OutlineItem[];
+  hasTabs?: boolean;
 }) {
   const hasOutline = outline != null && outline.length > 0;
   const isNarrow = useMediaQuery(TOC_BREAKPOINT);
@@ -182,15 +186,20 @@ export function DocPageLayout({
       xstyle={hasOutline ? styles.sectionInRow : styles.sectionCentered}>
       <VStack gap={10}>
         <VStack gap={4}>
-          <Heading level={1} type="display-1">
-            {title}
-          </Heading>
-          {description ? (
-            <Text type="large" weight="normal" color="secondary">
-              {description}
-            </Text>
-          ) : null}
-          <Divider xstyle={hasOutline && styles.titleDivider} />
+          <VStack gap={hasTabs ? 2 : 4}>
+            <Heading level={1} type="display-1">
+              {title}
+            </Heading>
+            {description ? (
+              <Text type="large" weight="normal" color="secondary">
+                {description}
+              </Text>
+            ) : null}
+            {hasTabs ? null : (
+              <Divider xstyle={hasOutline && styles.titleDivider} />
+            )}
+          </VStack>
+          {hasTabs ? navigation : null}
         </VStack>
         {showSelector ? (
           <div ref={selectorRef} {...stylex.props(styles.mobileOutline)}>

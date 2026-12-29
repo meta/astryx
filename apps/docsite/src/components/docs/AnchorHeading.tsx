@@ -23,6 +23,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {
   spacingVars,
+  typeScaleVars,
   durationVars,
   easeVars,
 } from '@astryxdesign/core/theme/tokens.stylex';
@@ -38,6 +39,17 @@ const styles = stylex.create({
     // selector via --docs-anchor-offset) when navigated to via the anchor.
     scrollMarginTop:
       'calc(var(--appshell-header-height, 0px) + var(--docs-anchor-offset, 0px) + 16px)',
+  },
+  subheadingSpacing: {
+    marginBlockStart: spacingVars['--spacing-4'],
+  },
+  strongH3: {
+    fontSize: typeScaleVars['--text-heading-2-size'],
+    lineHeight: typeScaleVars['--text-heading-2-leading'],
+  },
+  strongH4: {
+    fontSize: typeScaleVars['--text-heading-3-size'],
+    lineHeight: typeScaleVars['--text-heading-3-leading'],
   },
   reveal: {
     display: 'inline-flex',
@@ -60,10 +72,19 @@ export interface AnchorHeadingProps {
   id: string;
   level: HeadingLevel;
   type?: HeadingType;
+  emphasizeSubheading?: boolean;
+  omitTopSpacing?: boolean;
   children: React.ReactNode;
 }
 
-export function AnchorHeading({id, level, type, children}: AnchorHeadingProps) {
+export function AnchorHeading({
+  id,
+  level,
+  type,
+  emphasizeSubheading,
+  omitTopSpacing,
+  children,
+}: AnchorHeadingProps) {
   const [copied, setCopied] = useState(false);
 
   const handleCopy = useCallback(() => {
@@ -79,8 +100,23 @@ export function AnchorHeading({id, level, type, children}: AnchorHeadingProps) {
   }, [id]);
 
   return (
-    <div id={id} {...stylex.props(styles.row, anchorHeadingScope)}>
-      <Heading level={level} type={type}>
+    <div
+      id={id}
+      {...stylex.props(
+        styles.row,
+        emphasizeSubheading &&
+          !omitTopSpacing &&
+          level === 3 &&
+          styles.subheadingSpacing,
+        anchorHeadingScope,
+      )}>
+      <Heading
+        level={level}
+        type={type}
+        xstyle={[
+          emphasizeSubheading && level === 3 && styles.strongH3,
+          emphasizeSubheading && level === 4 && styles.strongH4,
+        ]}>
         {children}
       </Heading>
       <span {...stylex.props(styles.reveal)}>

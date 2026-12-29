@@ -95,6 +95,11 @@ lines.push(
 );
 lines.push('');
 
+lines.push(
+  "import {dataVars} from '@astryxdesign/core/theme/dataTokens.stylex';",
+);
+lines.push('');
+
 // ── StyleX mock ────────────────────────────────────────────────────────
 // The playground transpiles code in-browser without the StyleX compiler, so the
 // mock reimplements stylex.create/props: each property becomes an atomic class
@@ -404,6 +409,7 @@ lines.push(
 
 // tokens.stylex
 lines.push("  '@astryxdesign/core/theme/tokens.stylex': astryxTokens,");
+lines.push("  '@astryxdesign/core/theme/dataTokens.stylex': {dataVars},");
 
 // hooks (useMediaQuery, etc.)
 lines.push("  '@astryxdesign/core/hooks': Hooks,");

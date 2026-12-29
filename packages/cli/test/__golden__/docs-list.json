@@ -77,7 +77,7 @@
       },
       {
         "topic": "visualization",
-        "description": "Build theme-aware charts across SVG, Canvas, and configuration-driven renderers, like Recharts, D3, and Vega-Lite.",
+        "description": "Decide whether you need a chart and learn about its parts.",
         "package": "@astryxdesign/cli"
       }
     ],

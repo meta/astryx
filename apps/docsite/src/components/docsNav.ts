@@ -25,7 +25,7 @@ export type DocsNavPackage = Pick<
 
 export type DocsNavTopic = Pick<
   DocTopic,
-  'topic' | 'title' | 'category' | 'parent'
+  'topic' | 'title' | 'category' | 'parent' | 'sidebarOrder'
 >;
 
 export type DocsNavEntry = Pick<
@@ -95,12 +95,15 @@ export function getDocsNav(): DocsNav {
       displayName,
       canaryOnly,
     })),
-    docTopics: docTopics.map(({topic, title, category, parent}) => ({
-      topic,
-      title,
-      category,
-      parent,
-    })),
+    docTopics: docTopics.map(
+      ({topic, title, category, parent, sidebarOrder}) => ({
+        topic,
+        title,
+        category,
+        parent,
+        sidebarOrder,
+      }),
+    ),
     componentItems: componentItems.map(toNavItem),
     utilities: utilities.map(toNavEntry),
     canaryCategories: canaryCategories.map(category => ({
