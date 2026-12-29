@@ -267,58 +267,35 @@ export function placeOver(
 }
 
 /**
- * `element`'s visible part as a copy: its content scrolled as it was, in a
- * holder the size of the visible part (a scroll container), and where that
- * part showed, in viewport coordinates.
+ * `element`'s visible part as a copy, and where that part showed, in viewport
+ * coordinates. The copy is a box of the same size with the same scroll
+ * offset, so a percentage height or a sticky position in it resolves as it
+ * did in `element`.
  */
 export function visiblePartCopy(element: HTMLElement): {
   copy: HTMLElement;
   rect: DOMRect;
 } | null {
-  const content = inertCopy(element);
-  if (content == null) {
+  const copy = inertCopy(element);
+  if (copy == null) {
     return null;
   }
-  content.removeAttribute('role');
-  content.removeAttribute('tabindex');
-  Object.assign(content.style, {
-    position: 'absolute',
-    top: `${-element.scrollTop}px`,
-    left: `${-element.scrollLeft}px`,
-    boxSizing: 'border-box',
-    width: `${element.clientWidth}px`,
-    height: 'auto',
-    padding: getComputedStyle(element).padding,
-    // The holder is the visible part, inside the border.
+  copy.removeAttribute('role');
+  copy.removeAttribute('tabindex');
+  const {padding, overflowY} = getComputedStyle(element);
+  // Sticky content sticks to its nearest scroll container. So the copy is a
+  // scroll container only when the element is one.
+  const isScrollContainer = overflowY !== 'visible' && overflowY !== 'clip';
+  Object.assign(copy.style, {
+    padding,
+    // The visible part is inside the border and the scrollbars.
     borderWidth: '0px',
-    margin: '0px',
-    overflow: 'visible',
+    overflow: isScrollContainer ? 'hidden' : 'clip',
     translate: 'none',
   });
-  const holder = element.ownerDocument.createElement('div');
-  holder.setAttribute('aria-hidden', 'true');
-  holder.setAttribute('inert', '');
-  Object.assign(holder.style, {overflow: 'hidden', pointerEvents: 'none'});
-  holder.appendChild(content);
-  // The content's own offset is its position; its scrolled descendants
-  // restore theirs when the holder is laid out.
-  scrollOffsets.set(
-    holder,
-    (scrollOffsets.get(content) ?? []).filter(([node]) => node !== content),
-  );
-  const values = inheritedValues.get(content);
-  if (values != null) {
-    inheritedValues.set(holder, values);
-  }
-  // The content's CSS motion carries on when the holder is laid out.
-  const carried = carriedMotion.get(content);
-  if (carried != null) {
-    carriedMotion.set(holder, carried);
-    carriedMotion.delete(content);
-  }
   const box = element.getBoundingClientRect();
   return {
-    copy: holder,
+    copy,
     rect: DOMRect.fromRect({
       x: box.left + element.clientLeft,
       y: box.top + element.clientTop,
