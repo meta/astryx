@@ -210,8 +210,9 @@ the behavior.
 - **FR17 — Axis combinations are closed.** The system MUST NOT expose arbitrary
   pairs of `visible`, `clip`, `hidden`, `auto`, and `scroll`. CSS computes
   `visible` to `auto` and `clip` to `hidden` when paired with a non-visible value on
-  the other axis, so those apparent combinations do not preserve independent-axis
-  semantics. Content that must escape the non-scrolling axis requires separate
+  the other axis, except that Chrome keeps `clip` beside `auto` (FR10), so those
+  apparent combinations do not preserve independent-axis semantics in every
+  browser. Content that must escape the non-scrolling axis requires separate
   structure or a Layer.
 - **FR18 — Nested ownership is deterministic.** The nearest effective owner on the
   applicable axis wins. Orthogonal nested areas MAY coexist. Same-axis nesting MUST
