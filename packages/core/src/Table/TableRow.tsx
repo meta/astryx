@@ -252,12 +252,9 @@ export function TableRow({
   if (xstyle) {
     rowStyles.push(...xstyle);
   }
-  // In a sticky Header section the row carries the section's surface down
-  // to its cells.
   if (stickyHeader != null) {
     rowStyles.push(stickyHeader.row);
   }
-  // A body row brought into view stays clear of the stuck sections.
   if (placement.isBodyRow && !isHeaderRow && sticky?.bodyRow != null) {
     rowStyles.push(sticky.bodyRow[ctx.density]);
   }

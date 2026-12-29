@@ -631,10 +631,7 @@ function createGridController() {
     row.focus();
   }
 
-  /**
-   * How many rows a Page key moves: the rows that fit on screen, less a stuck
-   * header and footer, at least one.
-   */
+  /** How many rows a Page key moves: the uncovered rows on screen, at least one. */
   function pageSize(
     order: HTMLTableRowElement[],
     from: number,
@@ -664,7 +661,6 @@ function createGridController() {
     ] as const) {
       const style = section == null ? null : view?.getComputedStyle(section);
       if (section != null && style?.position === 'sticky') {
-        // The section's height plus its offset from the scroller's edge.
         stuck +=
           section.getBoundingClientRect().height +
           Math.max(0, parseFloat(style[edge]) || 0);

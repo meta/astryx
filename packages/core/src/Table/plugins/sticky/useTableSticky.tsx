@@ -6,8 +6,7 @@
  * @file useTableSticky.tsx
  * @input React, StyleX, the shared resize observer, Table plugin types
  * @output useTableSticky hook and UseTableStickyConfig type
- * @position Sticky header and footer capability for `Table.sticky`; Table
- *   composes the internal plugin it carries and provides its sections
+ * @position Sticky header and footer capability for `Table.sticky`
  *
  * SYNC: When modified, update these files to stay in sync:
  * - /packages/core/src/Table/useTableSticky.doc.mjs
@@ -60,17 +59,14 @@ export interface UseTableStickyConfig {
   footerOffset?: number;
 }
 
-// The header and pinned cells stack inside the Table, so a shell's bar and an
-// app's own layers keep their place above a stuck section.
 const wrapperStyles = stylex.create({
+  // Keeps the sections' z-indexes below an app's own bars and layers.
   isolated: {
     isolation: 'isolate',
   },
-  // A flex or grid layout that squeezes the Table below its rows' height
-  // makes the region scroll them. The floor keeps the Table usable beside
-  // content that cannot shrink. A Table with fewer than three body rows is
-  // shorter than the floor in every density, so it takes none and keeps its
-  // own height.
+  // A set min-height lets a flex or grid layout squeeze the Table, and the
+  // floor keeps it usable beside content that cannot shrink. With fewer than
+  // three rows it is shorter than the floor in every density.
   squeezable: {
     minHeight: {
       default: null,
@@ -85,12 +81,10 @@ const wrapperStyles = stylex.create({
   },
 });
 
-// While only the columns scroll, a clipped block axis leaves the region no
-// block scroll container in browsers that keep `clip` beside `auto`
-// (Chromium), so a stuck header and footer stick to the scroller around the
-// Table. Other browsers compute it as `hidden`, and the sections stay in flow
-// there. The scroll hook owns the region's overflow class, so Table sets it
-// inline.
+// While only the columns scroll, Chromium keeps `clip` beside `auto`, so the
+// region is no block scroll container and the sections stick to the scroller
+// around the Table. Other browsers compute it as `hidden`, and the sections
+// stay in flow.
 const CLIP_BLOCK = Object.freeze({overflowY: 'clip'} as const);
 
 const WRAPPER = Object.freeze({
@@ -99,11 +93,6 @@ const WRAPPER = Object.freeze({
   clipBlock: CLIP_BLOCK,
 });
 
-// A body row brought into view, by focus, `scrollIntoView` or a `#link`,
-// stops clear of a stuck header and footer and their offsets. The sections'
-// sizes come from the resize observer below. Before it measures, as on a
-// server-rendered page opened at a `#link`, a one-row header's size stands
-// in for the header, per density.
 const bodyRowStyles = stylex.create({
   margins: (start: string, end: string) => ({
     scrollMarginBlockStart: start,
@@ -112,6 +101,8 @@ const bodyRowStyles = stylex.create({
 });
 const HEADER_SIZE = '--_table-sticky-header-size';
 const FOOTER_SIZE = '--_table-sticky-footer-size';
+// Stands in for the header's size until it is measured, as on a
+// server-rendered page opened at a `#link`.
 function oneRowHeader(padding: string): string {
   return `calc(${typeScaleVars['--text-label-leading']} * ${typeScaleVars['--text-label-size']} + 2 * ${padding} + ${borderVars['--border-width']} / 2)`;
 }
@@ -121,11 +112,7 @@ const ONE_ROW_HEADER = {
   spacious: oneRowHeader(spacingVars['--spacing-3']),
 };
 
-/**
- * A ref callback for a stuck section: the shared resize observer writes the
- * section's height to the table as a private custom property, which the body
- * rows' scroll margins read. It is removed when the section detaches.
- */
+/** A ref callback that keeps a section's height in a property on the table. */
 function measureSection(property: string) {
   return (section: HTMLTableSectionElement | null) => {
     const table = section?.parentElement;
@@ -155,13 +142,9 @@ function measureSection(property: string) {
 const MEASURE_HEADER = measureSection(HEADER_SIZE);
 const MEASURE_FOOTER = measureSection(FOOTER_SIZE);
 
-// A stuck section sits on a solid surface: the sticky background pinned
-// columns use, else the card color. A theme restyles it with
-// `backgroundColor` on `table-header` or `table-footer`. Header rows and
-// cells, pinned ones included, take the header's surface. Under collapsed
-// borders a stuck cell's border stays behind with the grid, so an inset
-// shadow on the cell, and a line in the footer's own background, draw the
-// dividers. The border keeps its width, so the layout does not move.
+// Under collapsed borders a stuck cell's border stays behind with the grid, so
+// an inset shadow on the header cell, and a line in the footer's background,
+// draw the dividers.
 const sectionStyles = stylex.create({
   header: {
     position: 'sticky',
@@ -188,18 +171,15 @@ const sectionStyles = stylex.create({
   headerCell: {
     boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
     borderBottomColor: 'transparent',
-    // A stuck cell's collapsed border is transparent, so it would leave a
-    // band that shows the rows under the header. The cells have no bottom
-    // border; the inset shadow draws the divider, and the last row's padding
-    // takes back the half border it gave up, so the header is as tall as
-    // without the plugin. A pinned cell then carries no divider below it.
+    // A transparent collapsed border would leave a band that shows the rows
+    // under the header.
     borderBottomWidth: 0,
     '--_table-row-divider-width': '0px',
   },
 });
 
-// The half border the last header row gives up, back as end padding, per
-// density.
+// The last header row takes back the half border it gave up as end padding, so
+// the header is as tall as without `sticky`.
 const halfBorder = `${borderVars['--border-width']} / 2`;
 const lastRowEndStyles = stylex.create({
   compact: {
@@ -233,10 +213,8 @@ const HEADER_PARTS = {
 };
 
 /**
- * Focus that lands under a stuck header or footer scrolls until the focused
- * element sits clear of it and of its offset. Browsers bring focus into view
- * but do not know that the section covers part of it. Only a section that is
- * stuck, away from its own place at the Table's edge, counts.
+ * Browsers bring focus into view but do not know that a stuck section covers
+ * part of it. A section at its own place at the Table's edge covers nothing.
  */
 function keepClearOfStuckSections(
   event: FocusEvent<HTMLDivElement>,
@@ -286,6 +264,7 @@ export function useTableSticky({
   footerOffset = 0,
 }: UseTableStickyConfig = {}): TableStickyCapability {
   return useMemo((): TableStickyCapability => {
+    const isActive = isHeaderSticky || isFooterSticky;
     const marginEnd = isFooterSticky
       ? `calc(var(${FOOTER_SIZE}, 0px) + ${footerOffset}px)`
       : '0px';
@@ -294,8 +273,6 @@ export function useTableSticky({
         ? `calc(var(${HEADER_SIZE}, ${ONE_ROW_HEADER[density]}) + ${headerOffset}px)`
         : '0px';
     const sections: TableStickySections = {
-      isHeaderSticky,
-      isFooterSticky,
       headerOffset,
       footerOffset,
       header: isHeaderSticky
@@ -317,25 +294,17 @@ export function useTableSticky({
           ]
         : null,
       headerParts: isHeaderSticky ? HEADER_PARTS : null,
-      bodyRow:
-        isHeaderSticky || isFooterSticky
-          ? {
-              compact: bodyRowStyles.margins(marginStart('compact'), marginEnd),
-              balanced: bodyRowStyles.margins(
-                marginStart('balanced'),
-                marginEnd,
-              ),
-              spacious: bodyRowStyles.margins(
-                marginStart('spacious'),
-                marginEnd,
-              ),
-            }
-          : null,
+      bodyRow: isActive
+        ? {
+            compact: bodyRowStyles.margins(marginStart('compact'), marginEnd),
+            balanced: bodyRowStyles.margins(marginStart('balanced'), marginEnd),
+            spacious: bodyRowStyles.margins(marginStart('spacious'), marginEnd),
+          }
+        : null,
       headerRef: isHeaderSticky ? MEASURE_HEADER : null,
       footerRef: isFooterSticky ? MEASURE_FOOTER : null,
       wrapper: WRAPPER,
     };
-    const isActive = isHeaderSticky || isFooterSticky;
     const plugin: TableStickyParts['plugin'] = {
       transformScrollWrapper(
         props: ScrollWrapperRenderProps,

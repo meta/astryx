@@ -143,9 +143,8 @@ export interface TableProps<
   virtualization?: BaseTableProps<T>['virtualization'];
   /**
    * Sticky sections opt-in: the capability `useTableSticky` returns. The
-   * header, and optionally the footer, stick to the nearest scroll container
-   * while the rows scroll, and rows brought into view stay clear of them.
-   * Without it the header and footer stay in flow, and no sticky code loads.
+   * header, and optionally the footer, stick to the nearest scroll container.
+   * Without it they stay in flow, and no sticky code loads.
    *
    * @example
    * ```
@@ -155,15 +154,13 @@ export interface TableProps<
    */
   sticky?: TableStickyCapability;
   /**
-   * Whether the Table keeps its own scroll area for wide columns. By default
-   * wide columns scroll inside the Table, and its rows scroll with the page or
-   * pane around it. When a Stack, flex or grid layout gives a Table with wide
-   * columns less height than its rows need, the Table scrolls its rows; with
-   * `sticky`, a Table whose columns fit does too. `false` makes the Table no scroll container on either axis: it adds
-   * no scroll area or tab stop, and the page or a scrolling pane around it
-   * scrolls its rows and its columns, so a wide Table's sticky header stays
-   * stuck to that scroller in every browser. With `false` a rows capability
-   * has no viewport of its own, so every row renders.
+   * Whether the Table keeps its own scroll area. By default wide columns
+   * scroll inside the Table, and its rows scroll with the page or pane around
+   * it. When a layout gives a Table with wide columns less height than its
+   * rows need, the Table scrolls its rows; with `sticky`, a Table whose
+   * columns fit does too. With `false` the page or pane scrolls both, so a
+   * wide Table's sticky header stays stuck in every browser, and a rows
+   * capability renders every row.
    * @default true
    */
   isScrollable?: boolean;
@@ -292,16 +289,12 @@ function TableScrollWrapper({
   const runtime = use(TableRuntimeContext);
   const sticky = use(TableStickySectionsContext);
   const isScrollable = tableName?.isScrollable !== false;
-  const hasBlockViewport = isScrollable && runtime?.isBlockViewport === true;
+  const hasBlockViewport = runtime?.isBlockViewport === true;
   const hasStickySection =
-    sticky != null && (sticky.isHeaderSticky || sticky.isFooterSticky);
-  // Both axes are requested, and each scrolls only while it overflows; until
-  // then the region clips, so a fitting Table keeps all its rows' height and
-  // a header sticks to the scroller around it. A wide Table that a layout
-  // already shrinks so scrolls its rows instead of cutting them off. With
-  // sticky sections the region also takes a floor, so a layout can squeeze a
-  // fitting Table too.
-  const squeezes = isScrollable && hasStickySection && !hasBlockViewport;
+    sticky != null && (sticky.header != null || sticky.footer != null);
+  // An axis scrolls only while it overflows and clips until then, so a fitting
+  // Table keeps all its rows' height, and one that a layout shrinks scrolls
+  // its rows instead of cutting them off.
   const {getViewportProps, getContentProps, state} = useScrollableArea({
     axis: isScrollable ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
@@ -319,8 +312,6 @@ function TableScrollWrapper({
     [ref, runtime?.setViewport],
   );
   if (!isScrollable) {
-    // No scroll container on either axis: the scroller around the Table owns
-    // both, and the header sticks to it.
     return (
       <div
         {...restHtmlProps}
@@ -367,7 +358,7 @@ function TableScrollWrapper({
         focusOutlineStyles.focusVisible,
         scrollWrapperStyles.focusRingInset,
         hasBlockViewport && scrollWrapperStyles.blockViewport,
-        squeezes && sticky.wrapper.squeezable,
+        hasStickySection && !hasBlockViewport && sticky.wrapper.squeezable,
         hasStickySection &&
           (hasBlockViewport || state.block.isScrollable) &&
           sticky.wrapper.rowScroller,
@@ -379,15 +370,12 @@ function TableScrollWrapper({
     ),
   });
 
-  // While the region scrolls its rows, at its block ends it hands wheel
-  // scrolling on to the page. The scroll hook writes the region's overscroll
-  // inline and owns its overflow class, which a caller's class cannot
-  // outrank, so these overrides are inline styles.
-  if (isScrollable && state.block.isScrollable) {
+  // At its block ends the region hands wheel scrolling on to the page. Both
+  // overrides are inline because the scroll hook sets overscroll inline and
+  // owns the overflow class.
+  if (state.block.isScrollable) {
     viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
   }
-  // While only the columns scroll, a stuck section's block axis is clipped
-  // (useTableSticky says why).
   if (
     hasStickySection &&
     state.inline.isScrollable &&
@@ -419,15 +407,11 @@ function buildTableStylePlugin<T extends Record<string, unknown>>(
       // the <table> element and names it with the canonical `table` target.
       // Adding it here too would put the token on twice.
       return {
-        // A Table that is no scroll container sits in its caller's scroller,
-        // which may size its content to fit (ScrollableArea's content box is
-        // max-content). A percentage width has nothing to resolve against
-        // there, and browsers grow the table to a million pixels or more. The
-        // table takes its columns' width instead, and still fills the space
-        // while they fit; BaseTable takes the larger of this min-width and
-        // the column floors.
-        // BaseTable sets the table's min-width inline from the one it is
-        // given and the column floors, so the 100% floor goes in as a style.
+        // In a scroller whose content box is max-content (ScrollableArea), a
+        // percentage width has nothing to resolve against, and browsers grow
+        // the table to a million pixels. So it takes its columns' width, with
+        // a 100% floor, inline because BaseTable merges the column floors
+        // into the inline min-width.
         htmlProps: isUnscrolled
           ? {
               ...props.htmlProps,
@@ -474,8 +458,6 @@ function TableInner<T extends Record<string, unknown>>({
     () => buildTableStylePlugin<T>(isUnscrolled),
     [isUnscrolled],
   );
-  // The sticky capability's plugin composes at one fixed place, after the
-  // Table's own and before the app's plugins.
   const stickyParts = getTableStickyParts(sticky);
   const stickyPlugin = stickyParts?.plugin;
   const basePlugins = useMemo(
@@ -508,8 +490,8 @@ function TableInner<T extends Record<string, unknown>>({
       {/* A table nested in a body cell starts outside any body again. */}
       <TableRowPlacementContext value={NOT_BODY_ROW}>
         <TableOwnContext value={tableName}>
-          {/* Always here, so rows stay mounted when `sticky` comes or goes, and
-              a table nested in a cell does not inherit the outer sections. */}
+          {/* Always rendered: rows stay mounted when `sticky` comes or goes,
+              and a nested Table does not inherit the outer sections. */}
           <TableStickySectionsContext value={stickyParts?.sections ?? null}>
             <BaseTable<T>
               ref={ref}
