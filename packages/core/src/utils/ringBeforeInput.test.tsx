@@ -10,7 +10,7 @@
  */
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {AlertDialog} from '../AlertDialog';
 import {Dialog} from '../Dialog';
@@ -64,44 +64,54 @@ afterEach(() => {
 describe('focus that Astryx moves before any input', () => {
   const noop = () => {};
   const button = <button type="button">Inside</button>;
-  it.each<[string, ReactNode]>([
+  it.each<[string, () => ReactNode]>([
     [
       'Dialog',
-      <Dialog isOpen onOpenChange={noop} aria-label="Layer">
-        {button}
-      </Dialog>,
+      () => (
+        <Dialog isOpen onOpenChange={noop} aria-label="Layer">
+          {button}
+        </Dialog>
+      ),
     ],
     [
       'AlertDialog',
-      <AlertDialog
-        isOpen
-        onOpenChange={noop}
-        title="Delete?"
-        description="Gone for good."
-        actionLabel="Delete"
-        onAction={noop}
-      />,
+      () => (
+        <AlertDialog
+          isOpen
+          onOpenChange={noop}
+          title="Delete?"
+          description="Gone for good."
+          actionLabel="Delete"
+          onAction={noop}
+        />
+      ),
     ],
     [
       'Popover',
-      <Popover isOpen onOpenChange={noop} label="Layer" content={button}>
-        <button type="button">Trigger</button>
-      </Popover>,
+      () => (
+        <Popover isOpen onOpenChange={noop} label="Layer" content={button}>
+          <button type="button">Trigger</button>
+        </Popover>
+      ),
     ],
     [
       'Lightbox',
-      <Lightbox isOpen onOpenChange={noop} media={{src: 'a.png', alt: 'A'}} />,
+      () => (
+        <Lightbox isOpen onOpenChange={noop} media={{src: 'a.png', alt: 'A'}} />
+      ),
     ],
     [
       'Drawer',
-      <Drawer isOpen onOpenChange={noop} label="Layer">
-        {button}
-      </Drawer>,
+      () => (
+        <Drawer isOpen onOpenChange={noop} label="Layer">
+          {button}
+        </Drawer>
+      ),
     ],
   ])(
     'shows no ring in an open %s until the first key',
     async (_name, layer) => {
-      render(<>{layer}</>);
+      render(<>{layer()}</>);
       await waitFor(() =>
         expect(document.activeElement).not.toBe(document.body),
       );
