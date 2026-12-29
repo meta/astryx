@@ -93,6 +93,7 @@ import {
 import type {MenuPressPointerType} from '../hooks/menuPressGesture';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useFocusReturnVisibility} from '../hooks/useFocusReturnVisibility';
+import {attemptFocus} from '../hooks/useFocusTrap';
 import {focusForLastInput, returnFocusForLastInput} from '../utils/focusReturn';
 import {PressGroupContext} from '../hooks/pressGroupContext';
 import {useMenuOverflow} from './useMenuOverflow';
@@ -1512,7 +1513,7 @@ function DropdownMenuPopover({
         active !== list &&
         list?.contains(active) === true;
       if (!isRowLit && (isPointerOpen || !focusEnd())) {
-        list?.focus();
+        attemptFocus(list);
       }
       openModalityRef.current = 'keyboard';
     });

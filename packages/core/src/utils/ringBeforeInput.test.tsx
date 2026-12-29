@@ -16,6 +16,7 @@ import {ChatComposer} from '../Chat';
 import {CommandPaletteInput} from '../CommandPalette';
 import {Dialog} from '../Dialog';
 import {Drawer} from '../Drawer';
+import {DropdownMenu} from '../DropdownMenu';
 import {Lightbox} from '../Lightbox';
 import {MobileNav} from '../MobileNav';
 import {PanelSearchInput} from '../Field/PanelSearchInput';
@@ -143,6 +144,24 @@ describe('focus that Astryx moves before any input', () => {
       expect(token()).toBe('none');
     },
   );
+
+  it.each([
+    ['its first row', false],
+    ['the menu, with no enabled row', true],
+  ])('shows no ring on %s of a menu that opens', async (_name, isDisabled) => {
+    render(
+      <DropdownMenu
+        button={{label: 'Actions'}}
+        items={[{label: 'Edit', isDisabled}]}
+      />,
+    );
+    screen.getByRole('button').click();
+    const target = await screen.findByRole(isDisabled ? 'menu' : 'menuitem', {
+      hidden: true,
+    });
+    await waitFor(() => expect(target).toHaveFocus());
+    expect(token()).toBe('none');
+  });
 
   it('shows the ring when focus moves on, not when the same control regains it', () => {
     const [first, second] = [addButton(), addButton()];

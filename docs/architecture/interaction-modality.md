@@ -116,10 +116,10 @@ key press for each typed character. The record reads text-entry fields in
 the page's own window only.
 
 Programmatic focus does not create a new modality. Its focus indicator follows
-the last input modality: it is hidden before any input and after pointer input,
-and shown after keyboard input. Components use the browser's `:focus-visible`
-behavior together with the shared modality state where `:focus-visible` alone
-cannot distinguish the initiating input.
+the last input modality: it is hidden after pointer input and, where Astryx
+moves it, before any input (INV1), and shown after keyboard input. Components
+use the browser's `:focus-visible` behavior together with the shared modality
+state where `:focus-visible` alone cannot distinguish the initiating input.
 
 Modality answers **whether the shared focus indicator should be visible**.
 Component ownership answers **which element paints it**. The semantic focus
@@ -160,9 +160,9 @@ work.
   preserves the current modality. After pointer input it does not show the shared
   focus indicator; after keyboard input it does. Before any input it does not:
   when Astryx moves focus into a layer that opens, or returns focus from one that
-  closes, the control shows no shared indicator until the first key press that
-  sets the modality, or until focus moves to another element. Hiding it moves no
-  focus, and the control still matches `:focus-visible`, so a tooltip that opens
+  closes, the control shows no shared indicator until the first key press
+  without Meta, Alt, or Control held, or until focus moves to another element.
+  Hiding it moves no focus, and the control still matches `:focus-visible`, so a tooltip that opens
   on that focus still opens. Two limits: a text-entry field, and a Selector or
   MultiSelector drawn as an input, keeps its own focus treatment, and focus that
   an app or the browser places keeps the browser's
