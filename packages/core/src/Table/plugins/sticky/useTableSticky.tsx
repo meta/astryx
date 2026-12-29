@@ -60,13 +60,14 @@ export interface UseTableStickyConfig {
 }
 
 const wrapperStyles = stylex.create({
-  // Keeps the sections' z-indexes below an app's own bars and layers.
+  // Keeps the sections' z-indexes inside the Table, so an app bar needs only a
+  // z-index of 1 to stay above them.
   isolated: {
     isolation: 'isolate',
   },
   // A set min-height lets a flex or grid layout squeeze the Table, and the
-  // floor keeps it usable beside content that cannot shrink. With fewer than
-  // three rows it is shorter than the floor in every density.
+  // floor keeps it usable beside content that cannot shrink. A Table with
+  // fewer than three rows can be shorter than the floor, so it takes none.
   squeezable: {
     minHeight: {
       default: null,
@@ -81,10 +82,10 @@ const wrapperStyles = stylex.create({
   },
 });
 
-// While only the columns scroll, Chromium keeps `clip` beside `auto`, so the
-// region is no block scroll container and the sections stick to the scroller
-// around the Table. Other browsers compute it as `hidden`, and the sections
-// stay in flow.
+// While only the columns scroll, a browser that keeps `clip` beside `auto`
+// (Chrome 156 and later) makes the region no block scroll container, so the
+// sections stick to the scroller around the Table. Others compute it as
+// `hidden`, and the sections stay in flow.
 const CLIP_BLOCK = Object.freeze({overflowY: 'clip'} as const);
 
 const WRAPPER = Object.freeze({

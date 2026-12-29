@@ -161,12 +161,6 @@ export const docs = {
     ],
     vars: [
       {
-        name: '--table-sticky-background',
-        description:
-          "Set `--table-sticky-background` to the solid color of the surface a Table sits on, so its pinned columns (useTableStickyColumns) and stuck header and footer (`sticky`) match it and hide the rows that scroll under them; a theme's `table-header` or `table-footer` background wins over it.",
-        default: 'the card background',
-      },
-      {
         name: '--table-row-overlay',
         description:
           "The row's current fill (its stripe, hover or selection wash), which a pinned column's cells replay over their opaque base. A theme's background on `table-row` sets it too, so a themed stripe or hover reaches pinned columns.",
@@ -297,7 +291,7 @@ export const docs = {
       type: 'boolean',
       default: 'true',
       description:
-        'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it. When a Stack, flex or grid layout gives a Table with wide columns less height than its rows need, the Table scrolls its rows; with `sticky`, a Table whose columns fit does too (a Table with three or more rows keeps at least 96px). false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table whose sticky header must stay stuck to the page or pane in Safari and Firefox. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers and footers stick only with `sticky`.',
+        'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it. When a Stack, flex or grid layout gives a Table with wide columns less height than its rows need, the Table scrolls its rows; with `sticky`, a Table whose columns fit does too (a Table with three or more rows keeps at least 96px). false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table whose sticky header must stay stuck to the page or pane in every browser; without it, that needs Chrome 156 or later. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers and footers stick only with `sticky`.',
     },
     {
       name: 'plugins',

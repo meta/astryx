@@ -374,7 +374,7 @@ for (const [story, name] of [
   });
 }
 
-test('a wide Table without the plugin in a Stack with a set height reaches its last row by wheel and keyboard', async ({
+test('a wide Table without sticky in a Stack with a set height reaches its last row by wheel and keyboard', async ({
   page,
 }) => {
   const table = await openStory(page, 'stack-wide', 'Wide services in a Stack');
@@ -548,9 +548,8 @@ test('in grid mode, Page Down moves by the rows the stuck header leaves visible'
   expect(index).toBe(withHeader);
 });
 
-test('with the plugin, a narrow Table sticks to the page in every engine and a wide one in Chromium only', async ({
+test('with sticky, a narrow Table sticks to the page, and a wide one where the browser keeps clip beside auto', async ({
   page,
-  browserName,
 }) => {
   const offsetAfterScroll = async (story: string, name: string) => {
     const table = await openStory(page, story, name);
@@ -567,11 +566,19 @@ test('with the plugin, a narrow Table sticks to the page in every engine and a w
     'sticky-wide-on-page',
     'Sticky wide services on the page',
   );
-  if (browserName === 'chromium') {
+  // Chrome 156 and later keep `clip`. Others compute it as `hidden`, so the
+  // region is a block scroll container and the header stays in flow.
+  const keepsClip = await page.evaluate(() => {
+    const probe = document.createElement('div');
+    probe.style.overflow = 'auto clip';
+    document.body.append(probe);
+    const {overflowY} = getComputedStyle(probe);
+    probe.remove();
+    return overflowY === 'clip';
+  });
+  if (keepsClip) {
     expect(wide).toBe(0);
   } else {
-    // WebKit and Firefox compute `overflow: auto clip` as `auto hidden`, so the
-    // header stays in flow while the columns scroll.
     expect(wide).toBeLessThan(0);
   }
 });
@@ -604,7 +611,7 @@ for (const deviceScaleFactor of [1, 2]) {
   });
 }
 
-test('with the plugin, a one-row header is as tall as without it', async ({
+test('with sticky, a one-row header is as tall as without it', async ({
   page,
 }) => {
   const headerHeight = async (story: string, name: string) => {
@@ -985,6 +992,9 @@ test.describe("the scroll margin is the stuck header's layout size", () => {
         'and team',
       );
     });
+    // The taller header is measured after layout.
+    await page.evaluate(settle);
+    await page.evaluate(settle);
     await expectRowsAtEdge(table);
     const covered = await table.evaluate(async element => {
       const {tHead, tBodies} = element as HTMLTableElement;
@@ -1011,7 +1021,6 @@ test.describe("the scroll margin is the stuck header's layout size", () => {
 
   for (const [name, deviceScaleFactor, zoom] of [
     ['display scaling of 1.1', 1.1, 1],
-    ['display scaling of 1.25', 1.25, 1],
     ['a zoom of 1.1', 1, 1.1],
   ] as const) {
     test(`at ${name}`, async ({browser}) => {

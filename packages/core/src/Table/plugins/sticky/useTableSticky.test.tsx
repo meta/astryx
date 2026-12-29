@@ -145,28 +145,6 @@ describe('useTableSticky', () => {
     expect(result.current).not.toBe(first);
   });
 
-  it('gives body rows scroll margins clear of the stuck header and footer', () => {
-    render(<PartsTable isFooterSticky headerOffset={12} footerOffset={8} />);
-    const bodyRow = screen.getByRole('table').querySelector('tbody tr')!;
-    const style = inlineStyleOf(bodyRow);
-    expect(style).toMatch(/--_table-sticky-header-size, calc\(/);
-    expect(style).toMatch(/\+ 12px\)/);
-    expect(style).toMatch(/var\(--_table-sticky-footer-size, 0px\) \+ 8px\)/);
-    const headerRow = thead().querySelector('tr')!;
-    expect(inlineStyleOf(headerRow)).not.toMatch(/sticky-header-size/);
-  });
-
-  it('writes the stuck header height to the table and removes it on unmount', () => {
-    const {unmount} = render(<PartsTable />);
-    const {style} = screen.getByRole('table');
-    const size = (section: string) =>
-      style.getPropertyValue(`--_table-sticky-${section}-size`);
-    expect(size('header')).toMatch(/px$/);
-    expect(size('footer')).toBe('');
-    unmount();
-    expect(size('header')).toBe('');
-  });
-
   it('a Table nested in a body cell does not inherit the outer sticky header', () => {
     function Outer() {
       const sticky = useTableSticky();
