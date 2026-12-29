@@ -5,7 +5,9 @@ import {
   Button,
   Table,
   VStack,
+  tableAccessibilityGrid,
   useTableCellPlaceholder,
+  useTableErrorBoundary,
   useTableLoadingState,
 } from '@astryxdesign/core';
 const rows = Array.from({length: 4}, (_, index) => ({
@@ -83,4 +85,35 @@ function PendingPrices() {
 }
 export const PendingCells: StoryObj = {
   render: () => <PendingPrices />,
+};
+function BadRow({isGrid = false}: {isGrid?: boolean}) {
+  const errors = useTableErrorBoundary();
+  return (
+    <Table
+      data={rows}
+      columns={[
+        {
+          key: 'name',
+          header: 'Product',
+          renderCell: row => {
+            if (row.id === '1') {
+              throw new Error('This product cannot be shown');
+            }
+            return String(row.name);
+          },
+        },
+        {key: 'status', header: 'Status'},
+      ]}
+      idKey="id"
+      accessibility={isGrid ? tableAccessibilityGrid : undefined}
+      aria-label={isGrid ? 'Products' : undefined}
+      plugins={{errors}}
+    />
+  );
+}
+export const FailedGridRow: StoryObj = {
+  render: () => <BadRow isGrid />,
+};
+export const FailedRow: StoryObj = {
+  render: () => <BadRow />,
 };

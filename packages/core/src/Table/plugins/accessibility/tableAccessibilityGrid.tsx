@@ -18,7 +18,6 @@
  */
 
 import {useMemo, useRef, type FocusEvent, type KeyboardEvent} from 'react';
-import * as stylex from '@stylexjs/stylex';
 import type {
   BodyCellRenderProps,
   BodyRowRenderProps,
@@ -32,7 +31,7 @@ import {
   flushMutations,
   observeMutations,
 } from '../../../utils/sharedMutationObserver';
-import {focusVars} from '../../../theme/tokens.stylex';
+import {cellRingStyle, gridRowRing} from './gridCellRing.stylex';
 import {
   FOCUSABLE_SELECTOR,
   isInsideHiddenWrapper,
@@ -56,81 +55,6 @@ import {gridRowMarker} from './gridRow.markers.stylex';
 import {useIsomorphicLayoutEffect} from '../../../hooks/useIsomorphicLayoutEffect';
 
 type RowKey = string | number | undefined;
-
-const RING_WIDTH = focusVars['--focus-outline-width'];
-const RING_COLOR = focusVars['--focus-outline-color'];
-// The inline-start edge's inset offset: positive draws on the left.
-const RING_START = '--_table-grid-ring-start';
-const RING_BLOCK = `inset 0 ${RING_WIDTH} 0 0 ${RING_COLOR}, inset 0 calc(-1 * ${RING_WIDTH}) 0 0 ${RING_COLOR}`;
-const RING_START_EDGE = `inset var(${RING_START}) 0 0 0 ${RING_COLOR}`;
-const RING_END_EDGE = `inset calc(-1 * var(${RING_START})) 0 0 0 ${RING_COLOR}`;
-
-// The row's cells draw its focus ring, inset. A pinned cell, the next row and
-// the Scroll region's edge cannot cover it. Forced colors drop box shadows, so
-// there the row draws an outline.
-const styles = stylex.create({
-  row: {
-    outlineStyle: {
-      default: null,
-      ':focus-visible': 'none',
-      '@media (forced-colors: active)': {
-        default: null,
-        ':focus-visible': focusVars['--focus-outline-style'],
-      },
-    },
-    outlineWidth: {
-      default: null,
-      '@media (forced-colors: active)': {
-        default: null,
-        ':focus-visible': RING_WIDTH,
-      },
-    },
-    outlineOffset: {
-      default: null,
-      ':focus-visible': `calc(-1 * ${RING_WIDTH})`,
-    },
-    [RING_START]: {
-      default: RING_WIDTH,
-      ':is([dir="rtl"] *)': `calc(-1 * ${RING_WIDTH})`,
-    },
-  },
-  cell: {
-    boxShadow: {
-      default: null,
-      [stylex.when.ancestor(':focus-visible', gridRowMarker)]: RING_BLOCK,
-    },
-  },
-  firstCell: {
-    boxShadow: {
-      default: null,
-      [stylex.when.ancestor(':focus-visible', gridRowMarker)]:
-        `${RING_BLOCK}, ${RING_START_EDGE}`,
-    },
-  },
-  lastCell: {
-    boxShadow: {
-      default: null,
-      [stylex.when.ancestor(':focus-visible', gridRowMarker)]:
-        `${RING_BLOCK}, ${RING_END_EDGE}`,
-    },
-  },
-  onlyCell: {
-    boxShadow: {
-      default: null,
-      [stylex.when.ancestor(':focus-visible', gridRowMarker)]:
-        `${RING_BLOCK}, ${RING_START_EDGE}, ${RING_END_EDGE}`,
-    },
-  },
-});
-
-function cellRingStyle(columnIndex: number, columnCount: number) {
-  const isFirst = columnIndex === 0;
-  const isLast = columnIndex === columnCount - 1;
-  if (isFirst && isLast) {
-    return styles.onlyCell;
-  }
-  return isFirst ? styles.firstCell : isLast ? styles.lastCell : styles.cell;
-}
 
 const TEXT_ENTRY_TYPES = new Set([
   'text',
@@ -927,7 +851,7 @@ function useTableAccessibilityGrid<
               controller.handleFocus(event);
             },
           },
-          xstyle: [...props.xstyle, gridRowMarker, styles.row],
+          xstyle: [...props.xstyle, gridRowMarker, gridRowRing],
           ref: props.ref ? mergeRefs(props.ref, rowRef) : rowRef,
         };
       },
