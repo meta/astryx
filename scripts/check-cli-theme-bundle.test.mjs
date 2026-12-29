@@ -140,6 +140,53 @@ describe('the generated CLI theme bundle', () => {
     expect(slugs.length).toBeGreaterThan(0);
   });
 
+  it('--out with no folder stops before writing or deleting anything', () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-theme-out-'));
+    try {
+      fs.writeFileSync(path.join(cwd, 'keep.txt'), 'mine');
+      const generator = path.join(
+        REPO_ROOT,
+        'scripts',
+        'generate-cli-themes.mjs',
+      );
+      for (const args of [['--out'], ['--out', '']]) {
+        const run = spawnSync(process.execPath, [generator, ...args], {
+          cwd,
+          encoding: 'utf-8',
+        });
+        expect(run.status, args.join(' ')).not.toBe(0);
+        expect(run.stderr).toContain('--out needs a folder');
+        expect(fs.readdirSync(cwd)).toEqual(['keep.txt']);
+      }
+    } finally {
+      fs.rmSync(cwd, {recursive: true, force: true});
+    }
+  });
+
+  it('--out into a folder that holds more than a theme bundle stops before writing or deleting anything', () => {
+    const out = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-theme-out-'));
+    try {
+      fs.writeFileSync(path.join(out, 'notes.md'), 'mine');
+      fs.mkdirSync(path.join(out, 'src'));
+      fs.writeFileSync(path.join(out, 'src', 'index.ts'), 'mine');
+      const run = spawnSync(
+        process.execPath,
+        [
+          path.join(REPO_ROOT, 'scripts', 'generate-cli-themes.mjs'),
+          '--out',
+          out,
+        ],
+        {encoding: 'utf-8'},
+      );
+      expect(run.status).not.toBe(0);
+      expect(run.stderr).toContain('not a theme bundle: notes.md, src');
+      expect(fs.readdirSync(out).sort()).toEqual(['notes.md', 'src']);
+      expect(fs.readdirSync(path.join(out, 'src'))).toEqual(['index.ts']);
+    } finally {
+      fs.rmSync(out, {recursive: true, force: true});
+    }
+  });
+
   it('every public theme package descriptor reads back through the CLI', () => {
     expect(() => listThemeSlugs()).not.toThrow();
   });
