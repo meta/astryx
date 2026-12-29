@@ -40,6 +40,7 @@ import {
   deepActiveElement,
   shadowRootsOutward,
 } from '../utils/flatTree';
+import {hideRingBeforeInput} from '../utils/focusReturn';
 import {isShadowRoot} from '../utils/nodeType';
 import {
   createPresentationHold,
@@ -195,7 +196,10 @@ export function useSelectorPresentation({
         return;
       }
       prepareFocusReturn();
-      trigger?.focus();
+      if (trigger != null) {
+        trigger.focus();
+        hideRingBeforeInput(trigger);
+      }
     },
     [isFocusReturnAlways, prepareFocusReturn, triggerRef],
   );

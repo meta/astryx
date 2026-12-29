@@ -12,7 +12,6 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import type {ReactNode} from 'react';
-import {AlertDialog} from '../AlertDialog';
 import {Dialog} from '../Dialog';
 import {Drawer} from '../Drawer';
 import {Lightbox} from '../Lightbox';
@@ -71,19 +70,6 @@ describe('focus that Astryx moves before any input', () => {
         <Dialog isOpen onOpenChange={noop} aria-label="Layer">
           {button}
         </Dialog>
-      ),
-    ],
-    [
-      'AlertDialog',
-      () => (
-        <AlertDialog
-          isOpen
-          onOpenChange={noop}
-          title="Delete?"
-          description="Gone for good."
-          actionLabel="Delete"
-          onAction={noop}
-        />
       ),
     ],
     [

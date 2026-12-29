@@ -24,7 +24,7 @@ export function useFocusReturnVisibility({
   const [isFocusRingSuppressed, setIsFocusRingSuppressed] = useState(false);
 
   const prepareFocusReturn = useCallback(() => {
-    setIsFocusRingSuppressed(readModality() !== 'keyboard');
+    setIsFocusRingSuppressed(readModality() === 'pointer');
   }, [readModality]);
 
   const resetFocusReturn = useCallback(() => {

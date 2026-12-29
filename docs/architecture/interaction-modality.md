@@ -100,8 +100,8 @@ Astryx tracks the last input modality as one shared state:
 - a key press without Meta, Alt, or Control held sets `keyboard`;
 - a pointer press, including mouse, touch, or pen, sets `pointer`;
 - a key press with Meta, Alt, or Control held does not change modality; and
-- before any input, the state is `none`. A press that came before the first
-  tracking component mounted reads as `keyboard`, because its kind is unknown.
+- before any input, the state is `none`. A key press that came while no
+  component tracked input, such as before hydration, still sets `keyboard`.
 
 Only the focus indicator asks whether the state is `keyboard`. Other behavior
 asks whether it is `pointer`: a screen reader can activate a control and move
@@ -161,8 +161,9 @@ work.
   closes, the control shows no shared indicator until the first key press that
   sets the modality, or until focus moves to another element. Hiding it moves no
   focus, and the control still matches `:focus-visible`, so a tooltip that opens
-  on that focus still opens. Two limits: a text-entry field keeps its own focus
-  treatment, and focus that an app or the browser places keeps the browser's
+  on that focus still opens. Two limits: a text-entry field, and a Selector or
+  MultiSelector drawn as an input, keeps its own focus treatment, and focus that
+  an app or the browser places keeps the browser's
   answer. A wrapper whose content would
   cover a ring it draws, such as a masked scroller that is its own stacking
   context, draws the shared ring as the focus-owner overlay
