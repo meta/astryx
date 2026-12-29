@@ -210,10 +210,10 @@ test('a text field that takes focus on load shows where typing goes', async ({
   await expect(field).toBeFocused();
   expect(await matchesFocusVisible(field)).toBe(true);
   expect(
-    await field.evaluate(element =>
-      getComputedStyle(element.closest('dialog')!).getPropertyValue(
-        '--focus-outline-style',
+    await page
+      .getByRole('dialog')
+      .evaluate(element =>
+        getComputedStyle(element).getPropertyValue('--focus-outline-style'),
       ),
-    ),
   ).not.toBe('none');
 });

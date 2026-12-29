@@ -104,6 +104,7 @@ import {
   type LayerFocusRecord,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
+import {subscribeInput} from '../utils/inputStream';
 import {isTextEntryControl} from '../keyboard/keyboardHeight';
 import {isHTMLElement, isNode} from '../utils/nodeType';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
@@ -137,26 +138,28 @@ function hideFocusRingUntilFirstKey(
   ) {
     return undefined;
   }
-  const show = () => {
+  const view = doc.defaultView ?? window;
+  const stops = [
+    subscribeInput(view, 'keydown', event => {
+      // A shortcut chord is not navigation, so it does not set the modality.
+      if (!event.metaKey && !event.altKey && !event.ctrlKey) {
+        show();
+      }
+    }),
+    subscribeInput(view, 'focusin', event => {
+      // The same control takes focus again when its window does.
+      if (event.target !== focused) {
+        show();
+      }
+    }),
+  ];
+  function show() {
     dialog.style.removeProperty('--focus-outline-style');
-    doc.removeEventListener('keydown', handleKeyDown, {capture: true});
-    dialog.removeEventListener('focusin', handleFocusIn);
-  };
-  const handleKeyDown = () => {
-    // A shortcut chord is not navigation, so it is not input yet.
-    if (!isBeforeInput(dialog)) {
-      show();
+    for (const stop of stops) {
+      stop();
     }
-  };
-  const handleFocusIn = (event: FocusEvent) => {
-    // The same control takes focus again when its window does.
-    if (event.target !== focused) {
-      show();
-    }
-  };
+  }
   dialog.style.setProperty('--focus-outline-style', 'none');
-  doc.addEventListener('keydown', handleKeyDown, {capture: true});
-  dialog.addEventListener('focusin', handleFocusIn);
   return show;
 }
 
