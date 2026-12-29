@@ -189,6 +189,7 @@ for (const [content, closeRole] of [
   ['actions', 'button'],
   ['popover', 'button'],
   ['lightbox', 'button'],
+  ['drawer', 'button'],
   ['nav', 'button'],
   ['menu', 'menuitem'],
   ['selector', 'option'],
@@ -214,6 +215,29 @@ for (const [content, closeRole] of [
     expect(await drawsRing(ringOwner)).toBe(true);
   });
 }
+
+test('a menu and its sub-menu that open before any input draw no ring until the first key', async ({
+  page,
+}) => {
+  await page.goto(
+    `${storybook.origin}/iframe.html?id=core-dropdownmenu--submenu&viewMode=story`,
+  );
+  await button(page, 'Actions').evaluate((element: HTMLElement) =>
+    element.click(),
+  );
+  const row = page.getByRole('menuitem').first();
+  await expect(row).toBeFocused();
+  expect(await drawsRing(row)).toBe(false);
+
+  const parent = page.locator('[role="menuitem"][aria-haspopup]').first();
+  await parent.evaluate((element: HTMLElement) => element.click());
+  await expect(parent).toHaveAttribute('aria-expanded', 'true');
+  const childRow = page.locator('[role="menuitem"]:focus');
+  await expect(childRow).not.toHaveAttribute('aria-haspopup');
+  expect(await drawsRing(childRow)).toBe(false);
+  await page.keyboard.press('Shift');
+  expect(await drawsRing(childRow)).toBe(true);
+});
 
 test('the first key does not focus the control a second time', async ({
   page,

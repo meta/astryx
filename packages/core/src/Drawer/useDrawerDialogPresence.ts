@@ -220,10 +220,11 @@ export function useDrawerDialogPresence({
         isLayerFocusStranded(record, {isStranded: isFocusStrandedByHiding})
       ) {
         triggerElementRef.current?.focus();
-        hideRingBeforeInput(dialog);
       } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
         focusedOutside.focus({preventScroll: true});
       }
+      // A modal's native close may already have returned focus.
+      hideRingBeforeInput(dialog);
       triggerElementRef.current = null;
       // The synthetic popover close fires after the focus restore above,
       // mirroring the task-queued native event: a consumer close listener

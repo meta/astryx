@@ -164,9 +164,12 @@ export function precedes(a: Node, b: Node): boolean {
  * Attempt to focus an element. Returns true if focus was successful.
  * Internal: not re-exported from `hooks`.
  */
-export function attemptFocus(element: HTMLElement): boolean {
+export function attemptFocus(
+  element: HTMLElement,
+  options?: FocusOptions,
+): boolean {
   try {
-    element.focus();
+    element.focus(options);
     hideRingBeforeInput(element);
   } catch {
     // Some elements may throw on focus

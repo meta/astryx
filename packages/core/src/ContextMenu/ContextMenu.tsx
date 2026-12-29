@@ -65,6 +65,7 @@ import {
 import {useLongPressDetector} from '../hooks/useLongPress';
 import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
 import {isRtlElement} from '../hooks/isRtlElement';
+import {attemptFocus} from '../hooks/useFocusTrap';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
 import {layerAnimations} from '../Layer/layerAnimations.stylex';
 import type {BaseProps} from '../BaseProps';
@@ -380,7 +381,7 @@ export function ContextMenu({
       const toRestore = triggerFocusRef.current;
       triggerFocusRef.current = null;
       if (toRestore && document.contains(toRestore)) {
-        toRestore.focus();
+        attemptFocus(toRestore);
       }
     }, [onOpenChange]),
     onShow: useCallback(() => {
