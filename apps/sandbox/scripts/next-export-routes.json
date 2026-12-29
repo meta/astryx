@@ -613,6 +613,7 @@
     "/templates/StepperStatus/",
     "/templates/StepperWidthResponsiveCollapse/",
     "/templates/StickyColumnsHookUsage/",
+    "/templates/StickyScrollPanel/",
     "/templates/SwitchDisabled/",
     "/templates/SwitchSettingsPanel/",
     "/templates/SwitchShowcase/",
