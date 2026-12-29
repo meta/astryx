@@ -10,7 +10,11 @@ approved_by: humbertovirtudes
 approved_at: 2026-11-29
 owners: [cixzhang]
 review_triggers: [public-api, behavior, accessibility, react-runtime]
-verified_by: [scripts/check-knowledge.mjs]
+verified_by:
+  [
+    packages/core/src/Table/plugins/cellPlaceholder/useTableCellPlaceholder.test.tsx,
+    scripts/check-knowledge.mjs,
+  ]
 parent_component: component:Table
 references:
   [
@@ -72,6 +76,27 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public API and concepts
 
+### Inputs
+
+<!-- prettier-ignore -->
+| Input | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `config` | `UseTableCellPlaceholderConfig<T>` (optional) | `{}` | Whether to supply a pending-cell predicate or use suspense alone. | none | precedent: the optional options object of `useClipboard`, with the same `{}` default and Table options instead of clipboard options. |
+| `isPending` | `(item: T, columnKey: string) => boolean` (optional) | none; content can still suspend | Which mounted body cells in data columns are still loading (FR2 and FR3). | returning callback | convention: API conventions, `is*` boolean predicate; FR3 decides when Table calls it. |
+
+### Returns
+
+| Member | Type             | Meaning                           |
+| ------ | ---------------- | --------------------------------- |
+| Value  | `TablePlugin<T>` | The plugin for Table's `plugins`. |
+
+One mounted hook returns the same plugin until `isPending` changes identity
+(FR1).
+
+Effects: none outside the returned plugin; no cleanup is required.
+
+### Concepts
+
 | Concept        | Closed values or states | Meaning                                                                      | Default  | Owner                                  | Stability |
 | -------------- | ----------------------- | ---------------------------------------------------------------------------- | -------- | -------------------------------------- | --------- |
 | Pending cell   | Pending, ready          | `isPending(item, columnKey)` returns true while the cell's value is loading. | Ready    | Caller through this module             | Stable    |
@@ -87,7 +112,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR4 | A pending or suspended cell holds the localized cell loading text, visually hidden, beside the hidden placeholder, so a person reading the cell with a screen reader hears it. The module announces nothing and adds no live region.                                                                                                                                                                                                                                                                                                   | `spec:AST-086` FR1 and FR8                | settled            |
 | FR5 | The placeholder is one body text line tall, so a pending default cell keeps the row's height and row windowing stays admitted.                                                                                                                                                                                                                                                                                                                                                                                                         | `module:Table/useTableRowsVirtualization` | settled            |
 | FR6 | When a cell's content throws, the error leaves the cell: `module:Table/useTableErrorBoundary` replaces the row, or the nearest boundary outside Table handles it.                                                                                                                                                                                                                                                                                                                                                                      | `component:Table` FR26 and FR27           | settled            |
-| FR7 | A column renderer that a plugin wraps keeps its wrapper: in a tree column, a pending or suspended cell keeps its indent and expand control, and the placeholder takes the place of the column's own content inside them.                                                                                                                                                                                                                                                                                                               | `module:Table/useTableTreeData`           | settled            |
+| FR7 | The tree plugin's own renderer, whether in the original column or a copy, keeps its indent and expand control around a pending or suspended cell's placeholder. When a later plugin replaces that renderer, the cell shows the placeholder alone.                                                                                                                                                                                                                                                                                      | `module:Table/useTableTreeData`           | settled            |
 
 ### Transformation and precedence order
 
@@ -129,7 +154,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR2-FR3  | Table test with plugin columns                      | Selection, expansion and row-number columns with an `isPending` that answers true for every cell | A placeholder over a checkbox, expand control or row number, or a call for a plugin column, fails. |
 | FR4      | Accessibility-tree test and an announcement spy     | Pending and suspended cells                                                                      | A missing loading text, a visible placeholder in the tree or an announcement fails.                |
 | FR5-FR6  | Windowed Table test; a throwing cell                | Pending default cells while rows window; a cell that throws with and without the row boundary    | A changed row height, a lost window or a swallowed error fails.                                    |
-| FR7      | Tree Table test                                     | A pending and a suspending tree-column cell                                                      | A placeholder that hides the indent or expand control fails.                                       |
+| FR7      | Tree Table test                                     | Original, copied and replaced tree renderers; pending and suspended cells                        | A kept renderer that loses controls, or a replacement that keeps them, fails.                      |
 
 ## Decision log
 

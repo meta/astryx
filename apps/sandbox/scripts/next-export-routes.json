@@ -164,6 +164,7 @@
     "/templates/CarouselShowcase/",
     "/templates/CarouselSnap/",
     "/templates/CarouselSnapPaging/",
+    "/templates/CellPlaceholderHookUsage/",
     "/templates/CenterHorizontal/",
     "/templates/CenterInsideACard/",
     "/templates/CenterShowcase/",
