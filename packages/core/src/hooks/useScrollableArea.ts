@@ -949,7 +949,12 @@ export function useScrollableArea({
   return {getViewportProps, getContentProps, state};
 }
 
-/** The same hook, typed with the package-internal options. */
-export const useScrollableAreaInternal: (
+/**
+ * The same hook, typed with the package-internal options. A declared function,
+ * not an alias, so that a swizzled copy carries it.
+ */
+export function useScrollableAreaInternal(
   options: InternalScrollableAreaOptions,
-) => UseScrollableAreaResult = useScrollableArea;
+): UseScrollableAreaResult {
+  return useScrollableArea(options);
+}
