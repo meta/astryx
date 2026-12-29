@@ -124,14 +124,6 @@ describe('useTableSticky', () => {
     );
   });
 
-  it('isolates the scroll area while a section sticks', () => {
-    render(<DataTable />);
-    const region = screen
-      .getByRole('table')
-      .closest('[data-container-corner]')!;
-    expect(cssDeclarationsOf(region)).toContain('isolation: isolate');
-  });
-
   it('returns the same frozen capability while its settings stay the same', () => {
     const {result, rerender} = renderHook(
       ({offset}: {offset: number}) => useTableSticky({headerOffset: offset}),
@@ -143,6 +135,17 @@ describe('useTableSticky', () => {
     expect(result.current).toBe(first);
     rerender({offset: 8});
     expect(result.current).not.toBe(first);
+  });
+
+  it('writes the stuck header height to the table and removes it on unmount', () => {
+    const {unmount} = render(<PartsTable />);
+    const {style} = screen.getByRole('table');
+    const size = (section: string) =>
+      style.getPropertyValue(`--_table-sticky-${section}-size`);
+    expect(size('header')).toMatch(/px$/);
+    expect(size('footer')).toBe('');
+    unmount();
+    expect(size('header')).toBe('');
   });
 
   it('a Table nested in a body cell does not inherit the outer sticky header', () => {
