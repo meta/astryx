@@ -10,7 +10,11 @@ approved_by: humbertovirtudes
 approved_at: 2026-11-29
 owners: [cixzhang]
 review_triggers: [public-api, behavior, accessibility, react-runtime]
-verified_by: [scripts/check-knowledge.mjs]
+verified_by:
+  [
+    packages/core/src/Table/plugins/errorBoundary/useTableErrorBoundary.test.tsx,
+    scripts/check-knowledge.mjs,
+  ]
 parent_component: component:Table
 references:
   [
@@ -70,6 +74,30 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public API and concepts
 
+### Inputs
+
+<!-- prettier-ignore -->
+| Input | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `config` | `UseTableErrorBoundaryConfig<T>` (optional) | `{}` | Whether to customize the error content or report row failures. | none | precedent: the optional options object of `useClipboard`, with the same `{}` default and Table options instead of clipboard options. |
+| `renderError` | `(error: unknown, item: T) => ReactNode` (optional) | none; the row shows an error icon and localized text (FR4) | What a failed row shows in place of its cells. `null` leaves the cell empty; a throw shows the default (FR4). | returning callback | precedent: `useTableGroupedRows.renderGroupHeader`; both are optional renderers returning `ReactNode`. This one receives the error and row item, and defaults to error content instead of a group label and count. |
+| `onError` | `(error: unknown, item: T) => void` (optional) | none; no caller report | Where to report each row failure after it commits (FR5). | none | precedent: `useSpeechRecognition.onError`, an optional failure report. This one reports a thrown value and a row item after the failed row commits, rather than a recognition error payload. |
+
+### Returns
+
+| Member | Type             | Meaning                           |
+| ------ | ---------------- | --------------------------------- |
+| Value  | `TablePlugin<T>` | The plugin for Table's `plugins`. |
+
+One mounted hook returns the same plugin until `renderError` changes identity.
+Changing `onError` does not replace the plugin. Table reads the callback from the
+last committed render and calls it once after each failed row commits (FR1 and
+FR5).
+
+Effects: none outside the returned plugin; no cleanup is required.
+
+### Concepts
+
 | Concept       | Closed values or states | Meaning                                                             | Default                 | Owner                                | Stability |
 | ------------- | ----------------------- | ------------------------------------------------------------------- | ----------------------- | ------------------------------------ | --------- |
 | Row failure   | Rendered, failed        | Rendering one of the row's cells threw.                             | Rendered                | `module:Table/useTableErrorBoundary` | Stable    |
@@ -87,7 +115,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | FR5 | Table calls `onError(error, item)` once for each failure, after the failed row commits. A rerender of a failed row does not call it again.                                                                                                                                                                                                                                                                                                                                                                                     | `architecture:react-component-runtime`                                                        | settled            |
 | FR6 | A failed row renders its cells again when its item is a different value or the Table's columns change. Otherwise it stays failed across rerenders.                                                                                                                                                                                                                                                                                                                                                                             | DEC-1                                                                                         | settled            |
 | FR7 | The error content is ordinary row content. The module announces nothing and adds no live region.                                                                                                                                                                                                                                                                                                                                                                                                                               | DEC-2; `spec:AST-086` FR1                                                                     | settled            |
-| FR8 | A row-state callback can throw for a row that row windowing keeps mounted, such as a selection column's `getRowLabel`, so a windowed Table can hold a failed row. That row keeps its logical position and row index. When it leaves the window and mounts again, it renders its cells again and reports again if it fails again. Error content taller than the row pitch, such as caller `renderError` content, follows `module:Table/useTableRowsVirtualization` FR17's fallback for rows of unequal height.                  | `module:Table/useTableRowsVirtualization` FR2; `module:Table/useTableRowsVirtualization` FR17 | settled            |
+| FR8 | A row-state callback can throw for a row that row windowing keeps mounted, such as a selection column's `getRowLabel`, so a windowed Table can hold a failed row. That row keeps its logical position and row index. When it leaves the window and mounts again, it renders its cells again and reports again if it fails again. Error content taller than `rowHeight`, such as caller `renderError` content, grows the row. Table measures that row as `module:Table/useTableRowsVirtualization` FR17 describes.              | `module:Table/useTableRowsVirtualization` FR2; `module:Table/useTableRowsVirtualization` FR17 | settled            |
 
 ### Transformation and precedence order
 
