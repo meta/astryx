@@ -63,11 +63,12 @@ const interactionModalityStoreKey = Symbol.for(
 /**
  * The modality while no listener is on: the browser counts the page's key
  * presses from its load, so a key before hydration or before the first
- * tracking component still counts.
+ * tracking component still counts. A test's fake clock can replace
+ * `eventCounts` with an object that has no `get`.
  */
 function modalityUnheard(targetDocument: Document): InteractionModality {
   const counts = targetDocument.defaultView?.performance?.eventCounts;
-  return counts?.get('keydown') ? 'keyboard' : 'none';
+  return counts?.get?.('keydown') ? 'keyboard' : 'none';
 }
 
 function getStore(targetDocument: Document): InteractionModalityStore {
