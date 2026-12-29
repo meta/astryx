@@ -261,7 +261,7 @@ export const PageWide: StoryObj = {
 export const PageWideUnscrolled: StoryObj = {
   render: () => (
     <Pad>
-      <Text>The page scrolls both ways; the header sticks to its top.</Text>
+      <Text>The page scrolls both ways.</Text>
       <ServicesTable
         aria-label="Wide services, page scrolls"
         columns={wideColumns}
