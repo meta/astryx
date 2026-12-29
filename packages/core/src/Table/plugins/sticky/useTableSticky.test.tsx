@@ -80,43 +80,46 @@ function PartsTable(config: UseTableStickyConfig) {
 
 const thead = () => screen.getByRole('table').querySelector('thead')!;
 const tfoot = () => screen.getByRole('table').querySelector('tfoot')!;
+const sticks = (section: Element) =>
+  cssDeclarationsOf(section).includes('position: sticky');
+const inlineStyleOf = (el: Element) => el.getAttribute('style') ?? '';
 
 describe('useTableSticky', () => {
   it('without sticky, the header and footer do not stick', () => {
     render(
       <Table aria-label="Plain" data={data} columns={columns} idKey="id" />,
     );
-    expect(cssDeclarationsOf(thead())).not.toContain('position: sticky');
+    expect(sticks(thead())).toBe(false);
   });
 
   it('sticks the header at the top by default', () => {
     render(<DataTable />);
-    expect(cssDeclarationsOf(thead())).toContain('position: sticky');
-    expect(thead().getAttribute('style') ?? '').toMatch(
+    expect(sticks(thead())).toBe(true);
+    expect(inlineStyleOf(thead())).toMatch(
       /calc\(0px - var\(--container-padding-block-start, 0px\)\)/,
     );
   });
 
   it('applies the header offset in pixels', () => {
     render(<DataTable headerOffset={48} />);
-    expect(thead().getAttribute('style') ?? '').toMatch(
+    expect(inlineStyleOf(thead())).toMatch(
       /calc\(48px - var\(--container-padding-block-start, 0px\)\)/,
     );
   });
 
   it('isHeaderSticky={false} leaves the header in flow', () => {
     render(<DataTable isHeaderSticky={false} />);
-    expect(cssDeclarationsOf(thead())).not.toContain('position: sticky');
+    expect(sticks(thead())).toBe(false);
   });
 
   it('works in a Table built from parts, footer only with isFooterSticky', () => {
     const {unmount} = render(<PartsTable />);
-    expect(cssDeclarationsOf(thead())).toContain('position: sticky');
-    expect(cssDeclarationsOf(tfoot())).not.toContain('position: sticky');
+    expect(sticks(thead())).toBe(true);
+    expect(sticks(tfoot())).toBe(false);
     unmount();
     render(<PartsTable isFooterSticky footerOffset={8} />);
-    expect(cssDeclarationsOf(tfoot())).toContain('position: sticky');
-    expect(tfoot().getAttribute('style') ?? '').toMatch(
+    expect(sticks(tfoot())).toBe(true);
+    expect(inlineStyleOf(tfoot())).toMatch(
       /calc\(8px - var\(--container-padding-block-end, 0px\)\)/,
     );
   });
@@ -145,29 +148,23 @@ describe('useTableSticky', () => {
   it('gives body rows scroll margins clear of the stuck header and footer', () => {
     render(<PartsTable isFooterSticky headerOffset={12} footerOffset={8} />);
     const bodyRow = screen.getByRole('table').querySelector('tbody tr')!;
-    const style = bodyRow.getAttribute('style') ?? '';
+    const style = inlineStyleOf(bodyRow);
     expect(style).toMatch(/--_table-sticky-header-size, calc\(/);
     expect(style).toMatch(/\+ 12px\)/);
     expect(style).toMatch(/var\(--_table-sticky-footer-size, 0px\) \+ 8px\)/);
     const headerRow = thead().querySelector('tr')!;
-    expect(headerRow.getAttribute('style') ?? '').not.toMatch(
-      /sticky-header-size/,
-    );
+    expect(inlineStyleOf(headerRow)).not.toMatch(/sticky-header-size/);
   });
 
   it('writes the stuck header height to the table and removes it on unmount', () => {
     const {unmount} = render(<PartsTable />);
-    const table = screen.getByRole('table');
-    expect(table.style.getPropertyValue('--_table-sticky-header-size')).toMatch(
-      /px$/,
-    );
-    expect(table.style.getPropertyValue('--_table-sticky-footer-size')).toBe(
-      '',
-    );
+    const {style} = screen.getByRole('table');
+    const size = (section: string) =>
+      style.getPropertyValue(`--_table-sticky-${section}-size`);
+    expect(size('header')).toMatch(/px$/);
+    expect(size('footer')).toBe('');
     unmount();
-    expect(table.style.getPropertyValue('--_table-sticky-header-size')).toBe(
-      '',
-    );
+    expect(size('header')).toBe('');
   });
 
   it('a Table nested in a body cell does not inherit the outer sticky header', () => {
@@ -195,7 +192,7 @@ describe('useTableSticky', () => {
     const inner = screen
       .getByRole('table', {name: 'Inner'})
       .querySelector('thead')!;
-    expect(cssDeclarationsOf(inner)).not.toContain('position: sticky');
+    expect(sticks(inner)).toBe(false);
   });
 
   it('keeps rows mounted, with their state and focus, when sticky comes and goes', async () => {
@@ -224,9 +221,7 @@ describe('useTableSticky', () => {
     await user.type(input, 'kept');
     for (const isOn of [true, false]) {
       rerender(<Toggled isOn={isOn} />);
-      expect(cssDeclarationsOf(thead()).includes('position: sticky')).toBe(
-        isOn,
-      );
+      expect(sticks(thead())).toBe(isOn);
       expect(screen.getByRole('textbox', {name: 'Note'})).toBe(input);
       expect(input).toHaveValue('kept');
       expect(input).toHaveFocus();

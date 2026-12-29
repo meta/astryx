@@ -21,6 +21,7 @@
 import {
   expect,
   test,
+  type Browser,
   type Locator,
   type Page,
 } from '@astryxdesign/a11y-spec/playwright';
@@ -42,59 +43,165 @@ test.afterAll(async () => {
   await storybook?.close();
 });
 
-async function openStory(page: Page, id: string, tableName: string) {
-  await page.setViewportSize({width: 1024, height: 600});
+async function goToStory(page: Page, id: string, height = 600) {
+  await page.setViewportSize({width: 1024, height});
   await page.goto(
     `${storybook?.origin ?? ''}/iframe.html?id=${id}&viewMode=story`,
   );
-  const table = page.getByRole('table', {name: tableName});
+}
+
+async function openStory(
+  page: Page,
+  story: string,
+  name: string,
+  {
+    height = 600,
+    role = 'table',
+  }: {height?: number; role?: 'table' | 'grid'} = {},
+) {
+  await goToStory(page, `core-tablescrollcontainer--${story}`, height);
+  const table = page.getByRole(role, {name});
   await expect(table).toBeVisible();
   return table;
 }
 
-async function headerTop(page: Page, tableName: string) {
-  return page
-    .getByRole('table', {name: tableName})
-    .getByRole('columnheader')
-    .first()
-    .evaluate(cell => cell.getBoundingClientRect().top);
+const openPanel = async (page: Page) =>
+  openStory(page, 'in-panel', 'Services in a panel');
+
+const openComposed = async (page: Page) =>
+  openStory(page, 'composed-in-panel', 'Composed services');
+
+async function openDialog(page: Page) {
+  await goToStory(page, 'core-tablescrollcontainer--in-dialog', 700);
+  await page.getByRole('button', {name: 'Open services'}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  const table = page.getByRole('table', {name: 'Services in a dialog'});
+  await expect(table).toBeVisible();
+  return table;
+}
+
+/** Runs `check` in a page with its own device scale factor. */
+async function atScale(
+  browser: Browser,
+  deviceScaleFactor: number,
+  check: (page: Page) => Promise<void>,
+) {
+  const context = await browser.newContext({deviceScaleFactor});
+  await check(await context.newPage());
+  await context.close();
+}
+
+// These run in the page, so none may use anything outside itself.
+const topOf = (element: Element) => element.getBoundingClientRect().top;
+const bottomOf = (element: Element) => element.getBoundingClientRect().bottom;
+const settle = async () =>
+  new Promise<void>(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+const finishAnimations = async () => {
+  await Promise.allSettled(
+    document.getAnimations().map(async animation => animation.finished),
+  );
+};
+/** Scrolls a row to the start, and returns the gap from the header to it. */
+const gapAfterScrollIntoView = async (row: Element) => {
+  row.scrollIntoView({block: 'start'});
+  await new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve)),
+  );
+  return (
+    row.getBoundingClientRect().top -
+    row.closest('table')!.tHead!.getBoundingClientRect().bottom
+  );
+};
+
+const bodyRow = (table: Locator, index: number) =>
+  table.locator('tbody > tr').nth(index);
+
+/** Scrolls the nearest ancestor that scrolls the rows; returns its top edge. */
+async function scrollRows(table: Locator, scrollTop: number) {
+  const edge = await table.evaluate((element, top) => {
+    let scroller = element.parentElement;
+    while (
+      scroller != null &&
+      !(
+        /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
+        scroller.scrollHeight > scroller.clientHeight
+      )
+    ) {
+      scroller = scroller.parentElement;
+    }
+    if (scroller == null) {
+      throw new Error('Nothing around the Table scrolls its rows');
+    }
+    scroller.scrollTop = top;
+    return scroller.getBoundingClientRect().top + scroller.clientTop;
+  }, scrollTop);
+  await table.page().evaluate(settle);
+  return edge;
+}
+
+/** Whether hiding the body rows changes any pixel of the stuck header. */
+async function showsRows(table: Locator) {
+  const page = table.page();
+  const clip = await table.evaluate(element => {
+    const region = element
+      .closest('[data-container-corner]')!
+      .getBoundingClientRect();
+    const head = (element as HTMLTableElement).tHead!.getBoundingClientRect();
+    return {
+      x: Math.ceil(region.left),
+      y: Math.ceil(head.top),
+      width: Math.floor(region.width),
+      height: Math.floor(head.height) - 1,
+    };
+  });
+  const shown = await page.screenshot({clip});
+  const style = await page.addStyleTag({
+    content: 'tbody{visibility:hidden!important}',
+  });
+  const hidden = await page.screenshot({clip});
+  await style.evaluate(element => (element as Element).remove());
+  return !shown.equals(hidden);
+}
+
+/** Scrolls the Table's own region on both axes and waits for its edge fades. */
+async function scrollRegion(table: Locator, left: number, top: number) {
+  await table.evaluate(
+    (element, offset) =>
+      element
+        .closest('[data-container-corner]')!
+        .scrollTo(offset.left, offset.top),
+    {left, top},
+  );
+  await table.page().evaluate(settle);
+  await table.page().evaluate(settle);
+  await table.page().evaluate(finishAnimations);
 }
 
 test('without sticky, the header stays in flow', async ({page}) => {
-  await page.setViewportSize({width: 1024, height: 600});
-  await page.goto(
-    `${storybook?.origin ?? ''}/iframe.html?id=core-table--default&viewMode=story`,
+  await goToStory(page, 'core-table--default');
+  const table = page.getByRole('table').first();
+  await expect(table).toBeVisible();
+  const position = await table.evaluate(
+    element => getComputedStyle((element as HTMLTableElement).tHead!).position,
   );
-  await expect(page.getByRole('table').first()).toBeVisible();
-  const position = await page
-    .getByRole('table')
-    .first()
-    .evaluate(
-      table => getComputedStyle((table as HTMLTableElement).tHead!).position,
-    );
   expect(position).toBe('static');
 });
 
 test('in a Stack that squeezes it, the rows scroll inside the Table under a stuck header', async ({
   page,
 }) => {
-  await openStory(
-    page,
-    'core-tablescrollcontainer--in-panel',
-    'Services in a panel',
-  );
+  const table = await openPanel(page);
   const region = page.getByRole('group', {name: 'Services in a panel'});
-  const regionTop = await region.evaluate(
-    element => element.getBoundingClientRect().top,
-  );
+  const regionTop = await region.evaluate(topOf);
   await region.evaluate(element => {
     element.scrollTop = 400;
     element.scrollLeft = 300;
   });
-  expect(await headerTop(page, 'Services in a panel')).toBeCloseTo(
-    regionTop,
-    0,
-  );
+  expect(
+    await table.getByRole('columnheader').first().evaluate(topOf),
+  ).toBeCloseTo(regionTop, 0);
   // The panel's heading and its footer line stay in view.
   await expect(page.getByText('40 services')).toBeInViewport();
   // The pinned header cell stays above the pinned body cells under it.
@@ -114,20 +221,13 @@ test('in a Stack that squeezes it, the rows scroll inside the Table under a stuc
 test("in a squeezed Table, resizable columns' headers stick as well", async ({
   page,
 }) => {
-  await openStory(
-    page,
-    'core-tablescrollcontainer--in-panel',
-    'Services in a panel',
-  );
+  const table = await openPanel(page);
   const region = page.getByRole('group', {name: 'Services in a panel'});
-  const regionTop = await region.evaluate(
-    element => element.getBoundingClientRect().top,
-  );
+  const regionTop = await region.evaluate(topOf);
   await region.evaluate(element => {
     element.scrollTop = 400;
   });
-  const tops = await page
-    .getByRole('table', {name: 'Services in a panel'})
+  const tops = await table
     .getByRole('columnheader')
     .evaluateAll(cells =>
       cells.map(cell => Math.round(cell.getBoundingClientRect().top)),
@@ -146,11 +246,7 @@ test("in a squeezed Table, resizable columns' headers stick as well", async ({
 test('a squeezed composed Table sticks its header and footer', async ({
   page,
 }) => {
-  await openStory(
-    page,
-    'core-tablescrollcontainer--composed-in-panel',
-    'Composed services',
-  );
+  const table = await openComposed(page);
   const region = page.getByRole('group', {name: 'Composed services'});
   const box = await region.boundingBox();
   if (box == null) {
@@ -159,121 +255,86 @@ test('a squeezed composed Table sticks its header and footer', async ({
   await region.evaluate(element => {
     element.scrollTop = 200;
   });
-  const table = page.getByRole('table', {name: 'Composed services'});
   const headerTop = await table
     .getByRole('columnheader')
     .first()
-    .evaluate(cell => cell.getBoundingClientRect().top);
+    .evaluate(topOf);
   expect(headerTop).toBeCloseTo(box.y, 0);
   const footerBottom = await table
     .getByRole('cell', {name: 'Total'})
-    .evaluate(cell => cell.getBoundingClientRect().bottom);
+    .evaluate(bottomOf);
   expect(Math.abs(footerBottom - (box.y + box.height))).toBeLessThanOrEqual(20);
 });
 
-test('focus that lands under the stuck header scrolls clear of it', async ({
-  page,
-}) => {
-  const name = 'Services in a panel';
-  await openStory(page, 'core-tablescrollcontainer--in-panel', name);
-  const target = page.getByRole('button', {name: 'Open Service 10'});
-  // Put Service 10's row under the header's place at the top.
-  await target.evaluate(element => {
-    const offset = element.getBoundingClientRect().top;
-    const region = element.closest('[role="group"]');
-    if (region == null) {
-      throw new Error('No Scroll region');
+for (const [title, open, action, row, from] of [
+  [
+    'focus that lands under the stuck header scrolls clear of it',
+    openPanel,
+    'Open',
+    10,
+    11,
+  ],
+  [
+    'focus that lands under the stuck footer scrolls clear of it',
+    openComposed,
+    'Edit',
+    12,
+    11,
+  ],
+  [
+    'inside a dialog, focus under the stuck header still scrolls clear of it',
+    openDialog,
+    'Open',
+    10,
+    11,
+  ],
+] as const) {
+  test(title, async ({page}) => {
+    const table = await open(page);
+    const target = table.getByRole('button', {
+      name: `${action} Service ${row}`,
+    });
+    const isUp = row < from;
+    // Put the row under the stuck section's place.
+    await target.evaluate((element, isUnderHeader) => {
+      const region = element.closest('[role="group"]');
+      if (region == null) {
+        throw new Error('No Scroll region');
+      }
+      const box = element.getBoundingClientRect();
+      const area = region.getBoundingClientRect();
+      region.scrollTop += isUnderHeader
+        ? box.top - area.top - 8
+        : box.bottom - area.bottom + 8;
+    }, isUp);
+    await table
+      .getByRole('button', {name: `${action} Service ${from}`})
+      .focus();
+    await page.keyboard.press(isUp ? 'Shift+Tab' : 'Tab');
+    await expect(target).toBeFocused();
+    if (isUp) {
+      const headerBottom = await table
+        .getByRole('columnheader')
+        .first()
+        .evaluate(bottomOf);
+      expect(await target.evaluate(topOf)).toBeGreaterThanOrEqual(
+        headerBottom - 1,
+      );
+    } else {
+      const footerTop = await table.locator('tfoot').evaluate(topOf);
+      expect(await target.evaluate(bottomOf)).toBeLessThanOrEqual(
+        footerTop + 1,
+      );
     }
-    region.scrollTop += offset - region.getBoundingClientRect().top - 8;
   });
-  await page.getByRole('button', {name: 'Open Service 11'}).focus();
-  await page.keyboard.press('Shift+Tab');
-  await expect(target).toBeFocused();
-  const headerBottom = await page
-    .getByRole('table', {name})
-    .getByRole('columnheader')
-    .first()
-    .evaluate(cell => cell.getBoundingClientRect().bottom);
-  const focusedTop = await target.evaluate(
-    element => element.getBoundingClientRect().top,
-  );
-  expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
-});
-
-test('focus that lands under the stuck footer scrolls clear of it', async ({
-  page,
-}) => {
-  await openStory(
-    page,
-    'core-tablescrollcontainer--composed-in-panel',
-    'Composed services',
-  );
-  const target = page.getByRole('button', {name: 'Edit Service 12'});
-  // Put Service 12's row under the footer's place at the bottom.
-  await target.evaluate(element => {
-    const region = element.closest('[role="group"]');
-    if (region == null) {
-      throw new Error('No Scroll region');
-    }
-    region.scrollTop +=
-      element.getBoundingClientRect().bottom -
-      region.getBoundingClientRect().bottom +
-      8;
-  });
-  await page.getByRole('button', {name: 'Edit Service 11'}).focus();
-  await page.keyboard.press('Tab');
-  await expect(target).toBeFocused();
-  const footerTop = await page
-    .getByRole('table', {name: 'Composed services'})
-    .evaluate(
-      table => (table as HTMLTableElement).tFoot!.getBoundingClientRect().top,
-    );
-  const focusedBottom = await target.evaluate(
-    element => element.getBoundingClientRect().bottom,
-  );
-  expect(focusedBottom).toBeLessThanOrEqual(footerTop + 1);
-});
-
-test('inside a dialog, focus under the stuck header still scrolls clear of it', async ({
-  page,
-}) => {
-  await page.setViewportSize({width: 1024, height: 700});
-  await page.goto(
-    `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--in-dialog&viewMode=story`,
-  );
-  await page.getByRole('button', {name: 'Open services'}).click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog).toBeVisible();
-  const target = dialog.getByRole('button', {name: 'Open Service 10'});
-  await target.evaluate(element => {
-    const region = element.closest('[role="group"]');
-    if (region == null) {
-      throw new Error('No Scroll region');
-    }
-    region.scrollTop +=
-      element.getBoundingClientRect().top -
-      region.getBoundingClientRect().top -
-      8;
-  });
-  await dialog.getByRole('button', {name: 'Open Service 11'}).focus();
-  await page.keyboard.press('Shift+Tab');
-  await expect(target).toBeFocused();
-  const headerBottom = await dialog
-    .getByRole('columnheader')
-    .first()
-    .evaluate(cell => cell.getBoundingClientRect().bottom);
-  const focusedTop = await target.evaluate(
-    element => element.getBoundingClientRect().top,
-  );
-  expect(focusedTop).toBeGreaterThanOrEqual(headerBottom - 1);
-});
+}
 
 test('focus walking up the rows lands clear of a stuck header and its offset', async ({
   page,
 }) => {
   const table = await openStory(
     page,
-    'core-tablescrollcontainer--sticky-under-app-toolbar',
+    'sticky-under-app-toolbar',
     'Sticky services under a toolbar',
   );
   await page.evaluate(() =>
@@ -304,47 +365,19 @@ for (const [story, name] of [
   test(`in a Card with a set height (${story}), the stuck header sits at its scroller's edge`, async ({
     page,
   }) => {
-    const table = await openStory(
-      page,
-      `core-tablescrollcontainer--${story}`,
-      name,
+    const table = await openStory(page, story, name);
+    const edge = await scrollRows(table, 300);
+    const offset = Math.round(
+      (await table.locator('thead').evaluate(topOf)) - edge,
     );
-    const offset = await table.evaluate(async element => {
-      let scroller = element.parentElement;
-      while (
-        scroller != null &&
-        !(
-          /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
-          scroller.scrollHeight > scroller.clientHeight
-        )
-      ) {
-        scroller = scroller.parentElement;
-      }
-      if (scroller == null) {
-        return null;
-      }
-      scroller.scrollTop = 300;
-      await new Promise(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-      const edge = scroller.getBoundingClientRect().top + scroller.clientTop;
-      return Math.round(
-        (element as HTMLTableElement).tHead!.getBoundingClientRect().top - edge,
-      );
-    });
-    expect(offset).not.toBeNull();
-    expect(Math.abs(offset ?? 99)).toBeLessThanOrEqual(1);
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1);
   });
 }
 
 test('a wide Table without the plugin in a Stack with a set height reaches its last row by wheel and keyboard', async ({
   page,
 }) => {
-  const table = await openStory(
-    page,
-    'core-tablescrollcontainer--stack-wide',
-    'Wide services in a Stack',
-  );
+  const table = await openStory(page, 'stack-wide', 'Wide services in a Stack');
   const region = page.locator('[data-container-corner]').filter({has: table});
   const box = await region.boundingBox();
   // The Stack shrinks the Table as before: the region keeps that size.
@@ -366,7 +399,7 @@ test('a themed header colors every header cell, the pinned one included, and sta
 }) => {
   const table = await openStory(
     page,
-    'core-tablescrollcontainer--sticky-themed-header-with-pinned-column',
+    'sticky-themed-header-with-pinned-column',
     'Sticky services with a themed header',
   );
   const colors = await table.evaluate(element => {
@@ -387,89 +420,69 @@ for (const deviceScaleFactor of [1, 2]) {
   test(`a themed stuck header paints nothing below its bottom edge (DPR ${deviceScaleFactor})`, async ({
     browser,
   }) => {
-    const context = await browser.newContext({
-      viewport: {width: 1024, height: 600},
-      deviceScaleFactor,
-    });
-    const page = await context.newPage();
-    await page.goto(
-      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-themed-header-with-pinned-column&viewMode=story`,
-    );
-    const table = page.getByRole('table', {
-      name: 'Sticky services with a themed header',
-    });
-    await expect(table).toBeVisible();
-    // Row text, and then a row divider, sit right under the header edge,
-    // where a stray layer shows.
-    for (const step of ['text', 'divider'] as const) {
-      const strip = await table.evaluate(async (element, where) => {
-        const head = (element as HTMLTableElement).tHead!;
-        let scroller = element.parentElement;
-        while (
-          scroller != null &&
-          !(
-            /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
-            scroller.scrollHeight > scroller.clientHeight
-          )
-        ) {
-          scroller = scroller.parentElement;
-        }
-        const rows = (element as HTMLTableElement).tBodies[0].rows;
-        const rowHeight = rows[0].getBoundingClientRect().height;
-        if (scroller != null) {
-          scroller.scrollTop =
-            where === 'text'
-              ? rowHeight * 3 + rowHeight / 3
-              : rowHeight * 3 - 1;
-        }
-        await new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
-        const box = head.getBoundingClientRect();
-        return {
-          x: Math.ceil(box.left),
-          y: box.bottom,
-          width: Math.min(Math.floor(box.width), window.innerWidth - 40),
-          pinnedWidth: head.rows[0].cells[0].getBoundingClientRect().width,
-        };
-      }, step);
-      // A band from inside the header to below its edge, with and without
-      // the header. In every column the last device row the header paints is
-      // the same, so a pinned cell paints no further than the others, and it
-      // is the divider, not the header's surface.
-      const clip = {
-        x: strip.x,
-        y: Math.floor(strip.y) - 4,
-        width: strip.width,
-        height: 10,
-      };
-      const withHeader = PNG.sync.read(await page.screenshot({clip}));
-      const hide = await page.addStyleTag({
-        content: 'thead{visibility:hidden!important}',
-      });
-      const withoutHeader = PNG.sync.read(await page.screenshot({clip}));
-      await hide.evaluate(style => (style as Element).remove());
-      const pixel = (image: typeof withHeader, x: number, y: number) => {
-        const index = (y * image.width + x) * 4;
-        return Array.from(image.data.slice(index, index + 3)).join(',');
-      };
-      const lastPainted = (x: number) => {
-        for (let y = withHeader.height - 1; y >= 0; y--) {
-          if (pixel(withHeader, x, y) !== pixel(withoutHeader, x, y)) {
-            return y;
-          }
-        }
-        return -1;
-      };
-      const pinnedX = Math.floor((strip.pinnedWidth / 2) * deviceScaleFactor);
-      const plainX = Math.floor((strip.pinnedWidth + 60) * deviceScaleFactor);
-      const edge = lastPainted(plainX);
-      expect(lastPainted(pinnedX), step).toBe(edge);
-      expect(pixel(withHeader, plainX, edge), step).not.toBe(
-        pixel(withHeader, plainX, 0),
+    await atScale(browser, deviceScaleFactor, async page => {
+      const table = await openStory(
+        page,
+        'sticky-themed-header-with-pinned-column',
+        'Sticky services with a themed header',
       );
-    }
-    await context.close();
+      // Row text, and then a row divider, sit right under the header edge,
+      // where a stray layer shows.
+      for (const step of ['text', 'divider'] as const) {
+        const rowHeight = await bodyRow(table, 0).evaluate(
+          element => element.getBoundingClientRect().height,
+        );
+        await scrollRows(
+          table,
+          step === 'text' ? rowHeight * 3 + rowHeight / 3 : rowHeight * 3 - 1,
+        );
+        const strip = await table.evaluate(element => {
+          const head = (element as HTMLTableElement).tHead!;
+          const box = head.getBoundingClientRect();
+          return {
+            x: Math.ceil(box.left),
+            y: box.bottom,
+            width: Math.min(Math.floor(box.width), window.innerWidth - 40),
+            pinnedWidth: head.rows[0].cells[0].getBoundingClientRect().width,
+          };
+        });
+        // A band from inside the header to below its edge, with and without
+        // the header. In every column the last device row the header paints is
+        // the same, so a pinned cell paints no further than the others, and it
+        // is the divider, not the header's surface.
+        const clip = {
+          x: strip.x,
+          y: Math.floor(strip.y) - 4,
+          width: strip.width,
+          height: 10,
+        };
+        const withHeader = PNG.sync.read(await page.screenshot({clip}));
+        const hide = await page.addStyleTag({
+          content: 'thead{visibility:hidden!important}',
+        });
+        const withoutHeader = PNG.sync.read(await page.screenshot({clip}));
+        await hide.evaluate(style => (style as Element).remove());
+        const pixel = (image: typeof withHeader, x: number, y: number) => {
+          const index = (y * image.width + x) * 4;
+          return Array.from(image.data.slice(index, index + 3)).join(',');
+        };
+        const lastPainted = (x: number) => {
+          for (let y = withHeader.height - 1; y >= 0; y--) {
+            if (pixel(withHeader, x, y) !== pixel(withoutHeader, x, y)) {
+              return y;
+            }
+          }
+          return -1;
+        };
+        const pinnedX = Math.floor((strip.pinnedWidth / 2) * deviceScaleFactor);
+        const plainX = Math.floor((strip.pinnedWidth + 60) * deviceScaleFactor);
+        const edge = lastPainted(plainX);
+        expect(lastPainted(pinnedX), step).toBe(edge);
+        expect(pixel(withHeader, plainX, edge), step).not.toBe(
+          pixel(withHeader, plainX, 0),
+        );
+      }
+    });
   });
 }
 
@@ -478,33 +491,29 @@ test('a wide Table with isScrollable={false} in a scrolling pane keeps its heade
 }) => {
   const table = await openStory(
     page,
-    'core-tablescrollcontainer--sticky-wide-unscrolled-in-pane',
+    'sticky-wide-unscrolled-in-pane',
     'Sticky wide services in a pane',
   );
-  const offset = await table.evaluate(async element => {
-    const pane = element.closest<HTMLElement>('div[style*="overflow"]')!;
-    pane.scrollTop = 300;
-    pane.scrollLeft = 200;
-    await new Promise(resolve =>
-      requestAnimationFrame(() => requestAnimationFrame(resolve)),
-    );
-    return Math.round(
-      (element as HTMLTableElement).tHead!.getBoundingClientRect().top -
-        pane.getBoundingClientRect().top,
-    );
+  const pane = page.locator('div[style*="overflow: auto"]');
+  await pane.evaluate(element => {
+    element.scrollTop = 300;
+    element.scrollLeft = 200;
   });
-  expect(offset).toBe(0);
+  await page.evaluate(settle);
+  expect(await pane.evaluate(element => element.scrollTop)).toBe(300);
+  const headTop = await table.locator('thead').evaluate(topOf);
+  expect(Math.round(headTop - (await pane.evaluate(topOf)))).toBe(0);
 });
 
 test('in grid mode, Page Down moves by the rows the stuck header leaves visible', async ({
   page,
 }) => {
-  await page.setViewportSize({width: 1024, height: 600});
-  await page.goto(
-    `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-grid-in-stack&viewMode=story`,
+  const grid = await openStory(
+    page,
+    'sticky-grid-in-stack',
+    'Sticky services in a grid',
+    {role: 'grid'},
   );
-  const grid = page.getByRole('grid', {name: 'Sticky services in a grid'});
-  await expect(grid).toBeVisible();
   const rows = grid.locator('tbody > tr');
   await rows.first().focus();
   // The rows that fit in the region below the stuck header, and the larger
@@ -545,24 +554,17 @@ test('with the plugin, a narrow Table sticks to the page in every engine and a w
 }) => {
   const offsetAfterScroll = async (story: string, name: string) => {
     const table = await openStory(page, story, name);
-    return table.evaluate(async element => {
-      window.scrollTo(0, element.getBoundingClientRect().top + scrollY + 400);
-      await new Promise(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-      return Math.round(
-        (element as HTMLTableElement).tHead!.getBoundingClientRect().top,
-      );
-    });
+    await table.evaluate(element =>
+      window.scrollTo(0, element.getBoundingClientRect().top + scrollY + 400),
+    );
+    await page.evaluate(settle);
+    return Math.round(await table.locator('thead').evaluate(topOf));
   };
   expect(
-    await offsetAfterScroll(
-      'core-tablescrollcontainer--sticky-on-page',
-      'Sticky services on the page',
-    ),
+    await offsetAfterScroll('sticky-on-page', 'Sticky services on the page'),
   ).toBe(0);
   const wide = await offsetAfterScroll(
-    'core-tablescrollcontainer--sticky-wide-on-page',
+    'sticky-wide-on-page',
     'Sticky wide services on the page',
   );
   if (browserName === 'chromium') {
@@ -578,68 +580,27 @@ for (const deviceScaleFactor of [1, 2]) {
   test(`no row shows between two stuck header rows (DPR ${deviceScaleFactor})`, async ({
     browser,
   }) => {
-    const context = await browser.newContext({
-      viewport: {width: 1024, height: 800},
-      deviceScaleFactor,
-    });
-    const page = await context.newPage();
-    await page.goto(
-      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-two-header-rows&viewMode=story`,
-    );
-    for (const name of [
-      'Sticky two header rows',
-      'Sticky two themed header rows',
-    ]) {
-      const table = page.getByRole('table', {name});
-      await expect(table).toBeVisible();
-      // No stuck header cell has a bottom border for the rows to show through.
-      const borders = await table.evaluate(element =>
-        Array.from((element as HTMLTableElement).tHead!.rows).map(
-          row => getComputedStyle(row.cells[0]).borderBottomWidth,
-        ),
-      );
-      expect(borders).toEqual(['0px', '0px']);
-      for (const offset of [131, 163, 201]) {
-        const box = await table.evaluate(async (element, scrollTop) => {
-          let scroller = element.parentElement;
-          while (
-            scroller != null &&
-            !(
-              /(auto|scroll)/.test(getComputedStyle(scroller).overflowY) &&
-              scroller.scrollHeight > scroller.clientHeight
-            )
-          ) {
-            scroller = scroller.parentElement;
-          }
-          scroller!.scrollTop = scrollTop;
-          await new Promise(resolve =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          );
-          const head = (element as HTMLTableElement).tHead!;
-          const rect = head.getBoundingClientRect();
-          return {
-            x: Math.ceil(rect.left),
-            y: Math.ceil(rect.top),
-            width: Math.floor(rect.width),
-            height: Math.floor(rect.height) - 1,
-          };
-        }, offset);
-        const shown = await page.screenshot({clip: box});
-        await page.addStyleTag({
-          content: 'tbody{visibility:hidden!important}',
+    await atScale(browser, deviceScaleFactor, async page => {
+      for (const name of [
+        'Sticky two header rows',
+        'Sticky two themed header rows',
+      ]) {
+        const table = await openStory(page, 'sticky-two-header-rows', name, {
+          height: 800,
         });
-        const hidden = await page.screenshot({clip: box});
-        await page.evaluate(() => {
-          document.querySelectorAll('style').forEach(style => {
-            if (style.textContent?.includes('tbody{visibility')) {
-              style.remove();
-            }
-          });
-        });
-        expect(shown.equals(hidden)).toBe(true);
+        // No stuck header cell has a bottom border for the rows to show through.
+        const borders = await table.evaluate(element =>
+          Array.from((element as HTMLTableElement).tHead!.rows).map(
+            row => getComputedStyle(row.cells[0]).borderBottomWidth,
+          ),
+        );
+        expect(borders).toEqual(['0px', '0px']);
+        for (const offset of [131, 163, 201]) {
+          await scrollRows(table, offset);
+          expect(await showsRows(table)).toBe(false);
+        }
       }
-    }
-    await context.close();
+    });
   });
 }
 
@@ -655,20 +616,15 @@ test('with the plugin, a one-row header is as tall as without it', async ({
   };
   expect(
     await headerHeight(
-      'core-tablescrollcontainer--sticky-wide-on-page',
+      'sticky-wide-on-page',
       'Sticky wide services on the page',
     ),
-  ).toBe(
-    await headerHeight(
-      'core-tablescrollcontainer--page-wide',
-      'Wide services on the page',
-    ),
-  );
+  ).toBe(await headerHeight('page-wide', 'Wide services on the page'));
 });
 
 test.describe('a row brought into view stays clear of the stuck header and footer', () => {
-  const STORY = 'core-tablescrollcontainer--sticky-scroll-to-row';
-  const NAME = 'Sticky services, scroll to a row';
+  const open = async (page: Page) =>
+    openStory(page, 'sticky-scroll-to-row', 'Sticky services, scroll to a row');
 
   /** The row's box and the stuck sections' edges, after the scroll settles. */
   async function edgesAfter(
@@ -677,38 +633,33 @@ test.describe('a row brought into view stays clear of the stuck header and foote
     from: 'top' | 'bottom',
     rowIndex: number,
   ) {
-    const table = await openStory(page, STORY, NAME);
-    return table.evaluate(
-      async (element, args) => {
-        const settle = async () =>
-          new Promise(resolve =>
-            requestAnimationFrame(() => requestAnimationFrame(resolve)),
-          );
+    const table = await open(page);
+    await page.evaluate(
+      edge =>
         window.scrollTo(
           0,
-          args.from === 'top' ? 0 : document.documentElement.scrollHeight,
-        );
-        await settle();
-        const table = element as HTMLTableElement;
-        const row = table.tBodies[0].rows[args.rowIndex];
-        if (args.action === 'hash') {
-          window.location.hash = `#${row.id}`;
-        } else {
-          row.scrollIntoView({block: args.action});
-        }
-        await settle();
-        await settle();
-        const rowBox = row.getBoundingClientRect();
-        return {
-          rowTop: rowBox.top,
-          rowBottom: rowBox.bottom,
-          headerBottom: table.tHead!.getBoundingClientRect().bottom,
-          footerTop: table.tFoot!.getBoundingClientRect().top,
-          viewport: window.innerHeight,
-        };
-      },
-      {action, from, rowIndex},
+          edge === 'top' ? 0 : document.documentElement.scrollHeight,
+        ),
+      from,
     );
+    await page.evaluate(settle);
+    const row = bodyRow(table, rowIndex);
+    await row.evaluate((element, block) => {
+      if (block === 'hash') {
+        window.location.hash = `#${element.id}`;
+      } else {
+        element.scrollIntoView({block});
+      }
+    }, action);
+    await page.evaluate(settle);
+    await page.evaluate(settle);
+    return {
+      rowTop: await row.evaluate(topOf),
+      rowBottom: await row.evaluate(bottomOf),
+      headerBottom: await table.locator('thead').evaluate(bottomOf),
+      footerTop: await table.locator('tfoot').evaluate(topOf),
+      viewport: await page.evaluate(() => window.innerHeight),
+    };
   }
 
   test('scrollIntoView from above: the row stops below the stuck header and offset', async ({
@@ -741,32 +692,22 @@ test.describe('a row brought into view stays clear of the stuck header and foote
   test('the margin follows the header when its height changes', async ({
     page,
   }) => {
-    const table = await openStory(page, STORY, NAME);
-    const result = await table.evaluate(async element => {
-      const settle = async () =>
-        new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
-      const table = element as HTMLTableElement;
-      // A heading that wraps onto four lines makes the header taller.
-      table.tHead!.rows[0].cells[0].innerHTML =
+    const table = await open(page);
+    // A heading that wraps onto four lines makes the header taller.
+    await table.evaluate(element => {
+      (element as HTMLTableElement).tHead!.rows[0].cells[0].innerHTML =
         'Service<br>name<br>and<br>region';
-      await settle();
-      await settle();
-      window.scrollTo(0, 0);
-      await settle();
-      const row = table.tBodies[0].rows[15];
-      row.scrollIntoView({block: 'start'});
-      await settle();
-      return {
-        headerHeight: table.tHead!.getBoundingClientRect().height,
-        gap:
-          row.getBoundingClientRect().top -
-          table.tHead!.getBoundingClientRect().bottom,
-      };
     });
-    expect(result.headerHeight).toBeGreaterThan(80);
-    expect(Math.abs(result.gap)).toBeLessThanOrEqual(1);
+    await page.evaluate(settle);
+    await page.evaluate(settle);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(settle);
+    const gap = await bodyRow(table, 15).evaluate(gapAfterScrollIntoView);
+    const headerHeight = await table
+      .locator('thead')
+      .evaluate(element => element.getBoundingClientRect().height);
+    expect(headerHeight).toBeGreaterThan(80);
+    expect(Math.abs(gap)).toBeLessThanOrEqual(1);
   });
 
   test('a #link to a row, from above and from below, stops clear of the header', async ({
@@ -790,63 +731,34 @@ test('sticky with useTableStickyColumns: the header sticks over the pinned body 
 }) => {
   const table = await openStory(
     page,
-    'core-tablescrollcontainer--sticky-with-pinned-columns',
+    'sticky-with-pinned-columns',
     'Sticky services with pinned columns',
   );
-  const result = await table.evaluate(async element => {
-    const settle = async () =>
-      new Promise(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-    const region = element.closest('[data-container-corner]') as HTMLElement;
-    region.scrollTop = 300;
-    region.scrollLeft = 200;
-    await settle();
-    const table = element as HTMLTableElement;
-    const head = table.tHead!;
-    const headBox = head.getBoundingClientRect();
-    const regionBox = region.getBoundingClientRect();
-    const pinnedHeader = head.rows[0].cells[0];
-    const pinnedBox = pinnedHeader.getBoundingClientRect();
+  await scrollRegion(table, 200, 300);
+  const result = await table.evaluate(element => {
+    const head = (element as HTMLTableElement).tHead!;
+    const regionBox = element
+      .closest('[data-container-corner]')!
+      .getBoundingClientRect();
+    const pinnedBox = head.rows[0].cells[0].getBoundingClientRect();
     // What paints at the middle of the pinned header cell.
     const hit = document.elementFromPoint(
       pinnedBox.left + pinnedBox.width / 2,
       pinnedBox.top + pinnedBox.height / 2,
     );
-    // A row brought into view stops below the stuck header.
-    const row = table.tBodies[0].rows[25];
-    row.scrollIntoView({block: 'start'});
-    await settle();
     return {
-      headTop: headBox.top - regionBox.top,
+      headTop: head.getBoundingClientRect().top - regionBox.top,
       pinnedLeft: pinnedBox.left - regionBox.left,
       hitIsHeader: hit != null && head.contains(hit),
-      rowTop: row.getBoundingClientRect().top,
-      headBottom: head.getBoundingClientRect().bottom,
     };
   });
   expect(Math.abs(result.headTop)).toBeLessThanOrEqual(1);
   expect(Math.abs(result.pinnedLeft)).toBeLessThanOrEqual(1);
   expect(result.hitIsHeader).toBe(true);
-  expect(Math.abs(result.rowTop - result.headBottom)).toBeLessThanOrEqual(1);
+  // A row brought into view stops below the stuck header.
+  const gap = await bodyRow(table, 25).evaluate(gapAfterScrollIntoView);
+  expect(Math.abs(gap)).toBeLessThanOrEqual(1);
 });
-
-/** Scrolls the Table's own region on both axes and waits for its edge fades. */
-async function scrollRegion(table: Locator, left: number, top: number) {
-  await table.evaluate(
-    async (element, offset) => {
-      const region = element.closest('[data-container-corner]')!;
-      region.scrollTo(offset.left, offset.top);
-      for (let frame = 0; frame < 4; frame++) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-      }
-      await Promise.allSettled(
-        document.getAnimations().map(async animation => animation.finished),
-      );
-    },
-    {left, top},
-  );
-}
 
 /** What each stuck header row and cell looks like, and where it sits. */
 async function readHeaderBlock(table: Locator) {
@@ -920,11 +832,7 @@ for (const [story, name, rowCount, left, top] of [
   test(`column header groups stick as one block on one solid surface (${name})`, async ({
     page,
   }) => {
-    const table = await openStory(
-      page,
-      `core-tablescrollcontainer--${story}`,
-      name,
-    );
+    const table = await openStory(page, story, name);
     await scrollRegion(table, left, top);
     const block = await readHeaderBlock(table);
     expect(block.rowCount).toBe(rowCount);
@@ -937,24 +845,18 @@ for (const [story, name, rowCount, left, top] of [
     expect(block.cellSurfaces).toEqual([block.surface]);
     expect(block.worstMisalignment).toBeLessThan(1);
     // A row brought into view clears every header row, not only the last.
-    const gap = await table.evaluate(async element => {
+    const row = await table.evaluateHandle(element => {
       const {tHead, tBodies} = element as HTMLTableElement;
       const edge = tHead!.getBoundingClientRect().bottom;
-      const row = Array.from(tBodies[0].rows)
+      return Array.from(tBodies[0].rows)
         .filter(
           item =>
             item.hasAttribute('data-table-logical-index') ||
             item.cells.length > 1,
         )
         .find(item => item.getBoundingClientRect().bottom > edge)!;
-      row.scrollIntoView({block: 'start'});
-      await new Promise(resolve =>
-        requestAnimationFrame(() => requestAnimationFrame(resolve)),
-      );
-      return (
-        row.getBoundingClientRect().top - tHead!.getBoundingClientRect().bottom
-      );
     });
+    const gap = await row.evaluate(gapAfterScrollIntoView);
     expect(Math.abs(gap)).toBeLessThanOrEqual(1);
   });
 }
@@ -963,62 +865,34 @@ for (const deviceScaleFactor of [1, 2]) {
   test(`no row shows through stuck column header groups (DPR ${deviceScaleFactor})`, async ({
     browser,
   }) => {
-    const context = await browser.newContext({
-      viewport: {width: 1024, height: 900},
-      deviceScaleFactor,
-    });
-    const page = await context.newPage();
-    for (const [story, name, left, tops] of [
-      [
-        'sticky-header-groups',
-        'Sticky services in three header rows',
-        260,
-        [131, 163, 201],
-      ],
-      [
-        'sticky-header-groups',
-        'Sticky services in two themed header rows',
-        260,
-        [131, 163, 201],
-      ],
-      [
-        'sticky-header-groups-windowed',
-        'Sticky windowed services in header groups',
-        2570,
-        [4031, 4057],
-      ],
-    ] as const) {
-      await page.goto(
-        `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--${story}&viewMode=story`,
-      );
-      const table = page.getByRole('table', {name});
-      await expect(table).toBeVisible();
-      for (const top of tops) {
-        await scrollRegion(table, left, top);
-        const clip = await table.evaluate(element => {
-          const region = element
-            .closest('[data-container-corner]')!
-            .getBoundingClientRect();
-          const head = (
-            element as HTMLTableElement
-          ).tHead!.getBoundingClientRect();
-          return {
-            x: Math.ceil(region.left),
-            y: Math.ceil(head.top),
-            width: Math.floor(region.width),
-            height: Math.floor(head.height) - 1,
-          };
-        });
-        const shown = await page.screenshot({clip});
-        const style = await page.addStyleTag({
-          content: 'tbody{visibility:hidden!important}',
-        });
-        const hidden = await page.screenshot({clip});
-        await style.evaluate(element => (element as Element).remove());
-        expect(shown.equals(hidden), `${name} at ${top}`).toBe(true);
+    await atScale(browser, deviceScaleFactor, async page => {
+      for (const [story, name, left, tops] of [
+        [
+          'sticky-header-groups',
+          'Sticky services in three header rows',
+          260,
+          [131, 163, 201],
+        ],
+        [
+          'sticky-header-groups',
+          'Sticky services in two themed header rows',
+          260,
+          [131, 163, 201],
+        ],
+        [
+          'sticky-header-groups-windowed',
+          'Sticky windowed services in header groups',
+          2570,
+          [4031, 4057],
+        ],
+      ] as const) {
+        const table = await openStory(page, story, name, {height: 900});
+        for (const top of tops) {
+          await scrollRegion(table, left, top);
+          expect(await showsRows(table), `${name} at ${top}`).toBe(false);
+        }
       }
-    }
-    await context.close();
+    });
   });
 }
 
@@ -1027,7 +901,7 @@ test('a pinned column splits its group, and the pinned part stays on top of the 
 }) => {
   const table = await openStory(
     page,
-    'core-tablescrollcontainer--sticky-header-groups',
+    'sticky-header-groups',
     'Sticky services in three header rows',
   );
   const read = async () =>
@@ -1075,73 +949,43 @@ test('a pinned column splits its group, and the pinned part stays on top of the 
 
 test.describe("the scroll margin is the stuck header's layout size", () => {
   /**
-   * Scrolls a row to the start, and returns the gap from the header to the row
-   * in the Table's own pixels. A negative gap is a covered row.
+   * Expects rows scrolled to the start to stop at the header's edge, in the
+   * Table's own pixels. A negative gap is a covered row.
    */
-  async function gapAfterScroll(table: Locator) {
-    return table.evaluate(async element => {
-      const settle = async () =>
-        new Promise(resolve =>
-          requestAnimationFrame(() => requestAnimationFrame(resolve)),
-        );
-      const {tHead, tBodies} = element as HTMLTableElement;
-      const scale =
+  async function expectRowsAtEdge(table: Locator) {
+    const scale = await table.evaluate(
+      element =>
         element.getBoundingClientRect().width /
-        (element as HTMLElement).offsetWidth;
-      const gaps: number[] = [];
-      for (const index of [9, 14, 21]) {
-        const row = tBodies[0].rows[index];
-        row.scrollIntoView({block: 'start'});
-        await settle();
-        const gap =
-          row.getBoundingClientRect().top -
-          tHead!.getBoundingClientRect().bottom;
-        gaps.push(gap / scale);
-      }
-      return {least: Math.min(...gaps), most: Math.max(...gaps)};
-    });
+        (element as HTMLElement).offsetWidth,
+    );
+    for (const index of [9, 14, 21]) {
+      const gap = await bodyRow(table, index).evaluate(gapAfterScrollIntoView);
+      expect(gap / scale).toBeGreaterThanOrEqual(-0.5);
+      expect(gap / scale).toBeLessThanOrEqual(1);
+    }
   }
 
   test('in a dialog whose entrance scales it', async ({page}) => {
-    await page.setViewportSize({width: 1024, height: 700});
-    await page.goto(
-      `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--in-dialog&viewMode=story`,
-    );
-    await page.getByRole('button', {name: 'Open services'}).click();
-    const table = page.getByRole('table', {name: 'Services in a dialog'});
-    await expect(table).toBeVisible();
-    await page.evaluate(async () =>
-      Promise.allSettled(
-        document.getAnimations().map(async animation => animation.finished),
-      ),
-    );
-    const gap = await gapAfterScroll(table);
-    expect(gap.least).toBeGreaterThanOrEqual(-0.5);
-    expect(gap.most).toBeLessThanOrEqual(1);
+    const table = await openDialog(page);
+    await page.evaluate(finishAnimations);
+    await expectRowsAtEdge(table);
   });
 
   test('under a transform, for a row and for a focused control', async ({
     page,
   }) => {
-    await openStory(
-      page,
-      'core-tablescrollcontainer--in-panel',
-      'Services in a panel',
-    );
+    const table = await openPanel(page);
     // Scaled before the Table measures its header again.
     await page.addStyleTag({
       content: '#storybook-root{transform:scale(.5);transform-origin:0 0}',
     });
-    const table = page.getByRole('table', {name: 'Services in a panel'});
     await table.evaluate(element => {
       (element as HTMLTableElement).tHead!.rows[0].cells[1].append(
         document.createElement('br'),
         'and team',
       );
     });
-    const gap = await gapAfterScroll(table);
-    expect(gap.least).toBeGreaterThanOrEqual(-0.5);
-    expect(gap.most).toBeLessThanOrEqual(1);
+    await expectRowsAtEdge(table);
     const covered = await table.evaluate(async element => {
       const {tHead, tBodies} = element as HTMLTableElement;
       const region = element.closest('[data-container-corner]')!;
@@ -1171,23 +1015,16 @@ test.describe("the scroll margin is the stuck header's layout size", () => {
     ['a zoom of 1.1', 1, 1.1],
   ] as const) {
     test(`at ${name}`, async ({browser}) => {
-      const context = await browser.newContext({
-        viewport: {width: 1024, height: 600},
-        deviceScaleFactor,
+      await atScale(browser, deviceScaleFactor, async page => {
+        const table = await openStory(
+          page,
+          'sticky-in-stack',
+          'Sticky services in a Stack',
+        );
+        await page.addStyleTag({content: `#storybook-root{zoom:${zoom}}`});
+        await expect(table).toBeVisible();
+        await expectRowsAtEdge(table);
       });
-      const page = await context.newPage();
-      await page.goto(
-        `${storybook?.origin ?? ''}/iframe.html?id=core-tablescrollcontainer--sticky-in-stack&viewMode=story`,
-      );
-      await page.addStyleTag({content: `#storybook-root{zoom:${zoom}}`});
-      const table = page.getByRole('table', {
-        name: 'Sticky services in a Stack',
-      });
-      await expect(table).toBeVisible();
-      const gap = await gapAfterScroll(table);
-      expect(gap.least).toBeGreaterThanOrEqual(-0.5);
-      expect(gap.most).toBeLessThanOrEqual(1);
-      await context.close();
     });
   }
 });
