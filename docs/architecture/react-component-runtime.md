@@ -181,10 +181,13 @@ those contracts, and one user-facing rule that no component owns: how a
   commit, put back a shown region's scroll offsets, and pause a hidden region
   once its motion ends; `useTableCursorPagination`, which uses one Effect to request
   the first page on mount or when the reset key or page size changes, and aborts
-  the in-flight cursor request in cleanup; `useTableRelayPagination`, which uses
-  one Effect to request the page's missing edges one call at a time when a
-  press changes the requested page, or when the connection or the client's
-  loading flag changes, including after a refetch.
+  the in-flight cursor request in cleanup; `useTableRelayPagination`, whose
+  page-change and retry handlers directly start eligible requests for missing
+  edges. Its one Effect only synchronizes with the client when the initial page is
+  incomplete or when a query, page size, refetch, edge count, client loading
+  state, or request completion leaves the page short. A handler or the Effect
+  starts no request if no edges are missing or no new request is eligible,
+  including while another request is in flight.
   The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
   announcement Effect INV10 keeps in ChatTypingIndicator; about 230 Effects in
