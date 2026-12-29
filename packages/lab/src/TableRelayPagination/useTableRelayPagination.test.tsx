@@ -259,7 +259,7 @@ describe('useTableRelayPagination', () => {
     function Sized() {
       const [pageSize, setPageSize] = useState(2);
       const pagination = useTableRelayPagination<Row>({
-        connection: connection(2),
+        connection: connection(1),
         loadNext,
         pageSize,
         pagination: {pageSizeOptions: [2, 4], onPageSizeChange: setPageSize},
@@ -276,13 +276,47 @@ describe('useTableRelayPagination', () => {
       );
     }
     render(<Sized />);
+    expect(calls.map(call => call.count)).toEqual([1]);
+    await act(async () => calls[0].resolve());
 
     await user.click(screen.getByRole('combobox', {name: 'Items per page'}));
     await user.click(
       await screen.findByRole('option', {name: '4', hidden: true}),
     );
 
-    expect(calls.map(call => call.count)).toEqual([2]);
+    expect(calls.map(call => call.count)).toEqual([1, 3]);
+  });
+
+  it('asks for the next page inside the click, before the update commits', async () => {
+    const {loadNext} = createLoader();
+    render(<Fixture value={connection(3)} loadNext={loadNext} />);
+    const next = screen.getByRole('button', {name: 'Go to next page'});
+
+    await act(async () => {
+      next.click();
+      expect(loadNext).toHaveBeenCalledExactlyOnceWith(1);
+      expect(status()).toBe('page 1');
+    });
+    expect(status()).toBe('page 1, loading');
+    expect(names()).toEqual(['Ada', 'Ben']);
+    expect(loadNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries inside the click, before the update commits', async () => {
+    const {loadNext, calls} = createLoader();
+    render(<Fixture value={connection(3)} loadNext={loadNext} />);
+    await clickNext();
+    await act(async () => calls[0].reject(new Error('Network down')));
+    expect(status()).toBe('page 1, Network down');
+    const retry = screen.getByRole('button', {name: 'Retry'});
+
+    await act(async () => {
+      retry.click();
+      expect(calls.map(call => call.count)).toEqual([1, 1]);
+      expect(status()).toBe('page 1, Network down');
+    });
+    expect(status()).toBe('page 1, loading');
+    expect(loadNext).toHaveBeenCalledTimes(2);
   });
 
   it('asks only for the edges that the next page still lacks', async () => {
@@ -313,6 +347,26 @@ describe('useTableRelayPagination', () => {
     rerender(<Fixture value={connection(5)} loadNext={loadNext} />);
     expect(names()).toEqual(['Eve']);
     expect(status()).toBe('page 3');
+  });
+
+  it('does not request again for a new loader until the edge count changes', async () => {
+    const {loadNext, calls} = createLoader();
+    const {loadNext: replacement} = createLoader();
+    const {rerender} = render(
+      <Fixture value={connection(2)} loadNext={loadNext} />,
+    );
+    await clickNext();
+    expect(loadNext).toHaveBeenCalledExactlyOnceWith(2);
+
+    rerender(<Fixture value={connection(2)} loadNext={replacement} />);
+    expect(replacement).not.toHaveBeenCalled();
+    await act(async () => calls[0].resolve());
+    expect(replacement).not.toHaveBeenCalled();
+    expect(status()).toBe('page 1');
+
+    rerender(<Fixture value={connection(3)} loadNext={replacement} />);
+    expect(replacement).toHaveBeenCalledExactlyOnceWith(1);
+    expect(status()).toBe('page 1, loading');
   });
 
   it('allows an explicit retry when a settled request publishes no new edges', async () => {

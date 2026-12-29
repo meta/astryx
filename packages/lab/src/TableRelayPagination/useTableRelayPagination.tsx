@@ -9,7 +9,7 @@
  *   draws the pagination controls and the loading state
  * @position Lab data adapter over the core Pagination component
  */
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
   paginateData,
@@ -114,6 +114,14 @@ interface Scope extends Query {
   startedAt: number | null;
 }
 
+interface LoadRequest {
+  token: object;
+  resetKey: unknown;
+  edgeCount: number;
+  isLoadingNext: boolean | undefined;
+  loadNext: (count: number) => PromiseLike<unknown>;
+}
+
 function isQuery(state: Query, query: Query): boolean {
   return (
     Object.is(state.resetKey, query.resetKey) &&
@@ -191,8 +199,8 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
   const edgeCount = connection?.edges?.length ?? 0;
   const hasNextPage = connection?.pageInfo.hasNextPage ?? false;
   const lastLoadedPage = Math.max(1, Math.ceil(nodes.length / pageSize));
-  const isPageLoaded = (target: number) =>
-    !hasNextPage || nodes.length >= target * pageSize;
+  const countMissing = (target: number) =>
+    hasNextPage ? Math.max(0, target * pageSize - nodes.length) : 0;
 
   // A new resetKey or page size starts a new scope in this render: page 1,
   // and no busy state or error from the earlier query. A start count that the
@@ -206,12 +214,11 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     setScope(current);
   }
   const {token, target, error, startedAt} = current;
-  const page = isPageLoaded(target)
-    ? Math.min(target, hasNextPage ? Infinity : lastLoadedPage)
-    : Math.min(current.shown, lastLoadedPage);
-  const missing = hasNextPage
-    ? Math.max(0, target * pageSize - nodes.length)
-    : 0;
+  const missing = countMissing(target);
+  const page =
+    missing === 0
+      ? Math.min(target, hasNextPage ? Infinity : lastLoadedPage)
+      : Math.min(current.shown, lastLoadedPage);
 
   const [isCalling, setIsCalling] = useState(false);
   const callRef = useRef<{
@@ -221,16 +228,64 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
     /** True once the client flag reported this call as running. */
     hasRun: boolean;
   } | null>(null);
-  const loadNextRef = useCommittedRef(loadNext);
+  const loadRequest = useMemo<LoadRequest>(
+    () => ({token, resetKey, edgeCount, isLoadingNext, loadNext}),
+    [token, resetKey, edgeCount, isLoadingNext, loadNext],
+  );
+  const interactionRef = useCommittedRef({
+    loadRequest,
+    page,
+    target,
+    countMissing,
+  });
 
-  // Effect: synchronizes the client with the requested page: it asks loadNext
-  // for the edges that the page lacks, one call at a time. Not a callback, ref
-  // callback or CSS because a refetch or the client's flag can change what the
-  // page lacks without an event. A refetch drops the call in flight in a
-  // client such as Relay, and that call never settles. The client flag says
-  // when the call ended. Without the flag, a new resetKey or a connection
-  // shorter than the call's start count suggests that a refetch dropped it.
+  const startLoad = useCallback((request: LoadRequest, needed: number) => {
+    if (
+      needed === 0 ||
+      callRef.current != null ||
+      request.isLoadingNext === true
+    ) {
+      return;
+    }
+    const {resetKey, edgeCount: count, token} = request;
+    const info = {resetKey, count, token, hasRun: false};
+    // Claim the call before invoking the client, which can update the connection.
+    callRef.current = info;
+    setIsCalling(true);
+    setScope(state =>
+      state.token === token ? {...state, startedAt: count} : state,
+    );
+    let call: PromiseLike<unknown>;
+    try {
+      call = request.loadNext(needed);
+    } catch (reason) {
+      call = Promise.reject(reason);
+    }
+    const settle = (failure: Error | null) => {
+      // A call that the hook already forgot changes nothing.
+      if (callRef.current !== info) {
+        return;
+      }
+      callRef.current = null;
+      setIsCalling(false);
+      if (failure != null) {
+        setScope(state =>
+          state.token === token ? {...state, error: failure} : state,
+        );
+      }
+    };
+    Promise.resolve(call).then(
+      () => settle(null),
+      reason => settle(toError(reason)),
+    );
+  }, []);
+
+  // Effect: synchronizes the Relay client's connection and loading flag with
+  // the page. Not a callback, ref callback or CSS because initial data,
+  // refetches and released calls can leave missing edges without an event or
+  // a DOM change. A page change or retry starts its own eligible call.
   useEffect(() => {
+    const {resetKey, edgeCount, isLoadingNext} = loadRequest;
     const inFlight = callRef.current;
     if (inFlight != null) {
       if (isLoadingNext === true) {
@@ -251,74 +306,42 @@ export function useTableRelayPagination<T extends Record<string, unknown>>(
         return;
       }
     }
-    if (
-      missing === 0 ||
-      error != null ||
-      startedAt === edgeCount ||
-      callRef.current != null ||
-      isLoadingNext === true
-    ) {
-      return;
+    if (error == null && startedAt !== edgeCount) {
+      startLoad(loadRequest, missing);
     }
-    let call: PromiseLike<unknown>;
-    try {
-      call = loadNextRef.current(missing);
-    } catch (reason) {
-      call = Promise.reject(reason);
-    }
-    const count = edgeCount;
-    const info = {resetKey, count, token, hasRun: false};
-    callRef.current = info;
-    setIsCalling(true);
-    setScope(state =>
-      state.token === token ? {...state, startedAt: count} : state,
-    );
-    const settle = (failure: Error | null) => {
-      // A call that the hook already forgot changes nothing.
-      if (callRef.current !== info) {
-        return;
-      }
-      callRef.current = null;
-      setIsCalling(false);
-      if (failure != null) {
-        setScope(state =>
-          state.token === token ? {...state, error: failure} : state,
-        );
-      }
-    };
-    Promise.resolve(call).then(
-      () => settle(null),
-      reason => settle(toError(reason)),
-    );
     // isCalling runs the Effect again when a call settles.
-  }, [
-    missing,
-    error,
-    startedAt,
-    edgeCount,
-    isCalling,
-    token,
-    resetKey,
-    isLoadingNext,
-    loadNextRef,
-  ]);
+  }, [missing, error, startedAt, isCalling, loadRequest, startLoad]);
 
   const onPageChange = (next: number) => {
-    const shown = isPageLoaded(next) ? next : page;
+    const {loadRequest, countMissing, page} = interactionRef.current;
+    const needed = countMissing(next);
+    const shown = needed === 0 ? next : page;
     // A call in flight keeps its start count, so it is not asked for again.
     const isCallInFlight = callRef.current != null;
-    setScope(state => ({
-      ...state,
-      shown,
-      target: next,
-      error: null,
-      startedAt: isCallInFlight ? state.startedAt : null,
-    }));
+    setScope(state =>
+      state.token === loadRequest.token
+        ? {
+            ...state,
+            shown,
+            target: next,
+            error: null,
+            startedAt: isCallInFlight ? state.startedAt : null,
+          }
+        : state,
+    );
+    startLoad(loadRequest, needed);
   };
   const retry = () => {
-    if (callRef.current == null) {
-      setScope(state => ({...state, error: null, startedAt: null}));
+    if (callRef.current != null) {
+      return;
     }
+    const {loadRequest, countMissing, target} = interactionRef.current;
+    setScope(state =>
+      state.token === loadRequest.token
+        ? {...state, error: null, startedAt: null}
+        : state,
+    );
+    startLoad(loadRequest, countMissing(target));
   };
 
   // The requested page waits while a call runs or is about to start.
