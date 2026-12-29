@@ -353,11 +353,10 @@ export const StickyOnPage: StoryObj = {
 };
 
 /**
- * Wide columns on a page: in Chrome 156 and later the header sticks to the
- * page while the columns scroll inside the Table. In older Chrome, Safari and
- * Firefox the header scrolls away with the rows; see
- * StickyWideUnscrolledInPane for a wide Table whose header sticks in every
- * browser.
+ * Wide columns on a page: in Chrome the header sticks to the page while the
+ * columns scroll inside the Table. In Safari and Firefox it scrolls away with
+ * the rows; see StickyWideUnscrolledInPane for a wide Table whose header
+ * sticks in every browser.
  */
 export const StickyWideOnPage: StoryObj = {
   render: () => (

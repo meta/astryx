@@ -145,10 +145,10 @@ the behavior.
   possible; fixed header/footer slots are not a general substitute.
   Exception: while a Table's own Scroll region scrolls its columns inline,
   `module:Table/useTableSticky` clips the region's block axis
-  (`overflow: auto clip`). In a browser that keeps `clip` beside `auto` (Chrome
-  156 and later), the Table's header and footer use the outer block owner; in
-  older Chrome, WebKit and Firefox it computes to `auto hidden`, the region
-  becomes their nearest CSS scroll container on both axes, and they stay in flow
+  (`overflow: auto clip`). In Chrome the Table's header and footer then use the
+  outer block owner; in Safari and Firefox it computes to `auto hidden`, the
+  region becomes their nearest CSS scroll container on both axes, and they stay
+  in flow
   (`module:Table/useTableSticky` FR8).
 - **FR11 — Native CSS sticky is conditional implementation detail.** Native
   `position: sticky` MAY be used when the browser's nearest CSS scroll container
