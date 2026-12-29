@@ -23,7 +23,7 @@ import {
   type ReorderMessages,
 } from '@astryxdesign/core/internal/reorder-mode';
 import type {AnnounceFn} from '@astryxdesign/core/hooks';
-import {createColumnDrag} from './columnDrag';
+import {createColumnDrag, leafHeaderCells} from './columnDrag';
 
 /** The latest render's options and strings. */
 export interface ColumnReorderConfiguration {
@@ -153,11 +153,10 @@ export function createColumnReorder(
       at < order.length - 1 ? nameAt(order, at + 1) : null,
     );
 
-  // Table names each header cell by its column's key.
   const headerOf = (key: string) =>
-    Array.from(
-      scrollArea?.current?.querySelectorAll<HTMLElement>('thead th') ?? [],
-    ).find(header => header.getAttribute('data-column-key') === key) ?? null;
+    leafHeaderCells(scrollArea?.current?.querySelector('table')).find(
+      header => header.getAttribute('data-column-key') === key,
+    ) ?? null;
 
   /** Shows the line at `x`, in viewport pixels, beside the table's cells. */
   const showLineAt = (x: number) => {
