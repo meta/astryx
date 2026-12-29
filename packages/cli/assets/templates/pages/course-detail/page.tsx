@@ -86,10 +86,14 @@ import {
 // room, and stacks once larger text would squeeze it narrower.
 const lessonStyles = stylex.create({
   main: {
-    flex: '1 1 12rem',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '12rem',
   },
   title: {
-    flex: '1 1 8rem',
+    flexGrow: 1,
+    flexShrink: 1,
+    flexBasis: '6rem',
   },
 });
 
