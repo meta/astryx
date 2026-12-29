@@ -353,10 +353,11 @@ export const StickyOnPage: StoryObj = {
 };
 
 /**
- * Wide columns on a page: in Chromium the header sticks to the
- * page while the columns scroll inside the Table. In Safari and Firefox the
- * header scrolls away with the rows; see StickyWideUnscrolledInPane for a
- * wide Table whose header sticks in every browser.
+ * Wide columns on a page: in Chrome 156 and later the header sticks to the
+ * page while the columns scroll inside the Table. In older Chrome, Safari and
+ * Firefox the header scrolls away with the rows; see
+ * StickyWideUnscrolledInPane for a wide Table whose header sticks in every
+ * browser.
  */
 export const StickyWideOnPage: StoryObj = {
   render: () => (
@@ -675,7 +676,12 @@ export const StickyGridInStack: StoryObj = {
 function TwoHeaderRowsTable({label}: {label: string}) {
   const sticky = useTableSticky();
   return (
-    <Card height={300}>
+    // The rows hold nothing focusable, so the Card is the tab stop that scrolls.
+    <Card
+      height={300}
+      role="group"
+      aria-label={`${label}, scrolls`}
+      tabIndex={0}>
       <Table aria-label={label} sticky={sticky}>
         <TableHeader>
           <TableRow isHeaderRow>

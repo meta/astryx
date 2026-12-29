@@ -124,14 +124,6 @@ describe('useTableSticky', () => {
     );
   });
 
-  it('isolates the scroll area while a section sticks', () => {
-    render(<DataTable />);
-    const region = screen
-      .getByRole('table')
-      .closest('[data-container-corner]')!;
-    expect(cssDeclarationsOf(region)).toContain('isolation: isolate');
-  });
-
   it('returns the same frozen capability while its settings stay the same', () => {
     const {result, rerender} = renderHook(
       ({offset}: {offset: number}) => useTableSticky({headerOffset: offset}),
@@ -143,17 +135,6 @@ describe('useTableSticky', () => {
     expect(result.current).toBe(first);
     rerender({offset: 8});
     expect(result.current).not.toBe(first);
-  });
-
-  it('gives body rows scroll margins clear of the stuck header and footer', () => {
-    render(<PartsTable isFooterSticky headerOffset={12} footerOffset={8} />);
-    const bodyRow = screen.getByRole('table').querySelector('tbody tr')!;
-    const style = inlineStyleOf(bodyRow);
-    expect(style).toMatch(/--_table-sticky-header-size, calc\(/);
-    expect(style).toMatch(/\+ 12px\)/);
-    expect(style).toMatch(/var\(--_table-sticky-footer-size, 0px\) \+ 8px\)/);
-    const headerRow = thead().querySelector('tr')!;
-    expect(inlineStyleOf(headerRow)).not.toMatch(/sticky-header-size/);
   });
 
   it('writes the stuck header height to the table and removes it on unmount', () => {

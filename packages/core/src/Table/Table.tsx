@@ -458,7 +458,7 @@ function TableInner<T extends Record<string, unknown>>({
     () => buildTableStylePlugin<T>(isUnscrolled),
     [isUnscrolled],
   );
-  const stickyParts = getTableStickyParts(sticky);
+  const stickyParts = useMemo(() => getTableStickyParts(sticky), [sticky]);
   const stickyPlugin = stickyParts?.plugin;
   const basePlugins = useMemo(
     () => (stickyPlugin == null ? [tablePlugin] : [tablePlugin, stickyPlugin]),
