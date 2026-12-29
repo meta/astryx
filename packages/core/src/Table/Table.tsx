@@ -38,7 +38,7 @@ import {
   type TableStickyCapability,
 } from './tableStickyCapability';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
-import {useScrollableArea} from '../hooks/useScrollableArea';
+import {useScrollableAreaInternal} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
@@ -175,8 +175,13 @@ const tableStyles = stylex.create({
     fontFamily: 'inherit',
     color: colorVars['--color-text-primary'],
   },
+  // In a scroller whose content box is max-content (ScrollableArea), a
+  // percentage width has nothing to resolve against, and browsers grow the
+  // table to a million pixels. So it takes its columns' width, with a 100%
+  // floor that BaseTable merges into its column floors.
   columnsWidth: {
     width: 'max-content',
+    minWidth: '100%',
   },
 });
 
@@ -295,10 +300,16 @@ function TableScrollWrapper({
   // An axis scrolls only while it overflows and clips until then, so a fitting
   // Table keeps all its rows' height, and one that a layout shrinks scrolls
   // its rows instead of cutting them off.
-  const {getViewportProps, getContentProps, state} = useScrollableArea({
+  const {getViewportProps, getContentProps, state} = useScrollableAreaInternal({
     axis: isScrollable ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
     overscroll: 'contain',
+    // At its block ends the region hands wheel scrolling on to the page.
+    isBlockOverscrollAllowed: true,
+    // While only the columns scroll, the sections stick to the scroller around
+    // the Table in Chrome. Safari and Firefox compute `clip` as `hidden` here,
+    // and the sections stay in flow.
+    isFittingBlockClipped: hasStickySection,
   });
   // The spread below replaces className and style. Merge the plugin's instead.
   const {
@@ -370,19 +381,6 @@ function TableScrollWrapper({
     ),
   });
 
-  // At its block ends the region hands wheel scrolling on to the page. Both
-  // overrides are inline because the scroll hook sets overscroll inline and
-  // owns the overflow class.
-  if (state.block.isScrollable) {
-    viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
-  }
-  if (
-    hasStickySection &&
-    state.inline.isScrollable &&
-    !state.block.isScrollable
-  ) {
-    viewportProps.style = {...viewportProps.style, ...sticky.wrapper.clipBlock};
-  }
   return (
     <div {...viewportProps}>
       <div {...getContentProps<HTMLDivElement>({style: CONTENT_STYLE})}>
@@ -407,17 +405,7 @@ function buildTableStylePlugin<T extends Record<string, unknown>>(
       // the <table> element and names it with the canonical `table` target.
       // Adding it here too would put the token on twice.
       return {
-        // In a scroller whose content box is max-content (ScrollableArea), a
-        // percentage width has nothing to resolve against, and browsers grow
-        // the table to a million pixels. So it takes its columns' width, with
-        // a 100% floor, inline because BaseTable merges the column floors
-        // into the inline min-width.
-        htmlProps: isUnscrolled
-          ? {
-              ...props.htmlProps,
-              style: {minWidth: '100%', ...props.htmlProps.style},
-            }
-          : props.htmlProps,
+        htmlProps: props.htmlProps,
         xstyle: [
           ...props.xstyle,
           tableStyles.base,

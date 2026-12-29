@@ -12,7 +12,7 @@
  */
 
 import {createSharedContext} from '../utils/sharedContext';
-import type {CSSProperties, RefCallback} from 'react';
+import type {RefCallback} from 'react';
 import type {StyleXStyles} from '../theme/types';
 import type {TableStickyHeaderParts} from './TableStickyHeaderContext';
 
@@ -32,8 +32,6 @@ export interface TableStickySections {
   wrapper: {
     squeezable: StyleXStyles;
     rowScroller: StyleXStyles;
-    /** An inline style, for while only the columns scroll. */
-    clipBlock: CSSProperties;
   };
 }
 
