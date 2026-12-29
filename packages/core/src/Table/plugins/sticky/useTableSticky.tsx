@@ -82,10 +82,9 @@ const wrapperStyles = stylex.create({
   },
 });
 
-// While only the columns scroll, a browser that keeps `clip` beside `auto`
-// (Chrome 156 and later) makes the region no block scroll container, so the
-// sections stick to the scroller around the Table. Others compute it as
-// `hidden`, and the sections stay in flow.
+// While only the columns scroll, this lets the sections stick to the scroller
+// around the Table in Chrome. Safari and Firefox compute it as `hidden`, and
+// the sections stay in flow.
 const CLIP_BLOCK = Object.freeze({overflowY: 'clip'} as const);
 
 const WRAPPER = Object.freeze({
@@ -121,19 +120,14 @@ function measureSection(property: string) {
       return undefined;
     }
     // The layout size, not a client rect: a transform, such as a dialog's
-    // entrance, scales the rect but not the margin. `offsetHeight` rounds, so
-    // it is the last resort.
-    const write = (entry: ResizeObserverEntry | null) => {
+    // entrance, scales the rect but not the margin. There is no entry when the
+    // app already observes the section.
+    const stop = observeResizeAfterLayout(section, entry => {
       const height =
-        entry?.borderBoxSize?.[0]?.blockSize ||
-        parseFloat(getComputedStyle(section).height) ||
-        section.offsetHeight;
+        entry?.borderBoxSize[0].blockSize ??
+        parseFloat(getComputedStyle(section).height);
       table.style.setProperty(property, `${height}px`);
-    };
-    const stop = observeResizeAfterLayout(section, write);
-    if (stop == null) {
-      write(null);
-    }
+    });
     return () => {
       stop?.();
       table.style.removeProperty(property);

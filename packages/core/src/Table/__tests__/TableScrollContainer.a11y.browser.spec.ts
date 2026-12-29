@@ -566,8 +566,7 @@ test('with sticky, a narrow Table sticks to the page, and a wide one where the b
     'sticky-wide-on-page',
     'Sticky wide services on the page',
   );
-  // Chrome 156 and later keep `clip`. Others compute it as `hidden`, so the
-  // region is a block scroll container and the header stays in flow.
+  // Where `clip` computes to `hidden`, the header stays in flow.
   const keepsClip = await page.evaluate(() => {
     const probe = document.createElement('div');
     probe.style.overflow = 'auto clip';
