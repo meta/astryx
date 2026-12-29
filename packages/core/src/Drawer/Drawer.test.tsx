@@ -2142,25 +2142,46 @@ describe('Drawer unmounting while open', () => {
 // A field with `autoFocus` takes focus while React commits it, before the
 // drawer records its opener.
 describe('Drawer opening with an autoFocus field', () => {
-  function Editor({hasScrim}: {hasScrim: boolean}) {
+  // With `mountsOpen`, the first click mounts a drawer that is already open.
+  // StrictMode replays the open Effect only for a drawer that mounts that way.
+  function Editor({
+    hasScrim,
+    mountsOpen,
+  }: {
+    hasScrim: boolean;
+    mountsOpen: boolean;
+  }) {
     const [isOpen, setIsOpen] = useState(false);
+    const [isMounted, setIsMounted] = useState(!mountsOpen);
     return (
       <>
-        <button type="button" onClick={() => setIsOpen(true)}>
+        <button
+          type="button"
+          onClick={() => {
+            setIsMounted(true);
+            setIsOpen(true);
+          }}>
           Edit
         </button>
-        <Drawer
-          isOpen={isOpen}
-          onOpenChange={setIsOpen}
-          label="Edit row"
-          hasScrim={hasScrim}>
-          {isOpen && (
-            <TextInput label="Name" value="" onChange={() => {}} hasAutoFocus />
-          )}
-          <button type="button" onClick={() => setIsOpen(false)}>
-            Done
-          </button>
-        </Drawer>
+        {isMounted && (
+          <Drawer
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            label="Edit row"
+            hasScrim={hasScrim}>
+            {isOpen && (
+              <TextInput
+                label="Name"
+                value=""
+                onChange={() => {}}
+                hasAutoFocus
+              />
+            )}
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Done
+            </button>
+          </Drawer>
+        )}
       </>
     );
   }
@@ -2188,7 +2209,7 @@ describe('Drawer opening with an autoFocus field', () => {
       const mode = `${hasScrim ? 'modal' : 'non-modal'}${isStrict ? ', StrictMode' : ''}`;
       it(`returns focus to the opener (${mode})`, () => {
         vi.useFakeTimers();
-        render(<Editor hasScrim={hasScrim} />, {
+        render(<Editor hasScrim={hasScrim} mountsOpen={isStrict} />, {
           wrapper: isStrict ? StrictMode : undefined,
         });
         const edit = screen.getByRole('button', {name: 'Edit'});

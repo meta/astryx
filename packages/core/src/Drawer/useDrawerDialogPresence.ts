@@ -41,10 +41,11 @@ import {
   isLayerFocusStranded,
   ownsFocus,
   prepareFocusReturnOnRemoval,
+  noteFocusSource,
+  takeLayerOpener,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
-import {isHTMLElement} from '../utils/nodeType';
 import {
   ancestorsAbove,
   focusedOutsideFrames,
@@ -153,10 +154,6 @@ export function useDrawerDialogPresence({
   // Element focused when the drawer opened. A close that strands focus
   // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
-  // A field with `autoFocus` takes focus while React commits it, before the
-  // effect below runs. The focus event it fires names the element that lost
-  // focus, which is the opener.
-  const autoFocusOpenerRef = useRef<HTMLElement | null>(null);
   // Whether focus entered the drawer during this open cycle.
   const focusRecordRef = useRef<LayerFocusRecord | null>(null);
 
@@ -170,15 +167,10 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        const focused = document.activeElement as HTMLElement | null;
-        // With focus already inside, the opener is the element that lost it.
-        // A StrictMode replay has none to report and keeps the first one.
-        if (focused == null || !dialog.contains(focused)) {
-          triggerElementRef.current = focused;
-        } else if (autoFocusOpenerRef.current != null) {
-          triggerElementRef.current = autoFocusOpenerRef.current;
+        const opener = takeLayerOpener(dialog);
+        if (opener !== undefined) {
+          triggerElementRef.current = opener;
         }
-        autoFocusOpenerRef.current = null;
         focusRecordRef.current?.stopListening();
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialog,
@@ -278,15 +270,8 @@ export function useDrawerDialogPresence({
 
   return {
     onFocusCapture: event => {
-      const dialog = event.currentTarget;
-      const from = event.relatedTarget;
-      if (
-        autoFocusOpenerRef.current == null &&
-        !isDrawerHostOpen(dialog, isModal) &&
-        isHTMLElement(from) &&
-        !dialog.contains(from)
-      ) {
-        autoFocusOpenerRef.current = from;
+      if (!isDrawerHostOpen(event.currentTarget, isModal)) {
+        noteFocusSource(event);
       }
     },
   };
