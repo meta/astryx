@@ -91,6 +91,10 @@ const railStyles = stylex.create({
     minWidth: '4ch',
     textAlign: 'end',
   },
+  // Lets the related-course cards size from the rail they sit in.
+  relatedRail: {
+    containerType: 'inline-size',
+  },
 });
 
 const COURSE = {
@@ -693,20 +697,25 @@ function SyllabusSection() {
                       key={lesson.title}
                       gap={2}
                       vAlign="center"
-                      hAlign="between">
+                      hAlign="between"
+                      wrap="wrap">
                       <HStack gap={2} vAlign="center">
                         <Icon icon={PlayIcon} size="sm" />
-                        <Text type="body">{lesson.title}</Text>
-                        {lesson.badge && (
-                          <StackItem>
-                            <Badge
-                              label={lesson.badge}
-                              variant={
-                                lesson.badge === 'Project' ? 'warning' : 'info'
-                              }
-                            />
-                          </StackItem>
-                        )}
+                        <HStack gap={2} vAlign="center" wrap="wrap">
+                          <Text type="body">{lesson.title}</Text>
+                          {lesson.badge && (
+                            <StackItem>
+                              <Badge
+                                label={lesson.badge}
+                                variant={
+                                  lesson.badge === 'Project'
+                                    ? 'warning'
+                                    : 'info'
+                                }
+                              />
+                            </StackItem>
+                          )}
+                        </HStack>
                       </HStack>
                       <Text
                         type="supporting"
@@ -1181,13 +1190,18 @@ function RelatedRail() {
             </Link>
           }
         />
-        <Carousel hasSnap hasEdgeFade gap={3} aria-label="More courses">
+        <Carousel
+          hasSnap
+          hasEdgeFade
+          gap={3}
+          aria-label="More courses"
+          xstyle={railStyles.relatedRail}>
           {RELATED.map(course => (
             // A slide sizes to its content, so a long title would make the
             // card wider than a phone's rail. A set width keeps the card and
             // its price inside the rail; a longer title ends in an ellipsis
             // after two lines.
-            <Card key={course.title} padding={4} width="min(18rem, 80vw)">
+            <Card key={course.title} padding={4} width="min(18rem, 100cqw)">
               <VStack gap={2}>
                 <Badge label={course.topic} />
                 <Text type="large" weight="bold" maxLines={2}>
