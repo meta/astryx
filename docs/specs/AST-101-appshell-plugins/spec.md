@@ -174,10 +174,15 @@ mapping from app state to a plugin.
 
 ## Current-state impact
 
-- The AppShell component record owns the public prop and projections for
-  transformed regions. The transform-driven sticky offset in FR4 extends that
-  record's `auto` contract; it does not change its no-plugin behavior. The
-  existing hidden-regions decision and FR19-FR21 own the visibility path.
+- `component:AppShell` adds `plugins` to its public concepts and owns the
+  resulting shell projections. This projection amends the component's "Does
+  not own" boundary for region transforms, provider wrapping, built-in preset
+  integration, and transform-based replacement of region content and padding.
+  This record owns transform composition; the hook owns the mapping from app
+  state to the preset, and the app still owns its toggle, shortcut and exit
+  control. FR4 extends the component's `auto` sticky offset only for
+  plugin-driven header changes. Its hidden-regions decision and FR19-FR21
+  continue to own visibility, focus and motion.
 - `component:MobileNav` retains native close and opener restoration, including
   the hidden-opener fallback. This record does not amend its focus policy.
 - FR1 gap: AppShell takes its slots directly; independent features cannot
