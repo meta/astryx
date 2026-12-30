@@ -189,7 +189,10 @@ analytics system, and an app with no provider sees no change.
   public API. Astryx adds no data attribute.
 - `architecture:react-component-runtime`: Astryx adds no Effect for this
   record. It renders the app's components; their effects are the app's.
-- `architecture:component-import-boundaries`: FR12 sits inside INV10's budget.
+- `architecture:component-import-boundaries`: FR12 sits inside INV10's budget,
+  and the lazy-surface boundary keeps INV6's error handling around the app's
+  `suspense` component (FR6). FR10 adds no load: each surface loads at the
+  moment INV1 and INV2 already name.
 - Spinner, LazySurfaceBoundary, Markdown's plugin boundaries, the surfaces in
   FR10, and Dialog, Drawer, BottomSheet and Collapsible import one internal,
   unexported module that holds the loading context. It is base code
