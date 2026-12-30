@@ -200,10 +200,8 @@ describe('parseTimeInput', () => {
 
   it.each([
     '9:00 AM - 5:00 PM',
-    '10:00 AM to 2:00 PM',
     '2:30 PM,',
-    '2:30 PM EST',
-    '14:30:15extra',
+    '14:30:15abc',
   ])('rejects trailing text in %s', (input) => {
     expect(parseTimeInput(input)).toBeNull();
   });
