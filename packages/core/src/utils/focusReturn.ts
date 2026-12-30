@@ -11,7 +11,8 @@
  *   into view (`revealReturnTarget`); the path that moves
  *   focus out of removed or hidden content; and the focus return that
  *   Popover, Dialog and DropdownMenu run as they close (`trackLayerFocus`,
- *   `restoreLayerFocus`).
+ *   `restoreLayerFocus`); the opener of a layer whose content takes focus
+ *   before the layer records it (`noteFocusSource`, `takeLayerOpener`).
  * @position Utility; used by the focus trap (Popover, Drawer), by Dialog,
  *   DropdownMenu, BottomSheet and disclosures that hide focused content, and
  *   by useFocusAcrossSwap. isFocusDetached lives in isFocusDetached.ts,
@@ -503,6 +504,47 @@ export function prepareFocusReturnOnRemoval(
       }
     });
   };
+}
+
+// The element focus left as it entered a layer that had not opened yet. A
+// field with `autoFocus` takes focus while React commits it, before the layer
+// records its opener.
+const focusSources = sharedWeakMap<Element, HTMLElement>(
+  'utils/focus-return/focus-sources',
+  1,
+);
+
+/**
+ * Notes where focus came from as it enters a layer from outside. Call it from
+ * the layer root's capture `focus` handler while the layer is not yet open.
+ */
+export function noteFocusSource(event: {
+  readonly currentTarget: Element;
+  readonly relatedTarget: EventTarget | null;
+}): void {
+  const {currentTarget: layer, relatedTarget: from} = event;
+  if (
+    !focusSources.has(layer) &&
+    isHTMLElement(from) &&
+    !layer.contains(from)
+  ) {
+    focusSources.set(layer, from);
+  }
+}
+
+/**
+ * The element that opens `layer` now: the focused element, or, once focus is
+ * already inside the layer, the one `noteFocusSource` noted. Undefined when
+ * focus is inside and nothing was noted, as in a StrictMode replay, so the
+ * caller keeps the opener it has.
+ */
+export function takeLayerOpener(
+  layer: Element,
+): HTMLElement | null | undefined {
+  const source = focusSources.get(layer);
+  focusSources.delete(layer);
+  const focused = document.activeElement as HTMLElement | null;
+  return focused != null && layer.contains(focused) ? source : focused;
 }
 
 /** Where the opener sat among one ancestor's tab stops when its layer opened. */

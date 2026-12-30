@@ -34,6 +34,7 @@ import * as stylex from '@stylexjs/stylex';
 import {Drawer} from './Drawer';
 import {DrawerHeader} from './DrawerHeader';
 import {Button} from '../Button';
+import {TextInput} from '../TextInput';
 import {ButtonGroup} from '../ButtonGroup';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {useCollapsible} from '../Collapsible/useCollapsible';
@@ -2136,4 +2137,96 @@ describe('Drawer unmounting while open', () => {
 
     expect(screen.getByRole('button', {name: 'Save'})).toHaveFocus();
   });
+});
+
+// A field with `autoFocus` takes focus while React commits it, before the
+// drawer records its opener.
+describe('Drawer opening with an autoFocus field', () => {
+  // With `mountsOpen`, the first click mounts a drawer that is already open.
+  // StrictMode replays the open Effect only for a drawer that mounts that way.
+  function Editor({
+    hasScrim,
+    mountsOpen,
+  }: {
+    hasScrim: boolean;
+    mountsOpen: boolean;
+  }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const [isMounted, setIsMounted] = useState(!mountsOpen);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setIsMounted(true);
+            setIsOpen(true);
+          }}>
+          Edit
+        </button>
+        {isMounted && (
+          <Drawer
+            isOpen={isOpen}
+            onOpenChange={setIsOpen}
+            label="Edit row"
+            hasScrim={hasScrim}>
+            {isOpen && (
+              <TextInput
+                label="Name"
+                value=""
+                onChange={() => {}}
+                hasAutoFocus
+              />
+            )}
+            <button type="button" onClick={() => setIsOpen(false)}>
+              Done
+            </button>
+          </Drawer>
+        )}
+      </>
+    );
+  }
+
+  // jsdom has no `:modal`. The focus trap asks it, to leave a modal drawer's
+  // focus return to the drawer.
+  beforeEach(() => {
+    const {matches} = Element.prototype;
+    vi.spyOn(HTMLDialogElement.prototype, 'matches').mockImplementation(
+      function (this: HTMLDialogElement, selector: string) {
+        return selector === ':modal'
+          ? vi.mocked(this.showModal).mock.contexts.includes(this) && this.open
+          : matches.call(this, selector);
+      },
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  for (const hasScrim of [true, false]) {
+    for (const isStrict of [false, true]) {
+      const mode = `${hasScrim ? 'modal' : 'non-modal'}${isStrict ? ', StrictMode' : ''}`;
+      it(`returns focus to the opener (${mode})`, () => {
+        vi.useFakeTimers();
+        render(<Editor hasScrim={hasScrim} mountsOpen={isStrict} />, {
+          wrapper: isStrict ? StrictMode : undefined,
+        });
+        const edit = screen.getByRole('button', {name: 'Edit'});
+        for (let open = 0; open < 2; open++) {
+          edit.focus();
+          fireEvent.click(edit);
+          expect(screen.getByLabelText('Name')).toHaveFocus();
+
+          fireEvent.click(
+            screen.getByRole('button', {name: 'Done', hidden: true}),
+          );
+          act(() => {
+            vi.runAllTimers();
+          });
+          expect(edit).toHaveFocus();
+        }
+      });
+    }
+  }
 });
