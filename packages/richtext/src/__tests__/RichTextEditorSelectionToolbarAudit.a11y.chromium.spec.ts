@@ -311,54 +311,45 @@ cases.push({
   },
 });
 
-for (const direction of ['rtl'] as const) {
-  cases.push({
-    key: `keyboard-${direction}`,
-    group: 'desktop',
-    direction,
-    viewport: DESKTOP,
-    run: async (page, check, frame) => {
-      await typeLines(page);
-      await select(page, [1, 9], [1, 18]);
-      const shown = await readBar(page);
-      checkBar(check, shown, DESKTOP);
-      // The controls read from the inline start: Bold first, Link last.
-      const xs = shown.bar?.controls.map(control => control.box.left) ?? [];
-      const ordered = xs.every((x, index) =>
-        index === 0
-          ? true
-          : direction === 'ltr'
-            ? x > xs[index - 1]
-            : x < xs[index - 1],
-      );
-      check(xs.length === CONTROLS.length && ordered, `control x ${xs}`);
-      await page.keyboard.press('Alt+F10');
-      await settle(page);
-      const entered = await readBar(page);
-      check(entered.focus === 'bar:Bold', `Alt+F10 focus ${entered.focus}`);
-      await frame('alt-f10', entered);
-      // The arrow toward the inline end moves to the next control.
-      const forward = direction === 'ltr' ? 'ArrowRight' : 'ArrowLeft';
-      const back = direction === 'ltr' ? 'ArrowLeft' : 'ArrowRight';
-      await page.keyboard.press(forward);
-      const next = (await readBar(page)).focus;
-      check(next === 'bar:Italic', `${forward} from Bold: ${next}`);
-      await page.keyboard.press(back);
-      const previous = (await readBar(page)).focus;
-      check(previous === 'bar:Bold', `${back} from Italic: ${previous}`);
-      await page.keyboard.press('Escape');
-      await settle(page);
-      const escaped = await readBar(page);
-      check(escaped.focus === 'text', `Escape focus ${escaped.focus}`);
-      check(
-        escaped.selection?.text === 'paragraph',
-        `Escape kept ${JSON.stringify(escaped.selection?.text)}`,
-      );
-      check(escaped.bar != null, 'bar hid on Escape');
-      await frame('escape', escaped);
-    },
-  });
-}
+cases.push({
+  key: 'keyboard-rtl',
+  group: 'desktop',
+  direction: 'rtl',
+  viewport: DESKTOP,
+  run: async (page, check, frame) => {
+    await typeLines(page);
+    await select(page, [1, 9], [1, 18]);
+    const shown = await readBar(page);
+    checkBar(check, shown, DESKTOP);
+    // The controls read from the inline start, the right edge here: Bold
+    // first, Link last.
+    const xs = shown.bar?.controls.map(control => control.box.left) ?? [];
+    const ordered = xs.every((x, index) => index === 0 || x < xs[index - 1]);
+    check(xs.length === CONTROLS.length && ordered, `control x ${xs}`);
+    await page.keyboard.press('Alt+F10');
+    await settle(page);
+    const entered = await readBar(page);
+    check(entered.focus === 'bar:Bold', `Alt+F10 focus ${entered.focus}`);
+    await frame('alt-f10', entered);
+    // ArrowLeft, toward the inline end, moves to the next control.
+    await page.keyboard.press('ArrowLeft');
+    const next = (await readBar(page)).focus;
+    check(next === 'bar:Italic', `ArrowLeft from Bold: ${next}`);
+    await page.keyboard.press('ArrowRight');
+    const previous = (await readBar(page)).focus;
+    check(previous === 'bar:Bold', `ArrowRight from Italic: ${previous}`);
+    await page.keyboard.press('Escape');
+    await settle(page);
+    const escaped = await readBar(page);
+    check(escaped.focus === 'text', `Escape focus ${escaped.focus}`);
+    check(
+      escaped.selection?.text === 'paragraph',
+      `Escape kept ${JSON.stringify(escaped.selection?.text)}`,
+    );
+    check(escaped.bar != null, 'bar hid on Escape');
+    await frame('escape', escaped);
+  },
+});
 
 cases.push({
   key: 'keyboard-tab-out',

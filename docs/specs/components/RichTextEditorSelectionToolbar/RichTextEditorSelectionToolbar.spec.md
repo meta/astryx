@@ -29,15 +29,15 @@ system_specs: [spec:AST-106, spec:AST-061/DEC-8]
 
 ## Contract at a glance
 
-| Area                    | Contract                                                                                                                                                                                                                               |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Public contract         | `RichTextEditorSelectionToolbar` and `RichTextEditorSelectionToolbarProps` from `@astryxdesign/richtext`, with one prop, `hasNewTabLinks` (default `true`), plus base props and a `ref` on the toolbar's root, used through `plugins`. |
-| Behavior                | A selection with visible text in an editable, focused editor shows a bar of format buttons and Link beside it, above a one-line or upward selection and below a downward one. Alt+F10 enters it; Escape returns to the kept selection. |
-| End-user impact         | People format the words they selected where they selected them, by pointer, touch or keyboard, without moving to a toolbar above the text.                                                                                             |
-| Builder impact          | Opt-in: passing the plugin turns it on; leaving it out turns it off.                                                                                                                                                                   |
-| Compatibility/readiness | Released, additive export. Draft observational record of shipped behavior.                                                                                                                                                             |
-| Review checks           | Reject a bar that takes focus when it appears, a bar in a read-only or disabled editor, a bar inside the editable text or one that moves a block, Link in a table cell selection, or a second copy of the link form.                   |
-| Governing rules         | `spec:AST-106` (the Selection format bar row and its notes, FR6, FR7); `spec:AST-061/DEC-8`; `architecture:layer-runtime` INV21.                                                                                                       |
+| Area                    | Contract                                                                                                                                                                                                                                                  |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Public contract         | `RichTextEditorSelectionToolbar` and `RichTextEditorSelectionToolbarProps` from `@astryxdesign/richtext`, with one prop, `hasNewTabLinks` (default `true`), plus base props and a `ref` on the toolbar's root, used through `plugins`.                    |
+| Behavior                | A selection with visible text in an editable, focused editor shows a bar of format buttons and Link beside it, above a one-line or upward selection and below a downward one, flipping for room. Alt+F10 enters it; Escape returns to the kept selection. |
+| End-user impact         | People format the words they selected where they selected them, by pointer, touch or keyboard, without moving to a toolbar above the text.                                                                                                                |
+| Builder impact          | Opt-in: passing the plugin turns it on; leaving it out turns it off.                                                                                                                                                                                      |
+| Compatibility/readiness | Released, additive export. Draft observational record of shipped behavior.                                                                                                                                                                                |
+| Review checks           | Reject a bar that takes focus when it appears, a bar in a read-only or disabled editor, a bar that moves a block, or Link in a table cell selection.                                                                                                      |
+| Governing rules         | `spec:AST-106` (the Selection format bar row and its notes, FR2, FR6, FR7); `spec:AST-061/DEC-8`.                                                                                                                                                         |
 
 This table is a review projection; the body below is authoritative.
 
@@ -62,8 +62,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 **Owns**
 
-- When the bar shows, its side of the selection, its controls and their
-  order, and how focus enters and leaves it.
+- When the bar shows, its side of the selection, its controls, and how focus
+  enters and leaves it.
 
 **Does not own / non-goals**
 
@@ -95,39 +95,38 @@ Consumer migration instructions belong in consumer docs and release notes.
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                                                                        | Draft review state |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | ------------------ |
-| FR1 | The bar shows while the editor is editable, focus is in the editor or the bar (or the bar's link form is open), no pointer drag is in progress, and the selection is a range with visible (not only white-space) text or a selection of table cells. A collapsed selection, focus elsewhere, or a drag in progress shows none.                                                                                                                          | `spec:AST-106` Selection format bar                                          | settled            |
-| FR2 | The bar is an anchored layer outside the editable text, centered on a one-pixel anchor at the selection's focus that is as tall as the selected lines. It sits above a one-line or upward selection and below a downward selection over lines, and the layer flips it to the other side when there is no room. It moves no block of the document.                                                                                                       | `spec:AST-106` Selection format bar, FR6; `architecture:layer-runtime` INV21 | settled            |
-| FR3 | The bar never takes focus when it appears. Alt+F10 (⌥F10) in the editor moves focus into it while it shows, and the toolbar announces that key. Arrow keys, Home and End move along it. Escape returns focus to the text with the selection kept, also from a control reached another way; an Escape the link form claims, or one that ends an input-method composition, is not the bar's. A press on a control keeps the editor's focus and selection. | `spec:AST-106` Selection format bar                                          | settled            |
-| FR4 | The controls are Bold, Italic, Underline, Strikethrough, Inline code and Link, in that order, with the commands and glyphs of `RichTextEditorToolbar`. Each format button shows as pressed when the selection carries that format. A table cell selection gets the format buttons, which format every selected cell, and no Link; so does an editor whose built-in link plugin is off.                                                                  | `spec:AST-106` Selection format bar; `spec:AST-061/DEC-8`                    | settled            |
-| FR5 | Link opens the shared link form beside the Link button and shows as pressed while the selection is in a link or the form is open. Cmd/Ctrl+K opens that form when no other control took the key first: `RichTextEditorToolbar` takes it when it is present. It does not in a table cell selection or while the link plugin is off. Links it makes follow `hasNewTabLinks`.                                                                              | `spec:AST-106` Selection format bar                                          | settled            |
-| FR6 | A read-only or disabled editor shows no bar, even with focus and a selection in its text.                                                                                                                                                                                                                                                                                                                                                               | `spec:AST-106` Selection format bar                                          | settled            |
-| FR7 | The bar adds no content: the value and its Markdown are the same while it shows.                                                                                                                                                                                                                                                                                                                                                                        | `spec:AST-106` FR2, Selection format bar                                     | settled            |
-| FR8 | Tab from the bar moves focus to the next control in the page's order, and the bar hides because focus has left the editor. Shift+Tab from there returns to the text with the selection kept, and the bar shows again.                                                                                                                                                                                                                                   | Current behavior                                                             | verify             |
+| ID  | Candidate invariant                                                                                                                                                                                        | Basis                                                     | Draft review state |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------ |
+| FR1 | The bar shows beside a selection with visible text, or a table cell selection, while the editor is editable and focused.                                                                                   | `spec:AST-106` Selection format bar                       | settled            |
+| FR2 | The bar sits above a one-line or upward selection and below a downward one, flipping for room. It moves no block of the document.                                                                          | `spec:AST-106` Selection format bar, FR6                  | settled            |
+| FR3 | The bar never takes focus when it appears. Alt+F10 (⌥F10) moves focus into it, arrow keys move between its controls, and Escape returns focus to the text with the selection kept.                         | `spec:AST-106` Selection format bar                       | settled            |
+| FR4 | The bar holds the format buttons (bold, italic, underline, strikethrough and inline code) and Link. A table cell selection gets the format buttons without Link, and Link follows the built-in `link` key. | `spec:AST-106` Selection format bar; `spec:AST-061/DEC-8` | settled            |
+| FR5 | Cmd/Ctrl+K opens the bar's link popover when no top toolbar took the key. Links made from the bar follow `hasNewTabLinks` (default `true`), as on the link popover.                                        | `spec:AST-106` Selection format bar                       | settled            |
+| FR6 | A read-only or disabled editor shows no bar, even with focus and a selection in its text.                                                                                                                  | `spec:AST-106` Selection format bar                       | settled            |
+| FR7 | The bar adds no content: the value and its Markdown are the same while it shows.                                                                                                                           | `spec:AST-106` FR2, Selection format bar                  | settled            |
 
 ### Structure
 
-| Part           | Inside       | Present when                             | Layout it controls                                                         |
-| -------------- | ------------ | ---------------------------------------- | -------------------------------------------------------------------------- |
-| Anchor         | editor frame | the bar shows                            | Places the layer: one pixel wide at the selection's focus, takes no space. |
-| Surface        | none (layer) | the bar shows                            | Holds the toolbar and the link form; caps the bar's width to the page.     |
-| Toolbar        | Surface      | the bar shows                            | Lays the controls out in one row.                                          |
-| Format buttons | Toolbar      | the bar shows                            | none                                                                       |
-| Link button    | Toolbar      | a text selection with the link plugin on | none                                                                       |
-| Link form      | Surface      | the link form is open                    | Sits beside the Link button.                                               |
+| Part           | Inside       | Present when                             | Layout it controls                                                     |
+| -------------- | ------------ | ---------------------------------------- | ---------------------------------------------------------------------- |
+| Anchor         | editor frame | the bar shows                            | Places the layer beside the selection; takes no space.                 |
+| Surface        | none (layer) | the bar shows                            | Holds the toolbar and the link form; caps the bar's width to the page. |
+| Toolbar        | Surface      | the bar shows                            | Lays the controls out in one row.                                      |
+| Format buttons | Toolbar      | the bar shows                            | none                                                                   |
+| Link button    | Toolbar      | a text selection with the link plugin on | none                                                                   |
+| Link form      | Surface      | the link form is open                    | Sits beside the Link button.                                           |
 
 ### Web platform
 
-| Props                                  | Part they reach                              | Basis or exception                                                                               |
-| -------------------------------------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `ref`, `className`, `style`, `xstyle`  | Toolbar root                                 | precedent: `RichTextEditorToolbar`, which passes them to the Core `Toolbar` root the same way    |
-| `data-*`, other `aria-*`, DOM handlers | the `role="toolbar"` element inside the root | precedent: `RichTextEditorToolbar`; the toolbar keeps its own role, name and `aria-keyshortcuts` |
+| Props                                  | Part they reach                              | Basis or exception                                                                            |
+| -------------------------------------- | -------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `ref`, `className`, `style`, `xstyle`  | Toolbar root                                 | precedent: `RichTextEditorToolbar`, which passes them to the Core `Toolbar` root the same way |
+| `data-*`, other `aria-*`, DOM handlers | the `role="toolbar"` element inside the root | precedent: `RichTextEditorToolbar`; the toolbar keeps its own role and name                   |
 
 ### Allowed variation
 
-- **AV1 — Side.** The layer may flip the bar to the other side of the
-  selection, and shift it along the line, to keep it inside the page.
+- **AV1 — Side.** The bar may take the other side of the selection when there
+  is no room (FR2).
 
 ### Representative states
 
@@ -139,22 +138,31 @@ intentional decision. A `current` contract contains no unresolved rows.
 | Read-only or disabled editor  | No bar (FR6).                                          | none                      |
 | Coarse pointer                | Every control takes the 44 px touch target (AR2).      | none                      |
 
-### Performance and resources
-
-- **PR1 — Reads follow the editor.** The bar reads the selection's facts and
-  editability from the editor as an external store, and measures the selection
-  only after an editor update or a resize, not on scroll; CSS anchor
-  positioning keeps it on the anchor through a scroll.
-
 ## Accessibility contract
 
-- **AR1 — Named controls in a named toolbar.** The bar is a `toolbar` named
-  "Selected text", translated for the active locale. Each control is named and
-  each format button exposes its pressed state.
+- **AR1 — Named controls.** Every control on the bar is named for assistive
+  technology (`spec:AST-106` Selection format bar, FR7).
 - **AR2 — Touch targets.** Under a coarse pointer each control takes Button's
   shared 44 px touch target (`spec:AST-106` Selection format bar).
 - **AR3 — Keyboard reach.** Every control is reachable by keyboard from the
   selection (FR3, `spec:AST-106` FR7).
+
+## Observed today, not decided
+
+These describe shipped behavior verified at this head. No record decides them;
+they promise nothing and may change (`spec:AST-029` FR4).
+
+| Observation                                                                                                                                                                                                                                | Receipt                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Focus in the bar, or an open link form, keeps the bar shown; the bar hides while a pointer drag is in progress.                                                                                                                            | unit anchored-layer and link cases; audit spec placement and drag cases                |
+| The anchor is one pixel wide at the selection's focus and as tall as the selected lines, and the bar centers on it.                                                                                                                        | unit anchored-layer case                                                               |
+| Home and End move along the bar. The toolbar carries `aria-keyshortcuts="Alt+F10"`.                                                                                                                                                        | unit Alt+F10 case; browser keyboard receipts                                           |
+| Escape from a control reached another way also returns to the kept selection. An Escape that ends an input-method composition, or one the link form claims, is not the bar's. A press on a control keeps the editor's focus and selection. | unit Escape cases                                                                      |
+| The controls read Bold, Italic, Underline, Strikethrough, Inline code, Link, from the inline start. Each format button shows as pressed when the selection carries that format, and in a table cell selection formats every selected cell. | unit control-order, format and table cases; audit spec keyboard-rtl case; rtl:audit D2 |
+| Link opens the shared link form beside the Link button and shows as pressed while the selection is in a link or the form is open. Cmd/Ctrl+K does nothing in a table cell selection or while the link plugin is off.                       | unit link, Cmd/Ctrl+K and link-plugin-off cases                                        |
+| The toolbar is named "Selected text", and the controls carry the names above, translated for the active locale.                                                                                                                            | unit control-order case; browser axe pass                                              |
+| Tab from the bar moves focus to the next control in the page's order, and the bar hides because focus has left the editor. Shift+Tab from there returns to the text with the selection kept, and the bar shows again.                      | audit spec Tab case                                                                    |
+| The bar measures the selection only after an editor update or a resize, not on scroll; CSS anchor positioning keeps it on the anchor through a scroll.                                                                                     | existing browser spec scroll case                                                      |
 
 ## Design relationships
 
@@ -169,16 +177,15 @@ No component-local design decision.
 
 ## Verification map
 
-| Contract | Verification                                                                                                                                                                                                                       | Representative states                                             | Mutation or failure expectation                                                     | Audit section |
-| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------- |
-| FR1, FR2 | `RichTextEditorSelectionToolbar.test.tsx` anchored-layer case; `RichTextEditorSelectionToolbar.a11y.chromium.spec.ts` overlay, scroll and phone cases; `RichTextEditorSelectionToolbarAudit.a11y.chromium.spec.ts` placement cases | one line, upward, downward over lines, the page's top edge        | A bar on the wrong side, inside the text, or one that moves a block fails.          | —             |
-| FR3      | unit Alt+F10, Escape and focus cases; both browser specs' keyboard cases, in both directions                                                                                                                                       | Alt+F10, arrows, Escape, control reached another way              | Focus taken on appear, or Escape that loses the selection, fails.                   | —             |
-| FR4, FR5 | unit control-order, format, link, table, Cmd/Ctrl+K and link-plugin-off cases                                                                                                                                                      | text, table cells, auto-link, link plugin off, top toolbar beside | Link in a table selection, or Cmd/Ctrl+K taken from `RichTextEditorToolbar`, fails. | —             |
-| FR6      | unit read-only and disabled cases, with focus and the page's selection on the words; audit spec drag cases                                                                                                                         | read-only, disabled                                               | Dropping the editability check fails both unit cases.                               | —             |
-| FR7      | unit "adds no content" case                                                                                                                                                                                                        | shown bar                                                         | Content added to the value fails.                                                   | —             |
-| FR8      | audit spec Tab case                                                                                                                                                                                                                | Tab out, Shift+Tab back                                           | Focus that stays in the bar or falls to the page body fails.                        | —             |
-| AR1      | unit control-order case; browser axe pass on the bar                                                                                                                                                                               | shown bar                                                         | An unnamed control or toolbar fails.                                                | —             |
-| AR2      | audit spec touch case: a tap 7 px outside Bold's box presses it                                                                                                                                                                    | 390 px touch screen                                               | A target cut to the control's box fails.                                            | —             |
+| Contract | Verification                                                                                                                                                                                                                       | Representative states                                      | Mutation or failure expectation                                           | Audit section |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------- | ------------- |
+| FR1, FR2 | `RichTextEditorSelectionToolbar.test.tsx` anchored-layer case; `RichTextEditorSelectionToolbar.a11y.chromium.spec.ts` overlay, scroll and phone cases; `RichTextEditorSelectionToolbarAudit.a11y.chromium.spec.ts` placement cases | one line, upward, downward over lines, the page's top edge | A bar on the wrong side, or one that moves a block, fails.                | —             |
+| FR3      | unit Alt+F10 and Escape cases; both browser specs' keyboard cases, left to right and right to left                                                                                                                                 | Alt+F10, arrows, Escape                                    | Focus taken on appear, or Escape that loses the selection, fails.         | —             |
+| FR4, FR5 | unit control, format, link, table, Cmd/Ctrl+K and link-plugin-off cases                                                                                                                                                            | text, table cells, link plugin off, top toolbar beside     | Link in a table selection, or Cmd/Ctrl+K taken from a top toolbar, fails. | —             |
+| FR6      | unit read-only and disabled cases, with focus and the page's selection on the words; audit spec drag cases                                                                                                                         | read-only, disabled                                        | Dropping the editability check fails both unit cases.                     | —             |
+| FR7      | unit "adds no content" case                                                                                                                                                                                                        | shown bar                                                  | Content added to the value fails.                                         | —             |
+| AR1      | unit control case; browser axe pass on the bar                                                                                                                                                                                     | shown bar                                                  | An unnamed control fails.                                                 | —             |
+| AR2      | audit spec touch case: a tap 7 px outside Bold's box presses it                                                                                                                                                                    | 390 px touch screen                                        | A target cut to the control's box fails.                                  | —             |
 
 ## Decision log
 
