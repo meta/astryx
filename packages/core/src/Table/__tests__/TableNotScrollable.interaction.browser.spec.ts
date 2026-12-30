@@ -3,11 +3,13 @@
 /**
  * @file TableNotScrollable.interaction.browser.spec.ts
  * @input The Table "ScrollContainer" Scrollable Area Both Unscrolled stories
- *   (wide and narrow columns) in a built Storybook
+ *   (wide and narrow columns) and Sticky Wide Unscrolled In Pane story in a
+ *   built Storybook
  * @output Proof, in Chromium and WebKit, that a Table with
  *   `isScrollable={false}` inside a ScrollableArea that scrolls both ways is
  *   as wide as its columns (not a million pixels), fills the pane while its
- *   columns fit, and that the pane reaches its last column
+ *   columns fit, that the pane reaches its last column, and that a page rule
+ *   that scrolls every table's parent does not stop its sticky header
  * @position Engine-sensitive check of the Table's width as no scroll
  *   container; table width under a max-content box differs between engines.
  *   Run with `pnpm test:interaction TableNotScrollable`.
@@ -79,4 +81,32 @@ test('a narrow Table fills the pane', async ({page}) => {
     table.evaluate(element => element.getBoundingClientRect().width),
   ]);
   expect(Math.abs(paneWidth - tableWidth)).toBeLessThanOrEqual(1);
+});
+
+test('a page rule that scrolls every table parent does not unstick the header', async ({
+  page,
+}) => {
+  await open(page, 'core-tablescrollcontainer--sticky-wide-unscrolled-in-pane');
+  const table = page.getByRole('table', {
+    name: 'Sticky wide services in a pane',
+  });
+  await expect(table).toBeVisible();
+  await page.addStyleTag({content: ':has(> table) {overflow-x: auto}'});
+  const offset = await table.evaluate(async element => {
+    const pane = element.closest(
+      '.astryx-table-scroll-wrapper',
+    )!.parentElement!;
+    pane.scrollTop = 300;
+    await new Promise(resolve =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+    return {
+      scrolled: pane.scrollTop,
+      header:
+        element.querySelector('thead')!.getBoundingClientRect().top -
+        pane.getBoundingClientRect().top,
+    };
+  });
+  expect(offset.scrolled).toBe(300);
+  expect(Math.abs(offset.header)).toBeLessThanOrEqual(1);
 });
