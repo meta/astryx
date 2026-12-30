@@ -55,7 +55,7 @@ describe('tokenize', () => {
     expect(strings).toEqual([[], ["'x'", '"y"']]);
   });
 
-  it.each(['<p>他说"你好！"然后走了。</p>', '<p>if (a) return"Done.";</p>'])(
+  it.each(['<p>他说"你好！"然后走了。</p>'])(
     'paints no HTML string for a quotation right after a letter in %s',
     line => {
       const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');

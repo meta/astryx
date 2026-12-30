@@ -148,6 +148,22 @@ function compile(raw: Grammar): LangDef {
   };
 }
 
+// Built at runtime, as the text-direction classifier builds its own: a source
+// build may rewrite a regular expression literal with a Unicode property
+// escape. A letter may end in a combining mark, as in a decomposed "café".
+const HTML_QUOTATION_AFTER_LETTER = new RegExp(
+  String.raw`(?<=[\p{L}\p{M}\p{N}_])(["'])(?:(?!\1)[^\\\n<]|\\.)*\1`,
+  'u',
+);
+const HTML_DOUBLE_QUOTED = new RegExp(
+  String.raw`(?<![\p{L}\p{M}\p{N}_])"(?:[^"\\]|\\.)*"`,
+  'u',
+);
+const HTML_SINGLE_QUOTED = new RegExp(
+  String.raw`(?<![\p{L}\p{M}\p{N}_])'(?:[^'\\]|\\.)*'`,
+  'u',
+);
+
 function buildLanguagePatterns(lang: string): Grammar | null {
   switch (lang) {
     case 'typescript':
@@ -209,16 +225,16 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           // Chinese text with straight quotes, is text up to its partner.
           {
             type: 'variable',
-            regex: /(?<=[\p{L}\p{N}_])(["'])(?:(?!\1)[^\\\n<]|\\.)*\1/u,
+            regex: HTML_QUOTATION_AFTER_LETTER,
           },
           // A quote after a letter or a digit is text, as in "don't".
           {
             type: 'string',
-            regex: /(?<![\p{L}\p{N}_])"(?:[^"\\]|\\.)*"/u,
+            regex: HTML_DOUBLE_QUOTED,
           },
           {
             type: 'string',
-            regex: /(?<![\p{L}\p{N}_])'(?:[^'\\]|\\.)*'/u,
+            regex: HTML_SINGLE_QUOTED,
           },
           {type: 'attribute', regex: /\b[a-zA-Z_:][\w:.-]*(?=\s*=)/},
           {type: 'operator', regex: /=/},
