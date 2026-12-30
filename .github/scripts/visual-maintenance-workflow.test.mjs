@@ -225,7 +225,14 @@ describe('canonical capture and checked-in baseline separation', () => {
   // The plan step runs before the gate, in the scout and in pr-visual alike,
   // so an over-budget focused plan is the whole plan before the scout shards
   // start (spec:AST-030 FR13; #15749 planned 284 shots for a 240 budget).
-  const decidePlan = ({components, themes, broad, planOnly, force}) => {
+  const decidePlan = ({
+    components,
+    themes,
+    broad,
+    planOnly,
+    force,
+    dependents = '',
+  }) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-plan-'));
     try {
       const output = path.join(dir, 'output');
@@ -243,6 +250,7 @@ describe('canonical capture and checked-in baseline separation', () => {
         case "$2" in
           *changedStableThemes*) printf '%s' "$TEST_THEMES" ;;
           *newComponents*) printf '%s' "$TEST_COMPONENTS" ;;
+          *dependentComponentFolders*) printf '%s' "$TEST_DEPENDENTS" ;;
           *forceFullComponentAudits*) printf '%s' "$TEST_FORCE" ;;
           *) printf '' ;;
         esac
@@ -259,6 +267,7 @@ describe('canonical capture and checked-in baseline separation', () => {
             ...process.env,
             GITHUB_OUTPUT: output,
             TEST_COMPONENTS: components,
+            TEST_DEPENDENTS: dependents,
             TEST_THEMES: themes,
             TEST_FORCE: force,
             TEST_PLAN_ONLY: String(planOnly),
@@ -283,6 +292,89 @@ describe('canonical capture and checked-in baseline separation', () => {
       fs.rmSync(dir, {recursive: true, force: true});
     }
   };
+
+  // The scope the plan step decides reaches the gate unchanged. The step
+  // output is space-joined and the gate step's read drops an empty word, so an
+  // empty --components value would make --dependents the components value.
+  const gateArgs =
+    'release --storybook-dir apps/storybook/dist --baseline .head-visual-baseline/.github/visual-baseline --out .visual-run';
+  it.each([
+    [
+      'only reverse dependents (no touched component)',
+      {components: '', dependents: 'AppShell', planOnly: 0},
+      'check',
+      '--tiers component --dependents AppShell --no-scout',
+    ],
+    [
+      'one touched component',
+      {components: 'Tooltip', dependents: '', planOnly: 0},
+      'check',
+      '--tiers component --components Tooltip --no-scout',
+    ],
+    [
+      'an over-budget focused plan',
+      {
+        components: 'Button,Popover,Text,Tooltip',
+        dependents: 'AppShell,Avatar',
+        planOnly: 3,
+      },
+      'release',
+      '',
+    ],
+    [
+      'a scope with no stable story',
+      {components: 'NoStory', dependents: '', planOnly: 3},
+      'release',
+      '',
+    ],
+  ])(
+    'hands the gate the scope it decided: %s',
+    (_label, {components, dependents, planOnly}, command, scope) => {
+      const plan = decidePlan({
+        components,
+        dependents,
+        themes: '',
+        broad: 'false',
+        planOnly,
+        force: 'false',
+      });
+      expect(plan.command).toBe(command);
+      expect(plan.scope_args).toBe(scope);
+      // The budget question asked the gate about the same scope.
+      expect(plan.stdout).toContain(
+        `gate.mjs budget --storybook-dir apps/storybook/dist --baseline .head-visual-baseline/.github/visual-baseline ${scope || ''}`.trimEnd(),
+      );
+      const script = step(
+        visual,
+        'Run the visual gate for the touched components',
+      ).run;
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          `
+      jq() { printf 'pass'; }
+      node() { printf 'gate-argv:%s\\n' "$*"; }
+      ${script}
+    `,
+        ],
+        {
+          env: {
+            ...process.env,
+            COMMAND: plan.command,
+            SCOPE_ARGS_LINE: plan.scope_args,
+            GITHUB_STEP_SUMMARY: '/dev/null',
+          },
+          encoding: 'utf8',
+        },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      const expected = `${gateArgs.replace(/^release/, command)}${scope ? ` ${scope}` : ''} --summary-output visual-summary.md`;
+      expect(result.stdout).toContain(
+        `gate-argv:.github/scripts/visual-gate/gate.mjs ${expected}`,
+      );
+    },
+  );
 
   it.each([
     ['focused component', 'Button', '', 'false', 0, 'false', 'check', 'pass'],

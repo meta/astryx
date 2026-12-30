@@ -999,7 +999,7 @@ describe('scoped browser audits (spec:AST-030 FR9, FR13)', () => {
       'if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi',
     );
     expect(plan.run).toContain(
-      'SCOPE_ARGS=(--tiers component --components "$TOUCHED" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)',
+      'SCOPE_ARGS=(--tiers component ${COMPONENT_ARGS[@]+"${COMPONENT_ARGS[@]}"} ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)',
     );
     expect(plan.run).toContain(
       `if [ "$(jq -r '.forceFullComponentAudits == true' analysis.json)" = true ]; then`,

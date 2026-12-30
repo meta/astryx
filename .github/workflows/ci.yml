@@ -6384,12 +6384,16 @@ jobs:
           echo "Stable Core components: ${TOUCHED:-none}"
           echo "Stable Core reverse dependents: ${DEPENDENTS:-none}"
           echo "Stable themes: ${THEMES:-none}"
+          # Only non-empty values go into the scope: the step output joins it with spaces, and the
+          # gate step's read drops an empty word, which would shift the next flag into its place.
+          COMPONENT_ARGS=()
+          if [ -n "$TOUCHED" ]; then COMPONENT_ARGS=(--components "$TOUCHED"); fi
           DEPENDENT_ARGS=()
           if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi
           if [ -n "$TOUCHED$DEPENDENTS" ] && [ -n "$THEMES" ]; then
-            SCOPE_ARGS=(--tiers 'component,theme-matrix' --components "$TOUCHED" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --themes "$THEMES")
+            SCOPE_ARGS=(--tiers 'component,theme-matrix' ${COMPONENT_ARGS[@]+"${COMPONENT_ARGS[@]}"} ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --themes "$THEMES")
           elif [ -n "$TOUCHED$DEPENDENTS" ]; then
-            SCOPE_ARGS=(--tiers component --components "$TOUCHED" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)
+            SCOPE_ARGS=(--tiers component ${COMPONENT_ARGS[@]+"${COMPONENT_ARGS[@]}"} ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)
           elif [ -n "$THEMES" ]; then
             SCOPE_ARGS=(--tiers theme-matrix --themes "$THEMES")
           else
