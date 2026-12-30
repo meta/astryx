@@ -6,13 +6,14 @@
  *   native picker can express its props, the pointer kind, and the provider's state (platform switch + presentation default)
  * @output The surface the component draws: `native` (the platform's picker), `bottom-sheet`, `popover` or `text-input`
  *   (the Astryx surfaces), and whether an explicit `native` that cannot be honoured deserves a development warning
- * @position DateInput, TimeInput, DateTimeInput and DateRangeInput call `useDatePresentation`; the pure
+ * @position TimeInput, DateTimeInput and DateRangeInput call `useDatePresentation`; DateInput draws only the Astryx
+ *   surfaces (`drawnDateInputSurface`, `useIgnoredDateInputPresentationWarning`); the pure
  *   `resolveDatePresentation` is what the tests and the doc site read. Core's vocabulary (utils/inputPresentation.ts)
  *   on React Native, with the library's own default (Astryx draws by default; native only where
  *   a theme or the app opts in):
  *   - `adaptive-bottom-sheet` (the library default; core's is `adaptive-native`): the bottom sheet on touch, the
  *     popover on a fine pointer. A theme's `native.presentation` (iOS Default: `'all'`) or the provider's
- *     `nativePresentation` (`'all'`, `{DateInput: 'adaptive-native'}`) replaces it for an omitted prop.
+ *     `nativePresentation` (`'all'`, `{TimeInput: 'adaptive-native'}`) replaces it for an omitted prop.
  *   - `adaptive-native`: the native picker on touch (a phone is always touch) when the platform has a host
  *     for the control, else the bottom sheet; on a fine pointer (a mouse or trackpad seen on the field) the popover.
  *   - `native`: the native picker on every pointer; without a host the bottom sheet (touch) or popover (fine pointer),
@@ -209,10 +210,46 @@ export function resolveDatePresentation(
 }
 
 const warnedBlocked = new Set<NativeControlName>();
+let warnedIgnoredDateInput = false;
 
-/** Test seam: let every control warn again about a blocked `native`. */
+/** Test seam: let every control warn again about a blocked `native`, and DateInput about an ignored opt-in. */
 export function resetDatePresentationWarnings(): void {
   warnedBlocked.clear();
+  warnedIgnoredDateInput = false;
+}
+
+/**
+ * DateInput's surface: it draws only the Astryx picker. `popover` and `bottom-sheet` force that surface; otherwise
+ * (`adaptive-bottom-sheet`, unset) the popover once a mouse or trackpad is used on the field, else the bottom sheet.
+ */
+export function drawnDateInputSurface(
+  presentation:
+    'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet' | undefined,
+  pointer: PointerKind,
+): 'popover' | 'bottom-sheet' {
+  if (presentation === 'popover' || presentation === 'bottom-sheet') {
+    return presentation;
+  }
+  return pointer === 'fine' ? 'popover' : 'bottom-sheet';
+}
+
+/** Whether a theme's or the provider's native presentation names DateInput itself (an `'all'` names no control). */
+export function namesDateInput(state: NativePresentationState): boolean {
+  return state.named.DateInput !== undefined;
+}
+
+/**
+ * Development only: one warning when a theme's `native.presentation` or the provider's `nativePresentation` names
+ * DateInput, which DateInput ignores (an `'all'` names no control and stays quiet). Logged once while rendering.
+ */
+export function useIgnoredDateInputPresentationWarning(): void {
+  const state = useNativePresentationState();
+  if (__DEV__ && !warnedIgnoredDateInput && namesDateInput(state)) {
+    warnedIgnoredDateInput = true;
+    console.warn(
+      'Astryx: DateInput always draws the Astryx picker; nativePresentation for DateInput is ignored.',
+    );
+  }
 }
 
 /** The surface a date-family component draws in this subtree (see the file comment). */
