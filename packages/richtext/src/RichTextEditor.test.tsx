@@ -45,6 +45,7 @@ import {
   $createParagraphNode,
   $createTextNode,
   $isElementNode,
+  type ParagraphNode,
 } from 'lexical';
 import {HeadingNode} from '@lexical/rich-text';
 import {TRANSFORMERS, $convertFromMarkdownString} from '@lexical/markdown';
@@ -1586,6 +1587,52 @@ describe('RichTextEditorToolbar', () => {
       ),
     ).toBe(true);
     await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('keeps focus on a format button pressed from the keyboard, so the next key does not replace the words', async () => {
+    const editor = await renderToolbarWithText('Ship the notes');
+    // Focus in the text with the words selected, as a person leaves it.
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          ($getRoot().getFirstChild() as ParagraphNode).select(0, 14);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    // A browser moves focus into the editable text when a selection is
+    // written there; jsdom does not, so the spy does it.
+    const write = Selection.prototype.setBaseAndExtent;
+    const spy = vi
+      .spyOn(Selection.prototype, 'setBaseAndExtent')
+      .mockImplementation(function (
+        this: Selection,
+        ...args: Parameters<Selection['setBaseAndExtent']>
+      ) {
+        write.apply(this, args);
+        const anchor = args[0];
+        const element =
+          anchor instanceof Element ? anchor : anchor.parentElement;
+        const host = element?.closest('[contenteditable="true"]');
+        if (host instanceof HTMLElement && document.activeElement !== host) {
+          host.focus({preventScroll: true});
+        }
+      });
+    try {
+      const bold = screen.getByRole('button', {name: 'Bold'});
+      act(() => bold.focus());
+      await act(async () => {
+        fireEvent.click(bold);
+      });
+      await act(async () => {});
+      expect(document.activeElement).toBe(bold);
+      await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('makes the selected block a heading from the block-format selector', async () => {
