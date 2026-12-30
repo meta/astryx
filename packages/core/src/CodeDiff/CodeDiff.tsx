@@ -542,9 +542,7 @@ function findAnnotatedHunks(
 
 /**
  * Tokenize a run of hunk lines with its old and new side each as continuous
- * text. Constructs that span lines (block comments, template strings) then
- * keep their paint within the run. Each line gets the tokens of the side it
- * renders from.
+ * text. Each line gets the tokens of the side it renders from.
  */
 function tokenizeRun(
   lines: ReadonlyArray<DiffLine>,
