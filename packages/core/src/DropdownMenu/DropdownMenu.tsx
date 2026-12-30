@@ -93,7 +93,11 @@ import {
 import type {MenuPressPointerType} from '../hooks/menuPressGesture';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useFocusReturnVisibility} from '../hooks/useFocusReturnVisibility';
-import {focusForLastInput, returnFocusForLastInput} from '../utils/focusReturn';
+import {
+  attemptFocus,
+  focusForLastInput,
+  returnFocusForLastInput,
+} from '../utils/focusReturn';
 import {PressGroupContext} from '../hooks/pressGroupContext';
 import {useMenuOverflow} from './useMenuOverflow';
 import {moveRegionsTab} from './menuRegionStops';
@@ -1512,7 +1516,7 @@ function DropdownMenuPopover({
         active !== list &&
         list?.contains(active) === true;
       if (!isRowLit && (isPointerOpen || !focusEnd())) {
-        list?.focus();
+        attemptFocus(list);
       }
       openModalityRef.current = 'keyboard';
     });
@@ -2153,7 +2157,7 @@ function DropdownMenuPopover({
               )?.(event);
               if (event.target === event.currentTarget) {
                 setIsMenuKeyboardFocused(
-                  getInteractionModality(event.currentTarget) === 'keyboard',
+                  getInteractionModality(event.currentTarget) !== 'pointer',
                 );
               }
             }}

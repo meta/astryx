@@ -682,6 +682,21 @@ describe('Tokenizer', () => {
       expect(onBlur).not.toHaveBeenCalled();
     });
 
+    it('moves focus that reaches a token’s own control before any input to the input', () => {
+      __resetInteractionModalityForTest();
+      render(
+        <Tokenizer
+          label="Members"
+          searchSource={userSource}
+          value={[users[0]]}
+          onChange={() => {}}
+          renderToken={item => <button type="button">Edit {item.label}</button>}
+        />,
+      );
+      act(() => screen.getByRole('button', {name: 'Edit Alice'}).focus());
+      expect(screen.getByRole('combobox')).toHaveFocus();
+    });
+
     it('focuses the input after a mouse removes a token', () => {
       expectFinePrimaryPointer();
       const {input, remove} = renderPair();
