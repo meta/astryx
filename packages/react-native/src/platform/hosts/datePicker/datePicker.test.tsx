@@ -34,6 +34,7 @@ import type {
 import {fakeAccessibilityInfo} from '../../../../test/fakeAccessibilityInfo';
 import {Button} from '../../../Button/Button';
 import {DateInput} from '../../../DateInput/DateInput';
+import {TimeInput} from '../../../TimeInput/TimeInput';
 import {AstryxProvider} from '../../../theme/AstryxProvider';
 import {neutralTheme} from '../../../theme/generated/neutralTheme';
 import {
@@ -195,10 +196,10 @@ describe('availability (hosts/controls.tsx over the controls package)', () => {
         const tree = mount(
           <>
             <Button label="Save draft" onClick={() => undefined} />
-            <DateInput
+            <TimeInput
               id="due"
               label="Due"
-              value="2026-03-21"
+              value="09:00"
               onChange={() => undefined}
               presentation="native"
             />

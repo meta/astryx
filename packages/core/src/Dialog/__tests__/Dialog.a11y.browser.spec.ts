@@ -169,12 +169,20 @@ for (const [summary, args, initial, next] of [
   });
 }
 
-test('the control that takes focus on load still opens its tooltip', async ({
+test('the control that takes focus on load opens its tooltip only on keyboard focus', async ({
   page,
 }) => {
   await mountOpenOnLoad(page);
+  const close = button(page, 'Close');
+  await expect(close).toBeFocused();
+  await expect(close).toHaveAccessibleDescription('Discards the draft');
+  // A focus that opened the tooltip would show it well within this time.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('tooltip')).toBeHidden();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Shift+Tab');
+  await expect(close).toBeFocused();
   await expect(page.getByRole('tooltip')).toBeVisible();
-  expect(await drawsRing(button(page, 'Close'))).toBe(false);
 });
 
 for (const [content, closeRole] of [

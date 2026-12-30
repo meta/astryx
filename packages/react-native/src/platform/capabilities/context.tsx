@@ -79,7 +79,8 @@ export interface AstryxCapabilitiesProviderProps {
   /**
    * The presentation of inline controls that omit `presentation`: `'all'` (every control `adaptive-native`: the OS
    * control where a host exists), `'none'` (every control `default`), or a map (`{Button: 'adaptive-native', TextInput:
-   * 'native', DateInput: 'adaptive-native'}`). Default: each component's own default (`default` for Button and TextInput).
+   * 'native', TimeInput: 'adaptive-native'}`). Default: each component's own default (`default` for Button and TextInput).
+   * DateInput always draws the Astryx picker: a map entry for it is ignored, with one development warning.
    */
   nativePresentation?: NativePresentationPreference;
   /** Called with each haptic event the library sends to the platform (the doc site's call log). */

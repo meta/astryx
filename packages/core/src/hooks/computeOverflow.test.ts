@@ -346,6 +346,28 @@ describe('computeOverflow — multi-row (maxRows)', () => {
     ).toEqual({visibleCount: 3, rows: 1});
   });
 
+  it('counts the gap after a zero-width item when packing rows', () => {
+    // A zero-width item still takes the gap after it: 0 + 10 + 0 fits the
+    // first row, and the 100px item needs 10 + 100 more, so it wraps.
+    expect(
+      compute({
+        widths: [0, 0, 100],
+        gap: 10,
+        availableWidth: 100,
+        maxRows: 2,
+      }),
+    ).toEqual({visibleCount: 3, rows: 2});
+    // The second 100px item would need a third row, so it folds.
+    expect(
+      compute({
+        widths: [0, 0, 100, 100],
+        gap: 10,
+        availableWidth: 100,
+        maxRows: 2,
+      }),
+    ).toEqual({visibleCount: 3, rows: 2});
+  });
+
   it('floor is honored in multi-row even when nothing fits', () => {
     // Very narrow container, floor 2.
     expect(

@@ -1378,6 +1378,7 @@ describe('Tooltip layer mounts at its first show', () => {
         ? true
         : originalMatches.call(trigger, selector),
     );
+    fireEvent.keyDown(document, {key: 'Tab'});
     fireEvent.focusIn(trigger);
     const tooltips = screen.getAllByRole('tooltip', {hidden: true});
     expect(tooltips).toHaveLength(1);
@@ -1543,7 +1544,7 @@ describe('Tooltip sibling mode (anchorRef)', () => {
   });
 });
 
-describe('script focus after a pointer press that focused nothing', () => {
+describe('script focus before any input or after a pointer press', () => {
   // Script focus matches `:focus-visible` in a real browser after a press on
   // page text; jsdom does not model it, so the case stands it up.
   function focusByScript(element: HTMLElement) {
@@ -1586,6 +1587,47 @@ describe('script focus after a pointer press that focused nothing', () => {
       expect(onOpenChange).toHaveBeenCalledWith(true);
     });
   });
+
+  it('opens nothing on a button trigger before any input, and keeps it described', async () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Tooltip content="Saves a copy" onOpenChange={onOpenChange} delay={0}>
+        <button type="button">Save</button>
+      </Tooltip>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Save'});
+    focusByScript(trigger);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(onOpenChange).not.toHaveBeenCalledWith(true);
+    expect(trigger).toHaveAccessibleDescription('Saves a copy');
+  });
+
+  it.each([
+    ['a text field', 'auto', <input key="field" aria-label="Trigger" />],
+    [
+      'focusTrigger="always"',
+      'always',
+      <button key="button" type="button" aria-label="Trigger" />,
+    ],
+  ] as const)(
+    'still opens before any input on %s',
+    async (_label, focusTrigger, trigger) => {
+      const onOpenChange = vi.fn();
+      render(
+        <Tooltip
+          content="Hint"
+          focusTrigger={focusTrigger}
+          onOpenChange={onOpenChange}
+          delay={0}>
+          {trigger}
+        </Tooltip>,
+      );
+      focusByScript(screen.getByLabelText('Trigger'));
+      await waitFor(() => {
+        expect(onOpenChange).toHaveBeenCalledWith(true);
+      });
+    },
+  );
 
   it('still opens on a button trigger when a key press came after the pointer press', async () => {
     const onOpenChange = vi.fn();
