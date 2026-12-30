@@ -217,7 +217,8 @@ function itemLabelText(item: HTMLElement, matchLabelledBy: boolean): string {
  *   leaf → no-op
  * - ArrowLeft: expanded parent → collapse; otherwise → move to parent treeitem
  * - Home / End: first / last visible treeitem
- * - Enter / Space: activate (`onActivate`), falling back to expansion toggle
+ * - Enter / Space: activate (`onActivate`), falling back to expansion toggle.
+ *   A held key activates once; its auto-repeats do not activate again.
  * - Printable characters: typeahead to the next matching treeitem
  *
  * The hook is DOM-query based (reads aria-expanded/aria-level and data-*
@@ -609,6 +610,10 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
             break;
           }
           e.preventDefault();
+          // A held key is one press: its auto-repeats do not act again.
+          if (e.repeat) {
+            break;
+          }
           const id = idOf(current);
           const handled = onActivate ? onActivate(current, id) === true : false;
           if (!handled && current.getAttribute('aria-expanded') != null) {
