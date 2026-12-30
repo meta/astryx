@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Removed: DateInput's native picker options. `DateInput` draws the Astryx picker on every platform.** Its
+  `presentation` takes `'popover'`, `'bottom-sheet'` and `'adaptive-bottom-sheet'` (the default: the bottom-sheet
+  calendar on touch, the popover once a mouse or trackpad is used on the field); `'native'` and `'adaptive-native'` are
+  gone, and so are `nativePicker`, `pickerStyle` and `calendar` (its only effect on React Native was keeping a
+  non-Gregorian calendar off the native picker; the drawn calendar shows Gregorian months). A theme's
+  `native.presentation` and the provider's `nativePresentation` no longer change DateInput; a `nativePresentation` map
+  or theme that names DateInput gets one development warning, and `'all'` stays quiet. Migration: drop
+  `presentation="native"` or `presentation="adaptive-native"`, `nativePicker`, `pickerStyle` and `calendar` from each
+  `DateInput`, and any `DateInput` entry from a `nativePresentation` map; keep `presentation="popover"` or
+  `presentation="bottom-sheet"` where you force a surface. TypeScript reports each removed prop and value. `TimeInput`,
+  `DateTimeInput`, `DateRangeInput` and the platform's date pickers are unchanged.
 - **A theme's `pressed` rules apply to `Button`, `IconButton` and `ToggleButton`.** A component override rule with
   `when: {pressed: 'true'}` now draws while a finger is down, and no longer once the control stops taking presses
   (disabled, or busy without `isInterruptible`). `TopNavItem` no longer keeps drawing a `pressed: 'false'` rule during a

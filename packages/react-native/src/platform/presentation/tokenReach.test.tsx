@@ -130,23 +130,11 @@ describe('a test per control: a custom font (a tokens override) cannot reach the
     expect(tokenReachWarnings()[0]?.reachable).toContain('color.neutral');
   });
 
-  it('DateInput', () => {
-    mount(
-      <DateInput
-        label="Due"
-        value="2026-03-21"
-        onChange={noop}
-        presentation="native"
-      />,
-      {tokens: CUSTOM_FONT},
-    );
-    expect(warned()).toEqual([
-      ['DateInput', 'DatePickerView', 'font.family.body'],
-    ]);
-    expect(tokenReachWarnings()[0]?.reachable).toEqual([
-      'mode',
-      'color.accent',
-    ]);
+  it('DateInput draws only the Astryx picker: under a native opt-in nothing is checked', () => {
+    mount(<DateInput label="Due" value="2026-03-21" onChange={noop} />, {
+      tokens: CUSTOM_FONT,
+    });
+    expect(warned()).toEqual([]);
   });
 
   it('TimeInput', () => {
@@ -383,9 +371,9 @@ describe('the token paths a tokens override touches', () => {
           tokens={{light: {radius: {element: 2}}}}>
           <AstryxProvider tokens={CUSTOM_FONT}>
             <AstryxCapabilitiesProvider nativePresentation="all">
-              <DateInput
-                label="Due"
-                value="2026-03-21"
+              <DateTimeInput
+                label="Starts"
+                value="2026-03-21T08:00"
                 onChange={noop}
                 presentation="native"
               />
@@ -396,8 +384,8 @@ describe('the token paths a tokens override touches', () => {
     });
     mounted.push(tree);
     expect(warned()).toEqual([
-      ['DateInput', 'DatePickerView', 'radius.element'],
-      ['DateInput', 'DatePickerView', 'font.family.body'],
+      ['DateTimeInput', 'DatePickerView', 'radius.element'],
+      ['DateTimeInput', 'DatePickerView', 'font.family.body'],
     ]);
   });
 });

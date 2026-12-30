@@ -507,7 +507,6 @@
    "numberOfMonths": "1 | 2",
    "weekStartsOn": "'fri' | 'mon' | 'sat' | 'sun' | 'thu' | 'tue' | 'wed' | 0 | 1 | 2 | 3 | 4 | 5 | 6",
    "format": "'date' | 'date_long' | 'date_weekday' | 'system_date' | fn(template) => string",
-   "calendar": "'buddhist' | 'chinese' | 'coptic' | 'dangi' | 'ethioaa' | 'ethiopic' | 'gregory' | 'hebrew' | 'indian' | 'islamic-civil' | 'islamic-tbla' | 'islamic-umalqura' | 'iso8601' | 'japanese' | 'persian' | 'roc'",
    "presentation": "'adaptive-bottom-sheet' | 'adaptive-native' | 'bottom-sheet' | 'native' | 'popover'"
   },
   "DateRangeInput": {
