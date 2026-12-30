@@ -95,15 +95,15 @@ Consumer migration instructions belong in consumer docs and release notes.
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID  | Candidate invariant                                                                                                                                                                                        | Basis                                                     | Draft review state |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------ |
-| FR1 | The bar shows beside a selection with visible text, or a table cell selection, while the editor is editable and focused.                                                                                   | `spec:AST-106` Selection format bar                       | settled            |
-| FR2 | The bar sits above a one-line or upward selection and below a downward one, flipping for room. It moves no block of the document.                                                                          | `spec:AST-106` Selection format bar, FR6                  | settled            |
-| FR3 | The bar never takes focus when it appears. Alt+F10 (⌥F10) moves focus into it, arrow keys move between its controls, and Escape returns focus to the text with the selection kept.                         | `spec:AST-106` Selection format bar                       | settled            |
-| FR4 | The bar holds the format buttons (bold, italic, underline, strikethrough and inline code) and Link. A table cell selection gets the format buttons without Link, and Link follows the built-in `link` key. | `spec:AST-106` Selection format bar; `spec:AST-061/DEC-8` | settled            |
-| FR5 | Cmd/Ctrl+K opens the bar's link popover when no top toolbar took the key. Links made from the bar follow `hasNewTabLinks` (default `true`), as on the link popover.                                        | `spec:AST-106` Selection format bar                       | settled            |
-| FR6 | A read-only or disabled editor shows no bar, even with focus and a selection in its text.                                                                                                                  | `spec:AST-106` Selection format bar                       | settled            |
-| FR7 | The bar adds no content: the value and its Markdown are the same while it shows.                                                                                                                           | `spec:AST-106` FR2, Selection format bar                  | settled            |
+| ID  | Candidate invariant                                                                                                                                                                | Basis                                                     | Draft review state |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ------------------ |
+| FR1 | The bar shows beside a selection with visible text, or a table cell selection, while the editor is editable and focused.                                                           | `spec:AST-106` Selection format bar                       | settled            |
+| FR2 | The bar sits above a one-line or upward selection and below a downward one, flipping for room. It moves no block of the document.                                                  | `spec:AST-106` Selection format bar, FR6                  | settled            |
+| FR3 | The bar never takes focus when it appears. Alt+F10 (⌥F10) moves focus into it, arrow keys move between its controls, and Escape returns focus to the text with the selection kept. | `spec:AST-106` Selection format bar                       | settled            |
+| FR4 | The bar holds the format buttons and Link. A table cell selection gets the format buttons without Link, and Link follows the built-in `link` key.                                  | `spec:AST-106` Selection format bar; `spec:AST-061/DEC-8` | settled            |
+| FR5 | Cmd/Ctrl+K opens the bar's link popover when no top toolbar took the key. Links made from the bar follow `hasNewTabLinks` (default `true`), as on the link popover.                | `spec:AST-106` Selection format bar                       | settled            |
+| FR6 | A read-only or disabled editor shows no bar, even with focus and a selection in its text.                                                                                          | `spec:AST-106` Selection format bar                       | settled            |
+| FR7 | The bar adds no content: the value and its Markdown are the same while it shows.                                                                                                   | `spec:AST-106` FR2, Selection format bar                  | settled            |
 
 ### Structure
 
@@ -149,7 +149,7 @@ intentional decision. A `current` contract contains no unresolved rows.
 
 ## Observed today, not decided
 
-These describe shipped behavior verified at this head. No record decides them;
+These describe shipped behavior that the receipts below verify. No record decides them;
 they promise nothing and may change (`spec:AST-029` FR4).
 
 | Observation                                                                                                                                                                                                                                | Receipt                                                                                |
