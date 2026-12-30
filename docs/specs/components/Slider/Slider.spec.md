@@ -59,9 +59,7 @@ an additive target for the interactive control surface.
   payload and FR7 how every pointer drags a thumb and when `onChangeEnd` fires
   after a drag that coasts, and FR8 the default width of a horizontal Slider's control in a container that sizes to its content; every other released default is unchanged
 - Compatibility class: additive target and state reflection; DOM semantics and
-  public props remain unchanged. Three changes ship as fixes: the one keyboard
-  change AR1 names — the horizontal arrows follow the track's direction under
-  RTL — FR1's room for mark labels, which makes a horizontal slider with
+  public props remain unchanged. Four changes ship as fixes: the two keyboard changes AR1 names — the horizontal arrows follow the track's direction under RTL, and a key pressed with Alt, Control or Meta does nothing and is not consumed — FR1's room for mark labels, which makes a horizontal slider with
   mark labels taller by the labels' overhang, and FR8's preferred width for a
   horizontal track in a container that sizes to its content; default styling
   is otherwise unchanged
