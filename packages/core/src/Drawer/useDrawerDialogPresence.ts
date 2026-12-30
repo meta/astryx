@@ -29,6 +29,7 @@ import {
   useEffect,
   useRef,
   type Dispatch,
+  type FocusEvent,
   type RefObject,
   type SetStateAction,
 } from 'react';
@@ -41,6 +42,8 @@ import {
   isLayerFocusStranded,
   ownsFocus,
   prepareFocusReturnOnRemoval,
+  noteFocusSource,
+  takeLayerOpener,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
@@ -146,7 +149,9 @@ export function useDrawerDialogPresence({
   isOpen,
   isModal,
   setIsRendered,
-}: UseDrawerDialogPresenceOptions): void {
+}: UseDrawerDialogPresenceOptions): {
+  onFocusCapture: (event: FocusEvent<HTMLDialogElement>) => void;
+} {
   // Element focused when the drawer opened. A close that strands focus
   // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
@@ -163,8 +168,10 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        const opener = takeLayerOpener(dialog);
+        if (opener !== undefined) {
+          triggerElementRef.current = opener;
+        }
         focusRecordRef.current?.stopListening();
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialog,
@@ -268,6 +275,14 @@ export function useDrawerDialogPresence({
       returnFocusOnRemoval?.(triggerElementRef.current);
     };
   }, [dialogRef, isModal]);
+
+  return {
+    onFocusCapture: event => {
+      if (!isDrawerHostOpen(event.currentTarget, isModal)) {
+        noteFocusSource(event);
+      }
+    },
+  };
 }
 
 /**

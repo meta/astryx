@@ -324,23 +324,23 @@ Android sources: `packages/react-native/src/ContextMenu/ContextMenu.tsx`, `packa
 
 ### DateInput
 
-| Platform | Counterpart                                 | Drawn   | Status   | Re-check per OS major | Reviewed at |
-| -------- | ------------------------------------------- | ------- | -------- | --------------------- | ----------- |
-| iOS      | UIDatePicker (compact / inline / wheels)    | default | reviewed | behavioural           | iOS 26.2    |
-| Android  | Material 3 date picker (MaterialDatePicker) | default | reviewed | visual                | Android 16  |
+| Platform | Counterpart                                 | Drawn  | Status   | Re-check per OS major | Reviewed at |
+| -------- | ------------------------------------------- | ------ | -------- | --------------------- | ----------- |
+| iOS      | UIDatePicker (compact / inline / wheels)    | always | reviewed | behavioural           | iOS 26.2    |
+| Android  | Material 3 date picker (MaterialDatePicker) | always | reviewed | visual                | Android 16  |
 
 iOS gaps:
 
-- **behaviour** — Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx field and sheet calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it.
+- **behaviour** — Always drawn: React Native DateInput has no native presentation (core's default is adaptive-native), so the Astryx field and its bottom-sheet or popover calendar show under every theme and provider setting; the system picker never opens.
 - **appearance** — The drawn surface is a bordered typed field with a calendar glyph that opens the Astryx calendar in a sheet; the system shows a compact pill in the system's date style that opens its own popover calendar.
-- **behaviour** — The drawn field can be empty and typed into with the system keyboard; the system picker always holds a value (the native path draws a placeholder pill for the empty state).
+- **behaviour** — The drawn field can be empty and, with a mouse or trackpad, typed into; the system picker always holds a value.
 - **dynamic-type** — The drawn field scales with the text size through the design system's ramp; the pill follows Dynamic Type with the system's own metrics.
 
 iOS sources: `packages/react-native/src/DateInput/DateInput.tsx`, `packages/react-native/src/Calendar/internal/presentation.ts`, `docs/research/input-controls-audit-2026-11-06.md`, `docs/architecture/upstream-gaps.md`
 
 Android gaps:
 
-- **behaviour** — Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx field and sheet calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it.
+- **behaviour** — Always drawn: React Native DateInput has no native presentation (core's default is adaptive-native), so the Astryx field and its bottom-sheet or popover calendar show under every theme and provider setting; the system picker never opens.
 - **appearance** — The drawn surface opens the Astryx calendar in a drawn bottom sheet; the Material picker is a dialog with its own header, calendar and text-input mode, coloured from the app's Material theme (so a theme switched at run time does not reach it).
 
 Android sources: `packages/react-native/src/DateInput/DateInput.tsx`, `docs/research/input-controls-audit-2026-11-06.md`, `docs/architecture/upstream-gaps.md`

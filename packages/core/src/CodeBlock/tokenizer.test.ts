@@ -44,6 +44,37 @@ describe('tokenize', () => {
     expect(letToken).toEqual({type: 'keyword', start: 0, end: 3});
   });
 
+  it('starts no HTML string at an apostrophe in text', () => {
+    const code =
+      "<p>Don't</p>\n<p>cafe\u0301's</p>\n<a href='x' id=\"y\">It's</a>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'html').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], [], ["'x'", '"y"']]);
+  });
+
+  it.each(['<p>他说"你好！"然后走了。</p>'])(
+    'paints no HTML string for a quotation right after a letter in %s',
+    line => {
+      const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+      const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+      expect(painted).toContainEqual(['tag', '</p>']);
+      expect(painted.filter(([type]) => type === 'string')).toEqual([]);
+    },
+  );
+
+  it('ends a quotation that opens an HTML paragraph at its own quote', () => {
+    const line = '<p>"Stop!" he said.</p>';
+    const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+    const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+    expect(painted).toContainEqual(['string', '"Stop!"']);
+    expect(painted).toContainEqual(['tag', '</p>']);
+    expect(painted.filter(([type]) => type === 'string')).toHaveLength(1);
+  });
+
   it('omits default-type tokens (variable for JS)', () => {
     const code = 'const foo = bar;';
     const result = tokenize(code, 'typescript');

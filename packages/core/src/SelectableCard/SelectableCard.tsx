@@ -776,8 +776,9 @@ export function SelectableCard({
       }
       if (event.key === 'Enter') {
         event.preventDefault();
+        // A held Enter is one press, so its auto-repeat changes nothing.
         // Enter never clears.
-        if (!clearsWhenChecked) {
+        if (!event.repeat && !clearsWhenChecked) {
           requestChange();
         }
       } else if (event.key === ' ' && isRadio && group?.isClearable === true) {

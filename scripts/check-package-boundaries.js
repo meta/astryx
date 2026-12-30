@@ -144,7 +144,7 @@ function isAllowedNativeImport(relPath, specifier) {
 }
 
 function checkCoreFile(root, filePath, violations) {
-  const relPath = path.relative(root, filePath);
+  const relPath = path.relative(root, filePath).split(path.sep).join('/');
   const basename = path.basename(filePath);
   const content = fs.readFileSync(filePath, 'utf8');
 

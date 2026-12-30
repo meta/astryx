@@ -1319,6 +1319,12 @@
         "reason": "Badge, StatusDot and Avatar are exported; renderCell takes content.",
         "where": "src/index.ts:875"
       },
+      "Data mode.": {
+        "digest": "d7514b76",
+        "verdict": "native",
+        "reason": "isLoading draws the loading rows only in data mode (data and columns); children mode draws none.",
+        "where": "src/Table/Table.tsx:582-583"
+      },
       "Divider style rendered between cells.": {
         "digest": "8e37ac38",
         "verdict": "native",

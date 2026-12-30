@@ -282,6 +282,16 @@ async function doSetup(page, t) {
       await page.waitForTimeout(300);
     }
   }
+  // Text typed into the focused element, then keys pressed, after the clicks:
+  // a target that shows only for a selection makes one with them.
+  if (t?.setup?.type) {
+    await page.keyboard.type(String(t.setup.type)).catch(() => {});
+    await page.waitForTimeout(300);
+  }
+  for (const key of [].concat(t?.setup?.press ?? [])) {
+    await page.keyboard.press(key).catch(() => {});
+    await page.waitForTimeout(300);
+  }
 }
 
 // Reveal interaction-gated content (popovers, dialogs, menus, comboboxes) so

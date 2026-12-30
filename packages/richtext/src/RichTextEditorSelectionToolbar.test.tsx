@@ -435,6 +435,12 @@ describe('RichTextEditorSelectionToolbar', () => {
     ['disabled', {isDisabled: true}],
   ] as const)('shows no formatting in a %s editor', async (_name, props) => {
     const editor = await renderEditor(props);
+    // Such an editor still takes focus, so a person can read and select its
+    // text: the selection and focus are there, and still no toolbar shows.
+    const root = editor.getRootElement();
+    act(() => root?.focus());
+    await act(async () => {});
+    expect(document.activeElement).toBe(root);
     act(() => {
       editor.update(
         () => {
@@ -445,6 +451,15 @@ describe('RichTextEditorSelectionToolbar', () => {
         {discrete: true},
       );
     });
+    // The page's selection is on those words too, as a drag leaves it.
+    act(() => {
+      const words = root?.querySelector('span')?.firstChild;
+      if (words != null) {
+        document.getSelection()?.setBaseAndExtent(words, 9, words, 21);
+        document.dispatchEvent(new Event('selectionchange'));
+      }
+    });
+    expect(selectedText()).toBe('launch notes');
     await act(async () => {});
     expect(bar()).toBeNull();
   });

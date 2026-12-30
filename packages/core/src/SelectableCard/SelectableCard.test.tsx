@@ -115,6 +115,33 @@ describe('SelectableCard', () => {
     expect(handleChange).toHaveBeenCalledWith(false);
   });
 
+  it('toggles once for a held Enter, whose auto-repeat changes nothing', () => {
+    function Host({onChange}: {onChange: (selected: boolean) => void}) {
+      const [isSelected, setIsSelected] = useState(false);
+      return (
+        <SelectableCard
+          label="Test"
+          isSelected={isSelected}
+          onChange={next => {
+            setIsSelected(next);
+            onChange(next);
+          }}>
+          Content
+        </SelectableCard>
+      );
+    }
+    const handleChange = vi.fn();
+    render(<Host onChange={handleChange} />);
+    const checkbox = screen.getByRole('checkbox', {name: 'Test'});
+    fireEvent.keyDown(checkbox, {key: 'Enter'});
+    const repeat = fireEvent.keyDown(checkbox, {key: 'Enter', repeat: true});
+    fireEvent.keyDown(checkbox, {key: 'Enter', repeat: true});
+    expect(handleChange).toHaveBeenCalledTimes(1);
+    expect(checkbox).toBeChecked();
+    // The repeat is still taken, so no enclosing form submits.
+    expect(repeat).toBe(false);
+  });
+
   it('does not toggle on Enter when disabled', () => {
     const handleChange = vi.fn();
     render(
