@@ -8,7 +8,10 @@
 import type {ReactNode} from 'react';
 import type {TableColumn} from './types';
 import {sharedWeakMap} from '../utils/sharedRealm';
-const heightSafe = new WeakMap<object, boolean>();
+const heightSafe = sharedWeakMap<object, boolean>(
+  'table/table-column-admission/height-safe',
+  1,
+);
 const fallbackReasons = sharedWeakMap<object, string>(
   'table/table-column-admission/fallback-reasons',
   1,

@@ -318,7 +318,12 @@ describe('Table windowing admission diagnostics', () => {
     view.rerender(<Fixture reason="offset" />);
     expect(warning).toHaveBeenCalledTimes(2);
   });
-  it('keeps row windowing and preserves truncation and column windowing for a registered Lab column', () => {
+  it('preserves truncation and column windowing for a Lab column registered by another Table copy', async () => {
+    vi.resetModules();
+    const {registerFixedHeightColumn: registerFromPackage} =
+      await import('../internal/table');
+    expect(registerFromPackage).not.toBe(registerLabColumn);
+
     function PluginFixture({
       isRegistered,
       hasColumnWindow,
@@ -339,7 +344,7 @@ describe('Table windowing admission diagnostics', () => {
           renderCell: item => <span>{item.id}</span>,
         };
         if (isRegistered) {
-          registerLabColumn(column);
+          registerFromPackage(column);
         }
         return {rowModel: 'flat', transformColumns: next => [column, ...next]};
       }, [isRegistered]);
