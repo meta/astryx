@@ -50,7 +50,7 @@ import {
   wrapText,
   record,
 } from '../formatters/index.mjs';
-import {cliError} from '../lib/cli-error.mjs';
+import {cliError, rejectEmptyArgument} from '../lib/cli-error.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
 import {defineCommand} from '../lib/define-command.mjs';
 import {resultSet} from '../../../foundation/debug/index.mjs';
@@ -564,6 +564,10 @@ export function registerDocs(program) {
       /** @type {string | undefined} */ sectionName,
       /** @type {{list?: boolean, index?: boolean, full?: boolean, depth?: string}} */ options = {},
     ) => {
+      if (!options.list) {
+        rejectEmptyArgument('topic', topic, 'astryx docs');
+        rejectEmptyArgument('section', sectionName, 'astryx docs');
+      }
       const run = getCliInvocation();
       const lang = program.opts().lang || null;
       const zh = program.opts().zh || false;
