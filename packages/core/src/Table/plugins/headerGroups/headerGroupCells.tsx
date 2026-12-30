@@ -12,11 +12,10 @@
 import {use, type ReactNode, type TdHTMLAttributes} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {mergeProps} from '../../../utils/mergeProps';
-import {TableOwnContext} from '../../TableOwnContext';
+import {TableStickyHeaderContext} from '../../TableStickyHeaderContext';
 import {
   buildDividerStyles,
   tableColumnDividerStyles,
-  tableStickyHeaderBackgroundStyles,
   useTableContext,
 } from '../../useTableCellStyles';
 import type {
@@ -131,7 +130,7 @@ export function TableHeaderFillerCell({
   xstyle,
 }: Pick<HeaderCellRenderProps, 'htmlProps' | 'xstyle'>): ReactNode {
   const context = useTableContext();
-  const isScrollable = use(TableOwnContext)?.isScrollable === true;
+  const stickyHeader = use(TableStickyHeaderContext);
   const {style, className, ...rest} =
     htmlProps as TdHTMLAttributes<HTMLTableCellElement>;
   return (
@@ -141,11 +140,11 @@ export function TableHeaderFillerCell({
         // The filler takes the column dividers only: it has no row line.
         stylex.props(
           fillerStyles.cell,
-          isScrollable && tableStickyHeaderBackgroundStyles.cell,
           ...(context == null
             ? []
             : buildDividerStyles(context, null, tableColumnDividerStyles.cell)),
           ...xstyle,
+          stickyHeader?.cellSurface,
         ),
         className,
         style,

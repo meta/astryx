@@ -15,7 +15,7 @@
  */
 
 import {use, useRef, type ReactNode} from 'react';
-import {TableOwnContext} from './TableOwnContext';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -36,7 +36,6 @@ import {
 import {
   mergeXStyle,
   tableColumnDividerStyles,
-  tableStickyHeaderBackgroundStyles,
   useTableContext,
 } from './useTableCellStyles';
 import {
@@ -124,19 +123,6 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a scroll container the Header section sticks to it (TableHeader), so
-// each cell takes an opaque surface. Under collapsed borders a stuck cell's
-// border stays behind with the grid, so an inset shadow on the cell's own
-// surface draws the divider. The border keeps its width, so the layout does
-// not move. A pinned cell draws no second divider.
-const stickyHeaderStyles = stylex.create({
-  cell: {
-    boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
-    borderBottomColor: 'transparent',
-    '--_table-row-divider-width': '0px',
-  },
-});
-
 const headerTriggerStyles = stylex.create({
   unpositioned: {
     position: 'static',
@@ -181,7 +167,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
-  const isScrollable = use(TableOwnContext)?.isScrollable === true;
+  const stickyHeader = use(TableStickyHeaderContext);
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -213,11 +199,8 @@ export function TableHeaderCell({
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
-    if (isScrollable) {
-      cellStyles.push(
-        tableStickyHeaderBackgroundStyles.cell,
-        stickyHeaderStyles.cell,
-      );
+    if (stickyHeader != null) {
+      cellStyles.push(stickyHeader.cell, stickyHeader.lastRowEnd[ctx.density]);
     }
   }
 
@@ -251,7 +234,10 @@ export function TableHeaderCell({
       {...props}
       {...mergeProps(
         themeProps('table-header-cell', {density: ctx?.density}),
-        stylex.props(...mergeXStyle(cellStyles, xstyle)),
+        stylex.props(
+          ...mergeXStyle(cellStyles, xstyle),
+          ctx != null && stickyHeader?.cellSurface,
+        ),
         incomingClassName,
         incomingStyle,
       )}

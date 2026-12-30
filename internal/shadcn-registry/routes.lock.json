@@ -4320,6 +4320,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-sticky-sticky-header",
+      "path": "examples/use-table-sticky/sticky-header",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-tree-data-tree-table",
       "path": "examples/use-table-tree-data/tree-table",
       "aliases": []
@@ -4937,6 +4942,11 @@
     {
       "name": "hook-use-table-sortable-state",
       "path": "hooks/use-table-sortable-state",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-sticky",
+      "path": "hooks/use-table-sticky",
       "aliases": []
     },
     {

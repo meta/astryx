@@ -39,6 +39,7 @@ import {
   type TableColumnLayout,
 } from './tableColumnWindowing';
 import {TableContext} from './TableContext';
+import {TableOwnContext} from './TableOwnContext';
 import {use} from 'react';
 import {
   getWindowFallbackReason,
@@ -967,6 +968,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
     ...tableRenderProps.htmlProps.style,
     ...style,
   };
+  const isUnscrolled = use(TableOwnContext)?.isScrollable === false;
+  // The Table's own 100% floor is a class (Table.tsx), which the inline column
+  // floors replace, so they take it in here.
+  const minWidth = mergedStyle.minWidth ?? (isUnscrolled ? '100%' : undefined);
 
   // Default cells stay on one line in a windowed table. A custom cell may
   // hold text that nothing else discloses, so its table keeps wrapping.
@@ -1183,7 +1188,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? {
             ...mergedStyle,
             minWidth: resolveTableMinWidth(
-              mergedStyle.minWidth,
+              minWidth,
               resolvedWidths.tableMinWidth,
             ),
           }
@@ -1389,7 +1394,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
           hasFixedHeightColumns,
           columns: sizedColumns,
           plugins,
-          minWidth: mergedStyle.minWidth,
+          minWidth,
           hasRows: hasData,
           runtime,
         }}
