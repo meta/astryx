@@ -1571,16 +1571,9 @@ export function Slider({ref, ...props}: SliderProps) {
       // Unlike a text field, a thumb has no caret to show where input is
       // going, so a keypress after a mouse drag must bring the ring back.
       // Bare Shift changes shared modality to keyboard, but is not itself
-      // navigation for the thumb. Check this event's modifier flags too: a
-      // later chord must not restore the ring using that keyboard history.
-      // Shift+Tab and Shift+Arrow still count because their key is not Shift.
-      if (
-        e.key !== 'Shift' &&
-        !e.metaKey &&
-        !e.altKey &&
-        !e.ctrlKey &&
-        readModality() === 'keyboard'
-      ) {
+      // navigation for the thumb. Shift+Tab and Shift+Arrow still count
+      // because their key is not Shift.
+      if (e.key !== 'Shift' && readModality() === 'keyboard') {
         setKeyboardFocusThumb(thumbIndex);
       }
       const currentVal = values[thumbIndex];
