@@ -201,6 +201,7 @@ export function useDrawerDialogPresence({
       const focusedOutside = isModal
         ? focusedOutsideFrames(frames, ancestors)
         : null;
+      const focusedBefore = dialog.ownerDocument.activeElement;
       const owesCloseEvent = hideDrawerHost(dialog, isModal);
       // flushSync, not a plain setState: React's default scheduling can land
       // the commit after the next paint, and that one frame is exactly the
@@ -223,8 +224,11 @@ export function useDrawerDialogPresence({
       } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
         focusedOutside.focus({preventScroll: true});
       }
-      // A modal's native close may already have returned focus.
-      hideRingBeforeInput(dialog);
+      // The native close may already have returned focus. Focus that the close
+      // did not move is where the app put it.
+      if (dialog.ownerDocument.activeElement !== focusedBefore) {
+        hideRingBeforeInput(dialog);
+      }
       triggerElementRef.current = null;
       // The synthetic popover close fires after the focus restore above,
       // mirroring the task-queued native event: a consumer close listener
