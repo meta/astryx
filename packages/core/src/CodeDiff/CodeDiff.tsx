@@ -40,7 +40,7 @@ import {
 } from '../CodeBlock/grammar';
 import {ensureHighlightStyles} from '../CodeBlock/highlightStyles';
 import {
-  tokenize,
+  tokenizeRows,
   type SyntaxToken,
   type TokenLine,
 } from '../CodeBlock/tokenizer';
@@ -558,8 +558,11 @@ function tokenizeRun(
       .filter(line => line.kind !== kind)
       .map(line => line.content)
       .join('\n');
-  const oldTokens = tokenize(sideText('added'), language);
-  const newTokens = tokenize(sideText('removed'), language);
+  // A hunk can start inside a docstring or template literal, so nothing is
+  // carried from row to row: each row paints on its own, as CodeBlock's diff
+  // layer does.
+  const oldTokens = tokenizeRows(sideText('added'), language);
+  const newTokens = tokenizeRows(sideText('removed'), language);
   let oldIndex = 0;
   let newIndex = 0;
   return lines.map(line => {
