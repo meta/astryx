@@ -730,8 +730,11 @@ function isSafari(): boolean {
 /**
  * Hook: per-line tokens with sync/async + custom tokenizer compat.
  */
+const NO_TOKEN_LINES: TokenLine[] = [];
+
+/** `null` code tokenizes nothing and returns no lines. */
 function useTokenLines(
-  code: string,
+  code: string | null,
   languageProp: CodeLanguageInput,
   customTokenizer?: CodeBlockProps['tokenizer'],
 ): TokenLine[] {
@@ -749,6 +752,9 @@ function useTokenLines(
   } | null>(null);
 
   const syncTokens = useMemo(() => {
+    if (code == null) {
+      return NO_TOKEN_LINES;
+    }
     if (customTokenizer) {
       return flatTokensToLines(
         customTokenizer(code, languageWord(language)),
@@ -771,6 +777,7 @@ function useTokenLines(
   // cleanup aborts the previous one.
   useEffect(() => {
     if (
+      code == null ||
       code.length < SYNC_TOKENIZE_THRESHOLD ||
       customTokenizer ||
       isCustomCodeLanguage(language)
@@ -779,20 +786,21 @@ function useTokenLines(
     }
 
     const abortController = new AbortController();
+    const text = code;
 
     async function tokenizeLargeCode() {
       try {
         const tokens = await tokenizeAsync(
-          code,
+          text,
           language,
           abortController.signal,
         );
         if (!abortController.signal.aborted) {
-          setAsyncTokenResult({code, language, tokens});
+          setAsyncTokenResult({code: text, language, tokens});
         }
       } catch {
         if (!abortController.signal.aborted) {
-          setAsyncTokenResult({code, language, tokens: []});
+          setAsyncTokenResult({code: text, language, tokens: []});
         }
       }
     }
@@ -1118,11 +1126,44 @@ export function CodeBlock({
     () => (isDiff ? splitDiffLines(lines) : null),
     [isDiff, lines],
   );
-  const tokenLines = useTokenLines(
-    diff ? diff.content.join('\n') : code,
+  // A diff tokenizes its old side (context and removed rows) and its new
+  // side (context and added rows) apart, as CodeDiff does, so a docstring or
+  // template literal edited on one row pairs within its own side.
+  const diffSides = useMemo(() => {
+    if (!diff) {
+      return null;
+    }
+    const side = (skip: DiffLineKind) =>
+      diff.content.filter((_, i) => diff.kinds[i] !== skip).join('\n');
+    return {old: side('added'), new: side('removed')};
+  }, [diff]);
+  const oldTokenLines = useTokenLines(
+    diffSides?.old ?? null,
     language,
     customTokenizer,
   );
+  const newTokenLines = useTokenLines(
+    diffSides ? diffSides.new : code,
+    language,
+    customTokenizer,
+  );
+  const tokenLines = useMemo(() => {
+    if (!diff) {
+      return newTokenLines;
+    }
+    let oldIndex = 0;
+    let newIndex = 0;
+    return diff.kinds.map(kind => {
+      if (kind === 'removed') {
+        return oldTokenLines[oldIndex++] ?? [];
+      }
+      if (kind === 'added') {
+        return newTokenLines[newIndex++] ?? [];
+      }
+      oldIndex++;
+      return newTokenLines[newIndex++] ?? [];
+    });
+  }, [diff, oldTokenLines, newTokenLines]);
   const diffKinds = diff?.kinds ?? null;
   // File coordinates for the gutter and highlights. Values below 1 clamp to
   // 1 so the gutter never shows a 0 or negative line number.
