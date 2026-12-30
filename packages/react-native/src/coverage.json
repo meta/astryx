@@ -2726,9 +2726,7 @@
         "ios",
         "android"
       ],
-      "nativeAdditions": [
-        "native OS picker"
-      ],
+      "nativeAdditions": [],
       "aliasOf": null,
       "coveredBy": null,
       "batch": "B15"

@@ -71,7 +71,6 @@ export const examples = defineExamples<DateInputProps>({
       text: 'The typed field’s calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
     },
   ],
-  nativeAdditions: ['native OS picker'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [
