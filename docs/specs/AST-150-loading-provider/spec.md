@@ -73,7 +73,25 @@ affects_consumer_docs: [LoadingProvider, Spinner]
     "packages/core/src/Dialog/**",
     "packages/core/src/Drawer/**",
     "packages/core/src/BottomSheet/**",
-    "packages/core/src/Collapsible/**"
+    "packages/core/src/Collapsible/**",
+    "packages/core/src/Typeahead/Typeahead.tsx",
+    "packages/core/src/Typeahead/BaseTypeahead.tsx",
+    "packages/core/src/CommandPalette/CommandPaletteInput.tsx",
+    "packages/core/src/Chat/ChatMessageList.tsx",
+    "packages/core/src/Thumbnail/Thumbnail.tsx",
+    "packages/core/src/Tokenizer/TokenizerBottomSheet.tsx",
+    "packages/core/src/DateInput/NativeDateField.tsx",
+    "packages/core/src/DateInput/TouchDateField.tsx",
+    "packages/core/src/DateTimeInput/TouchDateTimeField.tsx",
+    "packages/core/src/TimeInput/TouchTimeField.tsx",
+    "packages/core/src/ToggleButton/ToggleButton.tsx",
+    "packages/core/src/CheckboxList/CheckboxListItem.tsx",
+    "packages/core/src/Timestamp/Timestamp.tsx",
+    "packages/core/src/ProgressBar/ProgressBar.tsx",
+    "packages/core/src/Item/Item.tsx",
+    "packages/core/src/Text/TruncationTooltip.tsx",
+    "packages/core/src/Text/cutTextOnKeyboardFocus.tsx",
+    "packages/core/src/Toast/useToast.tsx"
   ]
 }
 ```
