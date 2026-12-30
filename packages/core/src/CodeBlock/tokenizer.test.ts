@@ -55,6 +55,16 @@ describe('tokenize', () => {
     expect(strings).toEqual([[], ["'x'", '"y"']]);
   });
 
+  it.each(['<p>他说"你好！"然后走了。</p>', '<p>if (a) return"Done.";</p>'])(
+    'paints no HTML string for a quotation right after a letter in %s',
+    line => {
+      const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+      const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+      expect(painted).toContainEqual(['tag', '</p>']);
+      expect(painted.filter(([type]) => type === 'string')).toEqual([]);
+    },
+  );
+
   it('ends a quotation that opens an HTML paragraph at its own quote', () => {
     const line = '<p>"Stop!" he said.</p>';
     const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');

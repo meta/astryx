@@ -205,6 +205,12 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'tag', regex: /<\/[a-zA-Z][\w-]*\s*>/},
           {type: 'tag', regex: /<[a-zA-Z][\w-]*/},
           {type: 'tag', regex: /\/?>/},
+          // A quotation that opens right after a letter or a digit, as in
+          // Chinese text with straight quotes, is text up to its partner.
+          {
+            type: 'variable',
+            regex: /(?<=[\p{L}\p{N}_])(["'])(?:(?!\1)[^\\\n<]|\\.)*\1/u,
+          },
           // A quote after a letter or a digit is text, as in "don't".
           {
             type: 'string',
