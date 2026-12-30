@@ -605,6 +605,116 @@ describe('usePowerSearchSource', () => {
       const aux = valueItem!.auxiliaryData as PowerSearchAuxData;
       expect(aux.filterValue).toEqual({type: 'enum_list', value: ['bug']});
     });
+
+    it('extracts the value after leading whitespace for operator and shorthand queries', () => {
+      const source = createSource(baseConfig);
+
+      for (const query of [
+        '  Title contains hello world',
+        '\tTitle contains hello world',
+        '\nTitle contains hello world',
+      ]) {
+        const result = syncSearch(source, query).find(
+          item => item.id === 'title:contains:value:hello world',
+        );
+        expect(result).toBeDefined();
+        expect(
+          (result!.auxiliaryData as PowerSearchAuxData).filterValue,
+        ).toEqual({
+          type: 'string',
+          value: 'hello world',
+        });
+      }
+
+      const shorthand = syncSearch(source, '  Title hello').find(
+        item => item.id === 'title:contains:value:hello',
+      );
+      expect(shorthand).toBeDefined();
+      expect(
+        (shorthand!.auxiliaryData as PowerSearchAuxData).filterValue,
+      ).toEqual({type: 'string', value: 'hello'});
+
+      const enumMatch = syncSearch(source, '  Status Open').find(
+        item => item.id === 'status:is:value:Open',
+      );
+      expect(enumMatch).toBeDefined();
+      expect(
+        (enumMatch!.auxiliaryData as PowerSearchAuxData).filterValue,
+      ).toEqual({type: 'enum', value: 'open'});
+    });
+
+    it('preserves trailing whitespace in extracted string values', () => {
+      const source = createSource(baseConfig);
+      const result = syncSearch(source, '  Title contains hello   ').find(
+        item => item.id === 'title:contains:value:hello   ',
+      );
+      expect(result).toBeDefined();
+      expect((result!.auxiliaryData as PowerSearchAuxData).filterValue).toEqual(
+        {type: 'string', value: 'hello   '},
+      );
+    });
+
+    it('handles labels whose lowercase form changes length', () => {
+      const unicodeConfig: PowerSearchConfig = {
+        name: 'UnicodeSearch',
+        fields: [
+          {
+            key: 'tr_item',
+            label: '\u0130tem',
+            defaultOperator: 'is',
+            operators: [{key: 'is', label: 'is', value: {type: 'string'}}],
+          },
+        ],
+      };
+      const source = createSource(unicodeConfig);
+
+      const withOp = syncSearch(source, '\u0130tem is foo').find(
+        item => item.id === 'tr_item:is:value:foo',
+      );
+      expect(withOp).toBeDefined();
+      expect((withOp!.auxiliaryData as PowerSearchAuxData).filterValue).toEqual(
+        {type: 'string', value: 'foo'},
+      );
+
+      const withoutOp = syncSearch(source, '\u0130tem foo').find(
+        item => item.id === 'tr_item:is:value:foo',
+      );
+      expect(withoutOp).toBeDefined();
+      expect(
+        (withoutOp!.auxiliaryData as PowerSearchAuxData).filterValue,
+      ).toEqual({type: 'string', value: 'foo'});
+    });
+
+    it('matches Greek labels ending in capital sigma like full-string lowercasing', () => {
+      const greekConfig: PowerSearchConfig = {
+        name: 'GreekSearch',
+        fields: [
+          {
+            key: 'greek_type',
+            label: '\u03a4\u03a5\u03a0\u039f\u03a3',
+            defaultOperator: 'contains',
+            operators: [
+              {key: 'contains', label: 'contains', value: {type: 'string'}},
+            ],
+          },
+        ],
+      };
+      const source = createSource(greekConfig);
+
+      for (const query of [
+        '\u03a4\u03a5\u03a0\u039f\u03a3 contains foo',
+        '\u03a4\u03a5\u03a0\u039f\u03a3 foo',
+        '\u03c4\u03c5\u03c0\u03bf\u03c2 contains foo',
+      ]) {
+        const result = syncSearch(source, query).find(
+          item => item.id === 'greek_type:contains:value:foo',
+        );
+        expect(result).toBeDefined();
+        expect(
+          (result!.auxiliaryData as PowerSearchAuxData).filterValue,
+        ).toEqual({type: 'string', value: 'foo'});
+      }
+    });
   });
 });
 
