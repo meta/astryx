@@ -734,7 +734,7 @@ iOS sources: `packages/react-native/src/Slider/Slider.tsx`, `packages/react-nati
 Android gaps:
 
 - **appearance** — Material's slider draws a tall inset track with a gap around a handle bar and tick marks; the drawn control keeps the design system's thin track, round thumb and tooltip value bubble.
-- **behaviour** — Range mode is not offered (the mixed value type has no portable form); Material's range slider is not reachable either way.
+- **behaviour** — A range is drawn: Material's range slider is not reachable.
 
 Android sources: `packages/react-native/src/Slider/Slider.tsx`, `docs/research/input-controls-audit-2026-11-06.md`
 

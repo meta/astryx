@@ -162,6 +162,8 @@ export interface NativeSliderHostProps {
   readonly step: number;
   readonly onChange: (value: number) => void;
   readonly onChangeEnd: (value: number) => void;
+  /** True when a touch takes the thumb, false just before that touch's `onChangeEnd`; an accessibility step sends none. */
+  readonly onSlidingChange: (isSliding: boolean) => void;
   readonly isDisabled: boolean;
   readonly isRTL: boolean;
   /** Android: Material's value indicator (Slider `valueDisplay: 'tooltip'`); iOS has none. */

@@ -20,7 +20,7 @@ export default {
     "rangeslider",
   ],
   usage: {
-    description: "Pick a number in a range by dragging a thumb.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).\n- formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).\n- A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.\n- Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).\n- disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus.",
+    description: "Pick a number, or a lower and an upper number, by dragging thumbs.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- A range is always drawn, also where the platform's slider was asked for: UISlider has one thumb.\n- formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (a pair for a range; shown and read in place of the number).\n- A release does not coast before onChangeEnd (core tracks UISlider's coast); onChangeEnd fires at the release.\n- Vertical sliders draw no mark labels, and the length of a vertical slider is a fixed token multiple (core sizes it from the container).\n- disabledMessage shows on a long press of the track and is the accessibility hint; core shows it on hover/keyboard focus.",
     bestPractices: [],
   },
   props: [
@@ -32,18 +32,18 @@ export default {
     },
     {
       name: "value",
-      type: "number",
+      type: "number | [number, number]",
       description: "value.",
       required: true,
     },
     {
       name: "onChange",
-      type: "(value: number) => void",
+      type: "((value: number) => void) | ((value: [number, number]) => void)",
       description: "onChange.",
     },
     {
       name: "onChangeEnd",
-      type: "(value: number) => void",
+      type: "((value: number) => void) | ((value: [number, number]) => void)",
       description: "onChangeEnd.",
     },
     {
@@ -63,6 +63,12 @@ export default {
       type: "number",
       description: "step.",
       default: "1",
+    },
+    {
+      name: "minStepsBetweenThumbs",
+      type: "number",
+      description: "How many steps the two thumbs of a range stay apart.",
+      default: "0",
     },
     {
       name: "orientation",
@@ -132,8 +138,8 @@ export default {
     },
     {
       name: "valueText",
-      type: "string",
-      description: "The words for the current value, shown by valueDisplay and read by screen readers in place of the number, such as a time for a playback position. Update it with value. Omitted: the number.",
+      type: "string | [string, string]",
+      description: "The words for the current value, shown by valueDisplay and read by screen readers in place of the number, such as a time for a playback position; a range takes a pair, the lower value's words first. Update it with value. Omitted: the number.",
     },
     {
       name: "backGesture",

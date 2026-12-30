@@ -3,7 +3,12 @@
 import React from 'react';
 import {defineExamples} from '../examples/defineExamples';
 import {seed} from '../examples/seed';
-import {Slider, type SliderProps} from './Slider';
+import {
+  Slider,
+  type SliderProps,
+  type SliderRangeProps,
+  type SliderSingleProps,
+} from './Slider';
 import {SLIDER_CONTRACT} from './Slider.contract';
 
 export const examples = defineExamples<SliderProps>({
@@ -11,12 +16,12 @@ export const examples = defineExamples<SliderProps>({
   status: 'partial',
   gaps: [
     {
-      kind: 'missing',
-      text: "Range mode (`value: [number, number]`, minStepsBetweenThumbs) is not offered: core's mixed number | tuple type has no portable form, so the RN contract keeps the single-thumb form (type override).",
+      kind: 'platform',
+      text: "A range is always drawn, also where the platform's slider was asked for: UISlider has one thumb.",
     },
     {
       kind: 'platform',
-      text: "formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (shown and read in place of the number).",
+      text: "formatValue is web-only (a callback that returns words); valueText takes the current value's words instead (a pair for a range; shown and read in place of the number).",
     },
     {
       kind: 'missing',
@@ -39,13 +44,16 @@ export const examples = defineExamples<SliderProps>({
       title: 'Volume',
       props: {...seed<SliderProps>('Slider', SLIDER_CONTRACT)},
       render: (props, state) => {
-        const [value, setValue] = state.useValue('value', props.value ?? 50);
+        const [value, setValue] = state.useValue(
+          'value',
+          typeof props.value === 'number' ? props.value : 50,
+        );
         return (
           <Slider
-            {...props}
+            {...(props as Partial<SliderSingleProps>)}
             label={props.label ?? 'Volume'}
-            value={value ?? 50}
-            onChange={setValue}
+            value={typeof value === 'number' ? value : 50}
+            onChange={next => setValue(next)}
           />
         );
       },
@@ -69,13 +77,42 @@ export const examples = defineExamples<SliderProps>({
         ],
       },
       render: (props, state) => {
-        const [value, setValue] = state.useValue('value', props.value ?? 50);
+        const [value, setValue] = state.useValue(
+          'value',
+          typeof props.value === 'number' ? props.value : 50,
+        );
         return (
           <Slider
-            {...props}
+            {...(props as Partial<SliderSingleProps>)}
             label={props.label ?? 'Quality'}
-            value={value ?? 50}
-            onChange={setValue}
+            value={typeof value === 'number' ? value : 50}
+            onChange={next => setValue(next)}
+          />
+        );
+      },
+    },
+    {
+      id: 'range',
+      title: 'Range',
+      description:
+        'A pair of values makes two thumbs; minStepsBetweenThumbs keeps them apart.',
+      props: {
+        label: 'Price',
+        value: [20, 60],
+        minStepsBetweenThumbs: 5,
+        valueDisplay: 'text',
+      },
+      render: (props, state) => {
+        const [value, setValue] = state.useValue(
+          'value',
+          Array.isArray(props.value) ? props.value : [20, 60],
+        );
+        return (
+          <Slider
+            {...(props as Partial<SliderRangeProps>)}
+            label={props.label ?? 'Price'}
+            value={Array.isArray(value) ? value : [20, 60]}
+            onChange={next => setValue(next)}
           />
         );
       },
@@ -90,19 +127,57 @@ export const examples = defineExamples<SliderProps>({
         valueDisplay: 'text',
       },
       render: (props, state) => {
-        const [value, setValue] = state.useValue('value', props.value ?? 70);
+        const [value, setValue] = state.useValue(
+          'value',
+          typeof props.value === 'number' ? props.value : 70,
+        );
         return (
           <Slider
-            {...props}
+            {...(props as Partial<SliderSingleProps>)}
             label={props.label ?? 'Brightness'}
-            value={value ?? 70}
-            onChange={setValue}
+            value={typeof value === 'number' ? value : 70}
+            onChange={next => setValue(next)}
           />
         );
       },
     },
   ],
   stories: [
+    {
+      id: 'range-min-steps',
+      label: 'Range, thumbs at their closest',
+      example: 'range',
+      props: {value: [40, 50], step: 5, minStepsBetweenThumbs: 2},
+    },
+    {
+      id: 'range-shared-value',
+      label: 'Range, both thumbs on one value',
+      example: 'range',
+      props: {value: [50, 50]},
+    },
+    {
+      id: 'range-vertical-marks',
+      label: 'Range, vertical with marks',
+      example: 'range',
+      props: {
+        orientation: 'vertical',
+        step: 25,
+        value: [25, 75],
+        marks: [
+          {value: 0},
+          {value: 25},
+          {value: 50},
+          {value: 75},
+          {value: 100},
+        ],
+      },
+    },
+    {
+      id: 'range-disabled',
+      label: 'Range, disabled',
+      example: 'range',
+      props: {isDisabled: true},
+    },
     {
       id: 'description',
       label: 'Description',

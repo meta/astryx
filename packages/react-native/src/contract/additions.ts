@@ -27,6 +27,7 @@ export type PropType =
   | {kind: 'content'}
   | {kind: 'icon'}
   | {kind: 'textOrBoolean'}
+  | {kind: 'textOrPair'}
   | {kind: 'named'; name: string};
 
 export interface PropSpec {

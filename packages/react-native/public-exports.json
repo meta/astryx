@@ -1235,6 +1235,8 @@
       "Slider": {},
       "SliderCoreProps": {},
       "SliderProps": {},
+      "SliderRangeProps": {},
+      "SliderSingleProps": {},
       "SpaceTokens": {},
       "Spinner": {},
       "SpinnerCoreProps": {},

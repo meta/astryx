@@ -485,6 +485,12 @@ export interface Strings {
   readonly fileTooLong: string;
   readonly photosAdding: string;
   readonly photoNotDownloaded: string;
+  // --- SLIDER_RANGE ---
+  /** A range slider's thumbs (core `@astryx.slider.minimumThumb` / `maximumThumb`). */
+  readonly minimumThumb: string;
+  readonly maximumThumb: string;
+  /** Template: a range slider's value as text (core `@astryx.slider.rangeValue`). */
+  readonly sliderRangeValue: string;
 }
 
 /** Overridable members: everything except `locale`, which the provider sets. */
@@ -828,6 +834,10 @@ export const EN_US_STRINGS: Strings = {
   fileTooLong: '{name} is longer than {duration}',
   photosAdding: 'Adding photos',
   photoNotDownloaded: '{name} could not be downloaded',
+  // --- SLIDER_RANGE ---
+  minimumThumb: 'Minimum value',
+  maximumThumb: 'Maximum value',
+  sliderRangeValue: '{start} – {end}',
 };
 
 /** Fills `{name}` placeholders in a catalog template; an unknown placeholder is left as written. */

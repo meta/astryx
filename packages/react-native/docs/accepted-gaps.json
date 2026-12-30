@@ -1293,7 +1293,7 @@
         },
         {
           "area": "behaviour",
-          "gap": "Range mode is not offered (the mixed value type has no portable form); Material's range slider is not reachable either way."
+          "gap": "A range is drawn: Material's range slider is not reachable."
         }
       ]
     },
