@@ -74,6 +74,26 @@ function SecondDocumentMenu() {
   );
 }
 
+// The same, with its trigger ref attached, as the nav menus attach it.
+function TriggerRefMenu() {
+  const [isOpen, setIsOpen] = useState(false);
+  const {triggerProps, setTriggerEl} = useMenuHover<HTMLDivElement>({
+    show: () => setIsOpen(true),
+    hide: () => setIsOpen(false),
+    isOpen,
+    isEnabled: true,
+  });
+  return (
+    <button
+      type="button"
+      ref={setTriggerEl}
+      aria-expanded={isOpen}
+      {...triggerProps}>
+      Trigger
+    </button>
+  );
+}
+
 describe('useMenuHover — hover/click guard', () => {
   it('opens on hover after the show delay', async () => {
     vi.useFakeTimers({shouldAdvanceTime: true});
@@ -262,6 +282,164 @@ describe('useMenuHover — hover/click guard', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await user.click(trigger);
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('stays closed when layout moves the trigger under a stationary pointer', () => {
+    vi.useFakeTimers();
+    const trigger = renderMenu();
+
+    // The user parked the pointer before the layout move.
+    fireEvent.pointerMove(window, {
+      clientX: 154,
+      clientY: 134,
+      pointerType: 'mouse',
+    });
+
+    // The layout change places the trigger under the stationary pointer.
+    fireEvent.mouseEnter(trigger, {clientX: 154, clientY: 134});
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    // Deliberate movement onto the trigger opens the menu.
+    fireEvent.pointerMove(trigger, {
+      clientX: 155,
+      clientY: 134,
+      pointerType: 'mouse',
+    });
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+});
+
+describe('useMenuHover — a trigger that layout moves under a still mouse', () => {
+  function moveMouse(target: Element | Window, x: number, y: number) {
+    fireEvent.pointerMove(target, {
+      clientX: x,
+      clientY: y,
+      pointerType: 'mouse',
+      composed: true,
+    });
+  }
+
+  it('stays closed when the mouse came to rest before the menu mounted', () => {
+    vi.useFakeTimers();
+    const trigger = renderMenu();
+    // No move since the menu mounted: the stream has no point to compare.
+    fireEvent.mouseEnter(trigger, {clientX: 60, clientY: 20});
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    moveMouse(trigger, 61, 20);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('stays closed when the mouse rests between pixels', () => {
+    vi.useFakeTimers();
+    const trigger = renderMenu();
+    // A pointer event carries a fractional point; the mouse event that the
+    // layout move sends carries whole pixels.
+    moveMouse(window, 100.4, 22.6);
+    fireEvent.mouseEnter(trigger, {clientX: 100, clientY: 22});
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+    moveMouse(trigger, 101.4, 22.6);
+    act(() => {
+      vi.advanceTimersByTime(300);
+    });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('stays closed in another document whose window the mouse rests in', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const frameWindow = frame.contentWindow as Window;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    vi.useFakeTimers();
+    try {
+      const view = render(<TriggerRefMenu />, {container: host});
+      const trigger = view.getByRole('button', {name: 'Trigger'});
+      moveMouse(frameWindow, 40, 12);
+      fireEvent.mouseEnter(trigger, {clientX: 40, clientY: 12});
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      moveMouse(trigger, 41, 12);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('stays closed at the first still enter in another document when the menu attaches no trigger ref', () => {
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const host = frameDocument.createElement('div');
+    frameDocument.body.append(host);
+    vi.useFakeTimers();
+    try {
+      const view = render(<SecondDocumentMenu />, {container: host});
+      const trigger = view.getByRole('button', {name: 'Trigger'});
+      fireEvent.mouseEnter(trigger, {clientX: 40, clientY: 12});
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      moveMouse(trigger, 41, 12);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      frame.remove();
+    }
+  });
+
+  it('opens on the first move over a trigger inside a closed shadow root', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'closed'});
+    const container = document.createElement('div');
+    shadow.append(container);
+    vi.useFakeTimers();
+    try {
+      render(<TriggerRefMenu />, {container});
+      const trigger = shadow.querySelector('button') as HTMLButtonElement;
+      moveMouse(window, 40, 12);
+      fireEvent.mouseEnter(trigger, {clientX: 40, clientY: 12});
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      moveMouse(trigger, 41, 12);
+      act(() => {
+        vi.advanceTimersByTime(300);
+      });
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    } finally {
+      host.remove();
+    }
   });
 });
 

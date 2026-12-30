@@ -3,9 +3,12 @@
 'use client';
 import type React from 'react';
 import type {ReactNode} from 'react';
+import {use} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 
 export interface TableFooterProps extends BaseProps<HTMLTableSectionElement> {
@@ -21,12 +24,14 @@ export function TableFooter({
   style,
   ...rest
 }: TableFooterProps) {
+  const sticky = use(TableStickySectionsContext);
+  const mergedRef = useMergedRefs(ref, sticky?.footerRef ?? undefined);
   return (
     <tfoot
-      ref={ref}
+      ref={mergedRef}
       {...mergeProps(
         themeProps('table-footer'),
-        stylex.props(xstyle),
+        stylex.props(sticky?.footer, xstyle),
         className,
         style,
       )}

@@ -118,7 +118,8 @@ Astryx keeps different facts in different places:
   and palette mappings, required pairings/states, theme-specific exceptions,
   measured receipts, known gaps, compatibility, and artifacts.
 - System specs record decisions that cross components or themes or change architecture.
-- Consumer docs explain props, examples, and usage.
+- Consumer docs explain props, examples, and usage. The component's record
+  decides the props (`architecture:public-component-api` INV34).
 - Audit records hold current evidence and findings. The operational store is the
   automated wiki `component-scores.json`, which supplies the current post-fix score
   and unresolved findings to the sandbox. The bootstrap reserved colocated
@@ -169,7 +170,8 @@ shared measurement/tool implementation belongs to architecture or tooling. One
 theme's selected token/palette mappings, required pairings and states,
 exceptions, measured receipts, known gaps, migration, and artifacts belong in
 its package-local theme record. Components and families continue to own
-observable behavior; consumer docs continue to own supported syntax and examples.
+observable behavior; a component's or public module's record owns the shape it
+lists (`architecture:public-component-api` INV34, INV36); consumer docs continue to own usage syntax and examples.
 
 Every record is either:
 
@@ -188,8 +190,9 @@ Every record is either:
   architecture/tooling; theme-specific mappings, states, exceptions, receipts,
   and gaps stay in the package-local theme record; aggregate observable component
   behavior stays in component/family records; independently contractible public
-  component-module behavior stays in module records; consumer syntax stays in
-  consumer docs.
+  component-module behavior stays in module records; the shape of a prop or public
+  module stays in the record that lists it (`architecture:public-component-api`
+  INV34, INV36); usage syntax stays in consumer docs.
 - **INV3 — Existing decisions are reusable.** A reviewer cites an applicable
   decision and proceeds without asking the human again.
 - **INV4 — New judgment is explicit.** A reviewer asks a human when no current
@@ -753,7 +756,8 @@ Then write the authoritative body:
   Later sections cite its ID or canonical owner instead of restating the prose.
 - Contract only the semantic slice being decided. Name adjacent behavior as a
   non-goal or uncontracted gap; do not fill it merely to make the record `current`.
-- Do not duplicate consumer prop tables, usage recipes, shared-system mechanics,
+- State a prop's name, type, default, and basis once, in the component record's
+  `Props` table (`architecture:public-component-api` INV34). Do not copy usage recipes, shared-system mechanics,
   current audit dumps, or implementation steps. Link their canonical owners.
 - Use readable tables for branches or state matrices when they improve scanning.
   Never remove contract content merely to shorten a record.

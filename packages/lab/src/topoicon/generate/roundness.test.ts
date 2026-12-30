@@ -15,7 +15,7 @@ import path from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 import {cornerCentre} from './cornerFeatures';
-import {arcCenter, parse} from './modulate';
+import {arcCenter, deltaForWeight, parse, weight} from './modulate';
 import {
   PARAMS,
   applyRoundness,
@@ -177,6 +177,43 @@ const size = (paths: readonly ExactPath[]): Point => {
   return [b.x1 - b.x0, b.y1 - b.y0];
 };
 
+const distanceToLoop = ([x, y]: Point, loop: Loop): number =>
+  Math.min(
+    ...loop.map((b, i) => {
+      const a = loop[(i || loop.length) - 1];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const t = ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1);
+      const k = Math.max(0, Math.min(1, t));
+      return Math.hypot(a[0] + k * dx - x, a[1] + k * dy - y);
+    }),
+  );
+
+/** The farthest that an outline moves in one step of 0.01 between two settings of cornerScale. */
+function largestStep(
+  d: Drawing,
+  atWeight: number,
+  [from, to]: readonly [number, number],
+): number {
+  const outline = (percent: number): Loop[] =>
+    polygons(
+      weight(styled(d, {cornerScale: percent / 100}), deltaForWeight(atWeight)),
+    );
+  let largest = 0;
+  let before = outline(from);
+  for (let percent = from - 1; percent >= to; percent--) {
+    const after = outline(percent);
+    after.forEach((loop, i) => {
+      largest = Math.max(
+        largest,
+        ...loop.map(p => distanceToLoop(p, before[i])),
+        ...before[i].map(p => distanceToLoop(p, loop)),
+      );
+    });
+    before = after;
+  }
+  return largest;
+}
+
 const hasPoint = (paths: readonly ExactPath[], p: Point): boolean =>
   polygons(paths).some(l =>
     l.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.06),
@@ -292,6 +329,130 @@ describe('roundness: corners', () => {
         roundness(FRAME, resolveRoundnessParams({cornerScale, endRound})),
       );
       expect(a).toEqual(b);
+    }
+  });
+
+  it.each(['calendar', 'lock', 'pause'])(
+    'at a heavier weight the straight edges of %s stay where they are while its corners get sharp',
+    name => {
+      const d = drawing('lucide outline ' + name);
+      const boxes = (cornerScale: number) =>
+        polygons(weight(styled(d, {cornerScale}), deltaForWeight(530)))
+          .map(loop => bounds([loop]))
+          .map(b => [b.x0, b.y0, b.x1, b.y1]);
+      const drawn = boxes(1);
+      for (let step = 99; step >= 0; step--) {
+        boxes(step / 100).forEach((box, i) => {
+          box.forEach((edge, side) => {
+            expect(
+              Math.abs(edge - drawn[i][side]),
+              `cornerScale ${step / 100}, contour ${i}, side ${side}`,
+            ).toBeLessThan(0.05);
+          });
+        });
+      }
+    },
+  );
+
+  it.each(['play', 'calendar', 'anchor', 'star'])(
+    'the corners of %s do not jump at another weight when they become points',
+    name => {
+      const d = drawing('lucide outline ' + name);
+      for (const w of [300, 700]) {
+        for (const range of [
+          [56, 44],
+          [4, 0],
+        ] as const) {
+          expect(largestStep(d, w, range), `${w} ${range}`).toBeLessThan(0.08);
+        }
+      }
+    },
+  );
+
+  it.each([
+    'lucide outline message-circle',
+    'lucide outline car',
+    'lucide outline bell-plus',
+    'lucide filled eye',
+  ])(
+    'a weight change adds no jump where a drawn curve of %s meets a redrawn corner',
+    id => {
+      const d = drawing(id);
+      for (let percent = 100; percent > 90; percent--) {
+        const range = [percent, percent - 1] as const;
+        const drawn = largestStep(d, 500, range);
+        for (const w of [300, 700]) {
+          expect(
+            largestStep(d, w, range) - drawn,
+            `${w} at ${percent}`,
+          ).toBeLessThan(0.1);
+        }
+      }
+    },
+  );
+
+  it.each([
+    ['starts to become an arc', [100, 98]],
+    ['is an arc', [91, 89]],
+    ['starts, at a corner that a gap cuts', [76, 73]],
+    ['is an arc, at a corner that a gap cuts', [66, 64]],
+    ['starts to become a softer arc', [102, 100]],
+    ['is a softer arc', [111, 109]],
+  ] as const)('no drawing jumps where a drawn curve %s', (_, range) => {
+    for (const d of DRAWINGS) {
+      expect(largestStep(d, 500, range), d.id).toBeLessThan(0.09);
+    }
+  });
+
+  it.each(['camera', 'lock-open'])(
+    'a corner of %s that the ink ahead stops does not get softer again',
+    name => {
+      const {drawing: features} = drawing('heroicons outline ' + name).prepared;
+      const radiiAt = (percent: number) => [
+        ...cornerRadii(
+          features,
+          resolveRoundnessParams({cornerScale: percent / 100}),
+        ).values(),
+      ];
+      let before = radiiAt(100);
+      for (let percent = 99; percent >= 0; percent--) {
+        const now = radiiAt(percent);
+        now.forEach((r, i) => {
+          expect(r - before[i], `corner ${i} at ${percent}`).toBeLessThan(0.01);
+        });
+        before = now;
+      }
+    },
+  );
+
+  it('redrawn corners are true arcs outside the blend, and cornerBlend 0 turns it off', () => {
+    const d = drawing('lucide outline calendar');
+    const curves = (params: Partial<Record<string, number>>) =>
+      parsedContours(styled(d, params))
+        .flat()
+        .filter(s => s.kind === 'C').length;
+    expect(curves({cornerScale: 0.95})).toBeGreaterThan(0);
+    for (const cornerScale of [0.9, 0.5, 1.1, 1.5]) {
+      expect(curves({cornerScale}), String(cornerScale)).toBe(0);
+    }
+    expect(curves({cornerScale: 0.95, cornerBlend: 0})).toBe(0);
+  });
+
+  it('the stroke width at a corner changes evenly inside the blend', () => {
+    const frame = exactPathsOf('lucide-tests.bin', 'outline').find(
+      x => x.name === 'square',
+    )!.paths;
+    const prepared = prepareRoundness(frame, strokesOf(frame));
+    const widthAt = (cornerScale: number): number => {
+      const [outer, inner] = polygons(
+        applyRoundness(prepared, resolveRoundnessParams({cornerScale})),
+      ).map(loop => Math.min(...loop.map(([x, y]) => x + y)));
+      return (inner - outer) / Math.SQRT2;
+    };
+    const [from, to] = [widthAt(1), widthAt(0.9)];
+    for (let i = 1; i < 10; i++) {
+      const even = from + ((to - from) * i) / 10;
+      expect(Math.abs(widthAt(1 - i / 100) - even)).toBeLessThan(0.03);
     }
   });
 
@@ -438,6 +599,17 @@ describe('roundness: corners that run under another stroke', () => {
 });
 
 describe('roundness: softer corners', () => {
+  it('a corner does not use up a side that ends at a point', () => {
+    for (const name of ['lock', 'video', 'film']) {
+      const d = drawing('lucide outline ' + name);
+      for (const w of [300, 700]) {
+        expect(largestStep(d, w, [175, 135]), `${name} ${w}`).toBeLessThan(
+          0.08,
+        );
+      }
+    }
+  });
+
   const SOFT = [1.1, 1.25, 1.5, 1.75, 2.5, 3];
 
   it.each(SOFT)('%s keeps the arcs of a group around one centre', scale => {

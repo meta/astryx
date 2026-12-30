@@ -235,7 +235,7 @@ export function PanelSearchInput({
 
   const handleFocus = useCallback(
     (e: React.FocusEvent<HTMLInputElement>) => {
-      setIsKeyboardFocus(readModality() === 'keyboard');
+      setIsKeyboardFocus(readModality() !== 'pointer');
       onFocus?.(e);
     },
     [onFocus, readModality],

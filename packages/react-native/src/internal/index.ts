@@ -19,6 +19,7 @@ export * from './containerInset';
 export * from './contextMenuAction';
 export * from './controlled';
 export * from './dismissedReport';
+export * from './floatingReserve';
 export * from './formLayout';
 export * from './gradient';
 export * from './headerCollapse';

@@ -39,10 +39,12 @@ import {
   type TableColumnLayout,
 } from './tableColumnWindowing';
 import {TableContext} from './TableContext';
+import {TableOwnContext} from './TableOwnContext';
 import {use} from 'react';
 import {
   getWindowFallbackReason,
   isFixedHeightColumn,
+  isRowWindowColumn,
   getLogicalPositionExtraVar,
   getLogicalPositionRenderer,
   withLogicalPositionWidths,
@@ -82,6 +84,7 @@ import {TableRow} from './TableRow';
 import {TableCell} from './TableCell';
 import {TableHeaderCell} from './TableHeaderCell';
 import {TableHeader} from './TableHeader';
+import {resolveTableHeaderGroups} from './tableHeaderGroupRows';
 import {TableBody} from './TableBody';
 import {
   bodyRowPlacement,
@@ -126,7 +129,9 @@ const styles = stylex.create({
     borderWidth: 0,
     lineHeight: 0,
   }),
-  fixedRow: (height: number) => ({height}),
+  minHeightRow: (height: number) => ({height}),
+  // The row window keeps the anchor row in place itself.
+  ownScrollAnchor: {overflowAnchor: 'none'},
   table: {
     width: '100%',
     borderCollapse: 'collapse',
@@ -497,7 +502,7 @@ function TableRowInner<T extends Record<string, unknown>>({
       xstyle={
         rowHeight == null
           ? rowRenderProps.xstyle
-          : [...rowRenderProps.xstyle, styles.fixedRow(rowHeight)]
+          : [...rowRenderProps.xstyle, styles.minHeightRow(rowHeight)]
       }>
       {rowRenderProps.children}
     </RowComponent>
@@ -626,17 +631,17 @@ const MemoizedTableRow = memo(TableRowInner, areRowPropsEqual) as <
 // =============================================================================
 
 /**
- * The development warning's reason for a column that turns row windowing off:
- * the first-party plugin's own reason, or a caller's renderCell and its remedy.
+ * The development warning's reason for a column registered as incompatible
+ * with row windowing: the first-party plugin's own reason, or the column key.
  */
-function describeCustomCellFallback<T extends Record<string, unknown>>(
+function describeIncompatibleColumnFallback<T extends Record<string, unknown>>(
   column: TableColumn<T>,
 ): string {
   const pluginReason = getWindowFallbackReason(column);
   if (pluginReason != null) {
     return `${pluginReason}, so row virtualization is off for this table`;
   }
-  return `column "${column.key}" has a custom renderCell, which Table cannot check keeps the fixed row height, so row virtualization is off for this table. Columns without renderCell, the selection column and a row-number column that counts from 1 stay windowed; render this column's value without renderCell to window the rows`;
+  return `column "${column.key}" is registered as incompatible with windowing, so row virtualization is off for this table`;
 }
 
 /**
@@ -731,7 +736,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Every render with the same columns gets one array, so a render React
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
-  const headerRowCount = mode === 'data' && resolvedColumns.length > 0 ? 1 : 0;
+  const headerGroups = resolveTableHeaderGroups(plugins);
   const {
     rows: rowsCapability,
     columns: columnsConfig,
@@ -758,17 +763,14 @@ function BaseTableInner<T extends Record<string, unknown>>({
     if (!identity.every(row => row.identityStatus === 'valid')) {
       return 'explicit unique valid row identity is required';
     }
-    if (textOverflowProp === 'wrap') {
-      return 'explicit wrapped content is not fixed-height';
-    }
     return undefined;
-  }, [mode, ScrollWrapper, admission.rowModel, identity, textOverflowProp]);
+  }, [mode, ScrollWrapper, admission.rowModel, identity]);
   // Admission reads the resolved columns: widened row-number columns are new
   // objects that the admission registry does not know.
-  const customCellColumn = resolvedColumns.find(
-    column => !isFixedHeightColumn(column),
+  const incompatibleColumn = resolvedColumns.find(
+    column => !isRowWindowColumn(column),
   );
-  const hasFixedHeightColumns = customCellColumn == null;
+  const hasFixedHeightColumns = resolvedColumns.every(isFixedHeightColumn);
   const windowFallbackReason =
     invalidReason ??
     (config == null
@@ -776,8 +778,8 @@ function BaseTableInner<T extends Record<string, unknown>>({
       : (sharedFallbackReason ??
         (rowIndexStart != null || rowCount != null
           ? 'legacy row offsets or counts conflict with windowed metadata'
-          : customCellColumn != null
-            ? describeCustomCellFallback(customCellColumn)
+          : incompatibleColumn != null
+            ? describeIncompatibleColumnFallback(incompatibleColumn)
             : !Number.isFinite(config.rowHeight) ||
                 config.rowHeight <= 0 ||
                 !Number.isFinite(config.initialViewportHeight) ||
@@ -819,6 +821,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
         applyPlugins([modulePlugin], p => p.transformColumns, resolvedColumns),
       )
     : resolvedColumns;
+  // The group header rows span the columns the column header row renders.
+  const headerGroupLevels = headerGroups?.levels(renderedColumns) ?? 0;
+  const headerRowCount =
+    mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
   // The messages exist only in development, so a production table carries
   // none of their text and calls no diagnostic hook.
   if (process.env.NODE_ENV !== 'production') {
@@ -864,7 +870,6 @@ function BaseTableInner<T extends Record<string, unknown>>({
     logicalPositionColumns,
     viewport: runtime.viewport,
     body: runtime.body,
-    table: runtime.table,
     geometry: runtime.geometry,
   });
   /* eslint-enable react-compiler/react-compiler */
@@ -963,12 +968,18 @@ function BaseTableInner<T extends Record<string, unknown>>({
     ...tableRenderProps.htmlProps.style,
     ...style,
   };
+  const isUnscrolled = use(TableOwnContext)?.isScrollable === false;
+  // The Table's own 100% floor is a class (Table.tsx), which the inline column
+  // floors replace, so they take it in here.
+  const minWidth = mergedStyle.minWidth ?? (isUnscrolled ? '100%' : undefined);
 
-  // Windowing keeps content single-line at every width, so rows keep their
-  // height as the viewport crosses the table minimum width.
+  // Default cells stay on one line in a windowed table. A custom cell may
+  // hold text that nothing else discloses, so its table keeps wrapping.
   const textOverflow =
     textOverflowProp ??
-    (windowPlan.isWindowed || columnsConfig != null ? 'truncate' : 'wrap');
+    ((windowPlan.isWindowed && hasFixedHeightColumns) || columnsConfig != null
+      ? 'truncate'
+      : 'wrap');
   const headerLabelIdBase = useId();
   const tableRef = useMergedRefs(ref, runtime.setTable);
   const hasData = data != null && data.length > 0;
@@ -979,6 +990,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
     columnLayout: TableColumnLayout | undefined,
     columnFocusProps?: TableColumnFocusProps,
   ): ReactNode => {
+    // With group header rows above it, the column header row is not the first
+    // row, and fixed layout sizes columns from the first row. Each `col` then
+    // carries its column header's width.
+    const columnWidths: (string | number | undefined)[] = [];
+
     const renderHeaderCell = (col: TableColumn<T>, columnIndex: number) => {
       const headerContent = col.header ?? col.key;
 
@@ -1027,6 +1043,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ...cellRenderProps.htmlProps,
         style: existingStyle ? {...widthStyle, ...existingStyle} : widthStyle,
       };
+      if (headerGroupLevels > 0) {
+        columnWidths[columnIndex] = mergedHtmlProps.style.width;
+      }
 
       // Resolve header content from slots — plugins write to named slots
       // to avoid conflicts (e.g. sort writes `after`, resize writes `overlay`)
@@ -1132,6 +1151,19 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? renderedColumns.map(renderHeaderCell)
         : columnLayout.mapColumns(renderedColumns, renderHeaderCell);
 
+    const hasGroupRows = headerGroups != null && headerGroupLevels > 0;
+    const groupHeaderRows = hasGroupRows
+      ? headerGroups.renderRows({
+          columns: renderedColumns,
+          plugins: elementPlugins,
+          columnLayout,
+          isWindowed: windowPlan.isWindowed,
+          isGrid: isModuleActive,
+          Row: RowComponent,
+          HeaderCell: HeaderCellComponent,
+        })
+      : [];
+
     const headerRowRenderProps = applyPlugins(
       elementPlugins,
       p => p.transformHeaderRow,
@@ -1156,7 +1188,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? {
             ...mergedStyle,
             minWidth: resolveTableMinWidth(
-              mergedStyle.minWidth,
+              minWidth,
               resolvedWidths.tableMinWidth,
             ),
           }
@@ -1225,13 +1257,23 @@ function BaseTableInner<T extends Record<string, unknown>>({
           children
         ) : (
           <>
+            {hasColumns && hasGroupRows && (
+              <colgroup>
+                {headerGroups.renderColumns(
+                  renderedColumns,
+                  columnWidths,
+                  columnLayout,
+                )}
+              </colgroup>
+            )}
             {hasColumns && (
               <TableHeader>
+                {groupHeaderRows}
                 <RowComponent
                   {...headerRowRenderProps.htmlProps}
                   aria-rowindex={
                     windowPlan.isWindowed
-                      ? 1
+                      ? headerRowCount
                       : headerRowRenderProps.htmlProps['aria-rowindex']
                   }
                   isHeaderRow
@@ -1344,11 +1386,15 @@ function BaseTableInner<T extends Record<string, unknown>>({
       <ColumnWindow
         capability={columnsConfig}
         input={{
-          fallbackReason: sharedFallbackReason,
+          fallbackReason:
+            sharedFallbackReason ??
+            (textOverflowProp === 'wrap'
+              ? 'explicit wrapped content is not fixed-height'
+              : undefined),
           hasFixedHeightColumns,
           columns: sizedColumns,
           plugins,
-          minWidth: mergedStyle.minWidth,
+          minWidth,
           hasRows: hasData,
           runtime,
         }}
@@ -1386,7 +1432,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
           ...scrollWrapperRenderProps.htmlProps,
           ref: scrollWrapperRef,
         }}
-        xstyle={scrollWrapperRenderProps.xstyle}
+        xstyle={
+          windowPlan.isWindowed
+            ? [...scrollWrapperRenderProps.xstyle, styles.ownScrollAnchor]
+            : scrollWrapperRenderProps.xstyle
+        }
         beforeTable={scrollWrapperRenderProps.beforeTable}
         afterTable={scrollWrapperRenderProps.afterTable}>
         {tableElement}

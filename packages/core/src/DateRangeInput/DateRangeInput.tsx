@@ -107,6 +107,7 @@ import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useToday} from '../hooks/useToday';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {useLocale} from '../i18n';
 import type {Locale} from '../i18n/types';
@@ -900,11 +901,13 @@ export function DateRangeInput({
         onBlur={handleFieldBlur}
         onKeyDown={handleFieldKeyDown}
         {...mergeProps(
-          themeProps('date-range-input', {
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-          }),
+          withFieldBox(
+            themeProps('date-range-input', {
+              size,
+              status: status?.type ?? null,
+              disabled: isDisabled ? 'disabled' : null,
+            }),
+          ),
           stylex.props(
             inputWrapperStyles.base,
             inputWrapperStyles.textField,

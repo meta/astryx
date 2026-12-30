@@ -15,6 +15,8 @@ describe('option-pair refusals (AST-042 FR5)', () => {
   it('template --cdn + --type', async () => { const {status,body}=await json(['template','--cdn','--type','page']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
   it('template --cdn + --package', async () => { const {status,body}=await json(['template','--cdn','--package','@astryxdesign/core']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
   it('template --skeleton + --overwrite', async () => { const {status,body}=await json(['template','ai-chat','--skeleton','--overwrite']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
+  it('theme add --list + --no-fonts', async () => { const {status,body}=await json(['theme','add','--list','--no-fonts']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
+  it('theme add --no-fonts without a slug', async () => { const {status,body}=await json(['theme','add','--no-fonts']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
   it('upgrade --list + --from', async () => { const {status,body}=await json(['upgrade','--list','--from','0.5.0']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
   it('upgrade --list + --force', async () => { const {status,body}=await json(['upgrade','--list','--force']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });
   it('upgrade --list + --apply', async () => { const {status,body}=await json(['upgrade','--list','--apply']); expect(status).toBe(1); expect(body.code).toBe('ERR_INVALID_ARGUMENT'); });

@@ -31,10 +31,10 @@
     },
     "Button": {
       "Accessible label.": {
-        "digest": "5fd61e46",
+        "digest": "8fcbb0ca",
         "verdict": "native",
         "reason": "The label is the accessibility label.",
-        "where": "src/Button/internal/ButtonFrame.tsx:424"
+        "where": "src/Button/internal/ButtonFrame.tsx:429"
       },
       "Add a tooltip for sighted users.": {
         "digest": "2dc202b5",
@@ -42,10 +42,10 @@
         "reason": "Here a tooltip is the accessibility hint; a long press shows it only while the button cannot act, so it is not a sighted-user affordance."
       },
       "Always provide a label for icon-only buttons so screen readers can announce what the button does.": {
-        "digest": "d43b2062",
+        "digest": "0a795cee",
         "verdict": "native",
         "reason": "The label is the accessibility label.",
-        "where": "src/Button/internal/ButtonFrame.tsx:424"
+        "where": "src/Button/internal/ButtonFrame.tsx:429"
       },
       "At rest Button adds nothing there.": {
         "digest": "9f13c82b",
@@ -53,16 +53,16 @@
         "reason": "About core's web press layer, which this library does not draw."
       },
       "Buttons are for actions like saving, deleting, or submitting.": {
-        "digest": "c8732e5c",
+        "digest": "12e4bb11",
         "verdict": "native",
         "reason": "Guidance holds.",
         "where": "src/Button/internal/ButtonFrame.tsx:319"
       },
       "Disables the button.": {
-        "digest": "a7397c90",
+        "digest": "fbd3a21f",
         "verdict": "native",
         "reason": "isDisabled disables presses.",
-        "where": "src/Button/internal/ButtonFrame.tsx:228"
+        "where": "src/Button/internal/ButtonFrame.tsx:226"
       },
       "For a dedicated icon-only button, use IconButton.": {
         "digest": "c4bd6453",
@@ -71,16 +71,16 @@
         "where": "src/IconButton/IconButton.tsx:59"
       },
       "If it only takes the user to another page, use a link instead.": {
-        "digest": "8b8f489a",
+        "digest": "8042aa6f",
         "verdict": "native",
         "reason": "Link and href exist here.",
         "where": "src/Button/internal/ButtonFrame.tsx:319"
       },
       "Ignored inside a ButtonGroup, where elevation is owned by the group.": {
-        "digest": "0080baf2",
+        "digest": "df07b54d",
         "verdict": "native",
         "reason": "A group that owns elevation suppresses the member shadow.",
-        "where": "src/Button/internal/ButtonFrame.tsx:226"
+        "where": "src/Button/internal/ButtonFrame.tsx:224"
       },
       "It is a separate component.": {
         "digest": "2fdde70a",
@@ -89,46 +89,46 @@
         "where": "src/IconButton/IconButton.tsx:59"
       },
       "Place more than one primary button in the same view; this dilutes the visual hierarchy.": {
-        "digest": "cbbf1da7",
+        "digest": "16cc148a",
         "verdict": "native",
         "reason": "Guidance on the variant prop.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Rendered as visible text by default.": {
-        "digest": "1e625b37",
+        "digest": "e9e94150",
         "verdict": "native",
         "reason": "The label is drawn as the button text.",
-        "where": "src/Button/internal/ButtonFrame.tsx:500"
+        "where": "src/Button/internal/ButtonFrame.tsx:505"
       },
       "Reserve primary for the single most important action in the view.": {
-        "digest": "bb743b7a",
+        "digest": "d3eca075",
         "verdict": "native",
         "reason": "Guidance on the variant prop, which draws each fill.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Resting shadow depth for floating buttons (e.g. a FAB).": {
-        "digest": "5f5454ef",
+        "digest": "1303c4c2",
         "verdict": "native",
         "reason": "elevation draws the shadow token.",
-        "where": "src/Button/internal/ButtonFrame.tsx:448"
+        "where": "src/Button/internal/ButtonFrame.tsx:453"
       },
       "Show a loading state for actions that take time, like saving or submitting, so the user knows it is working.": {
-        "digest": "b9f9b1c8",
+        "digest": "ba3012fe",
         "verdict": "native",
         "reason": "isLoading draws the ring and sets busy.",
-        "where": "src/Button/internal/ButtonFrame.tsx:433"
+        "where": "src/Button/internal/ButtonFrame.tsx:438"
       },
       "Shows a loading spinner and blocks re-activation while staying focusable.": {
-        "digest": "8f9f72c4",
+        "digest": "2da81cd1",
         "verdict": "native",
         "reason": "Loading blocks presses (unless isInterruptible) and stays focusable.",
-        "where": "src/Button/internal/ButtonFrame.tsx:314"
+        "where": "src/Button/internal/ButtonFrame.tsx:248"
       },
       "Size variant.": {
-        "digest": "794c4811",
+        "digest": "b523dfa2",
         "verdict": "native",
         "reason": "size picks the height, padding and icon slot.",
-        "where": "src/Button/internal/ButtonFrame.tsx:471"
+        "where": "src/Button/internal/ButtonFrame.tsx:476"
       },
       "Style a child element instead.": {
         "digest": "74ba1953",
@@ -136,19 +136,19 @@
         "reason": "About core's web press layer, which this library does not draw."
       },
       "The destination follows the shared navigation rule described on the Link `href` prop.": {
-        "digest": "59cfdfcb",
+        "digest": "22323a0c",
         "verdict": "native",
         "reason": "href goes through isAcceptedHref and the opener.",
         "where": "src/Button/internal/ButtonFrame.tsx:319"
       },
       "Tooltip text.": {
-        "digest": "df333492",
+        "digest": "392b3d2d",
         "verdict": "native",
         "reason": "tooltip is taken.",
-        "where": "src/Button/internal/ButtonFrame.tsx:236"
+        "where": "src/Button/internal/ButtonFrame.tsx:234"
       },
       "Use a button for navigation.": {
-        "digest": "f610eefa",
+        "digest": "ddf3188f",
         "verdict": "native",
         "reason": "With href the frame is a link (role link); guidance holds.",
         "where": "src/Button/internal/ButtonFrame.tsx:319"
@@ -160,28 +160,28 @@
         "where": "src/Button/Button.tsx:7"
       },
       "Use secondary or ghost for everything else based on emphasis.": {
-        "digest": "03f0a276",
+        "digest": "648f8b29",
         "verdict": "native",
         "reason": "Guidance on the variant prop, which draws each fill.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Use the destructive variant without a confirmation step for irreversible actions like deleting data.": {
-        "digest": "c699436c",
+        "digest": "32b0b1b7",
         "verdict": "native",
         "reason": "Guidance on the variant prop.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Visual style variant.": {
-        "digest": "3efc3320",
+        "digest": "1e611313",
         "verdict": "native",
         "reason": "variant picks the fill and ink.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Width of the button.": {
-        "digest": "5c5218d7",
+        "digest": "6ca28c47",
         "verdict": "native",
         "reason": "width sets content or fill.",
-        "where": "src/Button/internal/ButtonFrame.tsx:376"
+        "where": "src/Button/internal/ButtonFrame.tsx:381"
       },
       "`none` is the default flat button; `low`/`med`/`high` map to the shadow token scale.": {
         "digest": "be68dd97",
@@ -947,16 +947,16 @@
         "where": "src/IconButton/IconButton.tsx:10"
       },
       "Accessible label.": {
-        "digest": "5fd61e46",
+        "digest": "8fcbb0ca",
         "verdict": "native",
         "reason": "The label names the control.",
-        "where": "src/Button/internal/ButtonFrame.tsx:424"
+        "where": "src/Button/internal/ButtonFrame.tsx:429"
       },
       "Add a tooltip: even a gear icon can mean Settings, Preferences, or Configure.": {
-        "digest": "9b600a31",
+        "digest": "6dd94f04",
         "verdict": "native",
         "reason": "The tooltip becomes the accessibility hint, which disambiguates the icon.",
-        "where": "src/Button/internal/ButtonFrame.tsx:245"
+        "where": "src/Button/internal/ButtonFrame.tsx:243"
       },
       "An Astryx Icon with no explicit size defaults to sm for sm/md buttons and md for lg buttons.": {
         "digest": "47f76e34",
@@ -965,10 +965,10 @@
         "where": "src/Button/Button.styles.ts:20"
       },
       "Disables the button.": {
-        "digest": "a7397c90",
+        "digest": "fbd3a21f",
         "verdict": "native",
         "reason": "isDisabled disables presses.",
-        "where": "src/Button/internal/ButtonFrame.tsx:228"
+        "where": "src/Button/internal/ButtonFrame.tsx:226"
       },
       "Icon element rendered inside the button.": {
         "digest": "42501772",
@@ -977,22 +977,22 @@
         "where": "src/IconButton/IconButton.tsx:5"
       },
       "It also describes the button, unless it repeats the button's accessible name.": {
-        "digest": "80d108ba",
+        "digest": "63a8ba65",
         "verdict": "native",
         "reason": "The tooltip is the hint unless it repeats the name.",
-        "where": "src/Button/internal/ButtonFrame.tsx:245"
+        "where": "src/Button/internal/ButtonFrame.tsx:243"
       },
       "Resting shadow depth.": {
-        "digest": "e43bc6e0",
+        "digest": "e60b2353",
         "verdict": "native",
         "reason": "elevation draws the shadow token.",
-        "where": "src/Button/internal/ButtonFrame.tsx:448"
+        "where": "src/Button/internal/ButtonFrame.tsx:453"
       },
       "Shows a loading spinner and blocks re-activation while staying focusable.": {
-        "digest": "8f9f72c4",
+        "digest": "2da81cd1",
         "verdict": "native",
         "reason": "Loading blocks presses and stays focusable.",
-        "where": "src/Button/internal/ButtonFrame.tsx:314"
+        "where": "src/Button/internal/ButtonFrame.tsx:248"
       },
       "Size variant.": {
         "digest": "3ae564f9",
@@ -1001,22 +1001,22 @@
         "where": "src/IconButton/IconButton.tsx:108"
       },
       "The most common FAB shape is an icon-only button, so raise it with `low`/`med`/`high` for a floating action button.": {
-        "digest": "4f7f9c0c",
+        "digest": "1eaf40ff",
         "verdict": "native",
         "reason": "Guidance on elevation.",
-        "where": "src/Button/internal/ButtonFrame.tsx:448"
+        "where": "src/Button/internal/ButtonFrame.tsx:453"
       },
       "Tooltip text.": {
-        "digest": "df333492",
+        "digest": "392b3d2d",
         "verdict": "native",
         "reason": "tooltip is taken.",
-        "where": "src/Button/internal/ButtonFrame.tsx:236"
+        "where": "src/Button/internal/ButtonFrame.tsx:234"
       },
       "Use IconButton if the action isn't obvious from the icon alone; use Button with text.": {
-        "digest": "52a01090",
+        "digest": "8f320423",
         "verdict": "native",
         "reason": "Guidance (a do-not).",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Use IconButton in toolbars, table rows, and compact UI where space is tight and the icon is universally understood.": {
         "digest": "a97258c9",
@@ -1025,34 +1025,34 @@
         "where": "src/IconButton/IconButton.tsx:12"
       },
       "Use ghost in toolbars and dense areas to reduce visual clutter.": {
-        "digest": "a7183b5b",
+        "digest": "5f777c86",
         "verdict": "native",
         "reason": "Guidance on the variant prop.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "Use it for interruptible actions, not fire-once actions (submit, save, pay).": {
-        "digest": "4adb3a84",
+        "digest": "c9d38791",
         "verdict": "native",
         "reason": "isInterruptible lets a busy button take presses.",
-        "where": "src/Button/internal/ButtonFrame.tsx:314"
+        "where": "src/Button/internal/ButtonFrame.tsx:248"
       },
       "Visual style variant.": {
-        "digest": "3efc3320",
+        "digest": "1e611313",
         "verdict": "native",
         "reason": "variant picks the fill and ink.",
-        "where": "src/Button/internal/ButtonFrame.tsx:446"
+        "where": "src/Button/internal/ButtonFrame.tsx:451"
       },
       "When provided, renders the button as a link.": {
-        "digest": "f667e84f",
+        "digest": "897e1770",
         "verdict": "native",
         "reason": "An accepted href makes the frame a link (role link).",
         "where": "src/Button/internal/ButtonFrame.tsx:319"
       },
       "Width of the button.": {
-        "digest": "5c5218d7",
+        "digest": "6ca28c47",
         "verdict": "native",
         "reason": "width sets content or fill.",
-        "where": "src/Button/internal/ButtonFrame.tsx:376"
+        "where": "src/Button/internal/ButtonFrame.tsx:381"
       },
       "Without it the button keeps its icon-only aspect, square by default; with it the button takes that width.": {
         "digest": "9e75fd27",

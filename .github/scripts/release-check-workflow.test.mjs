@@ -61,6 +61,8 @@ const fullOutputs = {
   force_full_component_audits: 'true',
   has_stable_visual: 'true',
   broad_stable_visual: 'true',
+  // Admission's: the run is admitted.
+  go: 'true',
 };
 
 function dependencies(job) {

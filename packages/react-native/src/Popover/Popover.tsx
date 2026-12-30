@@ -85,6 +85,10 @@ import {
 import type {PendingMeasure} from '../platform/performance/marks';
 import {POPOVER_CONTRACT, type PopoverCoreProps} from './Popover.contract';
 import {POPOVER_COMPACT, usePopoverStyles} from './Popover.styles';
+import {
+  FloatingReserveContext,
+  SwitchesWhileOpenContext,
+} from '../internal/floatingReserve';
 import {useInspectable} from '../platform/inspect/InspectProvider';
 import {withInspectRef} from '../platform/inspect/registry';
 import {
@@ -181,9 +185,10 @@ export function Popover({
         : null;
   }
   wasOpen.current = open;
-  // On a compact window, content that fits neither side opens as the bottom sheet, so the trigger stays in view. The
-  // choice is made once, before the surface shows. A popover already on screen stays a popover when its room shrinks:
-  // a switch then would move focus and remount the content.
+  // On a compact window, content that fits neither side moves to the bottom sheet as it opens. A date field's popover
+  // (SwitchesWhileOpenContext) also moves later, when its room shrinks or its content grows. The content remounts there.
+  // Any other popover already on screen stays a popover and slides.
+  const switchesWhileOpen = React.useContext(SwitchesWhileOpenContext);
   const [noSideSheet, setNoSideSheet] = React.useState(false);
   if (!open && noSideSheet) {
     setNoSideSheet(false);
@@ -331,7 +336,9 @@ export function Popover({
           )}
         </View>
       ) : null}
-      {content}
+      <SwitchesWhileOpenContext.Provider value={false}>
+        {content}
+      </SwitchesWhileOpenContext.Provider>
     </SurfaceContent>
   );
   const surface = (
@@ -354,7 +361,7 @@ export function Popover({
       onTouchStart={markInside}
       onPlaced={onPlaced}
       onLaidOut={onLaidOut}
-      {...(compact && !isPlaced ? {onNoSideFits} : null)}
+      {...(compact && (switchesWhileOpen || !isPlaced) ? {onNoSideFits} : null)}
       onNaturalHeight={onNaturalHeight}
       a11y={{
         role: 'dialog',
@@ -498,7 +505,9 @@ export function Popover({
           <AccessibilityFocusTargetContext.Provider value={reportChild}>
             <CentreTapContext.Provider value={keepsCentreTap || isEnabled}>
               <PopoverAnchorContext.Provider value={null}>
-                {children}
+                <SwitchesWhileOpenContext.Provider value={false}>
+                  {children}
+                </SwitchesWhileOpenContext.Provider>
               </PopoverAnchorContext.Provider>
             </CentreTapContext.Provider>
           </AccessibilityFocusTargetContext.Provider>
@@ -527,7 +536,12 @@ export function Popover({
               }
             : null)}
           {...(surfaceId !== undefined ? {id: surfaceId} : null)}>
-          {content}
+          {/* The sheet is not laid out in an enclosing popover's surface: its content reports no reserve there. */}
+          <FloatingReserveContext.Provider value={null}>
+            <SwitchesWhileOpenContext.Provider value={false}>
+              {content}
+            </SwitchesWhileOpenContext.Provider>
+          </FloatingReserveContext.Provider>
         </BottomSheet>
       ) : null}
     </View>

@@ -755,6 +755,11 @@
       "aliases": []
     },
     {
+      "name": "component-lab-ruby-annotation",
+      "path": "components/lab/ruby-annotation",
+      "aliases": []
+    },
+    {
       "name": "component-lab-sankey-chart",
       "path": "components/lab/sankey-chart",
       "aliases": []
@@ -4256,6 +4261,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-header-groups-quarters-over-months",
+      "path": "examples/use-table-header-groups/quarters-over-months",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-infinite-scroll-load-more-products",
       "path": "examples/use-table-infinite-scroll/load-more-products",
       "aliases": []
@@ -4278,9 +4288,11 @@
       "aliases": []
     },
     {
-      "name": "example-use-table-rows-virtualization-fixed-height-rows",
-      "path": "examples/use-table-rows-virtualization/fixed-height-rows",
-      "aliases": []
+      "name": "example-use-table-rows-virtualization-windowed-rows",
+      "path": "examples/use-table-rows-virtualization/windowed-rows",
+      "aliases": [
+        "examples/use-table-rows-virtualization/fixed-height-rows"
+      ]
     },
     {
       "name": "example-use-table-selection-state-table-selection-in-the-leading-mark",
@@ -4305,6 +4317,11 @@
     {
       "name": "example-use-table-sticky-columns-pinned-columns",
       "path": "examples/use-table-sticky-columns/pinned-columns",
+      "aliases": []
+    },
+    {
+      "name": "example-use-table-sticky-sticky-header",
+      "path": "examples/use-table-sticky/sticky-header",
       "aliases": []
     },
     {
@@ -4873,6 +4890,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-table-header-groups",
+      "path": "hooks/use-table-header-groups",
+      "aliases": []
+    },
+    {
       "name": "hook-use-table-infinite-scroll",
       "path": "hooks/use-table-infinite-scroll",
       "aliases": []
@@ -4920,6 +4942,11 @@
     {
       "name": "hook-use-table-sortable-state",
       "path": "hooks/use-table-sortable-state",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-sticky",
+      "path": "hooks/use-table-sticky",
       "aliases": []
     },
     {
@@ -5605,6 +5632,11 @@
     {
       "name": "showcase-rich-text-editor-default",
       "path": "showcases/rich-text-editor/default",
+      "aliases": []
+    },
+    {
+      "name": "showcase-ruby-annotation-pinyin-and-furigana",
+      "path": "showcases/ruby-annotation/pinyin-and-furigana",
       "aliases": []
     },
     {

@@ -47,6 +47,7 @@ import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
+import {reportMissedImageError} from '../utils/missedImageError';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
@@ -475,6 +476,7 @@ export function Thumbnail({
     <>
       {showImage && (
         <img
+          ref={image => reportMissedImageError(image, () => setErroredSrc(src))}
           src={src}
           alt={alt ?? ''}
           loading={htmlLoading}

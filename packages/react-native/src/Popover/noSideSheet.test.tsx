@@ -2,7 +2,8 @@
 /**
  * A drawn Popover whose content fits neither side of its trigger: on a compact window it opens as the bottom sheet, so
  * the trigger stays in view; content that fits a side stays a popover there; on a wide window it slides over the
- * trigger, whole. Decided as it opens: a popover already on screen whose room shrinks stays a popover. The page
+ * trigger, whole. Decided as it opens: a popover already on screen whose room shrinks stays a popover, unless its owner
+ * keeps its content's state (a date field), which switches to the sheet. The page
  * scrolls only for a trigger inside its scroll view. Render-model facts (layout events are driven by hand).
  */
 import React from 'react';
@@ -27,6 +28,7 @@ import {
   useRevealScroller,
 } from '../platform/keyboardReveal';
 import type {RevealScroller} from '../platform/keyboardReveal';
+import {SwitchesWhileOpenContext} from '../internal/floatingReserve';
 import {Popover} from './Popover';
 
 const FIELD = {x: 16, height: 40, width: 200};
@@ -60,13 +62,16 @@ function mount(
   fieldTop: number,
   scroller: RevealScroller | null = null,
   source: ChromeScroll | null = null,
+  switchesWhileOpen = false,
 ) {
   const popover = (
     <RevealScrollerProvider value={scroller}>
       <LayerProvider id="layers">
-        <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
-          <Button label="Due date" variant="secondary" />
-        </Popover>
+        <SwitchesWhileOpenContext.Provider value={switchesWhileOpen}>
+          <Popover id="p" label="Calendar" content={<Text>Month</Text>}>
+            <Button label="Due date" variant="secondary" />
+          </Popover>
+        </SwitchesWhileOpenContext.Provider>
       </LayerProvider>
     </RevealScrollerProvider>
   );
@@ -158,6 +163,15 @@ describe('a popover whose content fits neither side', () => {
     const placed = StyleSheet.flatten(anchored(tree.root)!.props.style);
     expect(placed.maxHeight).toBeUndefined();
     expect(Number(placed.top)).toBeLessThan(midTop + FIELD.height);
+  });
+
+  it('compact window, an owner that keeps its content state (a date field): a popover on screen whose content grows past both sides switches to the bottom sheet', () => {
+    const {tree} = mount(midTop, null, null, true);
+    layOut(tree.root, 200);
+    expect(sheets(tree.root)).toHaveLength(0);
+    layOut(tree.root, tall);
+    expect(sheets(tree.root)).toHaveLength(1);
+    expect(anchored(tree.root)).toBeUndefined();
   });
 
   it('a reopened popover decides again: a sheet once, then a popover where it fits', () => {

@@ -1118,6 +1118,147 @@ export const MixedRowSizes: Story = {
   },
 };
 
+export const MixedLeadingColumns: Story = {
+  render: function MixedLeadingColumnsStory({
+    presentation: _,
+    ...args
+  }: StoryArgs) {
+    const [showArchived, setShowArchived] = useState(true);
+    const [sort, setSort] = useState('number');
+    return (
+      <div style={{display: 'flex', flexWrap: 'wrap', gap: 24}}>
+        <DropdownMenu
+          button={{label: 'Mixed md', size: 'md'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuCheckboxItem
+            label="Show archived"
+            value={showArchived}
+            onChange={setShowArchived}
+          />
+          <DropdownMenuRadioGroup
+            label="Sort by"
+            value={sort}
+            onChange={setSort}>
+            <DropdownMenuRadioItem value="number" label="Number" />
+          </DropdownMenuRadioGroup>
+          <DropdownMenuSubMenu icon={FolderPlusIcon} label="More">
+            <DropdownMenuItem
+              icon={PencilIcon}
+              label="Rename"
+              onClick={() => {}}
+            />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+
+        <DropdownMenu
+          button={{label: 'Mixed sm', size: 'sm'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuCheckboxItem
+            label="Show archived"
+            value={showArchived}
+            onChange={setShowArchived}
+          />
+          <DropdownMenuRadioGroup
+            label="Sort by"
+            value={sort}
+            onChange={setSort}>
+            <DropdownMenuRadioItem value="number" label="Number" />
+          </DropdownMenuRadioGroup>
+        </DropdownMenu>
+
+        <DropdownMenu
+          button={{label: 'Mixed lg', size: 'lg'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuCheckboxItem
+            label="Show archived"
+            value={showArchived}
+            onChange={setShowArchived}
+          />
+          <DropdownMenuRadioGroup
+            label="Sort by"
+            value={sort}
+            onChange={setSort}>
+            <DropdownMenuRadioItem value="number" label="Number" />
+          </DropdownMenuRadioGroup>
+        </DropdownMenu>
+
+        <DropdownMenu
+          button={{label: 'Icons only', size: 'md'}}
+          presentation="popover"
+          {...args}>
+          <DropdownMenuItem
+            icon={ArrowDownTrayIcon}
+            label="Export CSV"
+            onClick={() => {}}
+          />
+          <DropdownMenuItem label="Print" onClick={() => {}} />
+          <DropdownMenuSubMenu icon={FolderPlusIcon} label="Filter">
+            <DropdownMenuCheckboxItem
+              label="Only open"
+              value={showArchived}
+              onChange={setShowArchived}
+            />
+          </DropdownMenuSubMenu>
+        </DropdownMenu>
+
+        <div dir="rtl">
+          <DropdownMenu
+            button={{label: 'Mixed RTL', size: 'md'}}
+            presentation="popover"
+            {...args}>
+            <DropdownMenuItem
+              icon={ArrowDownTrayIcon}
+              label="Export CSV"
+              onClick={() => {}}
+            />
+            <DropdownMenuItem label="Print" onClick={() => {}} />
+            <DropdownMenuCheckboxItem
+              label="Show archived"
+              value={showArchived}
+              onChange={setShowArchived}
+            />
+            <DropdownMenuRadioGroup
+              label="Sort by"
+              value={sort}
+              onChange={setSort}>
+              <DropdownMenuRadioItem value="number" label="Number" />
+            </DropdownMenuRadioGroup>
+          </DropdownMenu>
+        </div>
+      </div>
+    );
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          "At every menu size, a checkbox or radio row's 20px indicator takes a 16px row icon's space, so its label starts on the same edge as an icon row's, in any menu and its submenus. Plain rows keep row padding. Under a coarse pointer the indicator sits at the row's end.",
+      },
+    },
+  },
+};
+
 export const Submenu: Story = {
   render: ({presentation: _, ...args}: StoryArgs) => (
     <DropdownMenu button={{label: 'Actions'}} {...args}>

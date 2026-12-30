@@ -809,7 +809,9 @@ export function ChatComposerInput(props: ChatComposerInputProps) {
         }
 
         e.preventDefault();
-        if (!editableRef.current) {
+        // A held Enter is one press. The press that picked a trigger row or
+        // committed a composition must not also send the draft.
+        if (e.repeat || !editableRef.current) {
           return;
         }
         const text = serialize(editableRef.current).trim();

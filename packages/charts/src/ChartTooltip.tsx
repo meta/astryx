@@ -53,6 +53,7 @@ import {HStack, Text, useLayer, VStack} from '@astryxdesign/core';
 import {useCommittedRef} from '@astryxdesign/core/internal/committed-ref';
 import {
   ChartPointModeContext,
+  ChartThemeCornerContext,
   ChartValueTextContext,
   useChart,
 } from './ChartContext';
@@ -64,8 +65,9 @@ import {
   type TooltipSeriesValue,
 } from './tooltip';
 import type {ChartPointerEvent, ResolvedPoint, SeriesDef} from './types';
-import {isBandScale, xPixel} from './utils';
+import {isBandScale, TINT_PAD, whenIdle, xPixel} from './utils';
 import {formatValueText} from './valueText';
+import {readHeatmapCells} from './marks/heatmapHook';
 import {
   buildPointIndex,
   collectEligibleDots,
@@ -103,7 +105,8 @@ export interface ChartTooltipProps {
    * Applies to the grouped (x-group) tooltip only. On a chart whose primary
    * series are all dot marks (dot, dotGL, dotGLInteractive), a hovering mouse
    * or pen gets the nearest eligible dot's tooltip, within its radius plus
-   * 8 px (point mode), and this prop draws nothing.
+   * 8 px (point mode), and this prop draws nothing. On a chart that holds a
+   * series the built-in `heatmapGL` made, it draws nothing.
    *
    * Default: `true`.
    */
@@ -111,7 +114,8 @@ export interface ChartTooltipProps {
   /**
    * Whether to draw the highlight rings at the hovered points: one ring at
    * each series' point at the hovered x (skipped for bars), or, in point
-   * mode, the one ring at the picked dot.
+   * mode, the one ring at the picked dot. On a chart that holds a series the
+   * built-in `heatmapGL` made, it draws nothing.
    * Default: `true`.
    */
   showHoverDots?: boolean;
@@ -150,6 +154,11 @@ const styles = stylex.create({
   crosshair: {
     stroke: colorVars['--color-text-primary'],
     strokeWidth: 1,
+  },
+  hoverTint: {
+    fill: colorVars['--color-tint-hover'],
+    opacity: 0.06,
+    pointerEvents: 'none',
   },
   // The point highlight above WebGL overlay canvases, which paint over the
   // chart's SVG. Positive z-index orders it within the chart only.
@@ -248,6 +257,37 @@ function fitsOnRight(
   return rightX + cardWidth <= viewportWidth - margin;
 }
 
+interface TintBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * The hover tint: a rectangle in the theme's hover tint color, which takes no
+ * pointer events. Square without a `radius`. Internal to Charts.
+ */
+export function HoverTint({
+  x,
+  y,
+  width,
+  height,
+  radius,
+}: TintBox & {readonly radius?: number}) {
+  return (
+    <rect
+      x={x}
+      y={y}
+      width={width}
+      height={height}
+      rx={radius}
+      ry={radius}
+      {...stylex.props(styles.hoverTint)}
+    />
+  );
+}
+
 /** Default tooltip body — used when `render` is not provided. */
 const DefaultTooltipContent = memo(function DefaultTooltipContent({
   xText,
@@ -320,11 +360,18 @@ export function ChartTooltip({
   // Point mode needs the chart's own series and each move's input type, which
   // the public context does not carry. Without them, the tooltip stays x-group.
   const pointModeContext = useContext(ChartPointModeContext);
+  const themeCorner = useContext(ChartThemeCornerContext)?.corner;
   const chartSeries = pointModeContext?.series ?? series;
   const pointerInputRef = pointModeContext?.inputRef ?? null;
   const isPointChart = useMemo(
     () => pointModeContext != null && isPointModeChart(chartSeries),
     [pointModeContext, chartSeries],
+  );
+  // A heatmap encodes no position along y. A crosshair, band or hover dot on
+  // its chart would mark a place it does not hold.
+  const holdsHeatmap = useMemo(
+    () => chartSeries.some(s => readHeatmapCells(s) != null),
+    [chartSeries],
   );
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   // A pick is the series definition object and the datum index. A new
@@ -688,15 +735,9 @@ export function ChartTooltip({
       pointIndexRef.current = null;
       return;
     }
-    const build = () => {
+    return whenIdle(() => {
       ensurePointIndex(pointIndexInputs);
-    };
-    if (typeof window.requestIdleCallback === 'function') {
-      const handle = window.requestIdleCallback(build);
-      return () => window.cancelIdleCallback(handle);
-    }
-    const handle = window.setTimeout(build, 0);
-    return () => window.clearTimeout(handle);
+    });
   }, [pointIndexInputs, ensurePointIndex]);
 
   // ─── Subscribe to pointer events ───────────────────────────────────────
@@ -856,7 +897,7 @@ export function ChartTooltip({
         />
       );
     }
-    if (hoveredIndex == null) {
+    if (hoveredIndex == null || holdsHeatmap) {
       return null;
     }
     const elements: ReactNode[] = [];
@@ -888,13 +929,26 @@ export function ChartTooltip({
       );
     }
     return elements;
-  }, [showHoverDots, pointSeries, ringOverlay, hoveredIndex, series, resolved]);
+  }, [
+    showHoverDots,
+    pointSeries,
+    ringOverlay,
+    hoveredIndex,
+    holdsHeatmap,
+    series,
+    resolved,
+  ]);
 
   // Hover indicator — band-highlight rect for bar charts, vertical crosshair
   // line for line/area charts. Same source-of-truth (hoveredIndex), distinct
   // visual idioms picked automatically based on the series mix.
   const hoverIndicatorElement = useMemo(() => {
-    if (!hoverIndicator || isPointActive || hoveredIndex == null) {
+    if (
+      !hoverIndicator ||
+      isPointActive ||
+      hoveredIndex == null ||
+      holdsHeatmap
+    ) {
       return null;
     }
     const hoveredDatum = data[hoveredIndex];
@@ -908,21 +962,21 @@ export function ChartTooltip({
     if (hasBars && isBandScale(xScale)) {
       const x = xScale(String(xv)) ?? 0;
       const bw = xScale.bandwidth();
-      const pad = 8;
+      const pad = TINT_PAD;
       const rectX = Math.max(0, x - pad);
       const rectRight = Math.min(width, x + bw + pad);
       const rectWidth = rectRight - rectX;
       const topPad = Math.min(pad, margin.top);
+      const bandHeight = height + topPad;
+      // A bar series reports this corner rule to the chart.
+      // The band applies the rule to its own width and height.
       return (
-        <rect
+        <HoverTint
           x={rectX}
           y={-topPad}
           width={rectWidth}
-          height={height + topPad}
-          fill="currentColor"
-          opacity={0.06}
-          rx={4}
-          pointerEvents="none"
+          height={bandHeight}
+          radius={themeCorner?.(rectWidth, bandHeight) ?? 0}
         />
       );
     }
@@ -949,6 +1003,7 @@ export function ChartTooltip({
     hoverIndicator,
     isPointActive,
     hoveredIndex,
+    holdsHeatmap,
     series,
     xScale,
     data,
@@ -956,6 +1011,7 @@ export function ChartTooltip({
     width,
     height,
     margin.top,
+    themeCorner,
   ]);
 
   // Render props are ordinary React content. Resolve them once per commit so a

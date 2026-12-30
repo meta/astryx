@@ -54,6 +54,7 @@ type DerivedDocEntry = {
   property: string;
   vars?: string[];
   expand?: string;
+  under?: string;
 };
 
 // ---------------------------------------------------------------------------
@@ -96,6 +97,10 @@ const STRUCTURAL_VARS = new Set([
   // cell's or a detail panel's own divider reads (Table/rowDivider.ts).
   // Private runtime plumbing, never authored by a theme.
   '--_table-row-divider-width',
+  // The width a cell's column divider draws (0 on the last column), which a
+  // pinned cell's own divider reads (sticky-columns plugin). Private runtime
+  // plumbing, never authored by a theme.
+  '--_table-column-divider-width',
   // A header cell's inline inset, the room its content may grow into before
   // its label truncates, and the last column's container edge inset that the
   // room reads (Table/TableHeaderCell.tsx, Table/table.stylex.ts). Private
@@ -114,6 +119,11 @@ const STRUCTURAL_VARS = new Set([
   '--_table-row-glide-style',
   '--_table-row-glide-color',
   '--_table-row-glide-offset',
+  // The focus paint a field draws, which the compiler puts over a `field-box`
+  // rule (Field/inputStyles.stylex.ts). Private runtime plumbing, never
+  // authored by a theme.
+  '--_field-focus-border',
+  '--_field-focus-ring',
   // The word-break a wrap cell takes for its table's layout (Table/BaseTable.tsx,
   // Table/table.stylex.ts). Private runtime plumbing, never authored by a theme.
   '--_table-cell-word-break',
@@ -303,7 +313,7 @@ const DIR_TO_REGISTRY_KEY: Record<string, string | string[]> = {
   Divider: 'divider',
   Drawer: 'drawer',
   DropdownMenu: 'dropdown-menu',
-  Field: 'field',
+  Field: ['field', 'field-box'],
   HoverCard: 'hover-card',
   Icon: 'icon',
   Item: 'item',

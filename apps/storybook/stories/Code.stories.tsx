@@ -6,6 +6,11 @@ import {Code} from '@astryxdesign/core/Code';
 import {Text} from '@astryxdesign/core/Text';
 import {Stack} from '@astryxdesign/core/Stack';
 import {Link} from '@astryxdesign/core/Link';
+import {MediaTheme} from '@astryxdesign/core/theme';
+import {useToast} from '@astryxdesign/core/Toast';
+import {ChatComposerDrawer} from '@astryxdesign/core/Chat';
+import {Token} from '@astryxdesign/core/Token';
+import {useEffect} from 'react';
 
 const meta: Meta<typeof Code> = {
   title: 'Core/Code',
@@ -228,5 +233,91 @@ export const TextSizes: Story = {
       fontSizes.push(codeStyle.fontSize);
     }
     expect(new Set(fontSizes).size).toBeGreaterThan(1);
+  },
+};
+
+/**
+ * Inline code on an inverted surface, as in a Toast: the surface does not
+ * restyle the chip, and `color="inherit"` takes the chip's own primary text.
+ */
+export const InMediaSurface: Story = {
+  render: () => (
+    <div
+      style={{
+        backgroundColor: 'var(--color-background-inverted)',
+        padding: 16,
+        borderRadius: 8,
+      }}>
+      <MediaTheme mode="auto">
+        <Text>
+          Run <Code>pnpm build</Code>, then{' '}
+          <Code color="inherit">pnpm test</Code>
+        </Text>
+      </MediaTheme>
+    </div>
+  ),
+};
+
+/**
+ * A hover anywhere on a media surface leaves the hover styles of the
+ * components inside it alone: the drawer handle lights only when the pointer
+ * is on the drawer.
+ */
+export const MediaSurfaceHoverScope: Story = {
+  tags: ['!autodocs'],
+  render: () => (
+    <div
+      style={{
+        backgroundColor: 'var(--color-background-inverted)',
+        padding: 16,
+        borderRadius: 8,
+        width: 480,
+      }}>
+      <MediaTheme mode="dark">
+        <Stack gap={4}>
+          <div
+            data-evidence="elsewhere"
+            style={{
+              border: '1px dashed var(--color-border)',
+              padding: 24,
+            }}>
+            <Text>
+              Run <Code>pnpm build</Code> here.
+            </Text>
+          </div>
+          <div data-evidence="drawer">
+            <ChatComposerDrawer count={1} label="Attachments">
+              <Token label="design-spec.pdf" onRemove={() => {}} />
+            </ChatComposerDrawer>
+          </div>
+        </Stack>
+      </MediaTheme>
+    </div>
+  ),
+};
+
+/**
+ * The same inline code in a Toast, whose card applies its own media side.
+ */
+export const InToast: Story = {
+  // A toast that stays up would cover the docs page, so it shows only here.
+  tags: ['!autodocs'],
+  render: function InToastStory() {
+    const toast = useToast();
+    useEffect(
+      () =>
+        toast({
+          body: (
+            <Text>
+              Run <Code>pnpm build</Code>, then{' '}
+              <Code color="inherit">pnpm test</Code>
+            </Text>
+          ),
+          isAutoHide: false,
+          uniqueID: 'code-in-toast',
+        }),
+      [toast],
+    );
+    return <Text>A toast holds the code.</Text>;
   },
 };
