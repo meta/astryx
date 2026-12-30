@@ -33,8 +33,7 @@ import {useCallback, useEffect, useRef} from 'react';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
-import {focusForLastInput} from '../utils/focusReturn';
-import {attemptFocus} from './useFocusTrap';
+import {attemptFocus, focusForLastInput} from '../utils/focusReturn';
 import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
 import {isElement, isNode} from '../utils/nodeType';
 

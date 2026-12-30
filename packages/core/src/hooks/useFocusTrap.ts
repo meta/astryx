@@ -19,8 +19,8 @@
 
 import {useCallback, useEffect, useRef} from 'react';
 import {
+  attemptFocus,
   cancelLayerFocus,
-  hideRingBeforeInput,
   moveFocusOutOfHiddenLayer,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
@@ -158,23 +158,6 @@ export function precedes(a: Node, b: Node): boolean {
   return (
     (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
   );
-}
-
-/**
- * Attempt to focus an element. Returns true if focus was successful.
- * Internal: not re-exported from `hooks`.
- */
-export function attemptFocus(
-  element: HTMLElement,
-  options?: FocusOptions,
-): boolean {
-  try {
-    element.focus(options);
-    hideRingBeforeInput(element);
-  } catch {
-    // Some elements may throw on focus
-  }
-  return element.ownerDocument.activeElement === element;
 }
 
 /**

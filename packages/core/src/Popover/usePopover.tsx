@@ -41,11 +41,15 @@ import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {resolvePopoverAnchor} from './popoverAnchor';
 import {useAnnounce} from '../hooks/useAnnounce';
 import {containsAlongFlatTree, deepActiveElement} from '../utils/flatTree';
-import {attemptFocus, useFocusTrapInternal} from '../hooks/useFocusTrap';
+import {useFocusTrapInternal} from '../hooks/useFocusTrap';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isElement, isHTMLElement} from '../utils/nodeType';
-import {focusableWithin, takesFocusAsIs} from '../utils/focusReturn';
+import {
+  attemptFocus,
+  focusableWithin,
+  takesFocusAsIs,
+} from '../utils/focusReturn';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {

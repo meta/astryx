@@ -27,7 +27,8 @@ const RING_OFFSET = focusVars['--focus-outline-offset'];
 export const surfaceEdgeStyles = stylex.create({
   /**
    * The shared focus ring at all times, and the edge under forced colors.
-   * For a surface that draws the shared ring itself (Popover).
+   * For a surface that draws the shared ring itself (Popover, DropdownMenu
+   * sub-menu flyout).
    */
   edgeWithFocusRing: {
     outlineWidth: {
@@ -66,7 +67,7 @@ export const surfaceEdgeStyles = stylex.create({
   /**
    * The edge under forced colors, and the shared ring on keyboard focus
    * there. Outside forced colors it sets no outline, so the surface keeps
-   * its own focus treatment. For a menu surface that takes focus itself.
+   * its own focus treatment (ContextMenu).
    */
   edgeKeepingFocus: {
     outlineWidth: {

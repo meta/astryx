@@ -163,6 +163,28 @@ describe('focus that Astryx moves before any input', () => {
     expect(token()).toBe('none');
   });
 
+  it('leaves the ring on focus an app placed outside a non-modal Drawer', async () => {
+    const outside = addButton();
+    const drawer = (isOpen: boolean) => (
+      <Drawer
+        isOpen={isOpen}
+        hasScrim={false}
+        onOpenChange={noop}
+        label="Layer">
+        {button}
+      </Drawer>
+    );
+    const {rerender} = render(drawer(true));
+    act(() => outside.focus());
+    const hide = vi.spyOn(HTMLElement.prototype, 'hidePopover');
+    // jsdom does not match :popover-open, so the host reads as open by attribute.
+    document.querySelector('dialog')?.setAttribute('open', '');
+    rerender(drawer(false));
+    await waitFor(() => expect(hide).toHaveBeenCalled());
+    expect(outside).toHaveFocus();
+    expect(token()).toBe('');
+  });
+
   it('shows the ring when focus moves on, not when the same control regains it', () => {
     const [first, second] = [addButton(), addButton()];
     focusForLastInput(first);
