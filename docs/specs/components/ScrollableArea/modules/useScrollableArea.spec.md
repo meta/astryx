@@ -62,6 +62,16 @@ and scroll chaining without inserting structure.
 | `overscroll` | `'allow' \| 'contain'` | `'allow'` | Whether scrolling past an edge moves what is around it | none | precedent: `ScrollableArea.overscroll`, same values and default |
 | `stickyContainment` | `'whenScrollable' \| 'always'` | `'whenScrollable'` | Whether sticky content stays inside while everything fits | none | precedent: `ScrollableArea.stickyContainment`, same values and default |
 
+`useScrollableAreaInternal` (not exported from any entry) is the same hook with
+two more options, both `false` by default, which only `component:Table` passes.
+`isBlockOverscrollAllowed` keeps `overscroll: 'contain'` to the inline axis.
+`isFittingBlockClipped` gives a block axis that fits `clip` instead of `hidden`
+while the inline axis scrolls, so that sticky content can stick to an outer
+scroller (`module:Table/useTableSticky` FR8). The Table can't set either from
+outside, because the hook owns the overflow and overscroll it writes (FR5, FR7).
+The public hook does not have them: they serve one component's scroll region,
+and what `isFittingBlockClipped` does differs between browsers.
+
 ### Returns
 
 | Member             | Type                                                     | Meaning                                                                    |

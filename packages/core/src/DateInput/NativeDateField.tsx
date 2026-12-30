@@ -86,6 +86,7 @@ import {
 import {mergeProps} from '../utils/mergeProps';
 import {parseDateInput} from '../utils/dateParser';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import type {ISODateString} from '../utils/dateTypes';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
 import {withholdCallerHandlers} from '../utils/disabledInteraction';
@@ -636,11 +637,13 @@ export function NativeDateField({
       {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('date-input', {
-          size,
-          status: fieldStatus?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-        }),
+        withFieldBox(
+          themeProps('date-input', {
+            size,
+            status: fieldStatus?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

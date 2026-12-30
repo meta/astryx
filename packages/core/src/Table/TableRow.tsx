@@ -27,6 +27,8 @@ import {TableContext} from './TableContext';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
 import {TableRowPlacementContext} from './TableRowPlacementContext';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 
 /** Props for TableRow — thin `<tr>` wrapper */
 export interface TableRowProps extends BaseProps<HTMLTableRowElement> {
@@ -191,6 +193,8 @@ export function TableRow({
 }: TableRowProps) {
   const ctx = use(TableContext);
   const placement = use(TableRowPlacementContext);
+  const stickyHeader = use(TableStickyHeaderContext);
+  const sticky = use(TableStickySectionsContext);
 
   if (!ctx) {
     return (
@@ -247,6 +251,12 @@ export function TableRow({
 
   if (xstyle) {
     rowStyles.push(...xstyle);
+  }
+  if (stickyHeader != null) {
+    rowStyles.push(stickyHeader.row);
+  }
+  if (placement.isBodyRow && !isHeaderRow && sticky?.bodyRow != null) {
+    rowStyles.push(sticky.bodyRow[ctx.density]);
   }
 
   // Every row Core may stripe carries `striped`, footer rows included. Only

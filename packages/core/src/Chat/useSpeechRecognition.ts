@@ -142,8 +142,10 @@ interface VolumeAnalyser {
 async function createVolumeAnalyser(
   getCtx: () => AudioContext,
 ): Promise<VolumeAnalyser | null> {
+  let openedStream: MediaStream | undefined;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    openedStream = stream;
     const audioContext = getCtx();
     const source = audioContext.createMediaStreamSource(stream);
     const analyser = audioContext.createAnalyser();
@@ -241,6 +243,10 @@ async function createVolumeAnalyser(
       },
     };
   } catch {
+    // A meter that cannot start must not leave the microphone on.
+    for (const track of openedStream?.getTracks() ?? []) {
+      track.stop();
+    }
     return null;
   }
 }
@@ -301,6 +307,9 @@ export function useSpeechRecognition(
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
   const getAudioContextRef = useRef(getAudioContext);
   const analyserRef = useRef<VolumeAnalyser | null>(null);
+  // Counts ended listening sessions; an analyser that resolves after its
+  // session ended is released instead of kept.
+  const volumeSessionRef = useRef(0);
   const rafRef = useRef<number>(0);
 
   const callbacksRef = useRef({
@@ -332,6 +341,7 @@ export function useSpeechRecognition(
     return () => {
       recognitionRef.current?.abort();
       recognitionRef.current = null;
+      volumeSessionRef.current += 1;
       analyserRef.current?.cleanup();
       analyserRef.current = null;
       cancelAnimationFrame(rafRef.current);
@@ -352,6 +362,7 @@ export function useSpeechRecognition(
   }, []);
 
   const stopVolumePolling = useCallback(() => {
+    volumeSessionRef.current += 1;
     cancelAnimationFrame(rafRef.current);
     setVolume(0);
     setBands([0, 0, 0, 0, 0]);
@@ -374,8 +385,14 @@ export function useSpeechRecognition(
     recognition.onstart = () => {
       setIsListening(true);
       callbacksRef.current.onStart?.();
+      const session = volumeSessionRef.current;
       void createVolumeAnalyser(getAudioContextRef.current).then(a => {
-        if (a) {
+        // Listening can end, or the owner unmount, before the microphone
+        // opens. A late stream then closes at once, so the microphone does
+        // not stay on.
+        if (a && session !== volumeSessionRef.current) {
+          a.cleanup();
+        } else if (a) {
           analyserRef.current = a;
           startVolumePolling();
         }

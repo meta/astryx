@@ -47,6 +47,11 @@ beforeEach(async () => {
   rtl = await import('@testing-library/react');
   ({useTooltip, isTooltipLayerLoaded, loadTooltipLayer} =
     await import('./tooltipTrigger'));
+  // Focus counts as keyboard focus only after a key press.
+  const {__startInteractionModalityTrackingForTest} =
+    await import('../utils/interactionModality');
+  __startInteractionModalityTrackingForTest();
+  rtl.fireEvent.keyDown(document.body, {key: 'Tab'});
   vi.useFakeTimers();
 });
 
@@ -527,6 +532,25 @@ describe('useTooltip — first load', () => {
     expect(openTooltip()).toHaveTextContent('Helpful text');
     expect(button).toHaveAccessibleDescription('Helpful text');
   });
+
+  it.each(['none', 'never'] as const)(
+    'loads no layer code for keyboard focus under focusTrigger="%s"',
+    async focusTrigger => {
+      rtl.render(<Harness focusTrigger={focusTrigger} />);
+      const button = trigger();
+      vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+        selector === ':focus-visible'
+          ? true
+          : HTMLElement.prototype.matches.call(button, selector),
+      );
+      rtl.act(() => {
+        button.focus();
+      });
+      await settleLoad();
+      expect(isTooltipLayerLoaded()).toBe(false);
+      expect(openTooltip()).toBeNull();
+    },
+  );
 
   it('loads on the first tap and shows in answer to it', async () => {
     rtl.render(<Harness touchTrigger="tap" />);

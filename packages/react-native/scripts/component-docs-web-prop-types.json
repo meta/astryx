@@ -507,7 +507,6 @@
    "numberOfMonths": "1 | 2",
    "weekStartsOn": "'fri' | 'mon' | 'sat' | 'sun' | 'thu' | 'tue' | 'wed' | 0 | 1 | 2 | 3 | 4 | 5 | 6",
    "format": "'date' | 'date_long' | 'date_weekday' | 'system_date' | fn(template) => string",
-   "calendar": "'buddhist' | 'chinese' | 'coptic' | 'dangi' | 'ethioaa' | 'ethiopic' | 'gregory' | 'hebrew' | 'indian' | 'islamic-civil' | 'islamic-tbla' | 'islamic-umalqura' | 'iso8601' | 'japanese' | 'persian' | 'roc'",
    "presentation": "'adaptive-bottom-sheet' | 'adaptive-native' | 'bottom-sheet' | 'native' | 'popover'"
   },
   "DateRangeInput": {
@@ -910,7 +909,7 @@
   "Lightbox": {
    "isOpen": "boolean",
    "onOpenChange": "fn(boolean) => void",
-   "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}> | {alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}",
+   "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}|{caption?:Iterable|Promis… #6e5aeea6",
    "index": "number",
    "defaultIndex": "number",
    "onIndexChange": "fn(number) => void",
@@ -1533,7 +1532,7 @@
    "verticalAlign": "'bottom' | 'middle' | 'top'",
    "textOverflow": "'truncate' | 'wrap'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "columns": "array<{align?:'center'|'end'|'start', filter?:string|{field:string, operator?:string}, header?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|s… #406ec73b",
+   "columns": "array<{align?:'center'|'end'|'start', filter?:string|{field:string, operator?:string}, header?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|s… #248b5a45",
    "data": "array<T>",
    "idKey": "fn(T) => number|string | {[number]:string, anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePointAt,… #0f1b5913",
    "emptyState": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"

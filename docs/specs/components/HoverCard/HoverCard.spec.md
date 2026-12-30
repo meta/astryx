@@ -144,7 +144,7 @@ Consumer migration instructions belong in consumer docs and release notes.
 | `focusTrigger` | `'auto' \| 'always' \| 'none'`; the released `'never'` is a deprecated alias of `'none'` (`component:Tooltip` DEP-0020) | `'auto'` | Whether keyboard focus opens the card | keyboard | precedent: `Tooltip.focusTrigger`, same values and default. Gap: INV2, a prop that chooses a response to input is named `<thing>Behavior` |
 | `touchTrigger` | `'auto' \| 'always' \| 'none'`; the released `'tap'` is a deprecated alias of `'always'` (`component:Tooltip` DEP-0020) | `'auto'` | Whether a tap may open the card (DEC-1) | touch | precedent: `Tooltip.touchTrigger`, same values and default. Gap: INV2, as for `focusTrigger`, and its name holds an input word |
 
-Not listed: the other props; the consumer docs stay the reference for them.
+Not listed: `children`, `renderTrigger`, `content`, `label`, `placement`, `alignment`, `delay`, `hideDelay`, `isEnabled`, `isOpen`, `isDefaultOpen`, `onOpenChange`, `hasHoverIndication`, `xstyle`, `className`, `style`; the consumer docs stay the reference for them.
 
 ## Behavioral and layout contract
 

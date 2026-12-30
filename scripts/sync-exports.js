@@ -260,6 +260,7 @@ const FILE_MODULE_SUBPATH_EXPORTS = [
   'internal/text-direction',
   'internal/characters',
   'internal/outside-press',
+  'internal/flat-tree',
   'internal/clipboard-copy',
   'internal/shared-context',
   'internal/tour',

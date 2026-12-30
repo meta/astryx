@@ -58,8 +58,7 @@ roles it owns to named palette stops; components never read raw palette values
 directly. The full palette is a private authoring and audit artifact rather than
 a package export, and the prebuilt theme and CSS contain only resolved values.
 Changing the palette must include the regenerated receipt,
-selected-reference module, token diff, tests, and visual review. Keep
-`matchaTheme.ts` and the CLI template copy synchronized when changing a mapping.
+selected-reference module, token diff, tests, and visual review. The CLI's theme bundle copies `matchaTheme.ts` at install and pack.
 
 The palette is not a component styling API, chart-color API, or accessibility
 guarantee. Components should read semantic tokens, charts should use the

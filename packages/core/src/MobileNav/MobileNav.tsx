@@ -75,7 +75,11 @@ import {
   type AppShellDrawerFocus,
 } from '../AppShell/appShellDrawerFocus';
 import {useCommittedRef} from '../hooks/useCommittedRef';
-import {focusForLastInputTemporarily, isFocusLost} from '../utils/focusReturn';
+import {
+  focusForLastInputTemporarily,
+  hideRingBeforeInput,
+  isFocusLost,
+} from '../utils/focusReturn';
 import {deepActiveElement} from '../utils/flatTree';
 
 export {MAX_CLOSE_DELAY_MS};
@@ -413,6 +417,7 @@ function closeAndRestoreFocus(
       return;
     }
     opener.focus();
+    hideRingBeforeInput(opener);
     // A disabled opener refuses focus. So does one hidden in a way the checks
     // above miss. An opener that hands focus on keeps that place.
     if (!isFocusLost(dialog, opener.ownerDocument)) {

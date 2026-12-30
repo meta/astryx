@@ -15,6 +15,10 @@ import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Button} from './Button';
 import {useRef, useState} from 'react';
+import {
+  __resetInteractionModalityForTest,
+  __startInteractionModalityTrackingForTest,
+} from '../utils/interactionModality';
 import {Tooltip} from '../Tooltip/Tooltip';
 import {useTooltip} from '../Tooltip/tooltipTrigger';
 import {ToggleButton} from '../ToggleButton/ToggleButton';
@@ -75,6 +79,7 @@ let restore: (() => void) | null = null;
 // Focus counts as keyboard focus only after a key press: the modality reader
 // is shared across the document, so each test starts from a keyboard press.
 beforeEach(() => {
+  __startInteractionModalityTrackingForTest();
   fireEvent.keyDown(document.body, {key: 'Tab'});
 });
 
@@ -112,6 +117,20 @@ describe('Button label truncation tooltip', () => {
     expect(screen.getByRole('tooltip', {hidden: true})).toHaveTextContent(
       LABEL,
     );
+  });
+
+  it('shows nothing on focus before any input', async () => {
+    __resetInteractionModalityForTest();
+    restore = withOverflow(true);
+    render(<Button label={LABEL} />);
+    const button = screen.getByRole('button', {name: LABEL});
+    const realMatches = button.matches.bind(button);
+    vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+      selector === ':focus-visible' ? true : realMatches(selector),
+    );
+    act(() => button.focus());
+    await new Promise(resolve => setTimeout(resolve, 600));
+    expect(screen.queryByRole('tooltip', {hidden: true})).toBeNull();
   });
 
   it('shows nothing on a mouse hover', async () => {

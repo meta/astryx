@@ -88,6 +88,7 @@ test('the initials stay on screen in forced colors', async ({page}) => {
 test('keyboard focus on an initials avatar shows the name', async ({page}) => {
   await openStory(page, 'core-avatar--interactive');
   const grace = page.getByRole('link', {name: 'Grace Hopper'});
+  await page.keyboard.press('Shift');
   await grace.focus();
   await expect(page.getByRole('tooltip', {name: 'Grace Hopper'})).toBeVisible();
 });

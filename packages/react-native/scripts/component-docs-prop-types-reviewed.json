@@ -409,6 +409,12 @@
       "verdict": "fits",
       "reason": "The words name no callback argument beyond what the React Native callback passes."
     },
+    "DateInput.presentation": {
+      "type": "'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet'",
+      "digest": "8e44ea84",
+      "verdict": "rewritten",
+      "reason": "The native surfaces are removed: the contract text names only the three Astryx surfaces and says DateInput never shows the OS picker."
+    },
     "DateInput.value": {
       "type": "string",
       "digest": "02153a6c",
@@ -789,7 +795,7 @@
     },
     "Lightbox.media": {
       "type": "ReadonlyArray<LightboxMedia>",
-      "digest": "97e7dff4",
+      "digest": "d1dac1bc",
       "verdict": "fits",
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },
@@ -1251,7 +1257,7 @@
     },
     "Table.columns": {
       "type": "ReadonlyArray<TableColumn>",
-      "digest": "cc37597e",
+      "digest": "595aee09",
       "verdict": "fits",
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },

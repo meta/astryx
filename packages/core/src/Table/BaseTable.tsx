@@ -39,6 +39,7 @@ import {
   type TableColumnLayout,
 } from './tableColumnWindowing';
 import {TableContext} from './TableContext';
+import {TableOwnContext} from './TableOwnContext';
 import {use} from 'react';
 import {
   getWindowFallbackReason,
@@ -83,6 +84,7 @@ import {TableRow} from './TableRow';
 import {TableCell} from './TableCell';
 import {TableHeaderCell} from './TableHeaderCell';
 import {TableHeader} from './TableHeader';
+import {resolveTableHeaderGroups} from './tableHeaderGroupRows';
 import {TableBody} from './TableBody';
 import {
   bodyRowPlacement,
@@ -734,7 +736,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
   // Every render with the same columns gets one array, so a render React
   // discards cannot leave another. No state or ref is written during render.
   const resolvedColumns = internByIdentity(transformedColumns);
-  const headerRowCount = mode === 'data' && resolvedColumns.length > 0 ? 1 : 0;
+  const headerGroups = resolveTableHeaderGroups(plugins);
   const {
     rows: rowsCapability,
     columns: columnsConfig,
@@ -819,6 +821,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
         applyPlugins([modulePlugin], p => p.transformColumns, resolvedColumns),
       )
     : resolvedColumns;
+  // The group header rows span the columns the column header row renders.
+  const headerGroupLevels = headerGroups?.levels(renderedColumns) ?? 0;
+  const headerRowCount =
+    mode === 'data' && resolvedColumns.length > 0 ? headerGroupLevels + 1 : 0;
   // The messages exist only in development, so a production table carries
   // none of their text and calls no diagnostic hook.
   if (process.env.NODE_ENV !== 'production') {
@@ -962,6 +968,10 @@ function BaseTableInner<T extends Record<string, unknown>>({
     ...tableRenderProps.htmlProps.style,
     ...style,
   };
+  const isUnscrolled = use(TableOwnContext)?.isScrollable === false;
+  // The Table's own 100% floor is a class (Table.tsx), which the inline column
+  // floors replace, so they take it in here.
+  const minWidth = mergedStyle.minWidth ?? (isUnscrolled ? '100%' : undefined);
 
   // Default cells stay on one line in a windowed table. A custom cell may
   // hold text that nothing else discloses, so its table keeps wrapping.
@@ -980,6 +990,11 @@ function BaseTableInner<T extends Record<string, unknown>>({
     columnLayout: TableColumnLayout | undefined,
     columnFocusProps?: TableColumnFocusProps,
   ): ReactNode => {
+    // With group header rows above it, the column header row is not the first
+    // row, and fixed layout sizes columns from the first row. Each `col` then
+    // carries its column header's width.
+    const columnWidths: (string | number | undefined)[] = [];
+
     const renderHeaderCell = (col: TableColumn<T>, columnIndex: number) => {
       const headerContent = col.header ?? col.key;
 
@@ -1028,6 +1043,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ...cellRenderProps.htmlProps,
         style: existingStyle ? {...widthStyle, ...existingStyle} : widthStyle,
       };
+      if (headerGroupLevels > 0) {
+        columnWidths[columnIndex] = mergedHtmlProps.style.width;
+      }
 
       // Resolve header content from slots — plugins write to named slots
       // to avoid conflicts (e.g. sort writes `after`, resize writes `overlay`)
@@ -1133,6 +1151,19 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? renderedColumns.map(renderHeaderCell)
         : columnLayout.mapColumns(renderedColumns, renderHeaderCell);
 
+    const hasGroupRows = headerGroups != null && headerGroupLevels > 0;
+    const groupHeaderRows = hasGroupRows
+      ? headerGroups.renderRows({
+          columns: renderedColumns,
+          plugins: elementPlugins,
+          columnLayout,
+          isWindowed: windowPlan.isWindowed,
+          isGrid: isModuleActive,
+          Row: RowComponent,
+          HeaderCell: HeaderCellComponent,
+        })
+      : [];
+
     const headerRowRenderProps = applyPlugins(
       elementPlugins,
       p => p.transformHeaderRow,
@@ -1157,7 +1188,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
         ? {
             ...mergedStyle,
             minWidth: resolveTableMinWidth(
-              mergedStyle.minWidth,
+              minWidth,
               resolvedWidths.tableMinWidth,
             ),
           }
@@ -1226,13 +1257,23 @@ function BaseTableInner<T extends Record<string, unknown>>({
           children
         ) : (
           <>
+            {hasColumns && hasGroupRows && (
+              <colgroup>
+                {headerGroups.renderColumns(
+                  renderedColumns,
+                  columnWidths,
+                  columnLayout,
+                )}
+              </colgroup>
+            )}
             {hasColumns && (
               <TableHeader>
+                {groupHeaderRows}
                 <RowComponent
                   {...headerRowRenderProps.htmlProps}
                   aria-rowindex={
                     windowPlan.isWindowed
-                      ? 1
+                      ? headerRowCount
                       : headerRowRenderProps.htmlProps['aria-rowindex']
                   }
                   isHeaderRow
@@ -1353,7 +1394,7 @@ function BaseTableInner<T extends Record<string, unknown>>({
           hasFixedHeightColumns,
           columns: sizedColumns,
           plugins,
-          minWidth: mergedStyle.minWidth,
+          minWidth,
           hasRows: hasData,
           runtime,
         }}

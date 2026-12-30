@@ -406,7 +406,7 @@
       "component": "DateInput",
       "platform": "ios",
       "counterpart": "UIDatePicker (compact / inline / wheels)",
-      "drawn": "default",
+      "drawn": "always",
       "status": "reviewed",
       "costPerOsRelease": "behavioural",
       "reviewedAt": {
@@ -421,7 +421,7 @@
       "gaps": [
         {
           "area": "behaviour",
-          "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx field and sheet calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it."
+          "gap": "Always drawn: React Native DateInput has no native presentation (core's default is adaptive-native), so the Astryx field and its bottom-sheet or popover calendar show under every theme and provider setting; the system picker never opens."
         },
         {
           "area": "appearance",
@@ -429,7 +429,7 @@
         },
         {
           "area": "behaviour",
-          "gap": "The drawn field can be empty and typed into with the system keyboard; the system picker always holds a value (the native path draws a placeholder pill for the empty state)."
+          "gap": "The drawn field can be empty and, with a mouse or trackpad, typed into; the system picker always holds a value."
         },
         {
           "area": "dynamic-type",
@@ -441,7 +441,7 @@
       "component": "DateInput",
       "platform": "android",
       "counterpart": "Material 3 date picker (MaterialDatePicker)",
-      "drawn": "default",
+      "drawn": "always",
       "status": "reviewed",
       "costPerOsRelease": "visual",
       "reviewedAt": {
@@ -455,7 +455,7 @@
       "gaps": [
         {
           "area": "behaviour",
-          "gap": "Drawn by default: the library's default presentation is adaptive-bottom-sheet (core's is adaptive-native), so the Astryx field and sheet calendar shows unless a theme or the provider opts into the native control or `presentation` asks for it."
+          "gap": "Always drawn: React Native DateInput has no native presentation (core's default is adaptive-native), so the Astryx field and its bottom-sheet or popover calendar show under every theme and provider setting; the system picker never opens."
         },
         {
           "area": "appearance",

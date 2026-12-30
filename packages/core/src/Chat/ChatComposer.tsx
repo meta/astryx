@@ -501,7 +501,7 @@ export function ChatComposer(props: ChatComposerProps) {
   const handleBodyFocusCapture = useCallback(
     (event: FocusEvent<HTMLDivElement>) => {
       setHasKeyboardEditorFocus(
-        isComposerEditor(event.target) && readModality() === 'keyboard',
+        isComposerEditor(event.target) && readModality() !== 'pointer',
       );
     },
     [readModality],

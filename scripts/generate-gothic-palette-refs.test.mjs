@@ -3,7 +3,7 @@
 /**
  * @file Focused tests for Gothic's selected palette-reference wrapper.
  * @input Synthetic Gothic theme references and full-palette literals.
- * @output Proof that Gothic binds the shared generator to both required outputs.
+ * @output Proof that Gothic binds the shared generator to its package output.
  * @position Regression coverage for generate-gothic-palette-refs.mjs.
  */
 
@@ -18,7 +18,6 @@ import {countSelectedRefs} from './generate-selected-palette-refs.mjs';
 import {
   FULL_PALETTE_REL,
   SELECTED_REFS_REL,
-  TEMPLATE_REFS_REL,
   THEME_SOURCE_REL,
   generateGothicPaletteRefs,
 } from './generate-gothic-palette-refs.mjs';
@@ -107,7 +106,7 @@ describe('Gothic selected palette ref generation', () => {
     }
   });
 
-  it('generates the package artifact and CLI template through the shared path', () => {
+  it('generates the package artifact through the shared path', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-gothic-refs-'));
     try {
       const themeSource = path.join(root, THEME_SOURCE_REL);
@@ -121,7 +120,6 @@ describe('Gothic selected palette ref generation', () => {
       expect(countSelectedRefs(generated.selected)).toBe(3);
       expect(generated.outputs).toEqual([
         path.join(root, SELECTED_REFS_REL),
-        path.join(root, TEMPLATE_REFS_REL),
       ]);
       expect(generated.content).toContain(
         "// Generated from the committed full palette for the stops used by Gothic's",
@@ -141,9 +139,9 @@ describe('Gothic selected palette ref generation', () => {
       expect(generateGothicPaletteRefs({root, check: true}).problems).toEqual(
         [],
       );
-      fs.appendFileSync(path.join(root, TEMPLATE_REFS_REL), '// stale\n');
+      fs.appendFileSync(path.join(root, SELECTED_REFS_REL), '// stale\n');
       expect(generateGothicPaletteRefs({root, check: true}).problems).toEqual([
-        {output: path.join(root, TEMPLATE_REFS_REL), reason: 'differs'},
+        {output: path.join(root, SELECTED_REFS_REL), reason: 'differs'},
       ]);
     } finally {
       fs.rmSync(root, {recursive: true, force: true});

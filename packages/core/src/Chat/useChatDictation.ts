@@ -89,8 +89,10 @@ interface VolumeAnalyser {
 async function createVolumeAnalyser(
   getCtx: () => AudioContext,
 ): Promise<VolumeAnalyser | null> {
+  let openedStream: MediaStream | undefined;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    openedStream = stream;
     const audioContext = getCtx();
     const source = audioContext.createMediaStreamSource(stream);
     const analyser = audioContext.createAnalyser();
@@ -188,6 +190,10 @@ async function createVolumeAnalyser(
       },
     };
   } catch {
+    // A meter that cannot start must not leave the microphone on.
+    for (const track of openedStream?.getTracks() ?? []) {
+      track.stop();
+    }
     return null;
   }
 }
@@ -294,6 +300,9 @@ export function useChatDictation(
   const volumeHistoryRef = useRef<number[]>([]);
   const getAudioContextRef = useRef(getAudioContext);
   const analyserRef = useRef<VolumeAnalyser | null>(null);
+  // Counts ended listening sessions; an analyser that resolves after its
+  // session ended is released instead of kept.
+  const volumeSessionRef = useRef(0);
   const rafRef = useRef<number>(0);
   const interimSpanRef = useRef<HTMLSpanElement | null>(null);
 
@@ -336,6 +345,7 @@ export function useChatDictation(
   }, []);
 
   const stopVolumePolling = useCallback(() => {
+    volumeSessionRef.current += 1;
     cancelAnimationFrame(rafRef.current);
     setVolume(0);
     setBands([0, 0, 0, 0, 0]);
@@ -405,6 +415,7 @@ export function useChatDictation(
   // Releases the audio analyser and the animation frame on unmount.
   useEffect(() => {
     return () => {
+      volumeSessionRef.current += 1;
       analyserRef.current?.cleanup();
       analyserRef.current = null;
       cancelAnimationFrame(rafRef.current);
@@ -447,8 +458,14 @@ export function useChatDictation(
       if (hasSounds) {
         playStartSound(getAudioContextRef.current);
       }
+      const session = volumeSessionRef.current;
       void createVolumeAnalyser(getAudioContextRef.current).then(analyser => {
-        if (analyser) {
+        // Listening can end, or the owner unmount, before the microphone
+        // opens. A late stream then closes at once, so the microphone does
+        // not stay on.
+        if (analyser && session !== volumeSessionRef.current) {
+          analyser.cleanup();
+        } else if (analyser) {
           analyserRef.current = analyser;
           startVolumePolling();
         }

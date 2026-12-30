@@ -59,7 +59,7 @@ export const docs = {
       name: 'color',
       type: "'primary' | 'secondary' | 'inherit'",
       description:
-        "Text color. Use 'inherit' to take the surrounding text color.",
+        "Text color. Use 'inherit' to take the surrounding text color. Inside a MediaTheme surface, such as a Toast, the surface does not restyle the code chip, so 'inherit' takes the chip's primary text color there.",
       default: "'primary'",
     },
     {
@@ -134,7 +134,7 @@ export const docsDense = {
   propDescriptions: {
     children: 'inline code content.',
     color:
-      'text color: primary, secondary, or inherited from surrounding text.',
+      "text color: primary, secondary, or inherited from surrounding text (on a MediaTheme surface, the chip's primary text).",
     size: "set to 'inherit' to take the surrounding font size and line height.",
     ref: 'ref forwarded to the semantic code element.',
     xstyle:

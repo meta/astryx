@@ -85,7 +85,7 @@ export const docs = {
             'Hardcoded spacing (16px). Use spacing tokens or Tailwind spacing utilities',
             'Hardcoded <a> elements. Use `useLinkComponent`() so consumers can swap in their framework router via `LinkProvider`',
             'Wrapping every list item or page section in a `Card`. Decide the frame first; dense data renders as rows (see {@link namespace:layout})',
-            '`Badge` as decoration. Reserve `Badge` for counts and enumerated states; use `StatusDot` or `Token` for status',
+            '`Badge` as decoration. Reserve `Badge` for when a value represents a distinct state (Active, Failed) or a grouping tag (Engineering, Design); use `StatusDot` or `Token` for a status repeated on every row',
             'Inventing props. Read component docs first',
           ],
         },

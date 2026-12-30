@@ -1,29 +1,21 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 'use client';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 import type React from 'react';
 import type {ReactNode} from 'react';
 import {use} from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {TableOwnContext} from './TableOwnContext';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
+import {useMergedRefs} from '../hooks/useMergedRefs';
 import {themeProps} from '../utils/themeProps';
 
 export interface TableHeaderProps extends BaseProps<HTMLTableSectionElement> {
   ref?: React.Ref<HTMLTableSectionElement>;
   children: ReactNode;
 }
-
-// With a scroll container every header row sticks as one Header section, on
-// top of the body rows and pinned body cells.
-const stickyHeaderStyles = stylex.create({
-  section: {
-    position: 'sticky',
-    top: 0,
-    zIndex: 3,
-  },
-});
 
 export function TableHeader({
   ref,
@@ -33,21 +25,21 @@ export function TableHeader({
   style,
   ...rest
 }: TableHeaderProps) {
+  const sticky = use(TableStickySectionsContext);
+  const mergedRef = useMergedRefs(ref, sticky?.headerRef ?? undefined);
   return (
     <thead
-      ref={ref}
+      ref={mergedRef}
       {...mergeProps(
         themeProps('table-header'),
-        stylex.props(
-          use(TableOwnContext)?.scrollContainer != null &&
-            stickyHeaderStyles.section,
-          xstyle,
-        ),
+        stylex.props(sticky?.header, xstyle),
         className,
         style,
       )}
       {...rest}>
-      {children}
+      <TableStickyHeaderContext value={sticky?.headerParts ?? null}>
+        {children}
+      </TableStickyHeaderContext>
     </thead>
   );
 }

@@ -63,6 +63,7 @@ import {
   preloadMenuBottomSheetActionList,
 } from '../DropdownMenu/lazyMenuBottomSheet';
 import {useLongPressDetector} from '../hooks/useLongPress';
+import {attemptFocus} from '../utils/focusReturn';
 import {isContextRequestKey, MENU_ECHO_MS} from '../utils/inputStream';
 import {isRtlElement} from '../hooks/isRtlElement';
 import {isAndroidPlatform} from '../utils/isApplePlatform';
@@ -380,7 +381,7 @@ export function ContextMenu({
       const toRestore = triggerFocusRef.current;
       triggerFocusRef.current = null;
       if (toRestore && document.contains(toRestore)) {
-        toRestore.focus();
+        attemptFocus(toRestore);
       }
     }, [onOpenChange]),
     onShow: useCallback(() => {
