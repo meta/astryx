@@ -118,7 +118,10 @@ function detectChangedPackages(pkgs) {
   );
   changed = [...new Set(changed)];
   const rels = pkgs
-    .map(p => ({...p, rel: path.relative(ROOT, p.dir)}))
+    .map(p => ({
+      ...p,
+      rel: path.relative(ROOT, p.dir).split(path.sep).join('/'),
+    }))
     .sort((a, b) => b.rel.length - a.rel.length);
   const hit = new Set();
   for (const f of changed) {
