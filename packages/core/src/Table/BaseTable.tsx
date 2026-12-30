@@ -29,7 +29,11 @@ import {
   TableRuntimeContext,
   isTableScrollWrapperOwned,
 } from './tableRuntime';
-import {resolveTableIdentity, resolveTableAdmission} from './tableIdentity';
+import {
+  resolveTableIdentity,
+  resolveTableAdmission,
+  withTableRowIdentity,
+} from './tableIdentity';
 import {
   getTableRowsWindowing,
   getTableVirtualizationConfig,
@@ -92,6 +96,7 @@ import {
 } from './TableRowPlacementContext';
 import {mergeProps} from '../utils/mergeProps';
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {internByIdentity} from './internByIdentity';
 import {
   readsRowCount,
@@ -692,6 +697,9 @@ function BaseTableInner<T extends Record<string, unknown>>({
         : [],
     [data, identityLength, idKey, usesCanonicalIdentity],
   );
+  // Reorder events read the committed full order, including rows that
+  // windowing does not mount. A ref callback cannot publish data-only changes.
+  const committedIdentity = useCommittedRef(cachedIdentity);
   const identity = usesCanonicalIdentity
     ? cachedIdentity
     : resolveTableIdentity(data ?? [], idKey, false);
@@ -875,16 +883,27 @@ function BaseTableInner<T extends Record<string, unknown>>({
   /* eslint-enable react-compiler/react-compiler */
   const renderContext = useMemo<TableRenderContext>(
     () =>
-      Object.freeze({
-        mode,
-        rowModel: admission.rowModel,
-        logicalRowCount: data?.length ?? 0,
-        headerRowCount,
-        viewport: runtime.viewport,
-        // Only a grid module can be active.
-        accessibility: isModuleActive ? 'grid' : 'default',
-      }),
-    [mode, admission, data?.length, headerRowCount, runtime, isModuleActive],
+      withTableRowIdentity(
+        Object.freeze({
+          mode,
+          rowModel: admission.rowModel,
+          logicalRowCount: data?.length ?? 0,
+          headerRowCount,
+          viewport: runtime.viewport,
+          // Only a grid module can be active.
+          accessibility: isModuleActive ? 'grid' : 'default',
+        }),
+        committedIdentity,
+      ),
+    [
+      mode,
+      admission,
+      data?.length,
+      headerRowCount,
+      runtime,
+      isModuleActive,
+      committedIdentity,
+    ],
   );
 
   // A loading plugin publishes its request state through `renderState`. Table
