@@ -5,10 +5,10 @@
 /**
  * @file Generates Neutral's runtime-sized palette reference module from the
  * palette stops used by the theme source and the values in the committed full
- * palette. The default mode writes both the package artifact and its CLI theme
- * template copy; `--check` compares both without writing.
+ * palette. The default mode writes the package artifact; `--check` compares it
+ * without writing. The CLI's theme bundle copies it (generate-cli-themes.mjs).
  * @input Neutral's theme source and committed full palette.
- * @output The selected runtime palette-reference module and matching CLI copy.
+ * @output The selected runtime palette-reference module.
  * @position Repository maintenance command and Neutral build drift guard.
  */
 
@@ -28,7 +28,6 @@ const theme = defineThemePaletteRefs({
 export const THEME_SOURCE_REL = theme.themeSourceRel;
 export const FULL_PALETTE_REL = theme.fullPaletteRel;
 export const SELECTED_REFS_REL = theme.selectedRefsRel;
-export const TEMPLATE_REFS_REL = theme.templateRefsRel;
 
 export const parseFullPalette = theme.generator.parseFullPalette;
 export const discoverSelectedRefs = theme.generator.discoverSelectedRefs;

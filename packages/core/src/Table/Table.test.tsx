@@ -537,6 +537,13 @@ describe('BaseTable', () => {
       expect(table).toHaveAttribute('data-analytics', 'tables');
     });
 
+    it('keeps a 100% floor beside the column floors with isScrollable={false}', () => {
+      render(<Table data={users} columns={columns} isScrollable={false} />);
+      expect(screen.getByRole('table').style.minWidth).toMatch(
+        /^max\(100%, \d+px\)$/,
+      );
+    });
+
     it('keeps the computed column min-width over a consumer style.minWidth', () => {
       const {tableMinWidth} = resolveColumnWidths(columns);
       render(

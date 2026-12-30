@@ -49,8 +49,7 @@ Use semantic theme tokens in components. Stone's theme source maps those roles
 to named palette stops; components never read raw palette values directly. The
 prebuilt theme and CSS contain resolved values. Changing the generated palette
 must include the regenerated receipt, selected-reference module, token diff,
-tests, and visual review. Keep `stoneTheme.ts` and the CLI template copy
-synchronized when changing a mapping.
+tests, and visual review. The CLI's theme bundle copies `stoneTheme.ts` at install and pack.
 
 The bare package export preserves the original `stonePalettes.family[stop]`,
 `stonePalettes.family.hue`, and `stonePalettes.family.chroma` shape. The generated

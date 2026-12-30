@@ -25,7 +25,7 @@ applies_to:
     packages/core/src/theme/onMediaTokens.ts,
     packages/core/src/theme/localTokens.ts,
     packages/themes/,
-    packages/cli/assets/templates/themes/,
+    scripts/generate-cli-themes.mjs,
     packages/cli/assets/theme.template.ts,
   ]
 verified_by:

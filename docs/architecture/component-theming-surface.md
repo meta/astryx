@@ -16,7 +16,7 @@ applies_to:
     packages/charts/src/,
     packages/richtext/src/,
     packages/themes/,
-    packages/cli/assets/templates/themes/,
+    scripts/generate-cli-themes.mjs,
     packages/core/src/utils/themeProps.ts,
     packages/core/src/theme/themingTargets.test.ts,
     packages/core/src/theme/extensibleAxes.test.ts,
