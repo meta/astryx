@@ -2,6 +2,8 @@
 
 import React, {useState} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
+import {expect, userEvent, waitFor, within} from 'storybook/test';
+import {WidthAdaptivePowerSearch} from '@astryxdesign/core/PowerSearch/WidthAdaptive';
 import {PowerSearch, PowerSearchToken} from '@astryxdesign/core/PowerSearch';
 import type {
   PowerSearchConfig,
@@ -2329,6 +2331,90 @@ export const SheetPresentation: Story = {
   },
   name: 'Bottom sheet (forced)',
   parameters: {viewport: {defaultViewport: 'mobile2'}},
+};
+
+function renderCompactFilters(
+  args: React.ComponentProps<typeof PowerSearch>,
+  isAdaptive = false,
+) {
+  const Component = isAdaptive ? WidthAdaptivePowerSearch : PowerSearch;
+  const [filters, setFilters] = useState(sheetPresetFilters);
+  return (
+    <PhoneFrame>
+      <Component
+        {...args}
+        config={fullConfig}
+        filters={filters}
+        onChange={setFilters}
+        resultCount={60}
+      />
+    </PhoneFrame>
+  );
+}
+
+export const CompactFiltersBaseline: Story = {
+  render: args => renderCompactFilters(args),
+  args: {presentation: 'popover'},
+};
+
+export const CompactFiltersPopover: Story = {
+  render: args => renderCompactFilters(args, true),
+};
+
+export const CompactFiltersKeyboard: Story = {
+  ...CompactFiltersPopover,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const trigger = await canvas.findByRole('button', {name: /Filters \(3\)/});
+    const activate = async (button: HTMLElement) => {
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await activate(trigger);
+    const panel = within(await page.findByRole('dialog', {name: 'Filters'}));
+    await activate(panel.getByRole('button', {name: 'Remove Priority filter'}));
+    await waitFor(() =>
+      expect(
+        panel.getByRole('button', {name: 'Remove Created filter'}),
+      ).toHaveFocus(),
+    );
+    const add = () => panel.getByRole('button', {name: 'Add filter'});
+    await activate(add());
+    await expect(panel.getByText('Add filter', {exact: true})).toBeVisible();
+    await activate(panel.getByRole('button', {name: 'Cancel'}));
+    await waitFor(() => expect(add()).toHaveFocus());
+    await activate(panel.getByRole('button', {name: /^Edit Status/}));
+    await activate(await panel.findByRole('button', {name: 'Cancel'}));
+    await waitFor(() => expect(add()).toHaveFocus());
+    await activate(panel.getByRole('button', {name: 'Clear all'}));
+    await waitFor(() => expect(add()).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+  },
+};
+
+export const CompactFiltersStatus: Story = {
+  render: args => (
+    <PhoneFrame>
+      <WidthAdaptivePowerSearch
+        {...args}
+        config={fullConfig}
+        filters={[]}
+        onChange={() => {}}
+        className="filter-field-example"
+        style={{marginBlockStart: 8}}
+        startIcon={MagnifyingGlassIcon}
+      />
+    </PhoneFrame>
+  ),
+  args: {
+    label: 'Find records',
+    isLabelHidden: false,
+    placeholder: 'Select a filter',
+    status: {type: 'error', message: 'Add at least one filter'},
+    statusVariant: 'detached',
+  },
 };
 
 /**

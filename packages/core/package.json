@@ -789,6 +789,11 @@
       "types": "./dist/Markdown/utils.d.ts",
       "default": "./dist/Markdown/utils.js"
     },
+    "./PowerSearch/WidthAdaptive": {
+      "source": "./src/PowerSearch/WidthAdaptive.tsx",
+      "types": "./dist/PowerSearch/WidthAdaptive.d.ts",
+      "default": "./dist/PowerSearch/WidthAdaptive.js"
+    },
     "./PowerSearch/utils": {
       "source": "./src/PowerSearch/utils.ts",
       "types": "./dist/PowerSearch/utils.d.ts",

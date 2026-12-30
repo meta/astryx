@@ -15,9 +15,11 @@ import {
   useImperativeHandle,
   type Ref,
 } from 'react';
+import {createPortal} from 'react-dom';
 import {act, render, renderHook, screen, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {useFocusAcrossSwap} from './useFocusAcrossSwap';
+import {cancelLayerFocus, trackLayerFocus} from './focusReturn';
 import {measureCopyProps} from '../privateAttributes/measureCopy.stylex';
 
 function getContentOwner(node: HTMLSpanElement) {
@@ -151,7 +153,66 @@ function fallbackTarget(): HTMLElement | null {
   );
 }
 
+function firstButton(root: HTMLDivElement) {
+  return root.querySelector('button');
+}
+
+function OwnedFocusExample({compact}: {compact: boolean}) {
+  const ref = useFocusAcrossSwap<HTMLDivElement>(undefined, {
+    getFocusTarget: firstButton,
+    includesOwnedFocus: true,
+  });
+  return (
+    <>
+      <div ref={ref} key={String(compact)}>
+        <button type="button">{compact ? 'Filters' : 'Search'}</button>
+        {!compact && <button type="button">Remove priority</button>}
+        {!compact &&
+          createPortal(
+            <div data-testid="inline-editor">
+              <button type="button">Cancel edit</button>
+            </div>,
+            document.body,
+          )}
+      </div>
+      <button type="button">Outside field</button>
+    </>
+  );
+}
+
 describe('useFocusAcrossSwap', () => {
+  it('moves owned descendant focus to the replacement control', () => {
+    const {rerender} = render(<OwnedFocusExample compact={false} />);
+    screen.getByRole('button', {name: 'Remove priority'}).focus();
+    rerender(<OwnedFocusExample compact />);
+    expect(screen.getByRole('button', {name: 'Filters'})).toHaveFocus();
+  });
+
+  it('moves focus out of an owned portal when its anchor is swapped', () => {
+    const {rerender} = render(<OwnedFocusExample compact={false} />);
+    const opener = screen.getByRole('button', {name: 'Search'});
+    const layer = screen.getByTestId('inline-editor');
+    const record = trackLayerFocus({
+      getLayer: () => layer,
+      getAnchor: () => opener,
+    });
+    try {
+      screen.getByRole('button', {name: 'Cancel edit'}).focus();
+      rerender(<OwnedFocusExample compact />);
+      expect(screen.getByRole('button', {name: 'Filters'})).toHaveFocus();
+    } finally {
+      cancelLayerFocus(record);
+    }
+  });
+
+  it('keeps focus outside the outgoing root and its portal', () => {
+    const {rerender} = render(<OwnedFocusExample compact={false} />);
+    const outside = screen.getByRole('button', {name: 'Outside field'});
+    outside.focus();
+    rerender(<OwnedFocusExample compact />);
+    expect(outside).toHaveFocus();
+  });
+
   it('forwards a DOM-like imperative handle without treating it as a focus target', () => {
     const target = {nodeType: 1, getRootNode: () => null, focus: () => {}};
     const forwarded = vi.fn();

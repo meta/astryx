@@ -17,7 +17,11 @@
  */
 
 import {useCallback, useEffect, useRef, type Ref} from 'react';
-import {isFocusUnclaimed, ownsFocus} from './focusReturn';
+import {
+  focusedElementOwnedBy,
+  isFocusUnclaimed,
+  ownsFocus,
+} from './focusReturn';
 import {mergeRefs} from './mergeRefs';
 import {isHTMLElement} from './nodeType';
 import {isInMeasureCopy} from '../privateAttributes/measureCopy.stylex';
@@ -74,8 +78,11 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
   {
     getFocusTarget,
     getFallbackTarget,
+    includesOwnedFocus = false,
   }: {
     getFocusTarget?: (node: T) => HTMLElement | null;
+    /** Transfer focus from descendants and layers owned by the outgoing root. */
+    includesOwnedFocus?: boolean;
     /**
      * The element that takes focus when the focused node detaches and no
      * node attaches after it in that swap, such as a replacement that renders
@@ -119,8 +126,13 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
       const release = mergeRefs<T>(ref)(node);
       return () => {
         if (!isMeasuringCopy(node)) {
+          const focused = includesOwnedFocus
+            ? focusedElementOwnedBy(node)
+            : target && ownsFocus(target)
+              ? target
+              : null;
           const outgoing =
-            target && ownsFocus(target) ? {target, source: node} : null;
+            focused != null ? {target: focused, source: node} : null;
           focusedNodeRef.current = outgoing;
           if (outgoing) {
             // Descendant refs can detach without disconnecting this hook's
@@ -148,6 +160,6 @@ export function useFocusAcrossSwap<T extends HTMLElement>(
         release?.();
       };
     },
-    [ref, getFocusTarget, getFallbackTarget],
+    [ref, getFocusTarget, getFallbackTarget, includesOwnedFocus],
   );
 }
