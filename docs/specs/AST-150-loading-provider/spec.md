@@ -36,6 +36,20 @@ affects_consumer_docs: [LoadingProvider, Spinner]
     "packages/core/src/DateRangeInput/DateRangeSheet.tsx",
     "packages/core/src/DateRangeInput/DateRangeCalendar.tsx",
     "packages/core/src/MobileNav/**",
+    "packages/core/src/Popover/Popover.tsx",
+    "packages/core/src/DropdownMenu/DropdownMenu.tsx",
+    "packages/core/src/Tokenizer/Tokenizer.tsx",
+    "packages/core/src/PowerSearch/PowerSearch.tsx",
+    "packages/core/src/AppShell/**",
+    "packages/core/src/CodeBlock/**",
+    "packages/core/src/Chat/ChatComposerDrawer.tsx",
+    "packages/core/src/Chat/ChatToolCalls.tsx",
+    "packages/core/src/HoverCard/useHoverCard.tsx",
+    "packages/core/src/Tooltip/useTooltip.tsx",
+    "packages/core/src/ComplexSelector/ComplexSelector.tsx",
+    "packages/core/src/TopNav/TopNavMegaMenu.tsx",
+    "packages/core/src/SideNav/SideNavItem.tsx",
+    "packages/core/src/Stepper/Step.tsx",
     "packages/core/src/utils/lazySurface.ts",
     "packages/core/src/Markdown/**",
     "packages/core/src/Dialog/**",
@@ -151,16 +165,18 @@ analytics system, and an app with no provider sees no change.
   React context, also when a portal or the top layer renders the component.
   Astryx adds no element for the marker; whatever the `pending` component
   renders appears inside the component that waits.
-- **FR9 — A Spinner marks a wait while it is mounted.** A Spinner renders the
-  marker while it is mounted, unless it takes `isBackground`, which marks a wait
-  that holds back nothing, such as a background refresh. A Spinner that another
-  Astryx component renders marks a wait in the same way: Button's busy
-  indicator, the busy indicators of the fields and controls that take
-  `isLoading`, `clickAction` or `changeAction`, the loaders of Typeahead,
-  Tokenizer and CommandPalette, Chat's loading indicators, Thumbnail's upload
-  overlay and the caret of a DropdownMenu submenu with `hasSpinner`. A Button
-  whose ring appears after a delay marks the wait from the start of the wait,
-  not from when the ring appears.
+- **FR9 — A Spinner marks a wait while it shows one.** A standalone Spinner
+  renders the marker while it is mounted, unless it takes `isBackground`, which
+  marks a wait that holds back nothing, such as a background refresh. A Spinner
+  that another Astryx component renders marks a wait only while that component
+  waits, and marks nothing while the component keeps it mounted but idle, as
+  Tokenizer keeps its search Spinner beside its tokens. These Spinners mark a
+  wait in this way: Button's busy indicator, the busy indicators of the fields
+  and controls that take `isLoading`, `clickAction` or `changeAction`, the
+  loaders of Typeahead, Tokenizer and CommandPalette, Chat's loading indicators,
+  Thumbnail's upload overlay and the caret of a DropdownMenu submenu with
+  `hasSpinner`. A Button whose ring appears after a delay marks the wait from
+  the start of the wait, not from when the ring appears.
 - **FR10 — A surface that waits for its code marks the wait.** The surfaces
   that render nothing until their code has loaded mark the wait from the
   moment a person opens them until they render, with `reason: 'content'`: the
@@ -170,14 +186,21 @@ analytics system, and an app with no provider sees no change.
   cut or truncated text, and Toast's viewport.
 - **FR11 — Hidden content marks no wait.** Content that an Astryx component
   keeps mounted while it hides it renders no marker, from the moment the
-  component starts to hide it until it shows it again. This content is: a closed
-  modal Dialog, Drawer or BottomSheet; the closed navigation drawer of AppShell
-  and MobileNav; a closed Popover, DropdownMenu (its submenus included) or
-  ContextMenu menu; the collapsed content of Collapsible, CodeBlock and
-  ChatComposerDrawer; and AppShell's hidden regions on a React version without
-  Activity. FR11 limit: content that React hides, as Suspense does when it shows
-  its fallback again and as Activity does in `hidden` mode, keeps its markers in
-  the hidden tree; React runs their layout effect cleanups when it hides them.
+  component starts to hide it until it shows it again. Hidden content is content
+  the component keeps closed, collapsed, drilled past or out of its layout;
+  content the person still sees, such as a covered BottomSheet that recedes
+  behind the top sheet, is not hidden. Such content includes: a closed Dialog,
+  Drawer or BottomSheet, modal or not; the closed navigation drawer of AppShell
+  and MobileNav; a closed Popover and every surface built on its layer, such as
+  ComplexSelector's popup, TopNavMegaMenu and SideNavItem's flyout; a HoverCard
+  or Tooltip after its first show; a closed DropdownMenu or ContextMenu menu,
+  its submenus, and its parent rows while a submenu is drilled in; the collapsed
+  content of Collapsible, CodeBlock, ChatComposerDrawer and ChatToolCalls
+  groups; a Step's content in a compact Stepper; and AppShell's hidden regions
+  on a React version without Activity. FR11 limit: content that React hides, as
+  Suspense does when it shows its fallback again and as Activity does in
+  `hidden` mode, keeps its markers in the hidden tree; React runs their layout
+  effect cleanups when it hides them.
 
 ### Cost
 
@@ -247,7 +270,8 @@ analytics system, and an app with no provider sees no change.
   it. One module keeps FR2's nesting, FR8's reason and FR11's hidden state in
   one context. `Link/LinkContext.ts` holds only a link component, and
   `utils/sharedContext` is the generic primitive this module uses; no existing
-  context marks a subtree hidden.
+  context marks an arbitrary subtree hidden; `TopNav/TopNavMobileContentContext`
+  tells only the mobile drawer's nav content that AppShell hides it.
 
 - `component:Spinner` links FR9. `component:Popover`, `component:DropdownMenu`,
   `component:ContextMenu`, `component:Tokenizer`, `component:PowerSearch`,
@@ -257,7 +281,11 @@ analytics system, and an app with no provider sees no change.
   `component:Dialog`, `component:Drawer`, `component:BottomSheet`,
   `component:AppShell`, `component:MobileNav`, `component:Popover`,
   `component:DropdownMenu`, `component:ContextMenu`, `component:Collapsible`,
-  `component:CodeBlock` and `component:ChatComposerDrawer` link FR11.
+  `component:CodeBlock`, `component:ChatComposerDrawer`,
+  `component:ChatToolCalls`, `component:HoverCard`, `component:Tooltip`,
+  `component:ComplexSelector`, `component:TopNavMegaMenu`,
+  `component:SideNavItem` and `component:Step` link FR11. `component:Tokenizer`
+  links FR9 for its idle Spinner.
 - Consumer docs: `LoadingProvider` has its own doc, and the Spinner doc names
   `isBackground`.
 - FR1 gap: `@astryxdesign/core` exports no `LoadingProvider`.
@@ -268,16 +296,16 @@ analytics system, and an app with no provider sees no change.
 
 ## Verification
 
-| Contract | Verification                                                      | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Mutation or failure expectation                                                                                                                                                                                         |
-| -------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR1–FR3  | jsdom provider cases with render counts                           | one provider; two nested providers; an inner provider that sets one prop; an inner provider with `pending={null}`; no provider                                                                                                                                                                                                                                                                                                                                             | A component that reads a farther provider's prop; an omitted prop that resets the outer value; `null` that does not restore the default; a DOM or render-count difference without a provider                            |
-| FR4      | jsdom two-copy cases                                              | a Spinner from a second copy of Core under a provider from the first; a copy on another protocol version                                                                                                                                                                                                                                                                                                                                                                   | No marker from a copy on the same protocol version; a copy on another protocol version that reads this copy's provider                                                                                                  |
-| FR5      | Server render plus hydration                                      | a page with a Spinner and a Markdown plugin boundary in its server HTML, with a provider and without one                                                                                                                                                                                                                                                                                                                                                                   | A hydration mismatch; a component the server renders in another place than the browser                                                                                                                                  |
-| FR6–FR7  | jsdom boundary cases; a real browser for bottom sheets            | each boundary FR7 names, loading, loaded and failed, with the `name` it passes: the Popover, DropdownMenu, ContextMenu, Tokenizer and PowerSearch sheets, the menu sheet's action list in DropdownMenu and in ContextMenu, a Markdown plugin and a Table body cell; each boundary FR7 keeps on React's `Suspense`; a `suspense` component that renders no Suspense boundary                                                                                                | A named boundary that renders React's `Suspense` under a provider; a hint boundary that renders the app's component; a failed load that skips the fallback; a wrong `name`, `fallback` or `children`                    |
-| FR8–FR9  | jsdom Spinner cases; a real browser for the top layer and portals | a Spinner alone; with `isBackground`; in an open Dialog; in a portal; Button with `isLoading` and with a pending `clickAction` and a delayed ring; a field with `isLoading` and with a pending `changeAction`; each composed Spinner                                                                                                                                                                                                                                       | A Spinner with no marker under a provider; a marker for `isBackground`; a wrong `reason`; a delayed ring that marks only when it appears; a marker that reads the provider's context instead of the waiting component's |
-| FR10     | jsdom surface cases with a held module load                       | each surface FR10 names, opened before its code loads, then loaded; a tooltip, a cut label's full text and a toast waiting for their code                                                                                                                                                                                                                                                                                                                                  | A surface that renders no marker while it waits; a marker that stays after the surface renders; a hint or announcement that marks a wait                                                                                |
-| FR11     | jsdom hiding cases                                                | a Spinner in each kind of hidden content FR11 names: a closed modal Dialog, Drawer and BottomSheet, the closed navigation drawer, a Popover and a DropdownMenu nobody opened, a DropdownMenu submenu with `hasSpinner`, a ContextMenu menu after it closes, collapsed Collapsible, CodeBlock and ChatComposerDrawer content, and AppShell's hidden regions without Activity; each while it hides and after it shows again; a Spinner in content Suspense and Activity hide | A marker in hidden content; a marker that stays while the component hides it; a marker missing after it shows again                                                                                                     |
-| FR12     | The reference-page size report                                    | INV10's four reference pages and a page with Dialog and Spinner, without `LoadingProvider`                                                                                                                                                                                                                                                                                                                                                                                 | A page over INV10's budget without the provider                                                                                                                                                                         |
+| Contract | Verification                                                      | Representative states                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Mutation or failure expectation                                                                                                                                                                                                                                     |
+| -------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FR1–FR3  | jsdom provider cases with render counts                           | one provider; two nested providers; an inner provider that sets one prop; an inner provider with `pending={null}`; no provider                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | A component that reads a farther provider's prop; an omitted prop that resets the outer value; `null` that does not restore the default; a DOM or render-count difference without a provider                                                                        |
+| FR4      | jsdom two-copy cases                                              | a Spinner from a second copy of Core under a provider from the first; a copy on another protocol version                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | No marker from a copy on the same protocol version; a copy on another protocol version that reads this copy's provider                                                                                                                                              |
+| FR5      | Server render plus hydration                                      | a page with a Spinner and a Markdown plugin boundary in its server HTML, with a provider and without one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | A hydration mismatch; a component the server renders in another place than the browser                                                                                                                                                                              |
+| FR6–FR7  | jsdom boundary cases; a real browser for bottom sheets            | each boundary FR7 names, loading, loaded and failed, with the `name` it passes: the Popover, DropdownMenu, ContextMenu, Tokenizer and PowerSearch sheets, the menu sheet's action list in DropdownMenu and in ContextMenu, a Markdown plugin and a Table body cell; each boundary FR7 keeps on React's `Suspense`; a `suspense` component that renders no Suspense boundary                                                                                                                                                                                                                                                                                                                    | A named boundary that renders React's `Suspense` under a provider; a hint boundary that renders the app's component; a failed load that skips the fallback; a wrong `name`, `fallback` or `children`                                                                |
+| FR8–FR9  | jsdom Spinner cases; a real browser for the top layer and portals | a Spinner alone; with `isBackground`; in an open Dialog; in a portal; Button with `isLoading` and with a pending `clickAction` and a delayed ring; a field with `isLoading` and with a pending `changeAction`; each composed Spinner; a Tokenizer with a token and no search running                                                                                                                                                                                                                                                                                                                                                                                                           | A Spinner with no marker under a provider; a marker for `isBackground`; a wrong `reason`; a delayed ring that marks only when it appears; a marker that reads the provider's context instead of the waiting component's; an idle composed Spinner that marks a wait |
+| FR10     | jsdom surface cases with a held module load                       | each surface FR10 names, opened before its code loads, then loaded; a tooltip, a cut label's full text and a toast waiting for their code                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | A surface that renders no marker while it waits; a marker that stays after the surface renders; a hint or announcement that marks a wait                                                                                                                            |
+| FR11     | jsdom hiding cases                                                | a Spinner in each kind of hidden content FR11 names: a closed Dialog, Drawer and BottomSheet, modal and not, the closed navigation drawer, a Popover, ComplexSelector popup and TopNavMegaMenu nobody opened, a HoverCard and a Tooltip after their first show, a DropdownMenu submenu with `hasSpinner` and its parent rows while drilled in, a ContextMenu menu after it closes, collapsed Collapsible, CodeBlock, ChatComposerDrawer and ChatToolCalls content, a compact Stepper's Step content, and AppShell's hidden regions without Activity; a covered BottomSheet behind the top sheet; each while it hides and after it shows again; a Spinner in content Suspense and Activity hide | A marker in hidden content; a missing marker in a covered sheet the person still sees; a marker that stays while the component hides it; a marker missing after it shows again                                                                                      |
+| FR12     | The reference-page size report                                    | INV10's four reference pages and a page with Dialog and Spinner, without `LoadingProvider`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | A page over INV10's budget without the provider                                                                                                                                                                                                                     |
 
 ## Decision log
 
