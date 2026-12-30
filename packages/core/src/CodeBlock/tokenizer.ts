@@ -171,12 +171,13 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
-          // A regex literal: a slash where a value starts. Its quotes and
-          // slashes open no string or comment.
+          // A regex literal: a slash where a value starts, after an operator,
+          // `=>` or a keyword that takes an expression. Its quotes and slashes
+          // open no string or comment. The look back runs only at a slash.
           {
             type: 'string',
             regex:
-              /(?<=(?:^|[(,=:[!&|?{;]|\breturn)[ \t]{0,16})\/(?![/*>])(?:[^\\/[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/m,
+              /\/(?<=(?:^[ \t]*|(?:[(,=:[!&|?{;]|=>|\b(?:return|case|typeof|yield|await|void|delete|throw|in|of))[ \t]*)\/)(?![/*>])(?:[^\\/[\n]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/m,
           },
           {type: 'comment', regex: /\/\*[^\n]*?\*\//},
           // Right after a word, a slash and star are JSX text, as in "src/*.ts".
