@@ -366,9 +366,9 @@ review (`architecture:knowledge-contracts` change coupling step 6).
   outside menus and Selector's and MultiSelector's options, with its one-axis
   tracking (INV14); not exported.
 - `utils/cancelHeldEnter.ts` — cancels a repeated Enter keydown on a control's
-  own native button, so a held Enter acts once (INV15); shared by Button,
-  DropdownMenu, ClickableCard, Collapsible, Item, SideNav, Table and Tokenizer;
-  not exported.
+  own native button or link, so a held Enter acts once (INV15); shared by
+  Button, DropdownMenu, ClickableCard, Collapsible, Item, SideNav, Table and
+  Tokenizer; not exported.
 - `useTapStop` in `Layer/useTouchTrigger.ts` — swallows the click or mousedown
   that follows a touch press on a control that must not act on taps; not
   exported. Tokenizer runs it on every press and passes it a token's remove
