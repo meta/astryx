@@ -165,6 +165,10 @@ test('the selection toolbar overlays the document beside a selection, and takes 
   );
   await page.keyboard.press('ArrowRight');
   await expect(toolbar.getByRole('button', {name: 'Italic'})).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(bold).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(toolbar.getByRole('button', {name: 'Italic'})).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(editor).toBeFocused();
   expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(

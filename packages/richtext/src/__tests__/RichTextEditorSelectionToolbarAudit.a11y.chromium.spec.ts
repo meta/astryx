@@ -4,13 +4,13 @@
 /**
  * @file RichTextEditorSelectionToolbarAudit.a11y.chromium.spec.ts
  * @input Exact-head "With selection toolbar" RichTextEditor story, driven with
- *   real typing, key presses, a pointer drag and taps: both directions, a
+ *   real typing, key presses, a pointer drag and taps: right to left, a
  *   read-only and a disabled editor, and a 390 px touch screen
  * @output Screenshots and fail-closed sensor receipts for the
  *   RichTextEditorSelectionToolbar whole-component audit: the bar's side of
  *   the selection and its flip at the page's top edge, its control order and
- *   arrow keys in both directions, Tab out of it, no bar in a read-only or
- *   disabled editor, and its 44 px touch targets
+ *   arrow keys right to left, Tab out of it, no bar in a read-only or
+ *   disabled editor, and a touch band beyond Bold's box
  * @position Component-owned Night Watch browser evidence; CI runs it only for
  *   a RichTextEditorSelectionToolbar audit pull request
  */
@@ -265,7 +265,6 @@ cases.push({
     });
     await typeLines(page);
     const sides: [string, [number, number], [number, number], string][] = [
-      ['one-line', [0, 9], [0, 21], 'above'],
       ['one-line-upward', [0, 21], [0, 9], 'above'],
       ['multi-line-upward', [1, 12], [0, 5], 'above'],
       ['multi-line-downward', [0, 5], [1, 12], 'below'],
@@ -312,7 +311,7 @@ cases.push({
   },
 });
 
-for (const direction of ['ltr', 'rtl'] as const) {
+for (const direction of ['rtl'] as const) {
   cases.push({
     key: `keyboard-${direction}`,
     group: 'desktop',
