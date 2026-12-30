@@ -6280,7 +6280,7 @@ jobs:
       # main's accepted pixel changes as its own.
       - name: Check out the head's visual baseline
         id: checkout_3
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/checkout@v7
         timeout-minutes: 2
         continue-on-error: true
@@ -6297,7 +6297,7 @@ jobs:
 
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
-        if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
         timeout-minutes: 2
         continue-on-error: true
@@ -6308,19 +6308,19 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Setup Node and pnpm
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
       - name: Download Storybook artifact
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/download-artifact@v8
         with:
           name: storybook-${{ needs.build-storybook.outputs.short_hash }}
@@ -6329,19 +6329,92 @@ jobs:
       # The artifact carries the themes and the Core dist they import, built
       # at this commit. If it is missing, the gate builds Core and the themes.
       - name: Download built themes and core
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: dists-${{ needs.build-storybook.outputs.short_hash }}
           path: packages
 
+      - name: Download analysis artifact
+        if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: pr-analysis
+
+      - name: Install dependencies
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # Which visual plan this pull request runs: the focused check of its
+      # touched Core components and their reverse dependents, or the whole plan
+      # when the change is broad, its sources need full audits, nothing in its
+      # scope has a stable story, or the focused plan is over budget
+      # (spec:AST-030 FR13). The scout and pr-visual decide with this one step,
+      # so the scout shards run exactly when pr-visual needs the whole plan:
+      # pr-visual cannot scout every story itself inside its budget.
+      - &decide-the-visual-plan
+        name: Decide the visual plan
+        id: visual-plan
+        if: steps.visual-scope.outputs.has_stable_visual == 'true' && (github.event_name != 'pull_request' || needs.run-labels.outputs.visual == 'true')
+        env:
+          BROAD_STABLE_VISUAL: ${{ steps.visual-scope.outputs.broad_stable_visual }}
+          ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          whole_plan() {
+            echo "The whole visual plan runs: $1"
+            printf 'command=release\nscope_args=\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "${{ github.event_name }}" != pull_request ]; then whole_plan 'not a pull request'; fi
+          if [ "$BROAD_STABLE_VISUAL" = true ]; then whole_plan 'a broad change'; fi
+          # Component names are not globally unique; use their package identity.
+          TOUCHED=$(jq -r '. as $root | [(.newComponents + .modifiedComponents)[] | select($root.componentStats[.].package == "@astryxdesign/core")] | unique | join(",")' analysis.json)
+          # Reverse dependents by folder: the folders of the components RTL
+          # audits (spec:AST-030 FR13).
+          DEPENDENTS=$(jq -r '[(.dependentComponentFolders // [])[] | select(startswith("core/")) | ltrimstr("core/")] | unique | join(",")' analysis.json)
+          THEMES=$(jq -r '(.changedStableThemes // []) | join(",")' analysis.json)
+          # Sources no build decided, or a full-suite change, audit the whole
+          # plan (spec:AST-030 FR13).
+          if [ "$(jq -r '.forceFullComponentAudits == true' analysis.json)" = true ]; then
+            whole_plan 'sources no build decided, or a full-suite change'
+          fi
+          echo "Stable Core components: ${TOUCHED:-none}"
+          echo "Stable Core reverse dependents: ${DEPENDENTS:-none}"
+          echo "Stable themes: ${THEMES:-none}"
+          DEPENDENT_ARGS=()
+          if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi
+          if [ -n "$TOUCHED$DEPENDENTS" ] && [ -n "$THEMES" ]; then
+            SCOPE_ARGS=(--tiers 'component,theme-matrix' --components "$TOUCHED" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --themes "$THEMES")
+          elif [ -n "$TOUCHED$DEPENDENTS" ]; then
+            SCOPE_ARGS=(--tiers component --components "$TOUCHED" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)
+          elif [ -n "$THEMES" ]; then
+            SCOPE_ARGS=(--tiers theme-matrix --themes "$THEMES")
+          else
+            whole_plan 'no touched component, reverse dependent or theme'
+          fi
+          set +e
+          node .github/scripts/visual-gate/gate.mjs budget \
+            --storybook-dir apps/storybook/dist \
+            --baseline .head-visual-baseline/.github/visual-baseline \
+            "${SCOPE_ARGS[@]}"
+          code=$?
+          set -e
+          case "$code" in
+            0) ;;
+            3) whole_plan 'the focused plan has no stable story or is over budget' ;;
+            *) exit "$code" ;;
+          esac
+          printf 'command=check\nscope_args=%s\n' "${SCOPE_ARGS[*]}" >> "$GITHUB_OUTPUT"
+
       - name: Install Playwright
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
-        run: pnpm install --frozen-lockfile && npx playwright install chromium
+        if: steps.visual-plan.outputs.command == 'release'
+        run: npx playwright install chromium
 
       - name: Scout this shard of the release plan
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-plan.outputs.command == 'release'
         run: |
           node .github/scripts/visual-gate/gate.mjs scout \
             --storybook-dir apps/storybook/dist \
@@ -6351,7 +6424,7 @@ jobs:
             --observations-out ".visual-scout/observations-${{ matrix.shard }}.json"
 
       - name: Upload scout shard
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-plan.outputs.command == 'release'
         uses: actions/upload-artifact@v7
         with:
           name: visual-scout-${{ needs.build-storybook.outputs.short_hash }}-${{ matrix.shard }}
@@ -6519,47 +6592,22 @@ jobs:
       # The reviewed baseline is versioned with the code so CI never depends on
       # mutable website storage. Baseline refreshes remain separate reviewable PRs.
 
+      # The same step the scout decided with (above): pr-visual runs the plan
+      # it names, with the scout's shards when it is the whole plan.
+      - *decide-the-visual-plan
+
       - name: Run the visual gate for the touched components
         id: visual
         if: (github.event_name == 'pull_request' && needs.run-labels.outputs.visual == 'true') && steps.visual-scope.outputs.has_stable_visual == 'true'
         env:
-          BROAD_STABLE_VISUAL: ${{ steps.visual-scope.outputs.broad_stable_visual }}
+          COMMAND: ${{ steps.visual-plan.outputs.command }}
+          SCOPE_ARGS_LINE: ${{ steps.visual-plan.outputs.scope_args }}
           ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -eu
-          # Component names are not globally unique; use their package identity.
-          TOUCHED=$(jq -r '. as $root | [(.newComponents + .modifiedComponents)[] | select($root.componentStats[.].package == "@astryxdesign/core")] | unique | join(",")' analysis.json)
-          # Reverse dependents by folder: the folders of the components RTL
-          # audits (spec:AST-030 FR13).
-          DEPENDENTS=$(jq -r '[(.dependentComponentFolders // [])[] | select(startswith("core/")) | ltrimstr("core/")] | unique | join(",")' analysis.json)
-          COMPONENTS="$TOUCHED"
-          DEPENDENT_ARGS=()
-          if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi
-          THEMES=$(jq -r '(.changedStableThemes // []) | join(",")' analysis.json)
-          COMMAND=check
-          # Sources no build decided, or a full-suite change, audit the whole
-          # plan (spec:AST-030 FR13).
-          FORCE_FULL_AUDITS=$(jq -r '.forceFullComponentAudits == true' analysis.json)
-          if [ "$BROAD_STABLE_VISUAL" = 'true' ] || [ "$FORCE_FULL_AUDITS" = 'true' ]; then
-            COMMAND=release
-            SCOPE_ARGS=()
-          elif [ -n "$COMPONENTS$DEPENDENTS" ] && [ -n "$THEMES" ]; then
-            SCOPE_ARGS=(--tiers 'component,theme-matrix' --components "$COMPONENTS" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --themes "$THEMES")
-          elif [ -n "$COMPONENTS$DEPENDENTS" ]; then
-            SCOPE_ARGS=(--tiers component --components "$COMPONENTS" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)
-          elif [ -n "$THEMES" ]; then
-            SCOPE_ARGS=(--tiers theme-matrix --themes "$THEMES")
-          else
-            # Broad changes stay with this owner: the canonical full plan has
-            # no focused-component review ceiling and no deferred backup gate.
-            COMMAND=release
-            SCOPE_ARGS=()
-          fi
-
-          echo "Stable Core components: ${COMPONENTS:-none}"
-          echo "Stable Core reverse dependents: ${DEPENDENTS:-none}"
-          echo "Stable themes: ${THEMES:-none}"
+          SCOPE_ARGS=()
+          if [ -n "$SCOPE_ARGS_LINE" ]; then read -ra SCOPE_ARGS <<< "$SCOPE_ARGS_LINE"; fi
           OBS_ARGS=()
           if [ -d .visual-scout ]; then OBS_ARGS=(--observation-shards .visual-scout); fi
           run_gate() {

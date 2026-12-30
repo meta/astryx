@@ -156,6 +156,43 @@ describe('visual gate capture identity', () => {
   });
 });
 
+// The scout asks before pr-visual runs whether a focused check runs or the
+// pull request needs the whole plan (spec:AST-030 FR13): #15749 planned 284
+// shots for the 240-shot budget, and the whole plan ran unscouted and timed out.
+describe('budget', () => {
+  const budget = maxShots =>
+    spawnSync(
+      process.execPath,
+      [
+        SCRIPT,
+        'budget',
+        '--plan-file',
+        plan,
+        '--max-shots',
+        String(maxShots),
+        '--out',
+        output,
+      ],
+      {encoding: 'utf8'},
+    );
+
+  it('asks for the whole plan (exit 3) when the focused plan is over budget, and writes no verdict', () => {
+    const result = budget(0);
+    expect(result.status, result.stderr).toBe(3);
+    expect(result.stdout).toContain(
+      '1 shots exceeds the 0-shot budget; asking for the whole plan.',
+    );
+    expect(fs.existsSync(output)).toBe(false);
+  });
+
+  it('answers 0 for a focused plan within budget, and captures nothing', () => {
+    const result = budget(5);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('The focused check runs: 1 shots.');
+    expect(fs.existsSync(output)).toBe(false);
+  });
+});
+
 // Each case spawns the gate on a 192-story index; a loaded CI runner can take
 // longer than the default 30 s for the first, cold spawn.
 describe(
