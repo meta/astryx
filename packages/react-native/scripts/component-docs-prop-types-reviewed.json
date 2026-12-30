@@ -1257,7 +1257,7 @@
     },
     "Table.columns": {
       "type": "ReadonlyArray<TableColumn>",
-      "digest": "cc37597e",
+      "digest": "595aee09",
       "verdict": "fits",
       "reason": "The words name only values the React Native union takes; values it adds over the web's are named by its own words or the Native values line."
     },

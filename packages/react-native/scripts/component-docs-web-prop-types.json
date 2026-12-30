@@ -1532,7 +1532,7 @@
    "verticalAlign": "'bottom' | 'middle' | 'top'",
    "textOverflow": "'truncate' | 'wrap'",
    "children": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string",
-   "columns": "array<{align?:'center'|'end'|'start', filter?:string|{field:string, operator?:string}, header?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|s… #406ec73b",
+   "columns": "array<{align?:'center'|'end'|'start', filter?:string|{field:string, operator?:string}, header?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|s… #248b5a45",
    "data": "array<T>",
    "idKey": "fn(T) => number|string | {[number]:string, anchor:anchor, at:at, big:big, blink:blink, bold:bold, charAt:charAt, charCodeAt:charCodeAt, codePointAt:codePointAt,… #0f1b5913",
    "emptyState": "Iterable | Promise | ReactElement | ReactPortal | bigint | boolean | number | string"
