@@ -183,10 +183,10 @@ those contracts, and one user-facing rule that no component owns: how a
   the first page on mount or when the reset key or page size changes, and aborts
   the in-flight cursor request in cleanup; `useTableRelayPagination`, whose
   page-change and retry handlers directly start eligible requests for missing
-  edges. Its one Effect only synchronizes with the client when the initial page is
+  edges and whose one Effect only synchronizes with the client when the initial page is
   incomplete or when a query, page size, refetch, edge count, client loading
-  state, or request completion leaves the page short. A handler or the Effect
-  starts no request if no edges are missing or no new request is eligible,
+  state, or request completion leaves the page short; neither a handler nor the Effect
+  starts a request if no edges are missing or no new request is eligible,
   including while another request is in flight.
   The owner's approval of a hook adds it here. INV3a gap: about 330 Effects remain
   in Core and Lab component files and hook helper components, including the
