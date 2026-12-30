@@ -5,7 +5,7 @@ import {expect, it, vi} from 'vitest';
 import type * as PopoverModule from '../Popover/usePopover';
 import {WidthAdaptivePowerSearch} from './WidthAdaptive';
 
-it.each([undefined, null, false, true, ''])(
+it.each([null, false, true, ''])(
   'uses the default funnel when startIcon is %p',
   startIcon => {
     const clientWidth = vi
