@@ -45,14 +45,15 @@ describe('tokenize', () => {
   });
 
   it('starts no HTML string at an apostrophe in text', () => {
-    const code = "<p>Don't</p>\n<a href='x' id=\"y\">It's</a>";
+    const code =
+      "<p>Don't</p>\n<p>cafe\u0301's</p>\n<a href='x' id=\"y\">It's</a>";
     const lines = code.split('\n');
     const strings = tokenize(code, 'html').map((tokens, i) =>
       tokens
         .filter(t => t.type === 'string')
         .map(t => lines[i].slice(t.start, t.end)),
     );
-    expect(strings).toEqual([[], ["'x'", '"y"']]);
+    expect(strings).toEqual([[], [], ["'x'", '"y"']]);
   });
 
   it.each(['<p>他说"你好！"然后走了。</p>'])(
