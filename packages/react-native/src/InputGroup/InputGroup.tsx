@@ -59,6 +59,7 @@ export function InputGroup({
     size,
     status: status?.type,
     disabled: isDisabled,
+    inputGroup: false,
   });
   const [isFocused, setFocused] = React.useState(false);
   const focus = useFocusVisible(isFocused);

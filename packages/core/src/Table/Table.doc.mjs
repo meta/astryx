@@ -27,6 +27,18 @@ const anatomy = [
       'Cell that identifies one column and may contain sorting or bulk-selection controls.',
   },
   {
+    name: 'Group header cell',
+    required: false,
+    description:
+      "Cell in a group header row that names a group of adjacent columns, from the columns' headerGroups.",
+  },
+  {
+    name: 'Group filler cell',
+    required: false,
+    description:
+      'Empty cell in a group header row above columns that have no group at that level.',
+  },
+  {
     name: 'Sort control',
     required: false,
     description:
@@ -212,7 +224,7 @@ export const docs = {
       name: 'columns',
       type: 'TableColumn<T>[]',
       description:
-        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum.",
+        "Column definitions: each column has {key, header, width?, align?, renderCell?}, and Table has no onRowClick prop; the supported way to open a dialog, side panel or detail page from a row is a Link or Button in the row's main cell (renderCell) that opens it, and to show a row's details inline on a click anywhere on it, use useTableRowExpansion with hasRowClickExpansion; on a phone, column floors wider than the screen scroll sideways, so for a phone-first page also render one List with `hasDividers` (not a Card per item) and switch with a StyleX `display` rule under `@media` (Best practices). The `header` field sets the column heading text. If omitted, columns are auto-generated from data object keys. The `width` field is typed as `ColumnWidth` (not a number); use `proportional(n)` or `pixel(n)` helpers imported from `@astryxdesign/core/Table`. Omitting `width` keeps an equal flexible share with a compact 60px readability floor. To give one column a different floor, set `width: proportional(1, {minWidth: 80})`; its `minWidth` replaces the 60px floor for that column. Example: `width: pixel(120)` for 120px fixed, `width: proportional(1)` for a flexible column with a 120px default minimum. To put a header such as Q1 above several columns, give each of them `headerGroups: [{key: 'q1', header: 'Q1'}]` (outermost group first) and add the useTableHeaderGroups plugin; adjacent columns with the same keys share one group header cell.",
     },
     {
       name: 'idKey',
@@ -267,6 +279,19 @@ export const docs = {
       type: 'TableVirtualizationCapability | TableVirtualizationCapability[]',
       description:
         "Geometry-only capability from useTableRowsVirtualization or useTableColumnsVirtualization, or a list with at most one of each; any other list renders without windowing. useTableColumnsVirtualization({initialViewportWidth}) mounts only the unpinned columns near the viewport. useTableRowsVirtualization({rowHeight, initialViewportHeight}) takes sizes that are both positive finite CSS pixels; the Table scrolls inside the height its parent gives it, and initialViewportHeight only sizes the first window. Give the Table's parent a height, fixed or relative, or a flex child, so windowing can bound the rows; with no height every row renders. Pass complete flat data and an explicit idKey. rowHeight is each row's minimum height and the estimate for unmounted rows: rows are measured and grow to fit custom cells and wrapped text. Structural plugins, incompatible offsets or invalid identity use full rendering. Logical row positions include the header.",
+    },
+    {
+      name: 'sticky',
+      type: 'TableStickyCapability',
+      description:
+        'Sticky header and footer opt-in: the capability useTableSticky returns, as in `const sticky = useTableSticky({isFooterSticky: true, headerOffset: 56}); <Table sticky={sticky} />`. The header, and optionally a TableFooter, stick to the nearest scroll container while the rows scroll, in data mode and in a Table built from parts, and a row brought into view by focus, scrollIntoView or a #link stops clear of them. Without it the header and footer scroll with the rows, and the Table loads no sticky code.',
+    },
+    {
+      name: 'isScrollable',
+      type: 'boolean',
+      default: 'true',
+      description:
+        'Whether the Table keeps its own scroll area. By default wide columns scroll inside the Table and its rows scroll with the page or pane around it. When a Stack, flex or grid layout gives a Table with wide columns less height than its rows need, the Table scrolls its rows; with `sticky`, a Table whose columns fit does too (a Table with three or more rows keeps at least 96px). false makes the Table no scroll container on either axis: no scroll area, no tab stop, and the page or a scrolling pane around it scrolls its rows and its columns. Use false for a wide Table whose sticky header must stay stuck to the page or pane in Safari and Firefox. With false a rows capability has no viewport of its own, so every row renders; keep the default for a windowed Table. Headers and footers stick only with `sticky`.',
     },
     {
       name: 'plugins',
@@ -336,6 +361,7 @@ export const docs = {
     {name: 'useTableColumnSettings'},
     {name: 'useTableFiltering'},
     {name: 'useTableFilterState'},
+    {name: 'useTableSticky'},
   ],
   usage: {
     description:
@@ -458,6 +484,23 @@ const columns = [
   columns={columns}
   idKey="id"
 />;`,
+    },
+    {
+      label: 'Group columns under a shared header',
+      code: `const q1 = {key: 'q1', header: 'Q1'};
+const q2 = {key: 'q2', header: 'Q2'};
+
+const columns = [
+  {key: 'region', header: 'Region'},
+  {key: 'jan', header: 'Jan', headerGroups: [q1]},
+  {key: 'feb', header: 'Feb', headerGroups: [q1]},
+  {key: 'mar', header: 'Mar', headerGroups: [q1]},
+  {key: 'apr', header: 'Apr', headerGroups: [q2]},
+];
+
+const groups = useTableHeaderGroups();
+
+<Table data={sales} columns={columns} idKey="id" plugins={{groups}} />;`,
     },
   ],
 };

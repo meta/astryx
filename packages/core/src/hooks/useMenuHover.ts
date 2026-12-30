@@ -33,7 +33,7 @@ import {useCallback, useEffect, useRef} from 'react';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {useListFocus} from './useListFocus';
 import {useMediaQuery} from './useMediaQuery';
-import {focusForLastInput} from '../utils/focusReturn';
+import {attemptFocus, focusForLastInput} from '../utils/focusReturn';
 import {
   holdMouseMoves,
   isMouseMove,
@@ -340,8 +340,8 @@ export function useMenuHover<T extends HTMLElement = HTMLElement>(
   const focusMenu = useCallback(() => {
     // An empty or still-loading menu has no focusable item; focus the container
     // so keyboard ownership still transfers off the trigger's list.
-    if (!focusFirst()) {
-      menuRef.current?.focus();
+    if (!focusFirst() && menuRef.current != null) {
+      attemptFocus(menuRef.current);
     }
   }, [focusFirst, menuRef]);
 

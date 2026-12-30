@@ -31,8 +31,14 @@ import {borderVars, colorVars, focusVars} from '../theme/tokens.stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {BaseTable} from './BaseTable';
 import {TableContext} from './TableContext';
+import {TableOwnContext} from './TableOwnContext';
+import {TableStickySectionsContext} from './TableStickySectionsContext';
+import {
+  getTableStickyParts,
+  type TableStickyCapability,
+} from './tableStickyCapability';
 import {useBaseTablePlugins} from './useBaseTablePlugins';
-import {useScrollableArea} from '../hooks/useScrollableArea';
+import {useScrollableAreaInternal} from '../hooks/useScrollableArea';
 import {scrollEdgeFadeStyles} from '../hooks/scrollEdgeFade';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
@@ -135,6 +141,29 @@ export interface TableProps<
    * with diagnostics.
    */
   virtualization?: BaseTableProps<T>['virtualization'];
+  /**
+   * Sticky sections opt-in: the capability `useTableSticky` returns. The
+   * header, and optionally the footer, stick to the nearest scroll container.
+   * Without it they stay in flow, and no sticky code loads.
+   *
+   * @example
+   * ```
+   * const sticky = useTableSticky({isFooterSticky: true, headerOffset: 56});
+   * <Table data={items} columns={columns} sticky={sticky} />
+   * ```
+   */
+  sticky?: TableStickyCapability;
+  /**
+   * Whether the Table keeps its own scroll area. By default wide columns
+   * scroll inside the Table, and its rows scroll with the page or pane around
+   * it. When a layout gives a Table with wide columns less height than its
+   * rows need, the Table scrolls its rows; with `sticky`, a Table whose
+   * columns fit does too. With `false` the page or pane scrolls both, so a
+   * wide Table's sticky header stays stuck in every browser, and a rows
+   * capability renders every row.
+   * @default true
+   */
+  isScrollable?: boolean;
 }
 
 // =============================================================================
@@ -145,6 +174,14 @@ const tableStyles = stylex.create({
   base: {
     fontFamily: 'inherit',
     color: colorVars['--color-text-primary'],
+  },
+  // In a scroller whose content box is max-content (ScrollableArea), a
+  // percentage width has nothing to resolve against, and browsers grow the
+  // table to a million pixels. So it takes its columns' width, with a 100%
+  // floor that BaseTable merges into its column floors.
+  columnsWidth: {
+    width: 'max-content',
+    minWidth: '100%',
   },
 });
 
@@ -178,6 +215,9 @@ const scrollWrapperStyles = stylex.create({
   base: {
     overflowX: 'auto',
     WebkitOverflowScrolling: 'touch',
+  },
+  unscrolled: {
+    overflow: 'visible',
   },
   containerBleed: {
     marginInlineStart: 'calc(-1 * var(--container-padding-inline-start, 0px))',
@@ -225,17 +265,6 @@ const scrollWrapperStyles = stylex.create({
   },
 });
 
-/**
- * The Table's own name, for the scroll region that names itself after it.
- * Internal to Table: the scroll wrapper is not given it as a prop, so it adds
- * nothing to the public table types.
- */
-const TableNameContext = createSharedContext<{
-  label?: string;
-  labelledBy?: string;
-} | null>('TableNameContext', 1, null);
-TableNameContext.displayName = 'TableNameContext';
-
 function TableScrollWrapper({
   children,
   htmlProps,
@@ -252,7 +281,7 @@ function TableScrollWrapper({
   afterTable?: React.ReactNode;
 }) {
   const t = useComponentTranslator();
-  const tableName = use(TableNameContext);
+  const tableName = use(TableOwnContext);
   // The focusable scroll region takes the table's own name, so two tables are
   // not two groups both named "Table". It is named the way the table is:
   // `aria-labelledby` wins over `aria-label`, as it does in accessible-name
@@ -263,11 +292,24 @@ function TableScrollWrapper({
       ? undefined
       : (tableName?.label ?? t('@astryx.table.label'));
   const runtime = use(TableRuntimeContext);
+  const sticky = use(TableStickySectionsContext);
+  const isScrollable = tableName?.isScrollable !== false;
   const hasBlockViewport = runtime?.isBlockViewport === true;
-  const {getViewportProps, getContentProps, state} = useScrollableArea({
-    axis: hasBlockViewport ? 'both' : 'inline',
+  const hasStickySection =
+    sticky != null && (sticky.header != null || sticky.footer != null);
+  // An axis scrolls only while it overflows and clips until then, so a fitting
+  // Table keeps all its rows' height, and one that a layout shrinks scrolls
+  // its rows instead of cutting them off.
+  const {getViewportProps, getContentProps, state} = useScrollableAreaInternal({
+    axis: isScrollable ? 'both' : 'inline',
     keyboardAccess: {owner: 'content'},
     overscroll: 'contain',
+    // At its block ends the region hands wheel scrolling on to the page.
+    isBlockOverscrollAllowed: true,
+    // While only the columns scroll, the sections stick to the scroller around
+    // the Table in Chrome 156 and later. Safari and Firefox compute `clip` as
+    // `hidden` here, and the sections stay in flow.
+    isFittingBlockClipped: hasStickySection,
   });
   // The spread below replaces className and style. Merge the plugin's instead.
   const {
@@ -280,6 +322,30 @@ function TableScrollWrapper({
     () => mergeRefs(ref, runtime?.setViewport),
     [ref, runtime?.setViewport],
   );
+  if (!isScrollable) {
+    return (
+      <div
+        {...restHtmlProps}
+        data-container-corner=""
+        ref={wrapperRef}
+        {...mergeProps(
+          themeProps('table-scroll-wrapper'),
+          stylex.props(
+            scrollWrapperStyles.unscrolled,
+            scrollWrapperStyles.containerBleed,
+            ...(pluginStyles ?? []),
+          ),
+          pluginClassName,
+          pluginStyle,
+        )}>
+        <div style={CONTENT_STYLE}>
+          {beforeTable}
+          {children}
+          {afterTable}
+        </div>
+      </div>
+    );
+  }
   const viewportProps = getViewportProps<HTMLDivElement>({
     role: 'group',
     'aria-label': label,
@@ -303,6 +369,10 @@ function TableScrollWrapper({
         focusOutlineStyles.focusVisible,
         scrollWrapperStyles.focusRingInset,
         hasBlockViewport && scrollWrapperStyles.blockViewport,
+        hasStickySection && !hasBlockViewport && sticky.wrapper.squeezable,
+        hasStickySection &&
+          (hasBlockViewport || state.block.isScrollable) &&
+          sticky.wrapper.rowScroller,
         scrollEdgeFadeStyles(state.inline),
         ...(pluginStyles ?? []),
       ),
@@ -311,9 +381,6 @@ function TableScrollWrapper({
     ),
   });
 
-  if (hasBlockViewport) {
-    viewportProps.style = {...viewportProps.style, overscrollBehaviorY: 'auto'};
-  }
   return (
     <div {...viewportProps}>
       <div {...getContentProps<HTMLDivElement>({style: CONTENT_STYLE})}>
@@ -329,17 +396,21 @@ function TableScrollWrapper({
 // Table-level styling plugin (only transforms the <table> element)
 // =============================================================================
 
-function buildTableStylePlugin<
-  T extends Record<string, unknown>,
->(): TablePlugin<T> {
+function buildTableStylePlugin<T extends Record<string, unknown>>(
+  isUnscrolled: boolean,
+): TablePlugin<T> {
   return {
     transformTable(props: TableRenderProps): TableRenderProps {
       // The `astryx-table` class itself comes from BaseTable, which renders
       // the <table> element and names it with the canonical `table` target.
       // Adding it here too would put the token on twice.
       return {
-        ...props,
-        xstyle: [...props.xstyle, tableStyles.base],
+        htmlProps: props.htmlProps,
+        xstyle: [
+          ...props.xstyle,
+          tableStyles.base,
+          ...(isUnscrolled ? [tableStyles.columnsWidth] : []),
+        ],
       };
     },
   };
@@ -359,6 +430,8 @@ function TableInner<T extends Record<string, unknown>>({
   verticalAlign = 'middle',
   textOverflow: textOverflowProp,
   virtualization,
+  sticky,
+  isScrollable,
   plugins: userPlugins,
   columns,
   data,
@@ -368,8 +441,17 @@ function TableInner<T extends Record<string, unknown>>({
   const textOverflow =
     textOverflowProp ?? (virtualization == null ? 'wrap' : 'truncate');
   // Table-level styling plugin (just adds font/color to <table>)
-  const tablePlugin = useMemo(() => buildTableStylePlugin<T>(), []);
-  const basePlugins = useMemo(() => [tablePlugin], [tablePlugin]);
+  const isUnscrolled = isScrollable === false;
+  const tablePlugin = useMemo(
+    () => buildTableStylePlugin<T>(isUnscrolled),
+    [isUnscrolled],
+  );
+  const stickyParts = useMemo(() => getTableStickyParts(sticky), [sticky]);
+  const stickyPlugin = stickyParts?.plugin;
+  const basePlugins = useMemo(
+    () => (stickyPlugin == null ? [tablePlugin] : [tablePlugin, stickyPlugin]),
+    [tablePlugin, stickyPlugin],
+  );
 
   const mergedPlugins = useBaseTablePlugins<T>(basePlugins, userPlugins);
 
@@ -387,26 +469,30 @@ function TableInner<T extends Record<string, unknown>>({
   const tableLabel = rest['aria-label'];
   const tableLabelledBy = rest['aria-labelledby'];
   const tableName = useMemo(
-    () => ({label: tableLabel, labelledBy: tableLabelledBy}),
-    [tableLabel, tableLabelledBy],
+    () => ({label: tableLabel, labelledBy: tableLabelledBy, isScrollable}),
+    [tableLabel, tableLabelledBy, isScrollable],
   );
 
   return (
     <TableContext value={contextValue}>
       {/* A table nested in a body cell starts outside any body again. */}
       <TableRowPlacementContext value={NOT_BODY_ROW}>
-        <TableNameContext value={tableName}>
-          <BaseTable<T>
-            ref={ref}
-            data={data}
-            columns={columns}
-            plugins={mergedPlugins}
-            textOverflow={textOverflowProp}
-            virtualization={virtualization}
-            scrollWrapper={TableScrollWrapper}
-            {...rest}
-          />
-        </TableNameContext>
+        <TableOwnContext value={tableName}>
+          {/* Always rendered: rows stay mounted when `sticky` comes or goes,
+              and a nested Table does not inherit the outer sections. */}
+          <TableStickySectionsContext value={stickyParts?.sections ?? null}>
+            <BaseTable<T>
+              ref={ref}
+              data={data}
+              columns={columns}
+              plugins={mergedPlugins}
+              textOverflow={textOverflowProp}
+              virtualization={virtualization}
+              scrollWrapper={TableScrollWrapper}
+              {...rest}
+            />
+          </TableStickySectionsContext>
+        </TableOwnContext>
       </TableRowPlacementContext>
     </TableContext>
   );

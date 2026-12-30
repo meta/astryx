@@ -910,7 +910,7 @@
   "Lightbox": {
    "isOpen": "boolean",
    "onOpenChange": "fn(boolean) => void",
-   "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}> | {alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}",
+   "media": "array<{alt:string, caption?:Iterable|Promise|ReactElement|ReactPortal|bigint|boolean|number|string, src:string, type?:'image'|'video'}|{caption?:Iterable|Promis… #6e5aeea6",
    "index": "number",
    "defaultIndex": "number",
    "onIndexChange": "fn(number) => void",

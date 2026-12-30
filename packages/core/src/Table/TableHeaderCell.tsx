@@ -14,7 +14,8 @@
  * - /packages/cli/assets/templates/blocks/components/Table/ (showcase blocks)
  */
 
-import {useRef, type ReactNode} from 'react';
+import {use, useRef, type ReactNode} from 'react';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -32,7 +33,11 @@ import {
   containerEdgeStyles,
   cutHeadingStyles,
 } from './table.stylex';
-import {useTableContext, mergeXStyle} from './useTableCellStyles';
+import {
+  mergeXStyle,
+  tableColumnDividerStyles,
+  useTableContext,
+} from './useTableCellStyles';
 import {
   hasTableContextActions,
   wrapInTableContextMenu,
@@ -133,17 +138,6 @@ const headerMenuCellStyles = stylex.create({
   },
 });
 
-const dividerColumnStyles = stylex.create({
-  cell: {
-    borderInlineEndWidth: {
-      default: borderVars['--border-width'],
-      ':last-child': '0',
-    },
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border'],
-  },
-});
-
 /**
  * TableHeaderCell — a `<th>` wrapper for header cells.
  *
@@ -173,6 +167,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
+  const stickyHeader = use(TableStickyHeaderContext);
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -199,10 +194,13 @@ export function TableHeaderCell({
     );
     // Column dividers come from the shared builder (column axis only).
     if (ctx.dividers === 'columns' || ctx.dividers === 'grid') {
-      cellStyles.push(dividerColumnStyles.cell);
+      cellStyles.push(tableColumnDividerStyles.cell);
     }
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
+    }
+    if (stickyHeader != null) {
+      cellStyles.push(stickyHeader.cell, stickyHeader.lastRowEnd[ctx.density]);
     }
   }
 
@@ -236,7 +234,10 @@ export function TableHeaderCell({
       {...props}
       {...mergeProps(
         themeProps('table-header-cell', {density: ctx?.density}),
-        stylex.props(...mergeXStyle(cellStyles, xstyle)),
+        stylex.props(
+          ...mergeXStyle(cellStyles, xstyle),
+          ctx != null && stickyHeader?.cellSurface,
+        ),
         incomingClassName,
         incomingStyle,
       )}

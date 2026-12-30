@@ -207,6 +207,7 @@ export const docs = {
         // this field container shares.
         visualProps: ['size', 'status'],
       },
+      {className: 'astryx-field-box', visualProps: ['size', 'status']},
     ],
   },
   usage: {

@@ -129,6 +129,7 @@ import {isFocusDetached} from '../utils/isFocusDetached';
 import {removeControlOf} from '../privateAttributes/tokenRemove.stylex';
 import {useTapStop} from '../Layer/useTouchTrigger';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import type {SheetDraftChange} from '../internal/sheetDraft';
 import type {TokenizerBottomSheetProps} from './TokenizerBottomSheet';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
@@ -2075,11 +2076,13 @@ export function Tokenizer<T extends SearchableItem>({
         }
       }}
       {...mergeProps(
-        themeProps('tokenizer', {
-          size,
-          status: localStatus?.type,
-          disabled: isDisabled ? 'disabled' : null,
-        }),
+        withFieldBox(
+          themeProps('tokenizer', {
+            size,
+            status: localStatus?.type,
+            disabled: isDisabled ? 'disabled' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,
@@ -2342,11 +2345,13 @@ export function Tokenizer<T extends SearchableItem>({
           onFocus={handleSheetFieldFocus}
           onBlur={handleSheetFieldBlur}
           {...mergeProps(
-            themeProps('tokenizer', {
-              size,
-              status: status?.type,
-              disabled: isDisabled ? 'disabled' : null,
-            }),
+            withFieldBox(
+              themeProps('tokenizer', {
+                size,
+                status: status?.type,
+                disabled: isDisabled ? 'disabled' : null,
+              }),
+            ),
             stylex.props(
               inputWrapperStyles.base,
               inputWrapperStyles.textField,
@@ -2550,11 +2555,13 @@ export function Tokenizer<T extends SearchableItem>({
           // editor; its tokens' Remove buttons show only their own focus.
           {...fieldBoxEditorProps}
           {...mergeProps(
-            themeProps('tokenizer', {
-              size,
-              status: localStatus?.type,
-              disabled: isDisabled ? 'disabled' : null,
-            }),
+            withFieldBox(
+              themeProps('tokenizer', {
+                size,
+                status: localStatus?.type,
+                disabled: isDisabled ? 'disabled' : null,
+              }),
+            ),
             stylex.props(
               inputWrapperStyles.base,
               inputWrapperStyles.textField,

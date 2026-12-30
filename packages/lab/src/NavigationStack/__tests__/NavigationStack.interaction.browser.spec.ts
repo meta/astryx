@@ -1985,6 +1985,42 @@ test.describe('edge cases', () => {
     }
   });
 
+  test('a back swipe released short of half keeps the row that pushed, so Back still returns focus to it', async ({
+    page,
+  }) => {
+    const {driver, width, left} = await openStack(page, 'settings', {
+      standalone: true,
+    });
+    await driver.tap(await rowCenter(page, 'General'));
+    const top = card(page, 'screen-General');
+    await waitForRest(top);
+    // A slow swipe to a third, lifted with little velocity: it springs back.
+    await driver.play(
+      drag(
+        {x: left + 4, y: 400},
+        {x: left + width * 0.32, y: 400},
+        {durationMs: 2000, hz: 60},
+      ),
+    );
+    await waitForRest(top);
+    await expect(top).toHaveCount(1);
+    await page.locator('[data-navigation-back]').click();
+    await expect(top).toHaveCount(0);
+    await waitForRest(card(page, 'root'));
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const active = document.activeElement;
+          return active == null || active === document.body
+            ? 'body'
+            : (active
+                .closest('li, button, [role="button"]')
+                ?.textContent?.trim() ?? active.tagName);
+        }),
+      )
+      .toBe('General');
+  });
+
   test('a click on a row’s text returns focus to the row after Back', async ({
     browser,
   }) => {
