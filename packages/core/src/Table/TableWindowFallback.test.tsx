@@ -1,6 +1,10 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 /** Development fallback diagnostics through the public Table windowing surface. */
+import {useMemo} from 'react';
 import {render, cleanup, act, screen} from '@testing-library/react';
+import {registerFixedHeightColumn as registerLabColumn} from '../internal/table';
+import {pixel} from './columnUtils';
+import {useTableColumnsVirtualization} from './plugins/virtualization/useTableColumnsVirtualization';
 import {useTableSelection} from './plugins/selection/useTableSelection';
 import {useTableRowStatus} from './plugins/rowStatus/useTableRowStatus';
 import {useTableRowIndex} from './plugins/rowIndex/useTableRowIndex';
@@ -313,6 +317,80 @@ describe('Table windowing admission diagnostics', () => {
     view.rerender(<Fixture reason="incompatible" />);
     view.rerender(<Fixture reason="offset" />);
     expect(warning).toHaveBeenCalledTimes(2);
+  });
+  it('keeps row windowing and preserves truncation and column windowing for a registered Lab column', () => {
+    function PluginFixture({
+      isRegistered,
+      hasColumnWindow,
+    }: {
+      isRegistered: boolean;
+      hasColumnWindow?: boolean;
+    }) {
+      const rows = useTableRowsVirtualization({
+        rowHeight: 56,
+        initialViewportHeight: 240,
+      });
+      const cols = useTableColumnsVirtualization({initialViewportWidth: 240});
+      const plugin = useMemo((): TablePlugin<Item> => {
+        const column: TableColumn<Item> = {
+          key: 'mark',
+          header: 'Mark',
+          width: pixel(100),
+          renderCell: item => <span>{item.id}</span>,
+        };
+        if (isRegistered) {
+          registerLabColumn(column);
+        }
+        return {rowModel: 'flat', transformColumns: next => [column, ...next]};
+      }, [isRegistered]);
+      return (
+        <Table
+          data={data}
+          columns={[
+            {key: 'name', header: 'Name', width: pixel(100)},
+            ...Array.from({length: 10}, (_, index) => ({
+              key: `extra${index}`,
+              header: `Extra ${index}`,
+              width: pixel(100),
+            })),
+          ]}
+          idKey="id"
+          virtualization={hasColumnWindow ? [rows, cols] : rows}
+          plugins={{plugin}}
+        />
+      );
+    }
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const isRegistered of [true, false]) {
+      const rowView = render(<PluginFixture isRegistered={isRegistered} />);
+      const mounted = rowView.container.querySelectorAll(
+        'tbody > tr[aria-rowindex]',
+      );
+      expect(mounted.length).toBeGreaterThan(0);
+      expect(mounted.length).toBeLessThan(data.length);
+      const name = screen.getByRole('cell', {name: 'Item 0'});
+      // Default text is wrapped in single-line Text only when Table truncates.
+      if (isRegistered) {
+        expect(name.firstElementChild).toHaveTextContent('Item 0');
+      } else {
+        expect(name.firstElementChild).toBeNull();
+      }
+      rowView.unmount();
+
+      const combined = render(
+        <PluginFixture isRegistered={isRegistered} hasColumnWindow />,
+      );
+      const table = screen.getByRole('table');
+      const headers = screen.getAllByRole('columnheader');
+      if (isRegistered) {
+        expect(table).toHaveAttribute('aria-colcount', '12');
+        expect(headers.length).toBeLessThan(12);
+      } else {
+        expect(table).not.toHaveAttribute('aria-colcount');
+        expect(headers).toHaveLength(12);
+      }
+      combined.unmount();
+    }
   });
   it('does not warn for valid bounded windowing', () => {
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
