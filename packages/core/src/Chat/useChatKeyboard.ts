@@ -156,7 +156,7 @@ export function editableToClaim(target: unknown): HTMLElement | null {
 function parkFocus(region: HTMLElement, modality: InteractionModality): void {
   // WebKit ignores `focusVisible: false`, so a park after touch input also
   // hides the ring inline until focus leaves.
-  if (modality !== 'keyboard') {
+  if (modality === 'pointer') {
     region.style.setProperty('outline', 'none');
     region.addEventListener(
       'blur',

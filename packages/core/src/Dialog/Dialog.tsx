@@ -93,6 +93,7 @@ import {
   cancelLayerFocus,
   focusForLastInput,
   focusForLastInputTemporarily,
+  hideRingBeforeInput,
   isLayerFocusStranded,
   prepareFocusRepairOnRemoval,
   restoreLayerFocus,
@@ -807,6 +808,7 @@ export function Dialog({
             break;
           }
         }
+        hideRingBeforeInput(dialog);
       }
       // Under a coarse primary pointer, a tap or a drag during the entrance
       // reaches nothing. Keys and assistive technology stay live. The hold

@@ -60,6 +60,7 @@ import {
   unclaimedMousePressInFlight,
 } from '../Layer/gestureCounter';
 import {isHTMLElement} from '../utils/nodeType';
+import {subscribeInput} from '../utils/inputStream';
 import {Button, type ButtonProps} from '../Button';
 import {Heading} from '../Heading';
 import {Icon} from '../Icon';
@@ -93,7 +94,11 @@ import {
 import type {MenuPressPointerType} from '../hooks/menuPressGesture';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useFocusReturnVisibility} from '../hooks/useFocusReturnVisibility';
-import {focusForLastInput, returnFocusForLastInput} from '../utils/focusReturn';
+import {
+  attemptFocus,
+  focusForLastInput,
+  returnFocusForLastInput,
+} from '../utils/focusReturn';
 import {PressGroupContext} from '../hooks/pressGroupContext';
 import {useMenuOverflow} from './useMenuOverflow';
 import {moveRegionsTab} from './menuRegionStops';
@@ -571,18 +576,24 @@ function holdInvokerThroughPress(
   if (control == null) {
     return;
   }
-  const doc = control.ownerDocument;
+  const view = control.ownerDocument.defaultView;
+  if (view == null) {
+    return;
+  }
   control.setAttribute('popovertarget', popoverId);
+  const stopPress: (() => void)[] = [];
   const onPressEnd = () => {
-    doc.removeEventListener('pointerup', onPressEnd, true);
-    doc.removeEventListener('pointercancel', onPressEnd, true);
+    for (const stop of stopPress) {
+      stop();
+    }
+    stopPress.length = 0;
     // Light dismiss runs as the pointerup default action after listeners.
-    doc.defaultView?.setTimeout(() => {
+    view.setTimeout(() => {
       control.removeAttribute('popovertarget');
     }, 0);
   };
-  doc.addEventListener('pointerup', onPressEnd, true);
-  doc.addEventListener('pointercancel', onPressEnd, true);
+  stopPress.push(subscribeInput(view, 'pointerup', onPressEnd));
+  stopPress.push(subscribeInput(view, 'pointercancel', onPressEnd));
 }
 
 /**
@@ -1512,7 +1523,7 @@ function DropdownMenuPopover({
         active !== list &&
         list?.contains(active) === true;
       if (!isRowLit && (isPointerOpen || !focusEnd())) {
-        list?.focus();
+        attemptFocus(list);
       }
       openModalityRef.current = 'keyboard';
     });
@@ -2153,7 +2164,7 @@ function DropdownMenuPopover({
               )?.(event);
               if (event.target === event.currentTarget) {
                 setIsMenuKeyboardFocused(
-                  getInteractionModality(event.currentTarget) === 'keyboard',
+                  getInteractionModality(event.currentTarget) !== 'pointer',
                 );
               }
             }}

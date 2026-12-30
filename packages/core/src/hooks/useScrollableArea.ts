@@ -97,6 +97,18 @@ export interface UseScrollableAreaOptions {
   stickyContainment?: ScrollStickyContainment;
 }
 
+/** Package-internal options. Not re-exported from the package entry point. */
+interface InternalScrollableAreaOptions extends UseScrollableAreaOptions {
+  /** Keeps `overscroll: 'contain'` to the inline axis. @default false */
+  isBlockOverscrollAllowed?: boolean;
+  /**
+   * Clips a fitting block axis while the inline axis scrolls, so sticky
+   * content can stick to an outer scroller where `clip` survives beside
+   * `auto`. @default false
+   */
+  isFittingBlockClipped?: boolean;
+}
+
 export type ScrollableElementProps<E extends HTMLElement> = BaseProps<E> &
   RefAttributes<E>;
 
@@ -350,12 +362,17 @@ function clearScrollbarSizes(viewport: HTMLElement): void {
  * );
  * ```
  */
+export function useScrollableArea(
+  options: UseScrollableAreaOptions,
+): UseScrollableAreaResult;
 export function useScrollableArea({
   axis,
   keyboardAccess,
   overscroll = 'allow',
   stickyContainment = 'whenScrollable',
-}: UseScrollableAreaOptions): UseScrollableAreaResult {
+  isBlockOverscrollAllowed = false,
+  isFittingBlockClipped = false,
+}: InternalScrollableAreaOptions): UseScrollableAreaResult {
   const [viewport, setViewport] = useState<HTMLElement | null>(null);
   const [content, setContent] = useState<HTMLElement | null>(null);
   const [measured, setMeasured] = useState<ScrollableAreaState>(INITIAL_STATE);
@@ -821,6 +838,10 @@ export function useScrollableArea({
         stickyContainment === 'always' ? requestedX : overflowingX;
       const scrollsOnY =
         stickyContainment === 'always' ? requestedY : overflowingY;
+      const fitting = (physical: 'x' | 'y') =>
+        !containsSticky || (isFittingBlockClipped && mapping.block === physical)
+          ? 'clip'
+          : 'hidden';
       const {xstyle, ...domProps} = props;
       const callerProps = {
         ...domProps,
@@ -831,8 +852,8 @@ export function useScrollableArea({
         stylex.props(
           xstyle,
           styles.overflow(
-            containsSticky ? (scrollsOnX ? 'auto' : 'hidden') : 'clip',
-            containsSticky ? (scrollsOnY ? 'auto' : 'hidden') : 'clip',
+            scrollsOnX ? 'auto' : fitting('x'),
+            scrollsOnY ? 'auto' : fitting('y'),
           ),
         ),
       ) as ScrollableElementProps<E>;
@@ -846,7 +867,10 @@ export function useScrollableArea({
       const behaviorStyle: CSSProperties = {...styledProps.style};
       const containInline =
         overscroll === 'contain' && state.inline.isScrollable;
-      const containBlock = overscroll === 'contain' && state.block.isScrollable;
+      const containBlock =
+        overscroll === 'contain' &&
+        !isBlockOverscrollAllowed &&
+        state.block.isScrollable;
       const inlinePhysical = mapping.inline;
       const blockPhysical = mapping.block;
 
@@ -890,6 +914,8 @@ export function useScrollableArea({
     [
       axis,
       getComposedViewportRef,
+      isBlockOverscrollAllowed,
+      isFittingBlockClipped,
       isViewportFocused,
       keyboardAccess,
       mapping,
@@ -921,4 +947,14 @@ export function useScrollableArea({
   );
 
   return {getViewportProps, getContentProps, state};
+}
+
+/**
+ * The same hook, typed with the package-internal options. A declared function,
+ * not an alias, so that a swizzled copy carries it.
+ */
+export function useScrollableAreaInternal(
+  options: InternalScrollableAreaOptions,
+): UseScrollableAreaResult {
+  return useScrollableArea(options);
 }

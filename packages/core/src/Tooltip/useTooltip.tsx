@@ -32,7 +32,11 @@ import {
   type RefObject,
 } from 'react';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
-import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
+import {
+  holdMouseMoves,
+  isMouseMove,
+  subscribeInput,
+} from '../utils/inputStream';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
   DESCRIPTION_SUFFIX,
@@ -933,13 +937,13 @@ function useTooltip(
       ) {
         isHoldFromPressRef.current = false;
       }
-      view.removeEventListener('pointerup', stop, true);
-      view.removeEventListener('pointercancel', stop, true);
+      stopRelease();
+      stopCancel();
       isTriggerPressedRef.current = false;
       stopPressTrackingRef.current = null;
     };
-    view.addEventListener('pointerup', stop, true);
-    view.addEventListener('pointercancel', stop, true);
+    const stopRelease = subscribeInput(view, 'pointerup', stop);
+    const stopCancel = subscribeInput(view, 'pointercancel', stop);
     stopPressTrackingRef.current = stop;
   }, []);
 
