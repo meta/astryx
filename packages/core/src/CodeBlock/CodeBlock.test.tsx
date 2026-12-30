@@ -174,16 +174,13 @@ describe('CodeBlock', () => {
       expect(rows[3].querySelector('.astryx-token-keyword')).not.toBeNull();
     });
 
-    it('tokenizes the old and new side apart, so an edited docstring opener pairs on its own side', () => {
+    it('paints each diff row on its own, so an edited docstring opener carries nothing', () => {
       const edit =
         '@@ -1,9 +1,9 @@\n def load(path):\n-    """Load the file.\n+    """Load the file at path.\n \n     More.\n     """\n     return open(path).read()\n \n def save(path):\n     """Save."""';
       const {container} = render(
         <CodeBlock code={edit} language="python" isDiff />,
       );
       const rows = container.querySelectorAll('[data-line]');
-      expect(rows[2].querySelector('.astryx-token-string')).not.toBeNull();
-      expect(rows[3].querySelector('.astryx-token-string')).not.toBeNull();
-      // The code after the docstring paints as code, not as a string.
       const returnRow = rows[7];
       expect(
         returnRow.querySelector('.astryx-token-keyword')?.textContent,

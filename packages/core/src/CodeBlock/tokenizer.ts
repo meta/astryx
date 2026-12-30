@@ -635,6 +635,7 @@ async function yieldToMain(): Promise<void> {
 function createLineTokenizer(
   code: string,
   langDef: LangDef,
+  carries = true,
 ): (lineStart: number, lineEnd: number) => SyntaxToken[] {
   // The multi-line token still open where the last line ended.
   let openType = '';
@@ -664,7 +665,7 @@ function createLineTokenizer(
 
         if (match && match[0].length > 0) {
           push(pattern.type, pos + match[0].length);
-          if (pattern.spansLines) {
+          if (carries && pattern.spansLines) {
             openType = pattern.type;
             openEnd = pos;
           }
@@ -696,6 +697,26 @@ export function tokenize(
   code: string,
   language: CodeLanguageInput,
 ): TokenLine[] {
+  return tokenizeLines(code, language, true);
+}
+
+/**
+ * `tokenize` with no token carried onto the next line. A diff's rows sit
+ * beside rows of the other side, so a carried comment or string would pair
+ * openers across them: each diff row is painted on its own.
+ */
+export function tokenizeRows(
+  code: string,
+  language: CodeLanguageInput,
+): TokenLine[] {
+  return tokenizeLines(code, language, false);
+}
+
+function tokenizeLines(
+  code: string,
+  language: CodeLanguageInput,
+  carries: boolean,
+): TokenLine[] {
   const custom = customTokens(code, language);
   if (custom != null) {
     return custom;
@@ -705,7 +726,7 @@ export function tokenize(
     return [];
   }
 
-  const tokenizeLine = createLineTokenizer(code, langDef);
+  const tokenizeLine = createLineTokenizer(code, langDef, carries);
   const result: TokenLine[] = [];
   let lineStart = 0;
 
@@ -728,6 +749,24 @@ export async function tokenizeAsync(
   language: CodeLanguageInput,
   signal?: AbortSignal,
 ): Promise<TokenLine[]> {
+  return tokenizeLinesAsync(code, language, signal, true);
+}
+
+/** `tokenizeAsync` with no token carried onto the next line (see `tokenizeRows`). */
+export async function tokenizeRowsAsync(
+  code: string,
+  language: CodeLanguageInput,
+  signal?: AbortSignal,
+): Promise<TokenLine[]> {
+  return tokenizeLinesAsync(code, language, signal, false);
+}
+
+async function tokenizeLinesAsync(
+  code: string,
+  language: CodeLanguageInput,
+  signal: AbortSignal | undefined,
+  carries: boolean,
+): Promise<TokenLine[]> {
   // A custom language runs synchronously, as the `tokenizer` prop does.
   const custom = customTokens(code, language);
   if (custom != null) {
@@ -738,7 +777,7 @@ export async function tokenizeAsync(
     return [];
   }
 
-  const tokenizeLine = createLineTokenizer(code, langDef);
+  const tokenizeLine = createLineTokenizer(code, langDef, carries);
   const result: TokenLine[] = [];
   let lineStart = 0;
   let charsInChunk = 0;
