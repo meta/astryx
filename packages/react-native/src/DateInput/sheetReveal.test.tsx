@@ -420,90 +420,127 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
-  it('Android, a date field as the last row of a ListGroupedPage: the page adds the FULL room on top of its own bottom (never compared away), scrolls by the full shortfall, and drops the room after close', async () => {
-    const os = Platform.OS;
-    jest.useFakeTimers();
-    Object.defineProperty(Platform, 'OS', {
-      value: 'android',
-      configurable: true,
-    });
-    try {
-      const scrollTo = jest.fn();
-      const source = createChromeScroll();
-      // A short page: its content is exactly the viewport.
-      act(() => {
-        source.boundsProps.onLayout({
-          nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
-        } as never);
-        source.boundsProps.onContentSizeChange(W, H);
+  // The room is never compared away and never counted twice: the page computes its own bottom by its rule, then adds
+  // the room (internal/revealAbove). Each path: a 100 dp room on a short page, the field the page's last row.
+  for (const [label, bars, how] of [
+    ["a caller that copies the screen's content style", 48, 'flattened'],
+    ['a screen with no bottom bars', 0, 'spread'],
+    ['contentInsetAdjustmentBehavior="never"', 48, 'never'],
+  ] as const) {
+    it(`Android ListGroupedPage, ${label}: a 100 dp room adds 100 dp to the page's own bottom, the page scrolls by the full shortfall, and the bottom is back after close`, async () => {
+      const os = Platform.OS;
+      jest.useFakeTimers();
+      Object.defineProperty(Platform, 'OS', {
+        value: 'android',
+        configurable: true,
       });
-      function Page() {
-        // A screen's scroll props spread in: their bottom padding carries the room, which the page must not absorb.
-        return (
-          <ListGroupedPage {...useScreenScrollProps()}>
-            <List variant="insetGrouped" header="Trip">
-              <ListItem label="Hotel" />
-            </List>
-            {/* The page's last row. Jest's ScrollView stand-in gives a List no scroller context, so a List draws a scroll
-                view of its own there; in an app it renders in flow inside the page. */}
-            {dateInput}
-          </ListGroupedPage>
+      try {
+        const scrollTo = jest.fn();
+        const source = createChromeScroll();
+        // A short page: its content is exactly the viewport, so all of the move needs room.
+        act(() => {
+          source.boundsProps.onLayout({
+            nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
+          } as never);
+          source.boundsProps.onContentSizeChange(W, H);
+        });
+        function Page() {
+          const screen = useScreenScrollProps();
+          return (
+            <ListGroupedPage
+              {...screen}
+              {...(how === 'flattened'
+                ? {
+                    // A copy of the screen's style, as a caller that adds its own keys makes.
+                    contentContainerStyle: {
+                      ...StyleSheet.flatten(screen.contentContainerStyle),
+                    },
+                  }
+                : null)}
+              {...(how === 'never'
+                ? {contentInsetAdjustmentBehavior: 'never' as const}
+                : null)}>
+              <List variant="insetGrouped" header="Trip">
+                <ListItem label="Hotel" />
+              </List>
+              {/* The page's last row. Jest's ScrollView stand-in gives a List no scroller context, so a List draws a
+                  scroll view of its own there; in an app it renders in flow inside the page. */}
+              {dateInput}
+            </ListGroupedPage>
+          );
+        }
+        const ROOM = 100;
+        const fieldTop = H - SHEET + ROOM - FIELD.height - REVEAL_MARGIN;
+        const tree = mount(
+          <InsetsProvider insets={{top: 24, right: 0, bottom: bars, left: 0}}>
+            <ChromeScrollProvider source={source}>
+              <Page />
+            </ChromeScrollProvider>
+          </InsetsProvider>,
+          fieldTop,
+          scrollTo,
         );
-      }
-      const fieldTop = H - 60;
-      const page = (
-        <InsetsProvider insets={{top: 24, right: 0, bottom: 48, left: 0}}>
-          <ChromeScrollProvider source={source}>
-            <Page />
-          </ChromeScrollProvider>
-        </InsetsProvider>
-      );
-      const tree = mount(page, fieldTop, scrollTo);
-      // The page's ScrollView feeds the provided source through the screen props' ref; Jest's stand-in instance gets
-      // the page's frame and the scroll mock.
-      const host = tree.root.findAllByType(ScrollView)[0]!.instance as {
-        measureInWindow: Measure;
-        scrollTo: jest.Mock;
-      };
-      host.measureInWindow = callback => callback(0, 0, W, H);
-      host.scrollTo = scrollTo;
-      const pageBottom = () =>
-        Number(
+        // The page's ScrollView feeds the provided source through the screen props' ref; Jest's stand-in instance
+        // gets the page's frame and the scroll mock.
+        const host = tree.root.findAllByType(ScrollView)[0]!.instance as {
+          measureInWindow: Measure;
+          scrollTo: jest.Mock;
+        };
+        host.measureInWindow = callback => callback(0, 0, W, H);
+        host.scrollTo = scrollTo;
+        const pageBottom = () =>
+          Number(
+            (
+              StyleSheet.flatten(
+                tree.root.findAllByType(ScrollView)[0]!.props
+                  .contentContainerStyle,
+              ) as {paddingBottom?: number; paddingVertical?: number}
+            ).paddingBottom ??
+              (
+                StyleSheet.flatten(
+                  tree.root.findAllByType(ScrollView)[0]!.props
+                    .contentContainerStyle,
+                ) as {paddingVertical?: number}
+              ).paddingVertical ??
+              0,
+          );
+        const gap = Number(
           (
             StyleSheet.flatten(
               tree.root.findAllByType(ScrollView)[0]!.props
                 .contentContainerStyle,
-            ) as {paddingBottom?: number}
-          ).paddingBottom ?? 0,
+            ) as {paddingVertical?: number}
+          ).paddingVertical ?? 0,
         );
-      const before = pageBottom();
-      expect(before).toBeGreaterThan(48);
-      openSheet(tree, fieldTop);
-      // No content-size report in Jest: the reveal scrolls after its short wait.
-      for (let step = 0; step < 4; step += 1) {
+        // The page's own bottom, by its rule: its section gap plus the bars, or (never) the screen's padding alone.
+        const own = how === 'never' ? bars : gap + bars;
+        expect(pageBottom()).toBe(own);
+        openSheet(tree, fieldTop);
+        // No content-size report in Jest: the reveal scrolls after its short wait.
+        for (let step = 0; step < 4; step += 1) {
+          await act(async () => {});
+          act(() => jest.advanceTimersByTime(100));
+        }
         await act(async () => {});
-        act(() => jest.advanceTimersByTime(100));
+        expect(pageBottom()).toBe(own + ROOM);
+        expect(scrollTo).toHaveBeenCalledTimes(1);
+        expect(scrollTo.mock.calls[0]![0]).toMatchObject({y: ROOM});
+        const sheet = tree.root.findAll(
+          node => (node.type as unknown) === 'Modal',
+        )[0]!;
+        act(() => sheet.props.onRequestClose());
+        await act(async () => {});
+        act(() => jest.advanceTimersByTime(400));
+        await act(async () => {});
+        expect(scrollTo).toHaveBeenCalledTimes(2);
+        expect(scrollTo.mock.calls[1]![0]).toMatchObject({y: 0});
+        expect(pageBottom()).toBe(own);
+      } finally {
+        jest.useRealTimers();
+        Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       }
-      await act(async () => {});
-      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
-      expect(pageBottom()).toBe(before + Math.ceil(shortfall));
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      expect(scrollTo.mock.calls[0]![0]).toMatchObject({y: shortfall});
-      const sheet = tree.root.findAll(
-        node => (node.type as unknown) === 'Modal',
-      )[0]!;
-      act(() => sheet.props.onRequestClose());
-      await act(async () => {});
-      act(() => jest.advanceTimersByTime(400));
-      await act(async () => {});
-      expect(scrollTo).toHaveBeenCalledTimes(2);
-      expect(scrollTo.mock.calls[1]![0]).toMatchObject({y: 0});
-      expect(pageBottom()).toBe(before);
-    } finally {
-      jest.useRealTimers();
-      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
-    }
-  });
+    });
+  }
 
   it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
     fakeAccessibilityInfo.set('reduceMotion', true);

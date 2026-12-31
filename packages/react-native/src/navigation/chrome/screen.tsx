@@ -23,11 +23,7 @@ import type {ScrollViewProps, StyleProp, ViewStyle} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
 import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
-import {
-  markRevealRoom,
-  revealRoomIn,
-  useRevealRoom,
-} from '../../internal/revealAbove';
+import {useRevealRoom} from '../../internal/revealAbove';
 import {
   RevealScrollerProvider,
   useRevealScroller,
@@ -327,7 +323,7 @@ export function iosDrawnBottomInset(input: {
 /** Internal: `fill: 'visible'`'s two keys over a merged content style (a larger numeric `minHeight` of the caller's stays). */
 /**
  * `room`: the reveal room the style's bottom padding carries (internal/revealAbove). The fill's minimum height grows by
- * it too, so a page shorter than its frame still gets longer by the room, and the style stays marked with it.
+ * it too, so a page shorter than its frame still gets longer by the room.
  */
 function withFill(
   style: ViewStyle,
@@ -335,17 +331,23 @@ function withFill(
   room = 0,
 ): ViewStyle {
   if (fill === undefined) {
-    return markRevealRoom(style, room);
+    return style;
   }
   const theirs = typeof style.minHeight === 'number' ? style.minHeight : 0;
-  return markRevealRoom(
-    {
-      ...style,
-      flexGrow: 0,
-      minHeight: Math.max(theirs, fill.minHeight as number) + room,
-    },
-    room,
-  );
+  return {
+    ...style,
+    flexGrow: 0,
+    minHeight: Math.max(theirs, fill.minHeight as number) + room,
+  };
+}
+
+/**
+ * The room a sheet over the page asks for under the screen's scroll content while it is open (internal/revealAbove),
+ * in dp: Android only (iOS scrolls past the content's end). The screen's content padding carries it.
+ */
+function useScreenRevealRoom(): number {
+  const room = useRevealRoom(useProvidedChromeScroll());
+  return isIOS() ? 0 : room;
 }
 
 export type ScreenRefresh = {
@@ -459,6 +461,7 @@ function useScreenScrollPropsWithFill(
   // The route key inside a screen (shared with useScreenContentStyle), else this call's own target.
   const frameKey: FrameKey = React.useContext(RouteContext)?.key ?? target;
   const contentPadding = useScreenContentPadding(frameKey);
+  const revealRoom = useScreenRevealRoom();
   // Android: where the scroll view sits in its window, for the status bar padding (only the part over it). Measured as it
   // mounts (before paint: the layout is synchronous) and whenever it lays out again (an app header above it resizing).
   const scrollNode = useRef<unknown>(null);
@@ -549,7 +552,7 @@ function useScreenScrollPropsWithFill(
             contentContainerStyle: withFill(
               mergeScreenContentStyle(contentPadding, undefined, isRTL),
               fill,
-              revealRoomIn(contentPadding),
+              revealRoom,
             ),
           }
         : contentPadding
@@ -572,6 +575,7 @@ function useScreenScrollPropsWithFill(
     fill,
     isRTL,
     frameKey,
+    revealRoom,
   ]);
   return {props, fill};
 }
@@ -626,25 +630,21 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
   // screen provides, plus the room a sheet over the page asks for while it is open (internal/revealAbove: Android's
   // scroll view stops at the content's end).
   const scrollBottom = useScrollContentBottomInset();
-  const revealRoom = useRevealRoom(useProvidedChromeScroll());
+  const revealRoom = useScreenRevealRoom();
   const bottom = ios ? 0 : scrollBottom + revealRoom;
   const left = Math.max(0, screen.left);
   const right = Math.max(0, screen.right);
-  const room = ios ? 0 : revealRoom;
   return useMemo<ViewStyle | undefined>(
     () =>
       top > 0 || bottom > 0 || left > 0 || right > 0
-        ? markRevealRoom(
-            {
-              ...(top > 0 ? {paddingTop: top} : null),
-              ...(bottom > 0 ? {paddingBottom: bottom} : null),
-              ...(left > 0 ? {paddingLeft: left} : null),
-              ...(right > 0 ? {paddingRight: right} : null),
-            },
-            room,
-          )
+        ? {
+            ...(top > 0 ? {paddingTop: top} : null),
+            ...(bottom > 0 ? {paddingBottom: bottom} : null),
+            ...(left > 0 ? {paddingLeft: left} : null),
+            ...(right > 0 ? {paddingRight: right} : null),
+          }
         : undefined,
-    [top, bottom, left, right, room],
+    [top, bottom, left, right],
   );
 }
 
@@ -671,6 +671,7 @@ export function useScreenContentStyle(
   // none to share).
   const frameKey = useRouteFrameKey();
   const padding = useScreenContentPadding(frameKey);
+  const revealRoom = useScreenRevealRoom();
   const isRTL = useAstryx().isRTL;
   const fill = useScreenVisibleFill(options?.fill, frameKey);
   return useMemo(
@@ -678,9 +679,9 @@ export function useScreenContentStyle(
       withFill(
         mergeScreenContentStyle(padding, yours, isRTL),
         fill,
-        revealRoomIn(padding),
+        revealRoom,
       ),
-    [padding, yours, isRTL, fill],
+    [padding, yours, isRTL, fill, revealRoom],
   );
 }
 
