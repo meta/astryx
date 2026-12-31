@@ -2137,6 +2137,52 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it('iOS, a short page under a large title: the offset moves by about the title height after the scroll back while the bar keeps its line; the check still puts the page back at its start, every cycle', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      const view = pageScrollView(scrollTo);
+      setRevealTop(source, () => 168);
+      const START = -116;
+      const scrollView = view.scrollTo;
+      // After every scroll back to the start, iOS moves the offset by 48 more (the bar's line stays at 168).
+      view.scrollTo = options => {
+        scrollView(options);
+        if (options.y === START && options.animated !== false) {
+          page.offset = START - 48;
+        }
+      };
+      act(() => source.scrollViewRef(view));
+      page.offset = START;
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 10) {
+          act(() => jest.advanceTimersByTime(10));
+          await act(async () => {});
+        }
+      };
+      for (let cycle = 0; cycle < 3; cycle += 1) {
+        openSheet(tree, fieldTop);
+        await advance(500);
+        closeSheetOf(tree);
+        await advance(1000);
+        expect(page.offset).toBe(START);
+      }
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
   for (const drift of [0, 52]) {
     it(`the app scrolls the page itself right after a close${drift > 0 ? ', while the large title also moves the bar' : ''}: the check stands down and leaves the page where the app put it`, async () => {
       jest.useFakeTimers();

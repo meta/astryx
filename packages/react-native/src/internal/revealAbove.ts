@@ -14,6 +14,7 @@
  *   registrations stay internal: the public RevealScroller is unchanged.
  */
 import React from 'react';
+import {isIOS} from '../platform/constants';
 import type {Rect} from '../platform/keyboardReveal';
 import {scrollHostOf} from '../../platform/src/nativeEvent';
 
@@ -112,6 +113,8 @@ export function revealVisibleTop(
 
 /** How long after a scroll's planned end the check runs when no scroll-end report comes. */
 const SETTLE_FALLBACK_MS = 150;
+/** The largest move iOS makes on its own around a large title (its collapse is 44 to 52 pt), with room to spare. */
+const SETTLE_IOS_DRIFT_MAX = 64;
 /** How many times a check that finds the page still moving looks again before it gives up. */
 const SETTLE_MOVING_CHECKS = 3;
 /** How long a check waits for the page's content to reach its target again (the bottom bar coming back) at most. */
@@ -312,7 +315,13 @@ export function settleOffset(
           }
           if (explain !== undefined && startLine !== undefined) {
             const drift = startLine - explain.topLine();
-            if (Math.abs(second - target - drift) <= 1 && !clamped) {
+            const off = second - target;
+            // iOS also moves the offset by up to a large title's height without the bar reporting a new line (the
+            // title area snapping as a short page comes back to rest); nothing else moves it by such a small amount.
+            const platformDrift =
+              Math.abs(off - drift) <= 1 ||
+              (isIOS() && Math.abs(off) <= SETTLE_IOS_DRIFT_MAX);
+            if (platformDrift && !clamped) {
               scrollTo(target);
               finish();
               return;
