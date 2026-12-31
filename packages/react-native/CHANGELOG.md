@@ -15,7 +15,8 @@
   opening it again from any position reveals the field. When iOS moves the scroll on its own as a large title collapses or
   expands, the field is put back where it belongs once the scroll settles. The field also stays below the screen's
   header (taller at a large font size); when the space between the header and the sheet is too small, its top sits just
-  under the header.
+  under the header. A `Popover` whose content fits neither side opens as a bottom sheet the same way: its trigger stays
+  above the sheet, and the page returns to exactly where it was when the sheet closes, by any route.
 - **Removed: DateInput's native picker options. `DateInput` draws the Astryx picker on every platform.** Its
   `presentation` takes `'popover'`, `'bottom-sheet'` and `'adaptive-bottom-sheet'` (the default: the bottom-sheet
   calendar on touch, the popover once a mouse or trackpad is used on the field); `'native'` and `'adaptive-native'` are

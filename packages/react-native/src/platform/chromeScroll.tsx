@@ -898,10 +898,12 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           measureHost((_x, y, _width, height) => {
             // The whole field stays below the screen's top chrome (a header taller at a large font size): when the
             // band between it and the sheet is too small, the field's top sits just under the chrome.
+            // The chrome's bottom is a window line: a scroll view laid out below a drawn header (Android) already starts
+            // under it; one that runs under the bars (iOS) starts at the window's top.
             const shift = revealShift(
               rect,
               0,
-              y + revealTopOf(source),
+              Math.max(y, revealTopOf(source)),
               Math.min(y + height, line),
             );
             if (shift <= 0) {
@@ -933,9 +935,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
                 settleOffset(read, before + shift, settle, to);
                 resolve(() => {
                   scrollTo(before, animated);
-                  settleOffset(read, before, settle, to);
-                  // The room goes once the page is back inside its own content.
-                  setTimeout(() => revealRoom?.clear(), settle);
+                  // The room goes only once the page is back (after the check): it cannot cut the scroll back short.
+                  settleOffset(read, before, settle, to, () =>
+                    revealRoom?.clear(),
+                  );
                 });
               });
             });

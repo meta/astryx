@@ -34,14 +34,14 @@ export interface RevealMeasurable {
 const tops = new WeakMap<object, () => number>();
 
 /**
- * Registers where the screen's top chrome (status bar, header, search row) ends over `owner`'s scroll view, in dp from
- * the scroll view's top (the screen's scroll props: navigation/chrome/screen). A reveal keeps the whole field below it.
+ * Registers where the screen's top chrome (status bar, header, search row) ends, as a window y in dp (the screen's top
+ * inset: navigation/chrome/screen). A reveal keeps the whole field below it and below the scroll view's own top.
  */
 export function setRevealTop(owner: object, top: () => number): void {
   tops.set(owner, top);
 }
 
-/** The top chrome's bottom over `owner`'s scroll view (dp from its top), or 0 when none was registered. */
+/** The top chrome's bottom for `owner` (a window y in dp), or 0 when none was registered. */
 export function revealTopOf(owner: object | null): number {
   const top = owner === null ? undefined : tops.get(owner)?.();
   return typeof top === 'number' && Number.isFinite(top) && top > 0 ? top : 0;
@@ -125,13 +125,23 @@ export function settleOffset(
   target: number,
   delay: number,
   scrollTo: (y: number) => void,
+  onDone?: () => void,
 ): void {
   cancelRevealSettle();
   let cancelled = false;
   let started = false;
+  let done = false;
+  // Once, after the check (and its correction) or a cancel: the Android room goes only once the page is back.
+  const finish = () => {
+    if (!done) {
+      done = true;
+      onDone?.();
+    }
+  };
   const check = () => {
     read(first => {
       if (cancelled || first === null || Math.abs(first - target) <= 0.5) {
+        finish();
         return;
       }
       requestAnimationFrame(() =>
@@ -144,6 +154,7 @@ export function settleOffset(
           ) {
             scrollTo(target);
           }
+          finish();
         }),
       );
     });
@@ -158,6 +169,8 @@ export function settleOffset(
       requestAnimationFrame(() => {
         if (!cancelled) {
           check();
+        } else {
+          finish();
         }
         if (pending === entry) {
           pending = null;
@@ -170,6 +183,7 @@ export function settleOffset(
     cancel: () => {
       cancelled = true;
       clearTimeout(timer);
+      finish();
     },
     ended: run,
   };

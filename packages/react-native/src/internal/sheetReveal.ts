@@ -20,8 +20,8 @@ import {useMotion} from '../platform/useMotion';
 import {revealAboveOf, revealRoomOf} from './revealAbove';
 
 export interface SheetFieldReveal {
-  /** Provide through SheetTopReportContext around the sheet. */
-  readonly onSheetTop: (top: number) => void;
+  /** Provide through SheetTopReportContext around the sheet (`null`: the sheet closes, by any route). */
+  readonly onSheetTop: (top: number | null) => void;
   /** Call as the sheet closes: the page scrolls back. */
   readonly onSheetClose: () => void;
 }
@@ -45,42 +45,6 @@ export function useSheetFieldReveal(
   const inFlight = React.useRef<number | null>(null);
   const restore = React.useRef<(() => void) | null>(null);
 
-  const onSheetTop = React.useCallback((top: number) => {
-    const node = latest.current.field();
-    const reveal = revealAboveOf(latest.current.owner);
-    const at = opening.current;
-    if (
-      node === null ||
-      reveal === null ||
-      inFlight.current === at ||
-      restore.current !== null
-    ) {
-      return;
-    }
-    inFlight.current = at;
-    node.measureInWindow((x, y, width, height) => {
-      void reveal(
-        {x, y, width, height},
-        top,
-        !latest.current.reduced,
-        node,
-        latest.current.room,
-      ).then(back => {
-        if (inFlight.current === at) {
-          inFlight.current = null;
-        }
-        if (back === null) {
-          return;
-        }
-        if (opening.current !== at) {
-          back();
-          return;
-        }
-        restore.current = back;
-      });
-    });
-  }, []);
-
   const onSheetClose = React.useCallback(() => {
     opening.current += 1;
     inFlight.current = null;
@@ -88,6 +52,49 @@ export function useSheetFieldReveal(
     restore.current = null;
     back?.();
   }, []);
+
+  const onSheetTop = React.useCallback(
+    (top: number | null) => {
+      if (top === null) {
+        onSheetClose();
+        return;
+      }
+      const node = latest.current.field();
+      const reveal = revealAboveOf(latest.current.owner);
+      const at = opening.current;
+      if (
+        node === null ||
+        reveal === null ||
+        inFlight.current === at ||
+        restore.current !== null
+      ) {
+        return;
+      }
+      inFlight.current = at;
+      node.measureInWindow((x, y, width, height) => {
+        void reveal(
+          {x, y, width, height},
+          top,
+          !latest.current.reduced,
+          node,
+          latest.current.room,
+        ).then(back => {
+          if (inFlight.current === at) {
+            inFlight.current = null;
+          }
+          if (back === null) {
+            return;
+          }
+          if (opening.current !== at) {
+            back();
+            return;
+          }
+          restore.current = back;
+        });
+      });
+    },
+    [onSheetClose],
+  );
 
   return React.useMemo(
     () => ({onSheetTop, onSheetClose}),

@@ -9,7 +9,8 @@
  */
 import React from 'react';
 
+/** `top`: the sheet's top (a window y) while it is open; `null` as it closes, by any route. */
 export const SheetTopReportContext = React.createContext<
-  ((top: number) => void) | null
+  ((top: number | null) => void) | null
 >(null);
 SheetTopReportContext.displayName = 'AstryxSheetTopReportContext';

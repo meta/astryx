@@ -257,8 +257,10 @@ export function useRevealScroller({
                     settleOffset(read, before + shift, settle, to);
                     resolve(() => {
                       view.scrollTo?.({y: before, animated});
-                      settleOffset(read, before, settle, to);
-                      setTimeout(() => room?.clear(), settle);
+                      // The room goes only once the page is back (after the check): it cannot cut the scroll back short.
+                      settleOffset(read, before, settle, to, () =>
+                        room?.clear(),
+                      );
                     });
                   },
                 );

@@ -209,13 +209,16 @@ export function NativeBottomSheet({
   const hostPresented = React.useRef(isHostPresented);
   hostPresented.current = isHostPresented;
   const wasHostPresented = React.useRef(isHostPresented);
+  // The opener's page keeps its field above this sheet and scrolls back as it leaves (internal/sheetReveal).
+  const reportTop = React.useContext(SheetTopReportContext);
   // A layout effect: the leave is registered before the host's own report of the same commit.
   React.useLayoutEffect(() => {
     if (wasHostPresented.current && !isHostPresented) {
       dismissedReport.leaving(sheetClosed.current, true);
+      reportTop?.(null);
     }
     wasHostPresented.current = isHostPresented;
-  }, [isHostPresented, dismissedReport]);
+  }, [isHostPresented, dismissedReport, reportTop]);
   const budget = Math.min(
     window.height - insets.top,
     window.height * SHEET_HEIGHT_FRACTION[height],
@@ -286,7 +289,6 @@ export function NativeBottomSheet({
   // view, so a measure inside it reads that view's own frame, not the window: the top comes from the stop's height (the
   // detent is the panel's height, measured from the window's bottom) and the gap UIKit keeps under a floating sheet.
   // Reported once UIKit has presented the sheet, and again when it moves to another stop.
-  const reportTop = React.useContext(SheetTopReportContext);
   const reportPanelTop = (index: number) => {
     const visible = heights[index] ?? heights[0];
     if (reportTop === null || visible === undefined || visible <= 0) {
