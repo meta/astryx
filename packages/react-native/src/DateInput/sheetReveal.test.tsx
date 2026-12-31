@@ -1946,6 +1946,151 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it("a header that collapses with an ANIMATED scroll (Reduce Motion off; Android's own momentum events for the reveal's scroll): the follow-up still moves the field into the freed room", async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', false);
+    try {
+      const scrollTo = jest.fn();
+      let source: ReturnType<typeof createChromeScroll> | null = null;
+      let collapse!: (away: number) => void;
+      function Probe() {
+        useScreenScrollProps();
+        source = useProvidedChromeScroll() as typeof source;
+        return null;
+      }
+      function Header({children}: {children: React.ReactNode}) {
+        const [away, setAway] = React.useState(0);
+        collapse = setAway;
+        return (
+          <TopChromeAwayContext.Provider value={away}>
+            {children}
+          </TopChromeAwayContext.Provider>
+        );
+      }
+      const tree = mount(
+        <RouteContext.Provider
+          value={{key: 'animated-route', name: 'Docs'} as never}>
+          <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+            <ScreenInsetsProvider
+              base={{top: 176, right: 0, bottom: 0, left: 0}}>
+              <Header>
+                <ChromeScrollProvider scrollKey="animated-route">
+                  <Probe />
+                  {dateInput}
+                </ChromeScrollProvider>
+              </Header>
+            </ScreenInsetsProvider>
+          </InsetsProvider>
+        </RouteContext.Provider>,
+        0,
+        scrollTo,
+      );
+      const view = pageScrollView(scrollTo);
+      const scrollView = view.scrollTo;
+      // An animated scroll: momentum starts a frame later (Android reports it for a smooth scroll), the offset and the
+      // header's collapse land, and momentum ends 300 ms later.
+      view.scrollTo = options => {
+        scrollView(options);
+        if (options.animated === true) {
+          setTimeout(() => {
+            act(() => source!.boundsProps.onMomentumScrollBegin?.({} as never));
+          }, 16);
+          setTimeout(() => {
+            act(() => source!.boundsProps.onMomentumScrollEnd?.({} as never));
+          }, 300);
+        }
+        act(() => collapse(options.y >= 88 ? 88 : 0));
+      };
+      act(() => source!.scrollViewRef(view));
+      for (const node of tree.root.findAll(isFieldHost)) {
+        const host = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        host.measureInWindow = callback =>
+          callback(FIELD.x, 504 - page.offset, FIELD.width, 70);
+        host.measureLayout = (_relative, success) =>
+          success(FIELD.x, 504, FIELD.width, 70);
+      }
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 176, width: W, height: H - 176}},
+        }),
+      );
+      for (let at = 0; at < 2000; at += 20) {
+        act(() => jest.advanceTimersByTime(20));
+        await act(async () => {});
+      }
+      // The field ends 8 above the sheet (176), below the collapsed header (88).
+      expect(504 - page.offset).toBe(176 - 8 - 70);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
+  it("a field that fits the band between the header and the sheet only without both margins (font 2.0, an 86-tall box in an 88 band): the whole box takes the band's middle and clears the sheet", async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      let source: ReturnType<typeof createChromeScroll> | null = null;
+      function Probe() {
+        useScreenScrollProps();
+        source = useProvidedChromeScroll() as typeof source;
+        return null;
+      }
+      // The header is collapsed (it ends at 88); the sheet's top is at 176; the field's box is 86 tall at 504.
+      const tree = mount(
+        <RouteContext.Provider
+          value={{key: 'band-route', name: 'Docs'} as never}>
+          <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+            <ScreenInsetsProvider
+              base={{top: 176, right: 0, bottom: 0, left: 0}}>
+              <TopChromeAwayContext.Provider value={88}>
+                <ChromeScrollProvider scrollKey="band-route">
+                  <Probe />
+                  {dateInput}
+                </ChromeScrollProvider>
+              </TopChromeAwayContext.Provider>
+            </ScreenInsetsProvider>
+          </InsetsProvider>
+        </RouteContext.Provider>,
+        0,
+        scrollTo,
+      );
+      act(() => source!.scrollViewRef(pageScrollView(scrollTo)));
+      for (const node of tree.root.findAll(isFieldHost)) {
+        const host = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        host.measureInWindow = callback =>
+          callback(FIELD.x, 504 - page.offset, FIELD.width, 86);
+        host.measureLayout = (_relative, success) =>
+          success(FIELD.x, 504, FIELD.width, 86);
+      }
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 176, width: W, height: H - 176}},
+        }),
+      );
+      await act(async () => {});
+      const top = 504 - page.offset;
+      expect(top).toBe(89);
+      expect(top + 86).toBeLessThanOrEqual(176);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);

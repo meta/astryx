@@ -2585,6 +2585,7 @@
       "resetControlledWarnings": {},
       "resetSlotWarnings": {},
       "revealAboveOf": {},
+      "revealBoxShift": {},
       "revealRoomOf": {},
       "revealScrollEnded": {},
       "revealStillMissing": {},

@@ -42,13 +42,12 @@ import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
 import {ChromeScrollContext} from '../internal/chromeScrollReveal';
-import {REVEAL_MARGIN, REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+import {REVEAL_MARGIN, REVEAL_SETTLE_MS} from './keyboardReveal';
 
 /** The reveal-above flow's numbers: the same as a ScreenScroll's (platform/keyboardReveal). */
 const REVEAL_METRICS: RevealAboveMetrics = {
   margin: REVEAL_MARGIN,
   settleMs: REVEAL_SETTLE_MS,
-  shift: revealShift,
 };
 import {
   cancelRevealSettle,
@@ -692,9 +691,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       dragging = false;
       scheduleRest();
     },
+    // Not a cancel: a programmatic animated scroll (the reveal's own, Android) starts momentum too, and a person's fling
+    // starts with a touch or a drag, which already cancelled the check.
     onMomentumScrollBegin: () => {
       coasting = true;
-      cancelRevealSettle();
       scheduleRest();
     },
     // Also the end of a programmatic animated scroll (iOS): a sheet reveal's pending check runs now.

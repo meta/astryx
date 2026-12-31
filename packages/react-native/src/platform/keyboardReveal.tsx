@@ -89,8 +89,6 @@ export const REVEAL_SETTLE_MS = 320;
 const REVEAL_METRICS: RevealAboveMetrics = {
   margin: REVEAL_MARGIN,
   settleMs: REVEAL_SETTLE_MS,
-  shift: (rect, below, visibleTop, visibleBottom) =>
-    revealShift(rect, below, visibleTop, visibleBottom),
 };
 
 /**

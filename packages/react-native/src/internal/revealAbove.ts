@@ -187,14 +187,36 @@ export function revealStillMissing(
   if (nowTop >= startTop - 0.5) {
     return 0;
   }
-  const y = rect.y - scrolled;
-  const top = revealVisibleTop(scrollView.y, nowTop);
-  const bottom = Math.min(scrollView.y + scrollView.height, line);
-  const need = y + rect.height + margin - bottom;
-  if (need <= 0.5) {
+  const more = revealBoxShift(
+    {y: rect.y - scrolled, height: rect.height},
+    revealVisibleTop(scrollView.y, nowTop),
+    Math.min(scrollView.y + scrollView.height, line),
+    margin,
+  );
+  return more <= 0.5 ? 0 : more;
+}
+
+/**
+ * How far a reveal scrolls the field's window `rect` up so it ends between `visibleTop` (the top chrome) and
+ * `visibleBottom` (the sheet's top), `margin` from each. When the band holds the whole field but not both margins, the
+ * field takes the band's middle (equal, smaller gaps), so the whole field still clears the sheet. When even the field
+ * is taller than the band, its top sits `margin` under the top chrome.
+ */
+export function revealBoxShift(
+  rect: {y: number; height: number},
+  visibleTop: number,
+  visibleBottom: number,
+  margin: number,
+): number {
+  const need = rect.y + rect.height + margin - visibleBottom;
+  if (need <= 0) {
     return 0;
   }
-  return Math.max(0, Math.min(need, y - (top + margin)));
+  const band = visibleBottom - visibleTop;
+  if (rect.height + 2 * margin > band && rect.height <= band) {
+    return Math.max(0, rect.y - (visibleTop + (band - rect.height) / 2));
+  }
+  return Math.max(0, Math.min(need, rect.y - (visibleTop + margin)));
 }
 
 /**
@@ -393,12 +415,6 @@ export interface RevealAboveAdapter {
 export interface RevealAboveMetrics {
   readonly margin: number;
   readonly settleMs: number;
-  readonly shift: (
-    rect: Rect,
-    below: number,
-    visibleTop: number,
-    visibleBottom: number,
-  ) => number;
 }
 
 /**
@@ -433,14 +449,14 @@ export function runRevealAbove(
     cancelRevealSettle();
     const scroll = () =>
       host.measureInWindow((_x, y, _width, height) => {
-        // The whole field stays below the screen's top chrome (a header taller at a large font size): when the band
-        // between it and the sheet is too small, the field's top sits just under the chrome.
+        // The whole field stays below the screen's top chrome (a header taller at a large font size) and above the
+        // sheet (revealBoxShift); only a field taller than the band between them has its top just under the chrome.
         const startTop = adapter.topLine();
-        const shift = metrics.shift(
+        const shift = revealBoxShift(
           rect,
-          0,
           revealVisibleTop(y, startTop),
           Math.min(y + height, line),
+          metrics.margin,
         );
         if (shift <= 0) {
           resolve(null);
