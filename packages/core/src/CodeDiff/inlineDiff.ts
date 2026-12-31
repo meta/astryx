@@ -8,7 +8,7 @@
  * @position Core helper used by CodeDiff's inline change highlighting
  *
  * Compares the two lines' tokens with the same edit script as the line diff.
- * A token is a word, a whitespace run or one punctuation character, or one
+ * A token is a word, a whitespace run or one other character, or one
  * character in `char` mode. It reports what falls outside the common tokens
  * on each side. Pure and synchronous.
  *
@@ -47,7 +47,30 @@ interface Piece {
   end: number;
 }
 
-const WORD_PATTERN = /\w+|\s+|[^\w\s]/gu;
+// Built at runtime rather than written as a literal: see
+// utils/unicodeDigits.ts (Babel's property-escape transform).
+//
+// These scripts put no spaces between words, so a run of their letters can be
+// a whole sentence. Each character stays its own token.
+const UNSPACED = [
+  'Han',
+  'Hiragana',
+  'Katakana',
+  'Thai',
+  'Lao',
+  'Khmer',
+  'Myanmar',
+]
+  .map(script => `\\p{Script_Extensions=${script}}`)
+  .join('');
+// A word starts with a letter, digit, or underscore. Combining marks and
+// zero-width joiners only continue one, so an emoji's own never start a word.
+const WORD_PATTERN = new RegExp(
+  `(?![${UNSPACED}])[\\p{L}\\p{Nd}_]` +
+    `(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{Nd}_\\u200C\\u200D])*` +
+    '|\\s+|\\S',
+  'gu',
+);
 
 function split(line: string, granularity: InlineDiffGranularity): Piece[] {
   if (granularity === 'char') {
