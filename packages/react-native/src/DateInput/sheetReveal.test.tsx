@@ -39,6 +39,7 @@ import {
 } from '../platform/presentationHost';
 import {
   cancelRevealSettle,
+  notifyRevealTopMoved,
   setRevealTop,
   revealScrollEnded,
   revealAboveOf,
@@ -2447,6 +2448,90 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       }
     });
   }
+
+  it('a header whose collapse is reported AFTER the scroll ended and its check ran (animations on, the report lags a few renders): the field still moves into the freed room when the report lands', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      let source: ReturnType<typeof createChromeScroll> | null = null;
+      let collapse!: (away: number) => void;
+      function Probe() {
+        useScreenScrollProps();
+        source = useProvidedChromeScroll() as typeof source;
+        return null;
+      }
+      function Header({children}: {children: React.ReactNode}) {
+        const [away, setAway] = React.useState(0);
+        // As the screen's insets report it (navigation/core/insets): the line moves, and pending reveals hear of it.
+        collapse = next => {
+          setAway(next);
+          notifyRevealTopMoved();
+        };
+        return (
+          <TopChromeAwayContext.Provider value={away}>
+            {children}
+          </TopChromeAwayContext.Provider>
+        );
+      }
+      const tree = mount(
+        <RouteContext.Provider
+          value={{key: 'late-route', name: 'Docs'} as never}>
+          <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+            <ScreenInsetsProvider
+              base={{top: 176, right: 0, bottom: 0, left: 0}}>
+              <Header>
+                <ChromeScrollProvider scrollKey="late-route">
+                  <Probe />
+                  {dateInput}
+                </ChromeScrollProvider>
+              </Header>
+            </ScreenInsetsProvider>
+          </InsetsProvider>
+        </RouteContext.Provider>,
+        0,
+        scrollTo,
+      );
+      act(() => source!.scrollViewRef(pageScrollView(scrollTo)));
+      for (const node of tree.root.findAll(isFieldHost)) {
+        const host = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        host.measureInWindow = callback =>
+          callback(FIELD.x, 504 - page.offset, FIELD.width, 70);
+        host.measureLayout = (_relative, success) =>
+          success(FIELD.x, 504, FIELD.width, 70);
+      }
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 20) {
+          act(() => jest.advanceTimersByTime(20));
+          await act(async () => {});
+        }
+      };
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 176, width: W, height: H - 176}},
+        }),
+      );
+      // The scroll and its check are done; the header has not reported its collapse yet.
+      await advance(1000);
+      expect(504 - page.offset).toBe(184);
+      act(() => collapse(88));
+      await advance(200);
+      expect(504 - page.offset).toBe(176 - 8 - 70);
+      closeSheetOf(tree);
+      await advance(1000);
+      expect(page.offset).toBe(0);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
 
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();

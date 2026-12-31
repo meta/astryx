@@ -45,6 +45,30 @@ export function setRevealTop(owner: object, top: () => number): void {
   tops.set(owner, top);
 }
 
+const topListeners = new Set<() => void>();
+
+/**
+ * Tells pending reveals that a screen's top chrome line moved: a drawn header reports its collapse a few renders after
+ * the scroll that collapsed it ended. Listeners run two frames later, once the screens have rendered the new line.
+ */
+export function notifyRevealTopMoved(): void {
+  if (topListeners.size === 0) {
+    return;
+  }
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      [...topListeners].forEach(listener => listener());
+    }),
+  );
+}
+
+function subscribeRevealTopMoved(listener: () => void): () => void {
+  topListeners.add(listener);
+  return () => {
+    topListeners.delete(listener);
+  };
+}
+
 /** The top chrome's bottom for `owner` (a window y in dp), or 0 when none was registered. */
 export function revealTopOf(owner: object | null): number {
   const top = owner === null ? undefined : tops.get(owner)?.();
@@ -531,8 +555,47 @@ export function runRevealAbove(
               resolve(null);
               return;
             }
-            // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is at rest, a
-            // header that collapsed with the scroll has freed room: the field moves up by what is still missing.
+            // Once the page is at rest, a header that collapsed with the scroll has freed room: the field moves up by
+            // what is still missing.
+            let stopTop: (() => void) | null = null;
+            let following = false;
+            const followUp = () => {
+              if (token?.closed === true) {
+                stopTop?.();
+                stopTop = null;
+                return;
+              }
+              if (following) {
+                return;
+              }
+              following = true;
+              read(at => {
+                if (at === null || token?.closed === true) {
+                  following = false;
+                  return;
+                }
+                const more = revealStillMissing(
+                  rect,
+                  at - before,
+                  {y, height},
+                  line,
+                  startTop,
+                  adapter.topLine(),
+                  metrics.margin,
+                );
+                if (more <= 0) {
+                  following = false;
+                  return;
+                }
+                void (room?.ensure(more, at) ?? Promise.resolve()).then(() => {
+                  following = false;
+                  if (token?.closed !== true) {
+                    adapter.scrollTo(at + more, animated);
+                  }
+                });
+              });
+            };
+            // iOS can move the offset on its own (a large title collapsing or expanding).
             settleOffset(
               key,
               read,
@@ -543,35 +606,18 @@ export function runRevealAbove(
                 if (cancelled || token?.closed === true) {
                   return;
                 }
-                read(at => {
-                  if (at === null) {
-                    return;
-                  }
-                  const more = revealStillMissing(
-                    rect,
-                    at - before,
-                    {y, height},
-                    line,
-                    startTop,
-                    adapter.topLine(),
-                    metrics.margin,
-                  );
-                  if (more > 0) {
-                    void (room?.ensure(more, at) ?? Promise.resolve()).then(
-                      () => {
-                        if (token?.closed !== true) {
-                          adapter.scrollTo(at + more, animated);
-                        }
-                      },
-                    );
-                  }
-                });
+                followUp();
+                // The header's collapse can be reported a few renders after the scroll ended: the field follows
+                // the line when it moves, until the opening closes.
+                stopTop = subscribeRevealTopMoved(followUp);
               },
               undefined,
               token,
               drift,
             );
             resolve(() => {
+              stopTop?.();
+              stopTop = null;
               adapter.scrollTo(before, animated);
               // The room goes only once the page is back inside its content (after the check, or later when a touch
               // or another reveal cancelled it): it cannot cut the scroll back short.
