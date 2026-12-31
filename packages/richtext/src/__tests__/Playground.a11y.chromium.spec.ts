@@ -328,7 +328,10 @@ const IMAGE = '[data-playground-editor] [data-playground-image] img';
 
 /** Inserts the dialog's default sample image into the one editor. */
 async function insertSampleImage(page: Page): Promise<void> {
-  await page.locator(EDITOR).click();
+  // Focus, not a pointer click: the caret goes to the end by key, and the
+  // setup does not wait on a pointer event that a busy page can leave
+  // unacknowledged.
+  await page.locator(EDITOR).focus();
   await page.keyboard.press('ControlOrMeta+End');
   await $insertFromDialog(page);
 }
@@ -340,7 +343,7 @@ async function insertSampleImage(page: Page): Promise<void> {
  * provider says, and its handle would be on the right.
  */
 async function insertSampleImageIntoHebrew(page: Page): Promise<void> {
-  await page.locator(EDITOR).click();
+  await page.locator(EDITOR).focus();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd');
