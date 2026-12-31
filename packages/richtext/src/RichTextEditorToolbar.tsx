@@ -252,15 +252,21 @@ export function $inlineFormatsOf(
  * Toggles an inline format over the editor's selection. A press from the
  * keyboard keeps focus on the control: the commit writes the selection back
  * into the page, and the browser moves focus to the text with it, where the
- * next key would replace the selected words. After a pointer press focus goes
- * to the text, as before, so typing goes on there.
+ * next key would replace the selected words. After a pointer press on a
+ * control without keyboard focus, focus goes to the text, as before.
  */
 export function formatSelection(
   editor: LexicalEditor,
   format: InlineFormat,
 ): void {
   const root = editor.getRootElement();
-  const pressed = root?.ownerDocument.activeElement;
+  // Read focus in the editor's own tree: for an editor inside a shadow root,
+  // the document reports only the shadow host.
+  const tree = root?.getRootNode();
+  const pressed =
+    tree != null && 'activeElement' in tree
+      ? (tree as Document | ShadowRoot).activeElement
+      : null;
   if (
     root == null ||
     !isHTMLElement(pressed) ||

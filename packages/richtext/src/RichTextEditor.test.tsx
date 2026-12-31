@@ -1694,6 +1694,70 @@ describe('RichTextEditorToolbar', () => {
     }
   });
 
+  it('keeps focus on a keyboard-pressed format button when the editor renders inside a shadow root', async () => {
+    // Inside a shadow root, document.activeElement is the shadow host, not
+    // the focused button.
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const root = document.createElement('div');
+    root.contentEditable = 'true';
+    // jsdom focuses a contenteditable element only when it has a tab index.
+    root.tabIndex = 0;
+    const bold = document.createElement('button');
+    shadow.append(root, bold);
+    const editor = createEditor({
+      namespace: 'shadow',
+      onError: error => {
+        throw error;
+      },
+    });
+    const unregister = registerRichText(editor);
+    editor.setRootElement(root);
+    // Focus in the text with the words selected, as a person leaves it.
+    root.focus();
+    editor.update(
+      () => {
+        const paragraph = $createParagraphNode();
+        paragraph.append($createTextNode('launch notes'));
+        $getRoot().clear().append(paragraph);
+        paragraph.select(0, 6);
+      },
+      {discrete: true},
+    );
+    try {
+      expect(shadow.activeElement).toBe(root);
+      // The person reaches the button from the keyboard. A browser matches
+      // :focus-visible on it then; jsdom does not inside a shadow root, so
+      // the stub does.
+      const matches = bold.matches.bind(bold);
+      vi.spyOn(bold, 'matches').mockImplementation(
+        selector =>
+          (selector === ':focus-visible' && shadow.activeElement === bold) ||
+          matches(selector),
+      );
+      bold.focus();
+      expect(document.activeElement).toBe(host);
+      formatSelection(editor, 'bold');
+      // A browser moves focus into the text when the update writes the
+      // selection there; jsdom does not, so move it before the update ends.
+      root.focus();
+      await act(async () => {});
+      expect(shadow.activeElement).toBe(bold);
+      expect(
+        editor.getEditorState().read(() =>
+          $getRoot()
+            .getAllTextNodes()
+            .some(node => node.hasFormat('bold')),
+        ),
+      ).toBe(true);
+    } finally {
+      unregister();
+      editor.setRootElement(null);
+      host.remove();
+    }
+  });
+
   it('makes the selected block a heading from the block-format selector', async () => {
     const user = userEvent.setup();
     const editor = await renderToolbarWithText('Release notes');
