@@ -86,9 +86,10 @@ export function useSheetFieldReveal(
     openings.current += 1;
   }
   wasOpen.current = isOpen === true;
-  // A sheet reports its top as it rises (its first reports can come before it has its full height). Each report whose
-  // top is higher than the last one revealed for scrolls by what is still missing, one at a time: a report that comes
-  // while a scroll runs waits for it, and only the highest waiting one counts. Each opening is one token with one way
+  // A sheet reports its top as it settles (its first reports can come before it has its final height: higher or lower).
+  // Each report of a new top scrolls by what is still missing for it, one at a time (a report that comes while a scroll
+  // runs waits for it, and only the newest waiting one counts). The field only ever moves up: a lower top needs no
+  // scroll unless the field was held under the top chrome, and then it moves into the room the lower top leaves. Each opening is one token with one way
   // back (the first scroll's, to where the page was before the opening). Every scroll the opening starts checks the
   // token right before it scrolls (internal/revealAbove); a close marks it closed, drops what waits for it and takes
   // the way back once. Nothing scrolls for a closed opening.
@@ -121,12 +122,11 @@ export function useSheetFieldReveal(
         at = newToken(open === true ? openings.current : at.id + 1);
         token.current = at;
       }
-      if (at.revealedTop !== null && top >= at.revealedTop - 0.5) {
+      if (at.revealedTop !== null && Math.abs(top - at.revealedTop) <= 0.5) {
         return;
       }
       if (at.inFlight) {
-        at.waitingTop =
-          at.waitingTop === null ? top : Math.min(at.waitingTop, top);
+        at.waitingTop = top;
         return;
       }
       const node = latest.current.field();

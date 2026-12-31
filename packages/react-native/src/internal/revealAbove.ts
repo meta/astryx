@@ -316,11 +316,12 @@ export function settleOffset(
           if (explain !== undefined && startLine !== undefined) {
             const drift = startLine - explain.topLine();
             const off = second - target;
-            // iOS also moves the offset by up to a large title's height without the bar reporting a new line (the
-            // title area snapping as a short page comes back to rest); nothing else moves it by such a small amount.
+            // iOS also moves a short page by up to a large title's height without the bar reporting a new line (the
+            // title area snapping as the page comes back to rest). That move only ever lands the page short of the
+            // target (a smaller offset: the field lower on screen), so only that direction is corrected.
             const platformDrift =
               Math.abs(off - drift) <= 1 ||
-              (isIOS() && Math.abs(off) <= SETTLE_IOS_DRIFT_MAX);
+              (isIOS() && off < 0 && -off <= SETTLE_IOS_DRIFT_MAX);
             if (platformDrift && !clamped) {
               scrollTo(target);
               finish();
