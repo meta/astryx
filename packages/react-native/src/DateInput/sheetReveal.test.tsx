@@ -1076,7 +1076,7 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     });
   }
 
-  // v6's numbers on Android at font scale 2.0 (in px there, the same here in dp): the scroll view starts below a header
+  // A device at font scale 2.0 (in px there, the same here in dp): the scroll view starts below a header
   // that ends at 176, the sheet's top is at 352, and the field is 140 tall.
   for (const fieldTop of [500, 352]) {
     it(`Android at a large font: a 140-tall field at ${fieldTop} under a sheet at 352, below a header ending at 176 (the scroll view starts there): the field ends whole between the two (top 204)`, async () => {
