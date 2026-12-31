@@ -31,6 +31,7 @@ import {useMotion} from './useMotion';
 import {scrollHostOf} from '../../platform/src/nativeEvent';
 import {
   cancelRevealSettle,
+  revealViewKey,
   readPageOffset,
   revealStillMissing,
   revealVisibleTop,
@@ -219,7 +220,7 @@ export function useRevealScroller({
     // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back.
     setRevealAbove(
       made,
-      (rect, line, animated, target, room) =>
+      (rect, line, animated, target, room, token) =>
         new Promise<(() => void) | null>(resolve => {
           const view = scrollTarget(node.current);
           if (view == null) {
@@ -256,21 +257,28 @@ export function useRevealScroller({
                 const settle = animated ? REVEAL_SETTLE_MS : 0;
                 const to = (at: number) =>
                   view.scrollTo?.({y: at, animated: false});
+                const key = revealViewKey(view);
                 // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
                 void (room?.ensure(shift, before) ?? Promise.resolve()).then(
                   () => {
+                    // Nothing scrolls for an opening that has closed.
+                    if (token?.closed === true) {
+                      room?.clearWhenBack(read);
+                      resolve(null);
+                      return;
+                    }
                     view.scrollTo?.({y: before + shift, animated});
                     // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is
                     // at rest, a header that collapsed with the scroll has freed room: the field moves up by what is
                     // still missing (the way back stays `before`).
                     settleOffset(
-                      made,
+                      key,
                       read,
                       before + shift,
                       settle,
                       to,
                       cancelled => {
-                        if (cancelled) {
+                        if (cancelled || token?.closed === true) {
                           return;
                         }
                         read(at => {
@@ -289,19 +297,23 @@ export function useRevealScroller({
                           if (more > 0) {
                             void (
                               room?.ensure(more, at) ?? Promise.resolve()
-                            ).then(() =>
-                              view.scrollTo?.({y: at + more, animated}),
-                            );
+                            ).then(() => {
+                              if (token?.closed !== true) {
+                                view.scrollTo?.({y: at + more, animated});
+                              }
+                            });
                           }
                         });
                       },
+                      undefined,
+                      token,
                     );
                     resolve(() => {
                       view.scrollTo?.({y: before, animated});
                       // The room goes only once the page is back inside its content (after the check, or later when a
                       // touch or another reveal cancelled it): it cannot cut the scroll back short.
                       settleOffset(
-                        made,
+                        key,
                         read,
                         before,
                         settle,
@@ -334,7 +346,7 @@ export function useRevealScroller({
     instance => {
       // A sheet reveal's pending check belongs to the scroll view it scrolled: it must not touch a view that went away.
       if (instance !== node.current) {
-        cancelRevealSettle(scroller);
+        cancelRevealSettle(revealViewKey(scrollTarget(node.current)));
       }
       node.current = instance;
       const outer = own.current;
@@ -345,7 +357,7 @@ export function useRevealScroller({
           instance;
       }
     },
-    [scroller],
+    [],
   );
   const handleScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {

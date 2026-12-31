@@ -1591,48 +1591,301 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
-  it('a close that comes while a later scroll of the same opening is still running (ScreenScroll, field at H−60; top H−100, then top H−420 and the close in one task): the page ends where it was before the opening, whatever order the scrolls finish in', async () => {
+  /** A close during one kind of scroll's wait: what scrolled from the close on, where the page started and ended. */
+  type CloseRun = {after: number[]; start: number; final: number};
+
+  /** The sheet's hook on a ScreenScroll page; the field at `fieldTop` in the content moves with the page. */
+  function hookOnScreen(fieldTop: number) {
+    const scrollTo = jest.fn();
+    let reveal!: SheetFieldReveal;
+    const view = {
+      measureInWindow: (callback: Parameters<Measure>[0]) =>
+        callback(FIELD.x, fieldTop - page.offset, FIELD.width, FIELD.height),
+      measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+        success(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+    };
+    function Opener() {
+      reveal = useSheetFieldReveal(() => view as never);
+      return null;
+    }
+    mount(
+      <Screen>
+        <Opener />
+      </Screen>,
+      fieldTop,
+      scrollTo,
+    );
+    const ys = () => scrollTo.mock.calls.map(call => call[0].y as number);
+    return {reveal: () => reveal, ys};
+  }
+
+  const flushAll = async () => {
+    for (let step = 0; step < 10; step += 1) {
+      await act(async () => {});
+    }
+  };
+
+  const closeRuns: Array<[string, () => Promise<CloseRun>]> = [
+    [
+      'the first scroll (the close lands in the same task as the first report)',
+      async () => {
+        const run = hookOnScreen(H - 60);
+        await act(async () => {
+          run.reveal().onSheetTop(H - SHEET);
+          run.reveal().onSheetClose();
+        });
+        await flushAll();
+        return {after: run.ys(), start: 0, final: page.offset};
+      },
+    ],
+    [
+      "the rising sheet's catch-up (top H−100, then top H−420 and the close in one task)",
+      async () => {
+        const run = hookOnScreen(H - 60);
+        await act(async () => run.reveal().onSheetTop(H - 100));
+        const closedAt = run.ys().length;
+        await act(async () => {
+          run.reveal().onSheetTop(H - SHEET);
+          run.reveal().onSheetClose();
+        });
+        await flushAll();
+        return {
+          after: run.ys().slice(closedAt),
+          start: 0,
+          final: page.offset,
+        };
+      },
+    ],
+    [
+      "the collapsed header's follow-up (the close lands while it waits for room, Android)",
+      async () => {
+        const os = Platform.OS;
+        Object.defineProperty(Platform, 'OS', {
+          value: 'android',
+          configurable: true,
+        });
+        jest.useFakeTimers();
+        try {
+          const scrollTo = jest.fn();
+          let source: ReturnType<typeof createChromeScroll> | null = null;
+          let collapse!: (away: number) => void;
+          function Probe() {
+            useScreenScrollProps();
+            source = useProvidedChromeScroll() as typeof source;
+            return null;
+          }
+          function Header({children}: {children: React.ReactNode}) {
+            const [away, setAway] = React.useState(0);
+            collapse = setAway;
+            return (
+              <TopChromeAwayContext.Provider value={away}>
+                {children}
+              </TopChromeAwayContext.Provider>
+            );
+          }
+          const tree = mount(
+            <RouteContext.Provider
+              value={{key: 'follow-up-route', name: 'Docs'} as never}>
+              <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+                <ScreenInsetsProvider
+                  base={{top: 176, right: 0, bottom: 0, left: 0}}>
+                  <Header>
+                    <ChromeScrollProvider scrollKey="follow-up-route">
+                      <Probe />
+                      {dateInput}
+                    </ChromeScrollProvider>
+                  </Header>
+                </ScreenInsetsProvider>
+              </InsetsProvider>
+            </RouteContext.Provider>,
+            0,
+            scrollTo,
+          );
+          const view = pageScrollView(scrollTo);
+          const scrollView = view.scrollTo;
+          view.scrollTo = options => {
+            scrollView(options);
+            act(() => collapse(options.y >= 88 ? 88 : 0));
+          };
+          act(() => source!.scrollViewRef(view));
+          // The content ends 300 below the viewport: both scrolls need room under it, and each waits for it.
+          act(() => {
+            source!.boundsProps.onLayout({
+              nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
+            } as never);
+            source!.boundsProps.onContentSizeChange(W, H + 300);
+          });
+          for (const node of tree.root.findAll(isFieldHost)) {
+            const host = node.instance as {
+              measureInWindow: Measure;
+              measureLayout: (
+                relative: unknown,
+                success: Parameters<Measure>[0],
+              ) => void;
+            };
+            host.measureInWindow = callback =>
+              callback(FIELD.x, 504 - page.offset, FIELD.width, 70);
+            host.measureLayout = (_relative, success) =>
+              success(FIELD.x, 504, FIELD.width, 70);
+          }
+          // The room's second ask is the follow-up's: the close lands while it waits.
+          const room = revealRoomOf(source!)!;
+          const ensure = room.ensure.bind(room);
+          let asks = 0;
+          (room as {ensure: typeof room.ensure}).ensure = (shift, from) => {
+            asks += 1;
+            return ensure(shift, from);
+          };
+          press(field(tree.root));
+          act(() =>
+            panel(tree.root)!.props.onLayout({
+              nativeEvent: {layout: {x: 0, y: 176, width: W, height: H - 176}},
+            }),
+          );
+          for (let at = 0; at < 3000 && asks < 2; at += 10) {
+            act(() => jest.advanceTimersByTime(10));
+            await act(async () => {});
+          }
+          expect(asks).toBe(2);
+          const closedAt = scrollTo.mock.calls.length;
+          closeSheetOf(tree);
+          for (let at = 0; at < 3000; at += 50) {
+            act(() => jest.advanceTimersByTime(50));
+            await act(async () => {});
+          }
+          return {
+            after: scrollTo.mock.calls
+              .slice(closedAt)
+              .map(call => call[0].y as number),
+            start: 0,
+            final: page.offset,
+          };
+        } finally {
+          Object.defineProperty(Platform, 'OS', {
+            value: os,
+            configurable: true,
+          });
+          jest.useRealTimers();
+        }
+      },
+    ],
+    [
+      'the check after the open (iOS moved the offset; the close lands before the check runs)',
+      async () => {
+        jest.useFakeTimers();
+        try {
+          const TITLE = 44;
+          const model = largeTitlePage(INSET_OFFSET, TITLE, true);
+          page.read = model.offset;
+          const tree = mount(<Screen>{dateInput}</Screen>, 0, model.scrollTo);
+          await act(async () => {});
+          followPage(tree, CONTENT_Y, model);
+          const start = model.offset();
+          press(field(tree.root));
+          act(() =>
+            panel(tree.root)!.props.onLayout({
+              nativeEvent: {
+                layout: {x: 0, y: H - SHEET, width: W, height: SHEET},
+              },
+            }),
+          );
+          await act(async () => {});
+          const closedAt = model.scrollTo.mock.calls.length;
+          const sheet = tree.root.findAll(
+            node => (node.type as unknown) === 'Modal',
+          )[0]!;
+          act(() => sheet.props.onRequestClose());
+          for (let at = 0; at < 2000; at += 50) {
+            act(() => jest.advanceTimersByTime(50));
+            await act(async () => {});
+          }
+          return {
+            after: model.scrollTo.mock.calls
+              .slice(closedAt)
+              .map(call => call[0].y as number),
+            start,
+            final: model.offset(),
+          };
+        } finally {
+          jest.useRealTimers();
+        }
+      },
+    ],
+  ];
+
+  it.each(closeRuns)(
+    'a close during the wait of %s: no scroll lands after the close except the way back, and the page ends where it started',
+    async (_kind, run) => {
+      fakeAccessibilityInfo.set('reduceMotion', true);
+      try {
+        const {after, start, final} = await run();
+        for (const y of after) {
+          expect(Math.abs(y - start)).toBeLessThan(0.5);
+        }
+        expect(Math.abs(final - start)).toBeLessThan(0.5);
+      } finally {
+        fakeAccessibilityInfo.set('reduceMotion', false);
+      }
+    },
+  );
+
+  it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
+    jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
     try {
       const scrollTo = jest.fn();
-      const fieldTop = H - 60;
-      let reveal!: SheetFieldReveal;
-      let fieldView: {measureInWindow: Measure} | null = null;
-      function Opener() {
-        reveal = useSheetFieldReveal(() => fieldView as never);
-        return null;
+      const START = 300;
+      page.offset = START;
+      const source = createChromeScroll();
+      const fieldTop = H - 120;
+      // Both owners record the one scroll view.
+      function TwoOwners({children}: {children: React.ReactNode}) {
+        const reveal = useRevealScroller();
+        const own = reveal.scrollProps.ref as (node: unknown) => void;
+        const both = React.useCallback(
+          (node: unknown) => {
+            own(node);
+            source.scrollViewRef(node);
+          },
+          [own],
+        );
+        return (
+          <RevealScrollerProvider value={reveal.scroller}>
+            {React.createElement('RCTFakeScrollView', {
+              ...reveal.scrollProps,
+              ref: both,
+            })}
+            {children}
+          </RevealScrollerProvider>
+        );
       }
-      mount(
-        <Screen>
-          <Opener />
-        </Screen>,
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          <TwoOwners>{dateInput}</TwoOwners>
+        </ChromeScrollProvider>,
         fieldTop,
         scrollTo,
       );
-      // The field moves with the page.
-      fieldView = {
-        measureInWindow: (callback: Parameters<Measure>[0]) =>
-          callback(FIELD.x, fieldTop - page.offset, FIELD.width, FIELD.height),
-        measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
-          success(FIELD.x, fieldTop, FIELD.width, FIELD.height),
-      } as never;
-      const missing = (top: number) =>
-        fieldTop + FIELD.height + REVEAL_MARGIN - top;
-      await act(async () => reveal.onSheetTop(H - 100));
-      expect(page.offset).toBe(missing(H - 100));
-      await act(async () => {
-        reveal.onSheetTop(H - SHEET);
-        reveal.onSheetClose();
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 50) {
+          act(() => jest.advanceTimersByTime(50));
+          await act(async () => {});
+        }
+      };
+      openSheet(tree, fieldTop);
+      await advance(500);
+      expect(scrollTo).toHaveBeenCalled();
+      closeSheetOf(tree);
+      await act(async () => {});
+      expect(page.offset).toBe(START);
+      act(() => {
+        source.scrollToTop(false);
       });
-      for (let step = 0; step < 10; step += 1) {
-        await act(async () => {});
-      }
-      const ys = scrollTo.mock.calls.map(call => call[0].y);
-      // The first scroll, the close's way back, the later scroll as it finishes, then back to the opening's start.
-      expect(ys).toEqual([missing(H - 100), 0, missing(H - SHEET), 0]);
+      await advance(2000);
       expect(page.offset).toBe(0);
     } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
     }
   });
 

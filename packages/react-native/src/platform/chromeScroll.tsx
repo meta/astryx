@@ -45,6 +45,7 @@ import {ChromeScrollContext} from '../internal/chromeScrollReveal';
 import {REVEAL_MARGIN, REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
 import {
   cancelRevealSettle,
+  revealViewKey,
   readPageOffset,
   revealScrollEnded,
   revealTopOf,
@@ -398,7 +399,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     const wasFed = current !== null;
     // A sheet reveal's pending check belongs to the scroll view it scrolled: it must not touch a view that went away.
     if (node !== current) {
-      cancelRevealSettle(source);
+      cancelRevealSettle(revealViewKey(current));
     }
     current = node ?? null;
     if (current === null) {
@@ -435,7 +436,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // The page scrolls itself (the header's scroll to top, a tab re-press): a pending reveal check stands down.
   const scrollToTop = (animated = true, top = 0): boolean => {
-    cancelRevealSettle(source);
+    cancelRevealSettle(revealViewKey(current));
     return scrollTo(top, animated);
   };
   const measureInContent: ChromeScroll['measureInContent'] = (
@@ -923,7 +924,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
   setRevealAbove(
     source,
-    (rect, line, animated, target, revealRoom) =>
+    (rect, line, animated, target, revealRoom, token) =>
       new Promise<(() => void) | null>(resolve => {
         const host = (
           current === null ? null : (scrollHostOf(current) ?? current)
@@ -976,9 +977,16 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
               const to = (at: number) => {
                 scrollTo(at, false);
               };
+              const key = revealViewKey(current);
               void (
                 revealRoom?.ensure(shift, before) ?? Promise.resolve()
               ).then(() => {
+                // Nothing scrolls for an opening that has closed.
+                if (token?.closed === true) {
+                  revealRoom?.clearWhenBack(read);
+                  resolve(null);
+                  return;
+                }
                 if (!scrollTo(before + shift, animated)) {
                   revealRoom?.clear();
                   resolve(null);
@@ -988,13 +996,13 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
                 // rest, a header that collapsed with the scroll has freed room: the field moves up by what is still
                 // missing (the way back stays `before`).
                 settleOffset(
-                  source,
+                  key,
                   read,
                   before + shift,
                   settle,
                   to,
                   cancelled => {
-                    if (cancelled) {
+                    if (cancelled || token?.closed === true) {
                       return;
                     }
                     read(at => {
@@ -1013,17 +1021,23 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
                       if (more > 0) {
                         void (
                           revealRoom?.ensure(more, at) ?? Promise.resolve()
-                        ).then(() => scrollTo(at + more, animated));
+                        ).then(() => {
+                          if (token?.closed !== true) {
+                            scrollTo(at + more, animated);
+                          }
+                        });
                       }
                     });
                   },
+                  undefined,
+                  token,
                 );
                 resolve(() => {
                   scrollTo(before, animated);
                   // The room goes only once the page is back inside its content (after the check, or later when a
                   // touch or another reveal cancelled it): it cannot cut the scroll back short.
                   settleOffset(
-                    source,
+                    key,
                     read,
                     before,
                     settle,

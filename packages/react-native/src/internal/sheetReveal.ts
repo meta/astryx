@@ -17,13 +17,44 @@ import type {HostInstance} from 'react-native';
 import {useProvidedChromeScroll} from '../platform/chromeScroll';
 import {useRevealScrollerContext} from '../platform/keyboardReveal';
 import {useMotion} from '../platform/useMotion';
-import {revealAboveOf, revealRoomOf} from './revealAbove';
+import {cancelRevealSettle, revealAboveOf, revealRoomOf} from './revealAbove';
+import type {RevealToken} from './revealAbove';
 
 export interface SheetFieldReveal {
   /** Provide through SheetTopReportContext around the sheet (`null`: the sheet closes, by any route). */
   readonly onSheetTop: (top: number | null) => void;
   /** Call as the sheet closes: the page scrolls back. */
   readonly onSheetClose: () => void;
+}
+
+/** One opening of the sheet: the reveal token every scroll checks, its one way back and its reveal state. */
+interface OpeningToken extends RevealToken {
+  back: (() => void) | null;
+  backTaken: boolean;
+  inFlight: boolean;
+  revealedTop: number | null;
+  waitingTop: number | null;
+}
+
+function newToken(id: number): OpeningToken {
+  return {
+    id,
+    closed: false,
+    back: null,
+    backTaken: false,
+    inFlight: false,
+    revealedTop: null,
+    waitingTop: null,
+  };
+}
+
+/** The opening's way back, at most once: to where the page was before the opening's first scroll. */
+function takeWayBack(opening: OpeningToken): void {
+  if (opening.back === null || opening.backTaken) {
+    return;
+  }
+  opening.backTaken = true;
+  opening.back();
 }
 
 /** Keeps `field` above its own bottom sheet (see the file comment). */
@@ -40,30 +71,19 @@ export function useSheetFieldReveal(
   latest.current = {owner, reduced, field, room};
   // A sheet reports its top as it rises (its first reports can come before it has its full height). Each report whose
   // top is higher than the last one revealed for scrolls by what is still missing, one at a time: a report that comes
-  // while a scroll runs waits for it, and only the highest waiting one counts. An opening owns one way back: the first
-  // scroll's, to where the page was before the opening. A close drops the waiting report and takes that way back; a
-  // scroll that resolves after its opening closed takes it again (its own way back would stop where the scroll before it
-  // left the page). `opening` counts openings.
-  const opening = React.useRef(0);
-  const inFlight = React.useRef<number | null>(null);
-  const restore = React.useRef<(() => void) | null>(null);
-  const revealedTop = React.useRef<number | null>(null);
-  const waitingTop = React.useRef<number | null>(null);
-  // The way back of each opening whose scroll is still running after its close.
-  const startOf = React.useRef(new Map<number, () => void>());
+  // while a scroll runs waits for it, and only the highest waiting one counts. Each opening is one token with one way
+  // back (the first scroll's, to where the page was before the opening). Every scroll the opening starts checks the
+  // token right before it scrolls (internal/revealAbove); a close marks it closed, drops what waits for it and takes
+  // the way back once. Nothing scrolls for a closed opening.
+  const token = React.useRef<OpeningToken>(newToken(0));
 
   const onSheetClose = React.useCallback(() => {
-    const closed = opening.current;
-    opening.current += 1;
-    const back = restore.current;
-    if (inFlight.current === closed && back !== null) {
-      startOf.current.set(closed, back);
-    }
-    inFlight.current = null;
-    revealedTop.current = null;
-    waitingTop.current = null;
-    restore.current = null;
-    back?.();
+    const closed = token.current;
+    token.current = newToken(closed.id + 1);
+    closed.closed = true;
+    closed.waitingTop = null;
+    cancelRevealSettle(closed);
+    takeWayBack(closed);
   }, []);
 
   const onSheetTop = React.useCallback(
@@ -72,13 +92,13 @@ export function useSheetFieldReveal(
         onSheetClose();
         return;
       }
-      const at = opening.current;
-      if (revealedTop.current !== null && top >= revealedTop.current - 0.5) {
+      const at = token.current;
+      if (at.revealedTop !== null && top >= at.revealedTop - 0.5) {
         return;
       }
-      if (inFlight.current === at) {
-        waitingTop.current =
-          waitingTop.current === null ? top : Math.min(waitingTop.current, top);
+      if (at.inFlight) {
+        at.waitingTop =
+          at.waitingTop === null ? top : Math.min(at.waitingTop, top);
         return;
       }
       const node = latest.current.field();
@@ -86,33 +106,32 @@ export function useSheetFieldReveal(
       if (node === null || reveal === null) {
         return;
       }
-      inFlight.current = at;
-      revealedTop.current = top;
+      at.inFlight = true;
+      at.revealedTop = top;
       node.measureInWindow((x, y, width, height) => {
+        if (at.closed) {
+          return;
+        }
         void reveal(
           {x, y, width, height},
           top,
           !latest.current.reduced,
           node,
           latest.current.room,
+          at,
         ).then(back => {
-          if (opening.current !== at) {
-            const start = startOf.current.get(at);
-            startOf.current.delete(at);
-            // Back to where the page was before the opening: the opening's way back, else (this was its first
-            // scroll) this scroll's own.
-            if (back !== null) {
-              (start ?? back)();
-            }
+          at.inFlight = false;
+          // The first scroll of the opening keeps its way back (to where the page was before it).
+          if (back !== null && at.back === null) {
+            at.back = back;
+          }
+          if (at.closed) {
+            // A scroll that started before the close and resolved after it: the opening's way back, once.
+            takeWayBack(at);
             return;
           }
-          inFlight.current = null;
-          // The first scroll of the opening keeps its way back (to where the page was before it).
-          if (back !== null && restore.current === null) {
-            restore.current = back;
-          }
-          const next = waitingTop.current;
-          waitingTop.current = null;
+          const next = at.waitingTop;
+          at.waitingTop = null;
           if (next !== null) {
             onTop(next);
           }

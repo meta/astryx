@@ -14,6 +14,7 @@
  */
 import React from 'react';
 import type {Rect} from '../platform/keyboardReveal';
+import {scrollHostOf} from '../../platform/src/nativeEvent';
 
 /** The view a reveal is for: it scrolls only when this view measures against the scroll view (React Native's `measureLayout`). */
 export interface RevealTarget {
@@ -113,18 +114,47 @@ const SETTLE_FALLBACK_MS = 150;
 /** How long a check waits for the page's content to reach its target again (the bottom bar coming back) at most. */
 const SETTLE_END_WAIT_MS = 1500;
 
-// The one pending check (settleOffset) and its owner: a person's scroll, another reveal, a newer check or the owner's
-// scroll view going away cancels it.
-let pending: {owner: object; cancel: () => void; ended: () => void} | null =
-  null;
+/**
+ * One opening of a surface that reveals a field (a bottom sheet): every scroll the opening starts checks `closed` right
+ * before it scrolls, so nothing scrolls for an opening that has closed. Its close takes its one way back.
+ */
+export interface RevealToken {
+  readonly id: number;
+  closed: boolean;
+}
+
+/**
+ * The key of a scroll view's pending check: its native scroll host (one per scroll view), else the view itself. A page
+ * can have two owners for one scroll view (a ScreenScroll's RevealScroller and the route's chrome scroll source), and
+ * either one's cancel must reach the check.
+ */
+export function revealViewKey(view: unknown): object | null {
+  if (view === null || typeof view !== 'object') {
+    return null;
+  }
+  return scrollHostOf(view) ?? view;
+}
+
+// The one pending check (settleOffset), its scroll view's key and the opening it serves: a person's scroll, another
+// reveal, a newer check, the page's own scroll, the scroll view going away or the opening's close cancels it.
+let pending: {
+  key: object | null;
+  token: RevealToken | undefined;
+  cancel: () => void;
+  ended: () => void;
+} | null = null;
 
 /**
  * Cancels the pending check: a finger on the page, a scroll it starts, or another reveal (keyboard, Popover, sheet).
- * With `owner`, only that owner's check (its scroll view went away).
+ * With `scope`, only the check of that scroll view (its key: `revealViewKey`) or of that opening (its token).
  */
-export function cancelRevealSettle(owner?: object): void {
+export function cancelRevealSettle(scope?: object | null): void {
   const current = pending;
-  if (current === null || (owner !== undefined && current.owner !== owner)) {
+  if (
+    current === null ||
+    scope === null ||
+    (scope !== undefined && current.key !== scope && current.token !== scope)
+  ) {
     return;
   }
   pending = null;
@@ -170,18 +200,19 @@ export function revealStillMissing(
  * top, and the next close twice that). The check runs two frames after the scroll's end report, or `delay` +
  * SETTLE_FALLBACK_MS after the scroll when none comes. It corrects only when the page is still where the scroll left it
  * (two readings a frame apart agree), with one jump and no animation. It never fights a person or another owner: a touch
- * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`); so does `owner`'s scroll view
- * going away. `onDone` runs once, after the check or a cancel (`cancelled`). With `waitEnd`, a page that stopped short waits for its
+ * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`); so does the page's own scroll,
+ * the scroll view (`key`) going away, or the close of the opening it serves (`token`: a closed opening never scrolls). `onDone` runs once, after the check or a cancel (`cancelled`). With `waitEnd`, a page that stopped short waits for its
  * content to reach `target` (no timed retries) and corrects once; a fallback ends the wait if that never comes.
  */
 export function settleOffset(
-  owner: object,
+  key: object | null,
   read: (callback: (offset: number | null) => void) => void,
   target: number,
   delay: number,
   scrollTo: (y: number) => void,
   onDone?: (cancelled: boolean) => void,
   waitEnd?: (target: number, onReached: () => void) => () => void,
+  token?: RevealToken,
 ): void {
   cancelRevealSettle();
   let cancelled = false;
@@ -221,6 +252,10 @@ export function settleOffset(
             finish();
             return;
           }
+          if (token?.closed === true) {
+            finish();
+            return;
+          }
           if (waitEnd === undefined) {
             scrollTo(target);
             finish();
@@ -234,7 +269,7 @@ export function settleOffset(
           const stop = waitEnd(target, () => {
             clearTimeout(fallback);
             stopWait = null;
-            if (!cancelled) {
+            if (!cancelled && token?.closed !== true) {
               scrollTo(target);
             }
             finish();
@@ -257,7 +292,8 @@ export function settleOffset(
   };
   const timer = setTimeout(run, delay + SETTLE_FALLBACK_MS);
   const entry = {
-    owner,
+    key,
+    token,
     cancel: () => {
       cancelled = true;
       clearTimeout(timer);
@@ -310,6 +346,7 @@ export type RevealAbove = (
   animated: boolean,
   target?: RevealTarget,
   room?: RevealRoom | null,
+  token?: RevealToken,
 ) => Promise<(() => void) | null>;
 
 const owners = new WeakMap<object, RevealAbove>();
