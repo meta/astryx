@@ -6349,7 +6349,8 @@ jobs:
       # Which visual plan this pull request runs: the focused check of its
       # touched Core components and their reverse dependents, or the whole plan
       # when the change is broad, its sources need full audits, nothing in its
-      # scope has a stable story, or the focused plan is over budget
+      # scope has a stable story, its touched components have nothing to
+      # capture yet, or the focused plan is over budget
       # (spec:AST-030 FR13). The scout and pr-visual decide with this one step,
       # so the scout shards run exactly when pr-visual needs the whole plan:
       # pr-visual cannot scout every story itself inside its budget.

@@ -281,6 +281,56 @@ describe(
       expect(verdict().status).toBe('skipped');
     });
 
+    // budget answers the scout as check would: the whole plan (exit 3) for
+    // an over-budget scope, a scope with no stable story, and a touched
+    // scope whose stories have no accepted baseline shot yet (a new
+    // component); the focused check (exit 0) otherwise. It captures nothing.
+    it('budget asks for the whole plan exactly where check would', () => {
+      const index = JSON.parse(
+        fs.readFileSync(path.join(storybook, 'index.json'), 'utf8'),
+      );
+      index.entries['core-newwidget--default'] = {
+        type: 'story',
+        id: 'core-newwidget--default',
+        title: 'Core/newwidget',
+        name: 'default',
+        componentPath: '../../packages/core/src/newwidget/index.ts',
+        importPath: './stories/fixture.stories.tsx',
+        tags: ['visual-baseline'],
+      };
+      fs.writeFileSync(
+        path.join(storybook, 'index.json'),
+        JSON.stringify(index),
+      );
+      const over = gate(
+        'budget',
+        '--components',
+        folders[0],
+        '--dependents',
+        folders.join(','),
+      );
+      expect(over.status, over.stderr).toBe(3);
+      expect(over.stdout).toContain('asking for the whole plan');
+      const noStory = gate(
+        'budget',
+        '--components',
+        '',
+        '--dependents',
+        'nosuchfolder',
+      );
+      expect(noStory.status, noStory.stderr).toBe(3);
+      const nothingToCapture = gate('budget', '--components', 'newwidget');
+      expect(nothingToCapture.status, nothingToCapture.stderr).toBe(3);
+      const focused = gate('budget', '--components', folders[0]);
+      expect(focused.status, focused.stderr).toBe(0);
+      expect(focused.stdout).toMatch(
+        /The focused check runs: [1-9]\d* shots\./,
+      );
+      // check asks for the whole plan for the new component too.
+      expect(gate('check', '--components', 'newwidget').status).toBe(3);
+      expect(fs.existsSync(path.join(output, 'verdict.json'))).toBe(false);
+    });
+
     it('names the themes it cannot read, runs no pnpm build, and leaves every theme dist as it was', () => {
       // The plan reads every theme's built source. A pnpm that records being
       // called sits first on the gate's PATH.

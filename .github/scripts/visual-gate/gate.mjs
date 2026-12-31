@@ -25,7 +25,8 @@
  *
  * `budget` takes a focused check's flags, plans it and captures nothing: exit
  * 0 when the focused check runs, 3 when the pull request needs the whole plan
- * instead (nothing in scope has a stable story, or the plan is over budget),
+ * instead (nothing in scope has a stable story, the plan is over budget, or a touched
+ * scope has nothing to capture yet),
  * so the visual scout knows before `pr-visual` whether its shards are needed
  * (spec:AST-030 FR13).
  */
@@ -818,14 +819,20 @@ async function main() {
     }
     case 'budget': {
       // The scout's question (spec:AST-030 FR13): does this focused check
-      // run, or does the pull request need the whole plan? A scope with no
-      // stable story already exits 3 inside plan().
+      // run, or does the pull request need the whole plan? It answers as
+      // check does, in check's order: a scope with no stable story exits 3
+      // inside plan(), an over-budget plan asks for the whole plan, and so
+      // does a touched scope with nothing to capture (runCapture).
       const {shots, componentShotCount = 0} = await plan();
       const overBudget = focusedOverBudget(shots.length, componentShotCount);
       if (overBudget) {
         console.log(
           `${overBudget.measuredShots} ${overBudget.scope} exceeds the ${overBudget.budget}-shot budget; asking for the whole plan.`,
         );
+        process.exit(BROADEN_EXIT_CODE);
+      }
+      if (shots.length === 0 && (components.length > 0 || dependents.length > 0)) {
+        console.log(emptyVisualPlanMessage(plannedScope()));
         process.exit(BROADEN_EXIT_CODE);
       }
       console.log(`The focused check runs: ${shots.length} shots.`);
