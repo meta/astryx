@@ -95,6 +95,7 @@ import {
 import {useAccessibilityFocus} from '../../internal/a11y';
 import {OverMaterialContext} from '../../internal/overMaterial';
 import {PageScrollCleared} from '../../internal/pageScrollCleared';
+import {SheetTopReportContext} from '../../internal/sheetTopReport';
 import {useDismissedReport} from '../../internal/dismissedReport';
 import {SheetFooterRow} from './footerRow';
 
@@ -278,6 +279,21 @@ export function NativeBottomSheet({
   // The name heading goes when the content draws its own visible title (a bottom-sheet DropdownMenu): one heading. Its
   // content's visible title (reported below) takes screen-reader focus once the sheet is presented: UIKit would
   // otherwise pick the first element, Close, and VoiceOver would never say the sheet's name.
+  // The opener keeps its field above the sheet (internal/sheetReveal): the presented panel's top, measured once UIKit has
+  // placed it (presented, or moved to another stop).
+  const reportTop = React.useContext(SheetTopReportContext);
+  const panel = React.useRef<HostInstance>(null);
+  const reportPanelTop = () => {
+    const node = panel.current;
+    if (reportTop === null || node === null) {
+      return;
+    }
+    node.measureInWindow((_x, y, _width, panelHeight) => {
+      if (panelHeight > 0) {
+        reportTop(y);
+      }
+    });
+  };
   const ownsTitle = React.useContext(SheetOwnTitleContext);
   const ownedTitle = React.useRef<HostInstance | null>(null);
   const reportTitle = React.useCallback((node: HostInstance | null) => {
@@ -346,6 +362,7 @@ export function NativeBottomSheet({
           opening.current = null;
           // Anchored surfaces inside measured their trigger while UIKit slid the sheet up: measure again now.
           anchorSettle.setEntered(true);
+          reportPanelTop();
         }}
         {...(onDismissAttempt
           ? {
@@ -359,6 +376,7 @@ export function NativeBottomSheet({
           setStop(index);
           onDetentChange?.(index);
           anchorSettle.notify();
+          reportPanelTop();
         }}
         onUserDismiss={() => {
           dismissedReport.takenAway();
@@ -375,6 +393,7 @@ export function NativeBottomSheet({
         }}>
         <View
           {...base}
+          ref={panel}
           role={purpose === 'required' ? 'alertdialog' : 'dialog'}
           accessibilityLabel={label}
           accessibilityViewIsModal={hasScrim && !isRetained}

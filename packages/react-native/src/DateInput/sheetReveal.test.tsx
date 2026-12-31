@@ -6,7 +6,7 @@
  * jumps under Reduce Motion. Render-model facts (layout events and measures are driven by hand).
  */
 import React from 'react';
-import {Dimensions} from 'react-native';
+import {Dimensions, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
@@ -22,6 +22,11 @@ import {
   useRevealScroller,
 } from '../platform/keyboardReveal';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
+import {
+  PresentationHostProvider,
+  type PresentationHost,
+  type PresentationHostProps,
+} from '../platform/presentationHost';
 import {DateInput} from './DateInput';
 
 type Measure = (
@@ -214,6 +219,49 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     await act(async () => {});
     expect(sheets.length).toBe(2);
     expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("the platform's native sheet (iOS): once UIKit has presented it, the page scrolls the field above its panel, and back on close", async () => {
+    const seen: PresentationHostProps[] = [];
+    function MockHost(props: PresentationHostProps): React.JSX.Element {
+      seen.push(props);
+      return <View testID="sheet-host">{props.children}</View>;
+    }
+    const host: PresentationHost = {
+      isAvailable: () => true,
+      // deprecated-only
+      version: () => null,
+      // /deprecated-only
+      supports: kind => kind === 'sheet',
+      component: MockHost,
+    };
+    const scrollTo = jest.fn();
+    const fieldTop = H - 120;
+    const tree = mount(
+      <PresentationHostProvider host={host}>
+        <Screen>{dateInput}</Screen>
+      </PresentationHostProvider>,
+      fieldTop,
+      scrollTo,
+    );
+    placeField(tree, fieldTop);
+    press(field(tree.root));
+    expect(scrollTo).not.toHaveBeenCalled();
+    // The presented panel, where UIKit placed it.
+    for (const node of tree.root.findAll(
+      each => each.props.role === 'dialog' && each.instance != null,
+    )) {
+      (node.instance as {measureInWindow: Measure}).measureInWindow =
+        callback => callback(8, H - SHEET, W - 16, SHEET);
+    }
+    act(() => seen[seen.length - 1]!.onPresented?.({}));
+    await act(async () => {});
+    const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: shortfall, animated: true});
+    act(() => seen[seen.length - 1]!.onUserDismiss({reason: 'swipe'}));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: true});
   });
 
   it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
