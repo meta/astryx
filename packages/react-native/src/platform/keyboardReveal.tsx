@@ -264,8 +264,14 @@ export function useRevealScroller({
                       view.scrollTo?.({y: before, animated});
                       // The room goes only once the page is back inside its content (after the check, or later when a
                       // touch or another reveal cancelled it): it cannot cut the scroll back short.
-                      settleOffset(made, read, before, settle, to, () =>
-                        room?.clearWhenBack(read),
+                      settleOffset(
+                        made,
+                        read,
+                        before,
+                        settle,
+                        to,
+                        () => room?.clearWhenBack(read),
+                        room?.whenEnd,
                       );
                     });
                   },

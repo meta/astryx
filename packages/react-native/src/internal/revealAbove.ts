@@ -34,8 +34,9 @@ export interface RevealMeasurable {
 const tops = new WeakMap<object, () => number>();
 
 /**
- * Registers where the screen's top chrome (status bar, header, search row) ends, as a window y in dp (the screen's top
- * inset: navigation/chrome/screen). A reveal keeps the whole field below it and below the scroll view's own top.
+ * Registers where the screen's top chrome (status bar, header, search row) ends now, as a window y in dp (the screen's
+ * top inset less a drawn header's collapsed part: navigation/chrome/screen). A reveal keeps the whole field below it
+ * and below the scroll view's own top.
  */
 export function setRevealTop(owner: object, top: () => number): void {
   tops.set(owner, top);
@@ -109,6 +110,8 @@ export function revealVisibleTop(
 
 /** How long after a scroll's planned end the check runs when no scroll-end report comes. */
 const SETTLE_FALLBACK_MS = 150;
+/** How long a check waits for the page's content to reach its target again (the bottom bar coming back) at most. */
+const SETTLE_END_WAIT_MS = 1500;
 
 // The one pending check (settleOffset) and its owner: a person's scroll, another reveal, a newer check or the owner's
 // scroll view going away cancels it.
@@ -140,7 +143,8 @@ export function revealScrollEnded(): void {
  * SETTLE_FALLBACK_MS after the scroll when none comes. It corrects only when the page is still where the scroll left it
  * (two readings a frame apart agree), with one jump and no animation. It never fights a person or another owner: a touch
  * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`); so does `owner`'s scroll view
- * going away. `onDone` runs once, after the check or a cancel.
+ * going away. `onDone` runs once, after the check or a cancel. With `waitEnd`, a page that stopped short waits for its
+ * content to reach `target` (no timed retries) and corrects once; a fallback ends the wait if that never comes.
  */
 export function settleOffset(
   owner: object,
@@ -149,6 +153,7 @@ export function settleOffset(
   delay: number,
   scrollTo: (y: number) => void,
   onDone?: () => void,
+  waitEnd?: (target: number, onReached: () => void) => () => void,
 ): void {
   cancelRevealSettle();
   let cancelled = false;
@@ -171,6 +176,10 @@ export function settleOffset(
       onDone?.();
     }
   };
+  // The page can stop short of `target` because its content is shorter for a moment (Android: the bottom bar slid away
+  // as the page scrolled down, and its room under the content with it; it comes back after the page scrolls up). Then
+  // the check waits for the content to reach `target` again (`waitEnd`: its size report) and corrects once.
+  let stopWait: (() => void) | null = null;
   const check = () => {
     read(first => {
       if (cancelled || first === null || Math.abs(first - target) <= 0.5) {
@@ -180,14 +189,32 @@ export function settleOffset(
       frame(() =>
         read(second => {
           // Still where the scroll left it: nobody else moved the page since.
-          if (
-            !cancelled &&
-            second !== null &&
-            Math.abs(second - first) <= 0.5
-          ) {
-            scrollTo(target);
+          if (cancelled || second === null || Math.abs(second - first) > 0.5) {
+            finish();
+            return;
           }
-          finish();
+          if (waitEnd === undefined) {
+            scrollTo(target);
+            finish();
+            return;
+          }
+          const fallback = setTimeout(() => {
+            stopWait?.();
+            stopWait = null;
+            finish();
+          }, SETTLE_END_WAIT_MS);
+          const stop = waitEnd(target, () => {
+            clearTimeout(fallback);
+            stopWait = null;
+            if (!cancelled) {
+              scrollTo(target);
+            }
+            finish();
+          });
+          stopWait = () => {
+            clearTimeout(fallback);
+            stop();
+          };
         }),
       );
     });
@@ -206,6 +233,8 @@ export function settleOffset(
     cancel: () => {
       cancelled = true;
       clearTimeout(timer);
+      stopWait?.();
+      stopWait = null;
       frames.forEach(id => cancelAnimationFrame(id));
       frames.clear();
       finish();
@@ -231,6 +260,11 @@ export interface RevealRoom {
   clearWhenBack(
     read?: (callback: (offset: number | null) => void) => void,
   ): void;
+  /**
+   * Calls `onReached` once the page's content reaches offset `target` (its size report: a bottom bar coming back, its
+   * room with it), at once if it does now. Returns the stop.
+   */
+  whenEnd(target: number, onReached: () => void): () => void;
   /** The room now (dp), and its changes: for the content padding that draws it. */
   get(): number;
   subscribe(listener: () => void): () => void;

@@ -24,6 +24,7 @@ import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
 import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
 import {setRevealTop, useRevealRoom} from '../../internal/revealAbove';
+import {TopChromeAwayContext} from '../../internal/headerCollapse';
 import {
   RevealScrollerProvider,
   useRevealScroller,
@@ -500,8 +501,8 @@ function useScreenScrollPropsWithFill(
   const isRTL = a.isRTL;
   // Where the screen's top chrome ends over the scroll view, for a reveal above a sheet (internal/revealAbove): the same
   // top a ScreenScroll's reveal keeps clear.
-  const chromeTop = useRef(screen.top);
-  chromeTop.current = screen.top;
+  const chromeTop = useRef(0);
+  chromeTop.current = useRevealTopLine();
   setRevealTop(target, () => chromeTop.current);
   const props = useMemo<ScreenScrollProps>(() => {
     const refreshControl = onRefresh ? (
@@ -695,7 +696,17 @@ export function useScreenContentStyle(
  * the screen's top inset (status bar, native bar, drawn header).
  */
 function useRevealTopInset(): number {
-  return useScreenInsets().top;
+  return useRevealTopLine();
+}
+
+/**
+ * Where the screen's top chrome ends now, as a window y (dp): its top inset less the part of a drawn header that is
+ * collapsed away (the header's report stays at its expanded height while it collapses with the scroll).
+ */
+function useRevealTopLine(): number {
+  const top = useScreenInsets().top;
+  const away = React.useContext(TopChromeAwayContext);
+  return Math.max(0, top - away);
 }
 
 export type ScreenScrollComponentProps = ScrollViewProps & {

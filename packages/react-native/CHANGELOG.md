@@ -13,8 +13,9 @@
   screen that has not scrolled yet (iOS rests below its bars and large title) or after a scroll the page did not report,
   the field moves exactly as far as needed above the sheet, the page returns to the same place when the sheet closes, and
   opening it again from any position reveals the field. When iOS moves the scroll on its own as a large title collapses or
-  expands, the field is put back where it belongs once the scroll settles. The field also stays below the screen's
-  header (taller at a large font size); when the space between the header and the sheet is too small, its top sits just
+  expands, the field is put back where it belongs once the scroll settles. The whole field (its border included)
+  also stays below the screen's header (taller at a large font size; where the header has collapsed with the scroll,
+  below what is left of it); when the space between the header and the sheet is too small, its top sits just
   under the header. A `Popover` whose content fits neither side opens as a bottom sheet the same way: its trigger stays
   above the sheet, and the page returns to exactly where it was when the sheet closes, by any route.
 - **The internal entry (`@astryxdesign/react-native/internal`) no longer exports `chromeScrollReveal`,

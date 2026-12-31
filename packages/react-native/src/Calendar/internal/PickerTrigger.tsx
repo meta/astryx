@@ -63,6 +63,8 @@ export interface PickerTriggerProps {
     ((event: {nativeEvent: {pointerType?: string}}) => void) | undefined;
   /** Receives the press target's view (focus returns to it when the picker closes). */
   readonly reportRef?: ((node: HostInstance | null) => void) | undefined;
+  /** The whole control box (its border and padding included), for a surface that must keep the field in view. */
+  readonly boxRef?: React.RefObject<HostInstance | null> | undefined;
   /** The component's base target props (id, isHidden, the inspector's ref) for the press target. */
   readonly targetProps?: BaseTargetProps | undefined;
 }
@@ -94,6 +96,7 @@ export function PickerTrigger(props: PickerTriggerProps): React.JSX.Element {
     onAccessibilityAction,
     onPointerDown,
     reportRef,
+    boxRef,
     targetProps,
   } = props;
   const s = usePickerTriggerStyles();
@@ -133,6 +136,7 @@ export function PickerTrigger(props: PickerTriggerProps): React.JSX.Element {
     <ControlBox
       component={component}
       size={size}
+      {...(boxRef !== undefined ? {boxRef} : null)}
       isGrouped={isGrouped}
       isFocused={isOpen}
       isDisabled={isDisabled}

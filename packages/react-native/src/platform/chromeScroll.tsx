@@ -862,6 +862,22 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         roomWait = off;
       });
     },
+    whenEnd: (target, onReached) => {
+      if (maxOffset() >= target - 0.5) {
+        onReached();
+        return () => undefined;
+      }
+      const onViewport = () => {
+        if (maxOffset() >= target - 0.5) {
+          viewportListeners.delete(onViewport);
+          onReached();
+        }
+      };
+      viewportListeners.add(onViewport);
+      return () => {
+        viewportListeners.delete(onViewport);
+      };
+    },
     ensure: (shift, from) =>
       new Promise<void>(resolve => {
         roomTurn += 1;
@@ -969,8 +985,14 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
                   scrollTo(before, animated);
                   // The room goes only once the page is back inside its content (after the check, or later when a
                   // touch or another reveal cancelled it): it cannot cut the scroll back short.
-                  settleOffset(source, read, before, settle, to, () =>
-                    revealRoom?.clearWhenBack(read),
+                  settleOffset(
+                    source,
+                    read,
+                    before,
+                    settle,
+                    to,
+                    () => revealRoom?.clearWhenBack(read),
+                    revealRoom?.whenEnd,
                   );
                 });
               });

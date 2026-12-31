@@ -38,39 +38,49 @@ export function useSheetFieldReveal(
   const room = revealRoomOf(chromeSource);
   const latest = React.useRef({owner, reduced, field, room});
   latest.current = {owner, reduced, field, room};
-  // At most one scroll per opening. A report that needs no scroll (the sheet's first report can come before it has its
-  // final height) leaves the next report free to scroll. `opening` counts openings, so a reveal that resolves after its
-  // sheet closed scrolls back at once.
+  // A sheet reports its top as it rises (its first reports can come before it has its full height). Each report whose
+  // top is higher than the last one revealed for scrolls by what is still missing, one at a time: a report that comes
+  // while a scroll runs waits for it, and only the highest waiting one counts. The page comes back to where it was before
+  // the first scroll of the opening. `opening` counts openings, so a reveal that resolves after its sheet closed scrolls
+  // back at once.
   const opening = React.useRef(0);
   const inFlight = React.useRef<number | null>(null);
   const restore = React.useRef<(() => void) | null>(null);
+  const revealedTop = React.useRef<number | null>(null);
+  const waitingTop = React.useRef<number | null>(null);
 
   const onSheetClose = React.useCallback(() => {
     opening.current += 1;
     inFlight.current = null;
+    revealedTop.current = null;
+    waitingTop.current = null;
     const back = restore.current;
     restore.current = null;
     back?.();
   }, []);
 
   const onSheetTop = React.useCallback(
-    (top: number | null) => {
+    function onTop(top: number | null): void {
       if (top === null) {
         onSheetClose();
         return;
       }
+      const at = opening.current;
+      if (revealedTop.current !== null && top >= revealedTop.current - 0.5) {
+        return;
+      }
+      if (inFlight.current === at) {
+        waitingTop.current =
+          waitingTop.current === null ? top : Math.min(waitingTop.current, top);
+        return;
+      }
       const node = latest.current.field();
       const reveal = revealAboveOf(latest.current.owner);
-      const at = opening.current;
-      if (
-        node === null ||
-        reveal === null ||
-        inFlight.current === at ||
-        restore.current !== null
-      ) {
+      if (node === null || reveal === null) {
         return;
       }
       inFlight.current = at;
+      revealedTop.current = top;
       node.measureInWindow((x, y, width, height) => {
         void reveal(
           {x, y, width, height},
@@ -79,17 +89,20 @@ export function useSheetFieldReveal(
           node,
           latest.current.room,
         ).then(back => {
-          if (inFlight.current === at) {
-            inFlight.current = null;
-          }
-          if (back === null) {
-            return;
-          }
           if (opening.current !== at) {
-            back();
+            back?.();
             return;
           }
-          restore.current = back;
+          inFlight.current = null;
+          // The first scroll of the opening keeps its way back (to where the page was before it).
+          if (back !== null && restore.current === null) {
+            restore.current = back;
+          }
+          const next = waitingTop.current;
+          waitingTop.current = null;
+          if (next !== null) {
+            onTop(next);
+          }
         });
       });
     },
