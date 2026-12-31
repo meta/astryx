@@ -223,7 +223,7 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it("the platform's native sheet (iOS): once UIKit has presented it, the page scrolls the field above its panel, and back on close", async () => {
+  it("the platform's native sheet (iOS): once UIKit has presented it, the page scrolls the field above the sheet's top (from its stop's height), and back on close", async () => {
     const seen: PresentationHostProps[] = [];
     function MockHost(props: PresentationHostProps): React.JSX.Element {
       seen.push(props);
@@ -249,21 +249,58 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     placeField(tree, fieldTop);
     press(field(tree.root));
     expect(scrollTo).not.toHaveBeenCalled();
-    // The presented panel, where UIKit placed it.
-    for (const node of tree.root.findAll(
-      each => each.props.role === 'dialog' && each.instance != null,
-    )) {
-      (node.instance as {measureInWindow: Measure}).measureInWindow =
-        callback => callback(8, H - SHEET, W - 16, SHEET);
-    }
     act(() => seen[seen.length - 1]!.onPresented?.({}));
     await act(async () => {});
-    const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+    // The sheet's top from its stop: the detent height above UIKit's floating gap (8 pt), never a measure inside the
+    // presented view (that reads the view's own frame).
+    const sheet = seen[seen.length - 1]!.sheet!;
+    const top = H - sheet.heights![sheet.selectedIndex ?? 0]! - 8;
+    const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - top;
+    expect(shortfall).toBeGreaterThan(0);
     expect(scrollTo).toHaveBeenCalledTimes(1);
     expect(scrollTo).toHaveBeenLastCalledWith({y: shortfall, animated: true});
     act(() => seen[seen.length - 1]!.onUserDismiss({reason: 'swipe'}));
     expect(scrollTo).toHaveBeenCalledTimes(2);
     expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: true});
+  });
+
+  it("the native sheet's content measures in its presented view (iOS: y 0 at the panel's top): a field above the sheet does not move", async () => {
+    const seen: PresentationHostProps[] = [];
+    function MockHost(props: PresentationHostProps): React.JSX.Element {
+      seen.push(props);
+      return <View testID="sheet-host">{props.children}</View>;
+    }
+    const host: PresentationHost = {
+      isAvailable: () => true,
+      // deprecated-only
+      version: () => null,
+      // /deprecated-only
+      supports: kind => kind === 'sheet',
+      component: MockHost,
+    };
+    const scrollTo = jest.fn();
+    const tree = mount(
+      <PresentationHostProvider host={host}>
+        <Screen>{dateInput}</Screen>
+      </PresentationHostProvider>,
+      0,
+      scrollTo,
+    );
+    press(field(tree.root));
+    // A field 40 dp above the sheet's top (the stop's height above UIKit's 8 pt floating gap).
+    const sheet = seen[seen.length - 1]!.sheet!;
+    const top = H - sheet.heights![sheet.selectedIndex ?? 0]! - 8;
+    placeField(tree, top - FIELD.height - 40);
+    // What a measure inside the presented sheet reads on iOS: the presented view's own frame, from y 0.
+    for (const node of tree.root.findAll(
+      each => each.props.role === 'dialog' && each.instance != null,
+    )) {
+      (node.instance as {measureInWindow: Measure}).measureInWindow =
+        callback => callback(0, 0, W - 16, SHEET);
+    }
+    act(() => seen[seen.length - 1]!.onPresented?.({}));
+    await act(async () => {});
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it('a report that needs no scroll (the sheet before its final height) leaves the next report free: one scroll per opening, again after a close', async () => {
