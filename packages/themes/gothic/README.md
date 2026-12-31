@@ -113,8 +113,7 @@ Use semantic theme tokens in components. Gothic's theme source maps the roles
 it owns to named palette stops; components never read raw palette values
 directly. The prebuilt theme and CSS contain resolved values. Changing the
 palette must include the regenerated receipt, selected-reference module, token
-diff, tests, and visual review. Keep `gothicTheme.ts` and the CLI template copy
-synchronized when changing a mapping.
+diff, tests, and visual review. The CLI's theme bundle copies `gothicTheme.ts` at install and pack.
 
 ```ts
 import {gothicPalettes} from '@astryxdesign/theme-gothic';

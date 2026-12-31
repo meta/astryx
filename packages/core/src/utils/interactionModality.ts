@@ -24,7 +24,7 @@
 // so input between consumers is not lost. A second document (a same-origin
 // iframe, a Document Picture-in-Picture window) gets its own store while a
 // consumer there is mounted. Importing this module has no DOM side effects,
-// and server rendering keeps the keyboard-safe default.
+// and server rendering reads `none`.
 
 import {
   useCallback,
@@ -35,7 +35,13 @@ import {
 } from 'react';
 import {isTextEntryControl} from '../keyboard/keyboardHeight';
 
-export type InteractionModality = 'keyboard' | 'pointer';
+/**
+ * `none` until the first key or pointer press. A screen reader can click and
+ * move focus with neither, so `none` can last a whole visit. The focus ring
+ * and a tooltip that keyboard focus opens ask for `keyboard`. Other behavior
+ * asks whether it is `pointer`.
+ */
+export type InteractionModality = 'keyboard' | 'none' | 'pointer';
 
 type InteractionModalityStore = {
   modality: InteractionModality;
@@ -52,8 +58,19 @@ type InteractionModalityStore = {
 };
 
 const interactionModalityStoreKey = Symbol.for(
-  '@astryxdesign/core/interaction-modality/v1',
+  '@astryxdesign/core/interaction-modality/v2',
 );
+
+/**
+ * The modality while no listener is on: the browser counts the page's key
+ * presses from its load, so a key before hydration or before the first
+ * tracking component still counts. A test's fake clock can replace
+ * `eventCounts` with an object that has no `get`.
+ */
+function modalityUnheard(targetDocument: Document): InteractionModality {
+  const counts = targetDocument.defaultView?.performance?.eventCounts;
+  return counts?.get?.('keydown') ? 'keyboard' : 'none';
+}
 
 function getStore(targetDocument: Document): InteractionModalityStore {
   const singletonDocument = targetDocument as Document & {
@@ -61,14 +78,14 @@ function getStore(targetDocument: Document): InteractionModalityStore {
   };
   const existingStore = singletonDocument[interactionModalityStoreKey];
   if (existingStore != null) {
+    if (!existingStore.isListening && existingStore.modality === 'none') {
+      existingStore.modality = modalityUnheard(targetDocument);
+    }
     return existingStore;
   }
 
-  // Default to keyboard: with no interaction yet, focus arrived
-  // programmatically or from the browser restoring it, and showing a ring is
-  // the safe error.
   const store: InteractionModalityStore = {
-    modality: 'keyboard',
+    modality: modalityUnheard(targetDocument),
     isTextEntrySincePointer: false,
     isListening: false,
     onPointerDown: () => {
@@ -329,9 +346,7 @@ export function getInteractionModality(
   if (targetDocument != null) {
     return getStore(targetDocument).modality;
   }
-  return typeof document === 'undefined'
-    ? 'keyboard'
-    : getStore(document).modality;
+  return typeof document === 'undefined' ? 'none' : getStore(document).modality;
 }
 
 /**
@@ -362,7 +377,7 @@ export function isTextEntrySincePointer(
 export function __resetInteractionModalityForTest(): void {
   if (typeof document !== 'undefined') {
     const store = getStore(document);
-    store.modality = 'keyboard';
+    store.modality = 'none';
     store.isTextEntrySincePointer = false;
   }
 }

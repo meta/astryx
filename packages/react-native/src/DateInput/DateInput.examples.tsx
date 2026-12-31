@@ -40,15 +40,11 @@ export const examples = defineExamples<DateInputProps>({
   gaps: [
     {
       kind: 'platform',
-      text: 'The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native controls, which every app links with the platform (iOS UIDatePicker in a native sheet, Android’s Material date picker, each opened from the Astryx field), and without the native platform (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.',
-    },
-    {
-      kind: 'platform',
-      text: 'iOS native: the Astryx field (it shows `format`) opens a real UIDatePicker in a native sheet with Cancel and Done: the inline calendar by default, the wheels with `pickerStyle="wheels"` (a library prop); the calendar draws the system’s own styles and the field never shows the system’s compact pill. Android native: Material 3 colours, not the Astryx accent.',
+      text: 'Drawn only: React Native DateInput never shows the OS picker. Core’s `native` and `adaptive-native` surfaces and its legacy `nativePicker` are not offered, and a theme’s `native.presentation` or the provider’s `nativePresentation` does not change it (naming DateInput there logs one development warning). The default is the bottom-sheet calendar on touch and the popover once a mouse or trackpad is used on the field.',
     },
     {
       kind: 'missing',
-      text: '`calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.',
+      text: '`calendar` is not offered: the Astryx calendar draws Gregorian months.',
     },
     {
       kind: 'missing',
@@ -75,7 +71,6 @@ export const examples = defineExamples<DateInputProps>({
       text: 'The typed field’s calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.',
     },
   ],
-  nativeAdditions: ['native OS picker'],
   platforms: ['ios', 'android'],
   grid: ['size'],
   examples: [
@@ -93,7 +88,7 @@ export const examples = defineExamples<DateInputProps>({
       id: 'presentation',
       title: 'Presentation',
       description:
-        'Astryx draws by default; adaptive-native asks for the OS picker, pickerStyle picks the iOS one.',
+        'The bottom-sheet calendar on touch by default (the popover with a mouse or trackpad); presentation forces one surface.',
       props: {},
       source: [
         '<VStack',
@@ -105,22 +100,8 @@ export const examples = defineExamples<DateInputProps>({
         '    onChange={setValue}',
         '  />',
         '  <DateInput',
-        '    presentation="adaptive-native"',
-        '    label="OS picker"',
-        '    value="2026-03-21"',
-        '    onChange={setValue}',
-        '  />',
-        '  <DateInput',
-        '    presentation="adaptive-native"',
-        '    pickerStyle="inline"',
-        '    label="Inline calendar in a sheet"',
-        '    value="2026-03-21"',
-        '    onChange={setValue}',
-        '  />',
-        '  <DateInput',
-        '    presentation="adaptive-native"',
-        '    pickerStyle="wheels"',
-        '    label="Wheels in a sheet"',
+        '    presentation="bottom-sheet"',
+        '    label="Bottom sheet"',
         '    value="2026-03-21"',
         '    onChange={setValue}',
         '  />',
@@ -145,24 +126,8 @@ export const examples = defineExamples<DateInputProps>({
               />
               <DateInput
                 {...props}
-                presentation="adaptive-native"
-                label="OS picker"
-                value={value ?? ''}
-                onChange={setValue}
-              />
-              <DateInput
-                {...props}
-                presentation="adaptive-native"
-                pickerStyle="inline"
-                label="Inline calendar in a sheet"
-                value={value ?? ''}
-                onChange={setValue}
-              />
-              <DateInput
-                {...props}
-                presentation="adaptive-native"
-                pickerStyle="wheels"
-                label="Wheels in a sheet"
+                presentation="bottom-sheet"
+                label="Bottom sheet"
                 value={value ?? ''}
                 onChange={setValue}
               />
@@ -542,23 +507,12 @@ export const examples = defineExamples<DateInputProps>({
       label: 'Min equals max',
       props: {value: '2026-03-21', min: '2026-03-21', max: '2026-03-21'},
     },
-    {
-      id: 'persian-calendar',
-      label: 'Persian calendar system',
-      props: {calendar: 'persian'},
-    },
     {id: 'popover', label: 'Astryx popover', props: {presentation: 'popover'}},
     {
-      id: 'wheels',
-      label: 'iOS wheels picker',
-      props: {presentation: 'adaptive-native', pickerStyle: 'wheels'},
-    },
-    {
       id: 'native-opt-in',
-      label: 'OS picker under a native opt-in',
+      label: 'Drawn under a native opt-in',
       render: (props, state) => (
-        <AstryxCapabilitiesProvider
-          nativePresentation={{DateInput: 'adaptive-native'}}>
+        <AstryxCapabilitiesProvider nativePresentation="all">
           {controlled('Due date', '2026-03-21')(props, state)}
         </AstryxCapabilitiesProvider>
       ),

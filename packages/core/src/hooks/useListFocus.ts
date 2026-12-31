@@ -21,7 +21,7 @@
 import {useCallback, useRef} from 'react';
 import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
-import {focusForLastInput} from '../utils/focusReturn';
+import {focusForLastInput, hideRingBeforeInput} from '../utils/focusReturn';
 import {enclosingToolbar} from '../utils/enclosingToolbar';
 
 /**
@@ -641,6 +641,7 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
         focusForLastInput(target);
       } else {
         target.focus();
+        hideRingBeforeInput(target);
       }
     },
     [hasRovingTabIndex, setTabIndex, focusFollowsLastInput, tabStopOrder],

@@ -136,6 +136,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   and `family:overlay-dismissal`.
 - The sheet wheels' rest, motion, scroll input, and look — owned by
   `component:DateInput` (FR13–FR15, DEC-1, DEC-2).
+- The month the touch sheet shows, and how it stays in range when `min` or
+  `max` narrows — owned by `component:DateInput` through
+  `DateInput/useBrowsedMonth.ts`, which this sheet calls.
 - Cross-component picker-presentation vocabulary and deprecated-prop mapping —
   owned by `spec:AST-043`.
 

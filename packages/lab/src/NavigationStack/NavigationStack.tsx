@@ -736,6 +736,8 @@ interface Transition {
   top: string;
   /** The screen under it. */
   under: string | null;
+  /** A pop's screen directly above `under` before it (`top` for one screen). */
+  above?: string;
 }
 
 /**
@@ -1048,6 +1050,7 @@ export function NavigationStack<T>({
         kind: 'pop',
         top: leaving.key,
         under: models[models.length - 1].key,
+        above: before[models.length].key,
       };
     } else {
       transition = {
@@ -1527,7 +1530,7 @@ export function NavigationStack<T>({
       backChevron.animator.set({opacity: 1});
       return;
     }
-    const {top, under} = transition;
+    const {top, under, above} = transition;
     const id = transition.id;
     const previous = runningRef.current;
     const wasRunning = previous != null && !previous.done;
@@ -1545,7 +1548,7 @@ export function NavigationStack<T>({
         );
         if (under != null) {
           settle(under, 'top');
-          pendingFocusRef.current = {popped: top, revealed: under};
+          pendingFocusRef.current = {popped: above ?? top, revealed: under};
         }
       } else {
         if (under != null) {
@@ -1625,7 +1628,7 @@ export function NavigationStack<T>({
         );
         if (under != null) {
           settle(under, 'top');
-          pendingFocusRef.current = {popped: top, revealed: under};
+          pendingFocusRef.current = {popped: above ?? top, revealed: under};
         }
       } else {
         if (under != null) {

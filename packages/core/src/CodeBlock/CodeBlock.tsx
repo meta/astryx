@@ -1292,7 +1292,11 @@ export function CodeBlock({
             ? (e: React.KeyboardEvent) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  toggleCollapsed();
+                  // A held key is one press, so its auto-repeat does not
+                  // toggle again.
+                  if (!e.repeat) {
+                    toggleCollapsed();
+                  }
                 }
               }
             : undefined

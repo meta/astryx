@@ -631,7 +631,10 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
       }
       if (e.key === 'Enter') {
         e.preventDefault();
+        // A held Enter is one press. The press that opened the palette can
+        // still be down once a result is highlighted.
         if (
+          !e.repeat &&
           combobox.highlightedIndex >= 0 &&
           combobox.highlightedIndex < selectableItems.length
         ) {

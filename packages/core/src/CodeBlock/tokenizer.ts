@@ -148,6 +148,22 @@ function compile(raw: Grammar): LangDef {
   };
 }
 
+// Built at runtime, as the text-direction classifier builds its own: a source
+// build may rewrite a regular expression literal with a Unicode property
+// escape. A letter may end in a combining mark, as in a decomposed "café".
+const HTML_QUOTATION_AFTER_LETTER = new RegExp(
+  String.raw`(?<=[\p{L}\p{M}\p{N}_])(["'])(?:(?!\1)[^\\\n<]|\\.)*\1`,
+  'u',
+);
+const HTML_DOUBLE_QUOTED = new RegExp(
+  String.raw`(?<![\p{L}\p{M}\p{N}_])"(?:[^"\\]|\\.)*"`,
+  'u',
+);
+const HTML_SINGLE_QUOTED = new RegExp(
+  String.raw`(?<![\p{L}\p{M}\p{N}_])'(?:[^'\\]|\\.)*'`,
+  'u',
+);
+
 function buildLanguagePatterns(lang: string): Grammar | null {
   switch (lang) {
     case 'typescript':
@@ -163,7 +179,9 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'comment', regex: /\/\/[^\n]*/},
           {type: 'string', regex: /`(?:[^`\\]|\\.)*`/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          // A single-quoted string ends on its line, so an apostrophe in JSX
+          // text does not reach the next one.
+          {type: 'string', regex: /'(?:[^'\\\n]|\\.)*'/},
           {type: 'constant', regex: /@[\w]+/},
           {type: 'number', regex: /\b0[xX][0-9a-fA-F_]+\b/},
           {type: 'number', regex: /\b0[bB][01_]+\b/},
@@ -203,8 +221,21 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'tag', regex: /<\/[a-zA-Z][\w-]*\s*>/},
           {type: 'tag', regex: /<[a-zA-Z][\w-]*/},
           {type: 'tag', regex: /\/?>/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          // A quotation that opens right after a letter or a digit, as in
+          // Chinese text with straight quotes, is text up to its partner.
+          {
+            type: 'variable',
+            regex: HTML_QUOTATION_AFTER_LETTER,
+          },
+          // A quote after a letter or a digit is text, as in "don't".
+          {
+            type: 'string',
+            regex: HTML_DOUBLE_QUOTED,
+          },
+          {
+            type: 'string',
+            regex: HTML_SINGLE_QUOTED,
+          },
           {type: 'attribute', regex: /\b[a-zA-Z_:][\w:.-]*(?=\s*=)/},
           {type: 'operator', regex: /=/},
         ],
@@ -216,6 +247,14 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
+          // An unquoted url() is one string; the // in it starts no comment.
+          // The look back is bounded: it runs at every position, so an
+          // unbounded one costs time quadratic in a run of whitespace.
+          {
+            type: 'string',
+            regex:
+              /(?<=\burl\([ \t]{0,16})[^\s"'()$@][^\s"'()]*(?=[ \t]{0,16}\))/i,
+          },
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
@@ -244,8 +283,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
-          {type: 'string', regex: /"""[\s\S]*?"""/},
-          {type: 'string', regex: /'''[\s\S]*?'''/},
+          {type: 'string', regex: /f?"""[\s\S]*?"""/},
+          {type: 'string', regex: /f?'''[\s\S]*?'''/},
           {type: 'string', regex: /f"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /f'(?:[^'\\]|\\.)*'/},
           {type: 'comment', regex: /#[^\n]*/},
@@ -296,7 +335,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           {type: 'comment', regex: /\/\*[\s\S]*?\*\//},
           {type: 'comment', regex: /\/\/[^\n]*/},
-          {type: 'comment', regex: /#[^\n]*/},
+          // #[ opens an attribute, not a comment.
+          {type: 'comment', regex: /#(?!\[)[^\n]*/},
           {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
           {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
           {type: 'variable', regex: /\$[a-zA-Z_][\w]*/},
@@ -341,8 +381,10 @@ function buildLanguagePatterns(lang: string): Grammar | null {
         patterns: [
           // A # inside a word, as in a URL fragment, starts no comment.
           {type: 'comment', regex: /(?<!\S)#[^\n]*/},
-          {type: 'string', regex: /"(?:[^"\\]|\\.)*"/},
-          {type: 'string', regex: /'(?:[^'\\]|\\.)*'/},
+          // A quote inside a plain scalar is text, as in "don't". In single
+          // quotes, '' is the only escape.
+          {type: 'string', regex: /(?<![^\s[{,:])"(?:[^"\\]|\\.)*"/},
+          {type: 'string', regex: /(?<![^\s[{,:])'(?:[^']|'')*'/},
           {type: 'constant', regex: /\b(true|false|yes|no|on|off|null|~)\b/i},
           {type: 'variable', regex: /[&*][\w]+/},
           {type: 'type', regex: /!!\w+/},
@@ -367,7 +409,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
           {type: 'keyword', regex: /^---$/m},
           {type: 'keyword', regex: /^\*\*\*$/m},
           {type: 'string', regex: /\*\*(?:[^*]|\*(?!\*))+\*\*/},
-          {type: 'string', regex: /\*(?:[^*])+\*/},
+          // Emphasis has no space inside its stars, so a * bullet is not one.
+          {type: 'string', regex: /\*(?!\s)[^*]+(?<!\s)\*/},
           {type: 'constant', regex: /`[^`]+`/},
           {type: 'function', regex: /\[(?:[^\]])+\]\([^)]+\)/},
           {type: 'comment', regex: /^>\s+.*/m},

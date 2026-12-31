@@ -54,6 +54,8 @@ export {useTableColumnSettings} from './plugins/columnSettings';
 export {useTableColumnSettingsState} from './plugins/columnSettings';
 export {useTableColumnResize} from './plugins/columnResize';
 export {useTableStickyColumns} from './plugins/stickyColumns';
+export {useTableSticky} from './plugins/sticky';
+export {useTableHeaderGroups} from './plugins/headerGroups';
 export {useTableGroupedRows} from './plugins/groupedRows';
 export {tableAccessibilityGrid} from './plugins/accessibility';
 export {useTableRowIndex} from './plugins/rowIndex';
@@ -77,6 +79,7 @@ export {
 } from './columnUtils';
 export type {
   TableColumn,
+  TableColumnHeaderGroup,
   TableColumnAlign,
   TableVerticalAlign,
   ColumnWidth,
@@ -143,6 +146,8 @@ export type {
 } from './plugins/columnSettings';
 export type {UseTableColumnResizeConfig} from './plugins/columnResize';
 export type {UseTableStickyColumnsConfig} from './plugins/stickyColumns';
+export type {UseTableStickyConfig} from './plugins/sticky';
+export type {TableStickyCapability} from './tableStickyCapability';
 export type {UseTableRowExpansionConfig} from './plugins/rowExpansion';
 export type {UseTableRowIndexConfig} from './plugins/rowIndex';
 export type {UseTableInfiniteScrollConfig} from './plugins/infiniteScroll';

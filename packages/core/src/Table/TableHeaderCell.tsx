@@ -15,7 +15,7 @@
  */
 
 import {use, useRef, type ReactNode} from 'react';
-import {TableOwnContext} from './TableOwnContext';
+import {TableStickyHeaderContext} from './TableStickyHeaderContext';
 import type {BaseProps} from '../BaseProps';
 import * as stylex from '@stylexjs/stylex';
 import {
@@ -33,7 +33,11 @@ import {
   containerEdgeStyles,
   cutHeadingStyles,
 } from './table.stylex';
-import {useTableContext, mergeXStyle} from './useTableCellStyles';
+import {
+  mergeXStyle,
+  tableColumnDividerStyles,
+  useTableContext,
+} from './useTableCellStyles';
 import {
   hasTableContextActions,
   wrapInTableContextMenu,
@@ -119,20 +123,6 @@ const headerDividerStyles = stylex.create({
   },
 });
 
-// With a scroll container the Header section sticks to it (TableHeader), so
-// each cell takes an opaque surface. Under collapsed borders a stuck cell's
-// border stays behind with the grid, so an inset shadow on the cell's own
-// surface draws the divider. The border keeps its width, so the layout does
-// not move. A pinned cell draws no second divider.
-const stickyHeaderStyles = stylex.create({
-  cell: {
-    backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
-    boxShadow: `inset 0 calc(-1 * ${borderVars['--border-width']}) 0 ${colorVars['--color-border']}`,
-    borderBottomColor: 'transparent',
-    '--_table-row-divider-width': '0px',
-  },
-});
-
 const headerTriggerStyles = stylex.create({
   unpositioned: {
     position: 'static',
@@ -145,22 +135,6 @@ const headerTriggerStyles = stylex.create({
 const headerMenuCellStyles = stylex.create({
   cell: {
     position: 'relative',
-  },
-});
-
-const dividerColumnStyles = stylex.create({
-  cell: {
-    borderInlineEndWidth: {
-      default: borderVars['--border-width'],
-      ':last-child': '0',
-    },
-    // A pinned cell draws this divider itself (useTableStickyColumns).
-    '--_table-column-divider-width': {
-      default: borderVars['--border-width'],
-      ':last-child': '0px',
-    },
-    borderInlineEndStyle: 'solid',
-    borderInlineEndColor: colorVars['--color-border'],
   },
 });
 
@@ -193,7 +167,7 @@ export function TableHeaderCell({
   ...props
 }: TableHeaderCellProps) {
   const ctx = useTableContext();
-  const scrollContainer = use(TableOwnContext)?.scrollContainer;
+  const stickyHeader = use(TableStickyHeaderContext);
 
   // Only a truncating heading can be cut. Keyboard focus inside the cell (a
   // sortable header's sort control) then shows it in full in a tooltip.
@@ -220,13 +194,13 @@ export function TableHeaderCell({
     );
     // Column dividers come from the shared builder (column axis only).
     if (ctx.dividers === 'columns' || ctx.dividers === 'grid') {
-      cellStyles.push(dividerColumnStyles.cell);
+      cellStyles.push(tableColumnDividerStyles.cell);
     }
     if (hasContextMenu) {
       cellStyles.push(headerMenuCellStyles.cell);
     }
-    if (scrollContainer) {
-      cellStyles.push(stickyHeaderStyles.cell);
+    if (stickyHeader != null) {
+      cellStyles.push(stickyHeader.cell, stickyHeader.lastRowEnd[ctx.density]);
     }
   }
 
@@ -260,7 +234,10 @@ export function TableHeaderCell({
       {...props}
       {...mergeProps(
         themeProps('table-header-cell', {density: ctx?.density}),
-        stylex.props(...mergeXStyle(cellStyles, xstyle)),
+        stylex.props(
+          ...mergeXStyle(cellStyles, xstyle),
+          ctx != null && stickyHeader?.cellSurface,
+        ),
         incomingClassName,
         incomingStyle,
       )}

@@ -41,7 +41,7 @@ export function sourceFiles() {
     fs
       .readdirSync(path.join(REPO, root), {recursive: true})
       .map(String)
-      .map(file => path.join(root, file))
+      .map(file => path.join(root, file).split(path.sep).join('/'))
       .filter(file => SOURCE_FILE.test(file) && !NOT_SHIPPED.test(file)),
   ).sort();
 }

@@ -593,6 +593,29 @@ describe('actual Table virtualization', () => {
     cleanup();
   });
 
+  it('with isScrollable={false}, adds no scroll area of its own', () => {
+    function Unscrolled() {
+      const virtualization = useTableRowsVirtualization({
+        rowHeight: 48,
+        initialViewportHeight: 240,
+      });
+      return (
+        <Table
+          data={data}
+          columns={columns}
+          idKey="id"
+          virtualization={virtualization}
+          isScrollable={false}
+        />
+      );
+    }
+    render(<Unscrolled />);
+    const table = screen.getByRole('table');
+    expect(table.closest('[role="group"]')).toBeNull();
+    expect(table.closest('[tabindex]')).toBeNull();
+    cleanup();
+  });
+
   it('preserves legacy full rendering and empty-state semantics', () => {
     const {container} = render(
       <Table data={data} columns={columns} idKey="id" />,

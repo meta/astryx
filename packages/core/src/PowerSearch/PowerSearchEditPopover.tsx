@@ -21,6 +21,7 @@ import {HStack, VStack} from '../Stack';
 import {Icon} from '../Icon';
 import {TreeList, type TreeListItemData} from '../TreeList';
 import {FOCUSABLE_SELECTOR} from '../hooks/focusableSelector';
+import {attemptFocus} from '../utils/focusReturn';
 import {isImeKeyEvent} from '../utils/ime';
 import {spacingVars, typeScaleVars} from '../theme/tokens.stylex';
 import {
@@ -681,7 +682,10 @@ function valueEditorKey(filter: {field: string; operator?: string}): string {
 // Focus waits one frame, so the value editor's controls are laid out first.
 function focusFirstControl(container: HTMLDivElement) {
   const frame = requestAnimationFrame(() => {
-    container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)?.focus();
+    const first = container.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+    if (first != null) {
+      attemptFocus(first);
+    }
   });
   return () => cancelAnimationFrame(frame);
 }

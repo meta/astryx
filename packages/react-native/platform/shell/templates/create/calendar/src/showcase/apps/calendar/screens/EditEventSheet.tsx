@@ -3,8 +3,8 @@
 /**
  * The event editor (a full-height form sheet): Cancel, the title (New Event / Edit Event) and Add / Done in its bar
  * (from the first accessibility text size the title takes its own line under Cancel and Add, which stay on the top line);
- * then the title and place; All-day; Starts and Ends with the library's DateInput and TimeInput (the platform's own
- * compact pickers where the native presentation host has them, the library's sheet elsewhere); Repeat and Alert
+ * then the title and place; All-day; Starts and Ends with the library's DateInput and TimeInput (the dates open the
+ * library's drawn calendar; the times, the platform's picker where the host has one); Repeat and Alert
  * (library Selectors); the calendar as a row of colour swatches (a stand-in); notes. Moving the start keeps the duration; an end
  * before the start marks the end and holds Done. Leaving with changes asks first (library AlertDialog): Cancel, a swipe
  * down and Android back alike (React Navigation's `usePreventRemove` holds the form-sheet route; QA-A-4: Back used to
@@ -237,8 +237,6 @@ export function EditEventSheet({
                 isLabelHidden
                 value={draft.startDate}
                 onChange={date => date && moveStart(date, draft.startMinutes)}
-                presentation="adaptive-native"
-                pickerStyle="compact"
                 format="date"
               />
               {!draft.isAllDay ? (
@@ -272,8 +270,6 @@ export function EditEventSheet({
                 value={draft.endDate}
                 min={draft.startDate}
                 onChange={endDate => endDate && set({endDate})}
-                presentation="adaptive-native"
-                pickerStyle="compact"
                 format="date"
                 {...(!isValid && draft.endDate < draft.startDate
                   ? {

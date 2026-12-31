@@ -20,7 +20,7 @@ export default {
     "datechooser",
   ],
   usage: {
-    description: "Type a date or pick it from a calendar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- The default draws the Astryx field and calendar (library default `adaptive-bottom-sheet`; core’s is `adaptive-native`). The OS picker shows only where a theme (`native.presentation`, iOS Default) or the provider’s `nativePresentation` opts in, or `presentation` asks; it comes from the native controls, which every app links with the platform (iOS UIDatePicker in a native sheet, Android’s Material date picker, each opened from the Astryx field), and without the native platform (Jest, the web, an app without the native code) `native` and `adaptive-native` open the Astryx bottom-sheet calendar, the popover on a fine pointer.\n- iOS native: the Astryx field (it shows `format`) opens a real UIDatePicker in a native sheet with Cancel and Done: the inline calendar by default, the wheels with `pickerStyle=\"wheels\"` (a library prop); the calendar draws the system’s own styles and the field never shows the system’s compact pill. Android native: Material 3 colours, not the Astryx accent.\n- `calendar` (core main) decides the presentation only: a non-Gregorian calendar never uses the native picker, but the Astryx calendar still draws Gregorian months. Inside an InputGroup the field is always the Astryx field.\n- dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).\n- Clearing reports `’’` (core: undefined); weekStartsOn takes the numbers 0–6 only.\n- On touch the Astryx field is one press target (the calendar glyph and the date, role button) that opens the calendar from a tap anywhere on it, with no virtual keyboard; a date is typed once a mouse or trackpad is used on the field (core’s field takes typed text where it opens the popover, on every pointer, and none where it opens the bottom sheet). Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Tapping the label does not open or focus the field (React Native has no label-for relation); a tap anywhere on the box does.\n- The typed field’s calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.\n- Not offered here: `onEntryErrorChange` (web only).\n\nNative additions: native OS picker.",
+    description: "Type a date or pick it from a calendar.\n\nOn React Native (iOS and Android): partial: the differences from the web component are below.\n\nDifferences from the web component:\n- Drawn only: React Native DateInput never shows the OS picker. Core’s `native` and `adaptive-native` surfaces and its legacy `nativePicker` are not offered, and a theme’s `native.presentation` or the provider’s `nativePresentation` does not change it (naming DateInput there logs one development warning). The default is the bottom-sheet calendar on touch and the popover once a mouse or trackpad is used on the field.\n- `calendar` is not offered: the Astryx calendar draws Gregorian months.\n- dateConstraints and changeAction are web-only (a predicate and a promise-returning action are not portable callbacks); format keeps its named values (the formatter function arm is not offered).\n- Clearing reports `’’` (core: undefined); weekStartsOn takes the numbers 0–6 only.\n- On touch the Astryx field is one press target (the calendar glyph and the date, role button) that opens the calendar from a tap anywhere on it, with no virtual keyboard; a date is typed once a mouse or trackpad is used on the field (core’s field takes typed text where it opens the popover, on every pointer, and none where it opens the bottom sheet). Typed dates read the locale’s numeric order, month names in the locale or English, and ISO; other spellings revert on blur. An entry outside min/max reverts instead of showing a message.\n- disabledMessage shows on a long press of the field and is the accessibility hint; core shows it on hover/keyboard focus.\n- Tapping the label does not open or focus the field (React Native has no label-for relation); a tap anywhere on the box does.\n- The typed field’s calendar button is named “Choose date,” followed by the field’s label, in English until the strings catalog has the words; the month actions use Intl.RelativeTimeFormat and are English where the engine lacks it.\n- Not offered here: `onEntryErrorChange` (web only).",
     bestPractices: [
       {
         guidance: true,
@@ -160,20 +160,10 @@ export default {
       default: "'date_long'",
     },
     {
-      name: "calendar",
-      type: "'gregory' | 'iso8601' | 'buddhist' | 'roc' | 'japanese' | 'persian' | 'indian' | 'hebrew' | 'chinese' | 'dangi' | 'coptic' | 'ethiopic' | 'ethioaa' | 'islamic-civil' | 'islamic-tbla' | 'islamic-umalqura'",
-      description: "The calendar system of the field (values stay Gregorian ISO dates). Here it decides the presentation only: a calendar other than gregory or iso8601 never uses the native picker (the system picker is Gregorian) — 'native' and 'adaptive-native' show the popover when a mouse or trackpad is used and the bottom sheet on touch, and an explicit 'native' warns in development. The Astryx surfaces still draw Gregorian months (gap). Default: 'gregory'.",
-    },
-    {
       name: "presentation",
-      type: "'popover' | 'bottom-sheet' | 'native' | 'adaptive-bottom-sheet' | 'adaptive-native'",
-      description: "Unset: the library default 'adaptive-bottom-sheet' (Astryx's bottom-sheet calendar on touch, the popover on a fine pointer), unless a theme that prefers platform controls (`native.presentation`, iOS Default) or the provider's `nativePresentation` (`'all'`, `{DateInput: 'adaptive-native'}`) opts in to native. 'adaptive-native': the OS picker on touch where the platform host is present (iOS UIDatePicker, Android's Material date picker), else the bottom sheet; the popover on a fine pointer; 'native' always the OS picker (the Astryx surface with a development warning where no host is present); 'popover' and 'bottom-sheet' force that Astryx surface on every pointer. A native picker never shows weekStartsOn, numberOfMonths or a non-Gregorian calendar; those keep the Astryx surface.",
+      type: "'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet'",
+      description: "Which Astryx surface draws the date picker. 'adaptive-bottom-sheet' (default): the bottom-sheet calendar on touch, the popover once a mouse or trackpad is used on the field; 'popover' and 'bottom-sheet' force that surface on every pointer. React Native DateInput never shows the OS picker: a theme's `native.presentation` or the provider's `nativePresentation` does not change it.",
       default: "'adaptive-bottom-sheet'",
-    },
-    {
-      name: "pickerStyle",
-      type: "'compact' | 'inline' | 'wheels'",
-      description: "iOS only (ignored on Android): which UIDatePicker the native presentation (presentation 'native', or 'adaptive-native' with the platform host) opens. The Astryx field opens it in a native sheet with Cancel and Done: 'compact' (default) the inline calendar for a date or a date and time and the wheels for a time; 'inline' the inline calendar, or a time list for a time; 'wheels' the wheels. The field never shows the system's compact pill.",
     },
   ],
   examples: [
@@ -199,22 +189,8 @@ import {DateInput, VStack} from '@astryxdesign/react-native';
     onChange={setValue}
   />
   <DateInput
-    presentation="adaptive-native"
-    label="OS picker"
-    value="2026-03-21"
-    onChange={setValue}
-  />
-  <DateInput
-    presentation="adaptive-native"
-    pickerStyle="inline"
-    label="Inline calendar in a sheet"
-    value="2026-03-21"
-    onChange={setValue}
-  />
-  <DateInput
-    presentation="adaptive-native"
-    pickerStyle="wheels"
-    label="Wheels in a sheet"
+    presentation="bottom-sheet"
+    label="Bottom sheet"
     value="2026-03-21"
     onChange={setValue}
   />

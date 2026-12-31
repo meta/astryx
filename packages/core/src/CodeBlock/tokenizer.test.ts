@@ -13,6 +13,17 @@ import {
 import type {TokenLine} from './tokenizer';
 
 describe('tokenize', () => {
+  it('starts no Markdown emphasis at a * bullet', () => {
+    const code = '* one\n* two *em*\n* three';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'markdown').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ['*em*'], []]);
+  });
+
   it('returns per-line tokens with line-relative offsets', () => {
     const code = 'const x = 1;\nlet y = 2;';
     const result = tokenize(code, 'typescript');
@@ -33,6 +44,37 @@ describe('tokenize', () => {
     expect(letToken).toEqual({type: 'keyword', start: 0, end: 3});
   });
 
+  it('starts no HTML string at an apostrophe in text', () => {
+    const code =
+      "<p>Don't</p>\n<p>cafe\u0301's</p>\n<a href='x' id=\"y\">It's</a>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'html').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], [], ["'x'", '"y"']]);
+  });
+
+  it.each(['<p>他说"你好！"然后走了。</p>'])(
+    'paints no HTML string for a quotation right after a letter in %s',
+    line => {
+      const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+      const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+      expect(painted).toContainEqual(['tag', '</p>']);
+      expect(painted.filter(([type]) => type === 'string')).toEqual([]);
+    },
+  );
+
+  it('ends a quotation that opens an HTML paragraph at its own quote', () => {
+    const line = '<p>"Stop!" he said.</p>';
+    const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+    const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+    expect(painted).toContainEqual(['string', '"Stop!"']);
+    expect(painted).toContainEqual(['tag', '</p>']);
+    expect(painted.filter(([type]) => type === 'string')).toHaveLength(1);
+  });
+
   it('omits default-type tokens (variable for JS)', () => {
     const code = 'const foo = bar;';
     const result = tokenize(code, 'typescript');
@@ -44,8 +86,30 @@ describe('tokenize', () => {
     expect(variableTokens).toEqual([]);
   });
 
+  it('ends a single-quoted JavaScript string on its line', () => {
+    const code = "<p>Don't</p>\nconst s = 'x';\n<p>It's</p>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'tsx').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ["'x'"], []]);
+  });
+
   it('returns empty array for unknown languages', () => {
     expect(tokenize('hello', 'unknown')).toEqual([]);
+  });
+
+  it('reads a triple-quoted Python f-string as one string', () => {
+    const code = 'q = f"""a "b" # c"""\nn = 1';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'python').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([['f"""a "b" # c"""'], []]);
   });
 
   it('tokenizes JSON correctly', () => {
@@ -67,6 +131,17 @@ describe('tokenize', () => {
     expect(code.slice(num!.start, num!.end)).toBe('42');
   });
 
+  it('starts no PHP comment at an attribute', () => {
+    const code = '#[Route("/x")]\nf(); # c';
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'php').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'comment')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], ['# c']]);
+  });
+
   it('handles empty lines', () => {
     const code = 'const a = 1;\n\nconst b = 2;';
     const result = tokenize(code, 'typescript');
@@ -81,6 +156,37 @@ describe('tokenize', () => {
     // The multi-line string spans lines, but our line tokenizer works per-line
     // so the first line gets the start of the string
     expect(result.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('reads an unquoted CSS url() as a string, not a comment', () => {
+    const code = 'a { background: url(https://x.com/a.png); color: red; } // c';
+    const tokens = tokenize(code, 'scss')[0].map(t => [
+      t.type,
+      code.slice(t.start, t.end),
+    ]);
+    expect(tokens).toContainEqual(['string', 'https://x.com/a.png']);
+    expect(tokens).toContainEqual(['property', 'color']);
+    expect(tokens.filter(([type]) => type === 'comment')).toEqual([
+      ['comment', '// c'],
+    ]);
+  });
+
+  it('reads a long run of CSS whitespace in time linear in its length', () => {
+    // The url() rule looks back for its opener at every position, so an
+    // unbounded look back costs time quadratic in a whitespace run.
+    const fastest = (code: string) => {
+      let best = Infinity;
+      for (let i = 0; i < 3; i++) {
+        const start = performance.now();
+        tokenize(code, 'css');
+        best = Math.min(best, performance.now() - start);
+      }
+      return best;
+    };
+    const blank = Array.from({length: 800}, () => ' '.repeat(50)).join('\n');
+    const words = Array.from({length: 800}, () => 'a'.repeat(50)).join('\n');
+    // Linear is about 1x the same length of words; quadratic is 50x or more.
+    expect(fastest(blank)).toBeLessThan(fastest(words) * 10 + 20);
   });
 
   it('tokenizes CSS properties', () => {
@@ -112,6 +218,25 @@ describe('tokenize', () => {
       ]);
     },
   );
+
+  it('starts no YAML string at a quote inside a plain scalar', () => {
+    const code =
+      "a: don't\nb: 'it''s'\nc: it's\nd: 'C:\\' # dir\ne: say\"hi\"\nf: ['x',\"y\"]";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'yaml').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([
+      [],
+      ["'it''s'"],
+      [],
+      ["'C:\\'"],
+      [],
+      ["'x'", '"y"'],
+    ]);
+  });
 
   it('handles trailing newline', () => {
     const code = 'const x = 1;\n';

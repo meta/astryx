@@ -112,6 +112,7 @@ import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useSize} from '../SizeContext/SizeContext';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {useLocale} from '../i18n';
 import {
@@ -1793,10 +1794,12 @@ function PointerDateTimeField({
           {...fieldFrameProps}
           ref={usesNativePicker ? undefined : popover.triggerRef}
           {...mergeProps(
-            themeProps('date-time-input-date-segment', {
-              size,
-              status: fieldStatus?.type ?? null,
-            }),
+            withFieldBox(
+              themeProps('date-time-input-date-segment', {
+                size,
+                status: fieldStatus?.type ?? null,
+              }),
+            ),
             stylex.props(
               inputWrapperStyles.base,
               inputWrapperStyles.textField,
@@ -1963,10 +1966,12 @@ function PointerDateTimeField({
           // otherwise open the list mid-gesture.
           onPointerDown={hasTimeOptions ? markTimePointerActive : undefined}
           {...mergeProps(
-            themeProps('date-time-input-time-segment', {
-              size,
-              status: timeStatus?.type ?? null,
-            }),
+            withFieldBox(
+              themeProps('date-time-input-time-segment', {
+                size,
+                status: timeStatus?.type ?? null,
+              }),
+            ),
             stylex.props(
               inputWrapperStyles.base,
               inputWrapperStyles.textField,

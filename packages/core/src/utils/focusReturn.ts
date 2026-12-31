@@ -11,7 +11,8 @@
  *   into view (`revealReturnTarget`); the path that moves
  *   focus out of removed or hidden content; and the focus return that
  *   Popover, Dialog and DropdownMenu run as they close (`trackLayerFocus`,
- *   `restoreLayerFocus`).
+ *   `restoreLayerFocus`); the opener of a layer whose content takes focus
+ *   before the layer records it (`noteFocusSource`, `takeLayerOpener`).
  * @position Utility; used by the focus trap (Popover, Drawer), by Dialog,
  *   DropdownMenu, BottomSheet and disclosures that hide focused content, and
  *   by useFocusAcrossSwap. isFocusDetached lives in isFocusDetached.ts,
@@ -29,6 +30,8 @@ import {
   getInteractionModality,
   type InteractionModality,
 } from './interactionModality';
+import {subscribeInput} from './inputStream';
+import {isTextEntryControl} from '../keyboard/keyboardHeight';
 import {isFocusDetached} from './isFocusDetached';
 import {
   isElement,
@@ -206,6 +209,66 @@ export function focusForLastInputTemporarily(
 }
 
 /**
+ * Hides the ring of focus that Astryx moved before the first input. The ring
+ * comes back at the first key without Meta, Alt or Control, or when focus moves
+ * on. Call it after the move, with a node of the same document. The token hides
+ * the ring and leaves the element matching `:focus-visible`. A text field keeps
+ * its ring. Internal.
+ */
+export function hideRingBeforeInput(node: Node): void {
+  const doc = node.ownerDocument;
+  const view = doc?.defaultView;
+  const focused = doc?.activeElement;
+  if (
+    view == null ||
+    focused == null ||
+    isTextEntryControl(focused) ||
+    getInteractionModality(node) !== 'none'
+  ) {
+    return;
+  }
+  // A theme scope can set the token again, so the nearest scope takes it.
+  const {style} =
+    focused.closest<HTMLElement>('[data-astryx-theme]') ??
+    focused.ownerDocument.documentElement;
+  const show = () => {
+    style.removeProperty('--focus-outline-style');
+    stopKeys();
+    stopFocus();
+  };
+  const stopKeys = subscribeInput(view, 'keydown', event => {
+    // A shortcut chord does not set the modality.
+    if (!event.metaKey && !event.altKey && !event.ctrlKey) {
+      show();
+    }
+  });
+  const stopFocus = subscribeInput(view, 'focusin', event => {
+    // The same control takes focus again when its window does.
+    if (event.target !== focused) {
+      show();
+    }
+  });
+  style.setProperty('--focus-outline-style', 'none');
+}
+
+/**
+ * Attempt to focus an element. Returns true if focus was successful.
+ * Internal.
+ */
+export function attemptFocus(
+  element: HTMLElement,
+  options?: FocusOptions,
+): boolean {
+  try {
+    element.focus(options);
+    hideRingBeforeInput(element);
+  } catch {
+    // Some elements may throw on focus
+  }
+  return element.ownerDocument.activeElement === element;
+}
+
+/**
  * Move focus programmatically so its ring follows the last input. After pointer input the browser's
  * focus option keeps the element from matching `:focus-visible`, which is the
  * one way to reach an element the overlay does not render: the consumer's
@@ -242,6 +305,7 @@ export function focusForLastInput(
     } else {
       element.focus(options);
     }
+    hideRingBeforeInput(element);
     return;
   }
   // Focusing the element that already has focus does nothing, so a ring the
@@ -440,6 +504,47 @@ export function prepareFocusReturnOnRemoval(
       }
     });
   };
+}
+
+// The element focus left as it entered a layer that had not opened yet. A
+// field with `autoFocus` takes focus while React commits it, before the layer
+// records its opener.
+const focusSources = sharedWeakMap<Element, HTMLElement>(
+  'utils/focus-return/focus-sources',
+  1,
+);
+
+/**
+ * Notes where focus came from as it enters a layer from outside. Call it from
+ * the layer root's capture `focus` handler while the layer is not yet open.
+ */
+export function noteFocusSource(event: {
+  readonly currentTarget: Element;
+  readonly relatedTarget: EventTarget | null;
+}): void {
+  const {currentTarget: layer, relatedTarget: from} = event;
+  if (
+    !focusSources.has(layer) &&
+    isHTMLElement(from) &&
+    !layer.contains(from)
+  ) {
+    focusSources.set(layer, from);
+  }
+}
+
+/**
+ * The element that opens `layer` now: the focused element, or, once focus is
+ * already inside the layer, the one `noteFocusSource` noted. Undefined when
+ * focus is inside and nothing was noted, as in a StrictMode replay, so the
+ * caller keeps the opener it has.
+ */
+export function takeLayerOpener(
+  layer: Element,
+): HTMLElement | null | undefined {
+  const source = focusSources.get(layer);
+  focusSources.delete(layer);
+  const focused = document.activeElement as HTMLElement | null;
+  return focused != null && layer.contains(focused) ? source : focused;
 }
 
 /** Where the opener sat among one ancestor's tab stops when its layer opened. */
