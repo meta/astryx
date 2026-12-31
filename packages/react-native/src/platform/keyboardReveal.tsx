@@ -32,6 +32,7 @@ import {scrollHostOf} from '../../platform/src/nativeEvent';
 import {
   cancelRevealSettle,
   readPageOffset,
+  revealStillMissing,
   revealVisibleTop,
   setRevealAbove,
   settleOffset,
@@ -238,10 +239,11 @@ export function useRevealScroller({
           const scroll = () =>
             view.measureInWindow((_x, y, _width, height) => {
               // `topInset` is the chrome's bottom as a window line (the screen's top inset).
+              const startTop = settings.current.topInset;
               const shift = revealShift(
                 rect,
                 0,
-                revealVisibleTop(y, settings.current.topInset),
+                revealVisibleTop(y, startTop),
                 Math.min(y + height, line),
               );
               if (shift <= 0) {
@@ -258,8 +260,42 @@ export function useRevealScroller({
                 void (room?.ensure(shift, before) ?? Promise.resolve()).then(
                   () => {
                     view.scrollTo?.({y: before + shift, animated});
-                    // iOS can move the offset on its own (a large title collapsing or expanding).
-                    settleOffset(made, read, before + shift, settle, to);
+                    // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is
+                    // at rest, a header that collapsed with the scroll has freed room: the field moves up by what is
+                    // still missing (the way back stays `before`).
+                    settleOffset(
+                      made,
+                      read,
+                      before + shift,
+                      settle,
+                      to,
+                      cancelled => {
+                        if (cancelled) {
+                          return;
+                        }
+                        read(at => {
+                          if (at === null) {
+                            return;
+                          }
+                          const more = revealStillMissing(
+                            rect,
+                            at - before,
+                            {y, height},
+                            line,
+                            startTop,
+                            settings.current.topInset,
+                            REVEAL_MARGIN,
+                          );
+                          if (more > 0) {
+                            void (
+                              room?.ensure(more, at) ?? Promise.resolve()
+                            ).then(() =>
+                              view.scrollTo?.({y: at + more, animated}),
+                            );
+                          }
+                        });
+                      },
+                    );
                     resolve(() => {
                       view.scrollTo?.({y: before, animated});
                       // The room goes only once the page is back inside its content (after the check, or later when a

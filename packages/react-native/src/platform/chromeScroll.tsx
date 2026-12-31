@@ -42,12 +42,13 @@ import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
 import {ChromeScrollContext} from '../internal/chromeScrollReveal';
-import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+import {REVEAL_MARGIN, REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
 import {
   cancelRevealSettle,
   readPageOffset,
   revealScrollEnded,
   revealTopOf,
+  revealStillMissing,
   revealVisibleTop,
   setRevealAbove,
   setRevealRoom,
@@ -432,8 +433,11 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       return false;
     }
   };
-  const scrollToTop = (animated = true, top = 0): boolean =>
-    scrollTo(top, animated);
+  // The page scrolls itself (the header's scroll to top, a tab re-press): a pending reveal check stands down.
+  const scrollToTop = (animated = true, top = 0): boolean => {
+    cancelRevealSettle(source);
+    return scrollTo(top, animated);
+  };
   const measureInContent: ChromeScroll['measureInContent'] = (
     node,
     callback,
@@ -948,10 +952,11 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           measureHost((_x, y, _width, height) => {
             // The whole field stays below the screen's top chrome (a header taller at a large font size): when the
             // band between it and the sheet is too small, the field's top sits just under the chrome.
+            const startTop = revealTopOf(source);
             const shift = revealShift(
               rect,
               0,
-              revealVisibleTop(y, revealTopOf(source)),
+              revealVisibleTop(y, startTop),
               Math.min(y + height, line),
             );
             if (shift <= 0) {
@@ -979,8 +984,40 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
                   resolve(null);
                   return;
                 }
-                // iOS can move the offset on its own (a large title collapsing or expanding).
-                settleOffset(source, read, before + shift, settle, to);
+                // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is at
+                // rest, a header that collapsed with the scroll has freed room: the field moves up by what is still
+                // missing (the way back stays `before`).
+                settleOffset(
+                  source,
+                  read,
+                  before + shift,
+                  settle,
+                  to,
+                  cancelled => {
+                    if (cancelled) {
+                      return;
+                    }
+                    read(at => {
+                      if (at === null) {
+                        return;
+                      }
+                      const more = revealStillMissing(
+                        rect,
+                        at - before,
+                        {y, height},
+                        line,
+                        startTop,
+                        revealTopOf(source),
+                        REVEAL_MARGIN,
+                      );
+                      if (more > 0) {
+                        void (
+                          revealRoom?.ensure(more, at) ?? Promise.resolve()
+                        ).then(() => scrollTo(at + more, animated));
+                      }
+                    });
+                  },
+                );
                 resolve(() => {
                   scrollTo(before, animated);
                   // The room goes only once the page is back inside its content (after the check, or later when a

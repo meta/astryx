@@ -40,21 +40,28 @@ export function useSheetFieldReveal(
   latest.current = {owner, reduced, field, room};
   // A sheet reports its top as it rises (its first reports can come before it has its full height). Each report whose
   // top is higher than the last one revealed for scrolls by what is still missing, one at a time: a report that comes
-  // while a scroll runs waits for it, and only the highest waiting one counts. The page comes back to where it was before
-  // the first scroll of the opening. `opening` counts openings, so a reveal that resolves after its sheet closed scrolls
-  // back at once.
+  // while a scroll runs waits for it, and only the highest waiting one counts. An opening owns one way back: the first
+  // scroll's, to where the page was before the opening. A close drops the waiting report and takes that way back; a
+  // scroll that resolves after its opening closed takes it again (its own way back would stop where the scroll before it
+  // left the page). `opening` counts openings.
   const opening = React.useRef(0);
   const inFlight = React.useRef<number | null>(null);
   const restore = React.useRef<(() => void) | null>(null);
   const revealedTop = React.useRef<number | null>(null);
   const waitingTop = React.useRef<number | null>(null);
+  // The way back of each opening whose scroll is still running after its close.
+  const startOf = React.useRef(new Map<number, () => void>());
 
   const onSheetClose = React.useCallback(() => {
+    const closed = opening.current;
     opening.current += 1;
+    const back = restore.current;
+    if (inFlight.current === closed && back !== null) {
+      startOf.current.set(closed, back);
+    }
     inFlight.current = null;
     revealedTop.current = null;
     waitingTop.current = null;
-    const back = restore.current;
     restore.current = null;
     back?.();
   }, []);
@@ -90,7 +97,13 @@ export function useSheetFieldReveal(
           latest.current.room,
         ).then(back => {
           if (opening.current !== at) {
-            back?.();
+            const start = startOf.current.get(at);
+            startOf.current.delete(at);
+            // Back to where the page was before the opening: the opening's way back, else (this was its first
+            // scroll) this scroll's own.
+            if (back !== null) {
+              (start ?? back)();
+            }
             return;
           }
           inFlight.current = null;

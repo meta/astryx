@@ -137,13 +137,41 @@ export function revealScrollEnded(): void {
 }
 
 /**
+ * What a reveal still has to scroll once its scroll is at rest, because the top chrome moved with it: a drawn header
+ * that collapses as the page scrolls frees its room only after the scroll starts (at the start, the band between the
+ * expanded header and the sheet can be too small for the field). `rect` is the field's window rect at the start, the page
+ * has scrolled by `scrolled` since; `startTop` and `nowTop` are the chrome's bottom then and now (window y).
+ */
+export function revealStillMissing(
+  rect: {y: number; height: number},
+  scrolled: number,
+  scrollView: {y: number; height: number},
+  line: number,
+  startTop: number,
+  nowTop: number,
+  margin: number,
+): number {
+  if (nowTop >= startTop - 0.5) {
+    return 0;
+  }
+  const y = rect.y - scrolled;
+  const top = revealVisibleTop(scrollView.y, nowTop);
+  const bottom = Math.min(scrollView.y + scrollView.height, line);
+  const need = y + rect.height + margin - bottom;
+  if (need <= 0.5) {
+    return 0;
+  }
+  return Math.max(0, Math.min(need, y - (top + margin)));
+}
+
+/**
  * After a reveal's scroll ends, puts the page at offset `target` if the platform left it elsewhere: iOS moves the offset
  * on its own when a large title collapses or expands with the scroll (a close left the page one title height past its
  * top, and the next close twice that). The check runs two frames after the scroll's end report, or `delay` +
  * SETTLE_FALLBACK_MS after the scroll when none comes. It corrects only when the page is still where the scroll left it
  * (two readings a frame apart agree), with one jump and no animation. It never fights a person or another owner: a touch
  * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`); so does `owner`'s scroll view
- * going away. `onDone` runs once, after the check or a cancel. With `waitEnd`, a page that stopped short waits for its
+ * going away. `onDone` runs once, after the check or a cancel (`cancelled`). With `waitEnd`, a page that stopped short waits for its
  * content to reach `target` (no timed retries) and corrects once; a fallback ends the wait if that never comes.
  */
 export function settleOffset(
@@ -152,7 +180,7 @@ export function settleOffset(
   target: number,
   delay: number,
   scrollTo: (y: number) => void,
-  onDone?: () => void,
+  onDone?: (cancelled: boolean) => void,
   waitEnd?: (target: number, onReached: () => void) => () => void,
 ): void {
   cancelRevealSettle();
@@ -173,7 +201,7 @@ export function settleOffset(
       if (pending === entry) {
         pending = null;
       }
-      onDone?.();
+      onDone?.(cancelled);
     }
   };
   // The page can stop short of `target` because its content is shorter for a moment (Android: the bottom bar slid away

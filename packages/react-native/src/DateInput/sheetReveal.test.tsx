@@ -1591,6 +1591,183 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it('a close that comes while a later scroll of the same opening is still running (ScreenScroll, field at H−60; top H−100, then top H−420 and the close in one task): the page ends where it was before the opening, whatever order the scrolls finish in', async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const fieldTop = H - 60;
+      let reveal!: SheetFieldReveal;
+      let fieldView: {measureInWindow: Measure} | null = null;
+      function Opener() {
+        reveal = useSheetFieldReveal(() => fieldView as never);
+        return null;
+      }
+      mount(
+        <Screen>
+          <Opener />
+        </Screen>,
+        fieldTop,
+        scrollTo,
+      );
+      // The field moves with the page.
+      fieldView = {
+        measureInWindow: (callback: Parameters<Measure>[0]) =>
+          callback(FIELD.x, fieldTop - page.offset, FIELD.width, FIELD.height),
+        measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+          success(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+      } as never;
+      const missing = (top: number) =>
+        fieldTop + FIELD.height + REVEAL_MARGIN - top;
+      await act(async () => reveal.onSheetTop(H - 100));
+      expect(page.offset).toBe(missing(H - 100));
+      await act(async () => {
+        reveal.onSheetTop(H - SHEET);
+        reveal.onSheetClose();
+      });
+      for (let step = 0; step < 10; step += 1) {
+        await act(async () => {});
+      }
+      const ys = scrollTo.mock.calls.map(call => call[0].y);
+      // The first scroll, the close's way back, the later scroll as it finishes, then back to the opening's start.
+      expect(ys).toEqual([missing(H - 100), 0, missing(H - SHEET), 0]);
+      expect(page.offset).toBe(0);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it('a drawn header that collapses as the page scrolls (the band between the expanded header and the sheet is empty at the start): once the scroll is at rest, the field moves up into the freed room by what is still missing, and close goes back to the start', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      let source: ReturnType<typeof createChromeScroll> | null = null;
+      let collapse!: (away: number) => void;
+      function Probe() {
+        useScreenScrollProps();
+        source = useProvidedChromeScroll() as typeof source;
+        return null;
+      }
+      function Header({children}: {children: React.ReactNode}) {
+        const [away, setAway] = React.useState(0);
+        collapse = setAway;
+        return (
+          <TopChromeAwayContext.Provider value={away}>
+            {children}
+          </TopChromeAwayContext.Provider>
+        );
+      }
+      // A device's numbers: the screen's top inset is 176 (status bar 24 + the drawn header's expanded 152); at the
+      // page's top the header is expanded, and it collapses by 88 once the page has scrolled. The sheet's top is at 176
+      // and the field is 70 tall at 504.
+      const tree = mount(
+        <RouteContext.Provider
+          value={{key: 'collapsing-route', name: 'Docs'} as never}>
+          <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+            <ScreenInsetsProvider
+              base={{top: 176, right: 0, bottom: 0, left: 0}}>
+              <Header>
+                <ChromeScrollProvider scrollKey="collapsing-route">
+                  <Probe />
+                  {dateInput}
+                </ChromeScrollProvider>
+              </Header>
+            </ScreenInsetsProvider>
+          </InsetsProvider>
+        </RouteContext.Provider>,
+        0,
+        scrollTo,
+      );
+      const view = pageScrollView(scrollTo);
+      const scrollView = view.scrollTo;
+      view.scrollTo = options => {
+        scrollView(options);
+        // The header's collapse follows the scroll.
+        act(() => collapse(options.y >= 88 ? 88 : 0));
+      };
+      act(() => source!.scrollViewRef(view));
+      followPage(tree, 504, {offset: () => page.offset});
+      for (const node of tree.root.findAll(isFieldHost)) {
+        const field = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        field.measureInWindow = callback =>
+          callback(FIELD.x, 504 - page.offset, FIELD.width, 70);
+        field.measureLayout = (_relative, success) =>
+          success(FIELD.x, 504, FIELD.width, 70);
+      }
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 50) {
+          act(() => jest.advanceTimersByTime(50));
+          await act(async () => {});
+        }
+      };
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 176, width: W, height: H - 176}},
+        }),
+      );
+      await advance(1000);
+      const ys = scrollTo.mock.calls.map(call => call[0].y);
+      // First as far as the expanded header allows (the field's top just under it, at 184), then up into the room the
+      // collapsed header freed: the field ends 8 above the sheet, below the collapsed header (88).
+      expect(ys).toEqual([504 - 184, 504 - (176 - 8 - 70)]);
+      expect(504 - page.offset).toBeGreaterThanOrEqual(88);
+      closeSheetOf(tree);
+      await advance(1000);
+      expect(page.offset).toBe(0);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
+  it("the page's own scroll to top (the header's tap, a tab re-press) right after a close: the pending check stands down and does not pull the page back", async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() => source.scrollViewRef(pageScrollView(scrollTo)));
+      const START = 300;
+      page.offset = START;
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 50) {
+          act(() => jest.advanceTimersByTime(50));
+          await act(async () => {});
+        }
+      };
+      openSheet(tree, fieldTop);
+      await advance(500);
+      closeSheetOf(tree);
+      await act(async () => {});
+      expect(page.offset).toBe(START);
+      // The header's tap scrolls the page to its top before the close's check runs.
+      act(() => {
+        source.scrollToTop(false);
+      });
+      await advance(2000);
+      expect(page.offset).toBe(0);
+      expect(scrollTo.mock.calls[scrollTo.mock.calls.length - 1]![0].y).toBe(0);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
   it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
     fakeAccessibilityInfo.set('reduceMotion', true);
     try {
