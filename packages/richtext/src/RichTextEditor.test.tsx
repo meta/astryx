@@ -45,9 +45,10 @@ import {
   $createParagraphNode,
   $createTextNode,
   $isElementNode,
+  createEditor,
   type ParagraphNode,
 } from 'lexical';
-import {HeadingNode} from '@lexical/rich-text';
+import {HeadingNode, registerRichText} from '@lexical/rich-text';
 import {TRANSFORMERS, $convertFromMarkdownString} from '@lexical/markdown';
 import {
   RichTextEditor,
@@ -59,7 +60,7 @@ import {
   markdownToEditorStateJSON,
   editorStateJSONToMarkdown,
 } from './markdownSerializers';
-import {RichTextEditorToolbar} from './RichTextEditorToolbar';
+import {formatSelection, RichTextEditorToolbar} from './RichTextEditorToolbar';
 import {registerIcons, resetIcons} from '@astryxdesign/core/Icon';
 import {EDGE_COMP_ATTR} from '@astryxdesign/core/Layout';
 import type {BaseProps} from '@astryxdesign/core';
@@ -1632,6 +1633,64 @@ describe('RichTextEditorToolbar', () => {
       await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it('keeps focus on a keyboard-pressed format button when the editor renders into another window', async () => {
+    // A same-origin frame has its own window, so its elements are not
+    // instances of this window's HTMLElement.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const root = frameDocument.createElement('div');
+    root.contentEditable = 'true';
+    // jsdom focuses a contenteditable element only when it has a tab index.
+    root.tabIndex = 0;
+    const bold = frameDocument.createElement('button');
+    frameDocument.body.append(root, bold);
+    const editor = createEditor({
+      namespace: 'frame',
+      onError: error => {
+        throw error;
+      },
+    });
+    const unregister = registerRichText(editor);
+    editor.setRootElement(root);
+    // Focus in the text with the words selected, as a person leaves it.
+    root.focus();
+    editor.update(
+      () => {
+        const paragraph = $createParagraphNode();
+        paragraph.append($createTextNode('launch notes'));
+        $getRoot().clear().append(paragraph);
+        paragraph.select(0, 6);
+      },
+      {discrete: true},
+    );
+    try {
+      // The frame's elements are compared by tag: Vitest cannot print them.
+      expect(frameDocument.activeElement?.tagName).toBe('DIV');
+      // The person reaches the button from the keyboard.
+      fireEvent.keyDown(frameDocument.body, {key: 'Tab', code: 'Tab'});
+      bold.focus();
+      expect(bold.matches(':focus-visible')).toBe(true);
+      formatSelection(editor, 'bold');
+      // A browser moves focus into the text when the update writes the
+      // selection there; jsdom does not, so move it before the update ends.
+      root.focus();
+      await act(async () => {});
+      expect(frameDocument.activeElement?.tagName).toBe('BUTTON');
+      expect(
+        editor.getEditorState().read(() =>
+          $getRoot()
+            .getAllTextNodes()
+            .some(node => node.hasFormat('bold')),
+        ),
+      ).toBe(true);
+    } finally {
+      unregister();
+      editor.setRootElement(null);
+      frame.remove();
     }
   });
 

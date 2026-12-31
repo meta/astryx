@@ -96,6 +96,7 @@ import {
   type RangeSelection,
   $isRangeSelection,
   $createParagraphNode,
+  isHTMLElement,
 } from 'lexical';
 import {$linkOf} from './linkEditing';
 import {
@@ -262,7 +263,7 @@ export function formatSelection(
   const pressed = root?.ownerDocument.activeElement;
   if (
     root == null ||
-    !(pressed instanceof HTMLElement) ||
+    !isHTMLElement(pressed) ||
     root.contains(pressed) ||
     !pressed.matches(':focus-visible')
   ) {
