@@ -50,6 +50,7 @@ import {
   cancelRevealSettle,
   readPageOffset,
   revealScrollEnded,
+  revealTopOf,
   setRevealAbove,
   setRevealRoom,
   settleOffset,
@@ -895,7 +896,14 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         cancelRevealSettle();
         const scroll = () =>
           measureHost((_x, y, _width, height) => {
-            const shift = revealShift(rect, 0, y, Math.min(y + height, line));
+            // The whole field stays below the screen's top chrome (a header taller at a large font size): when the
+            // band between it and the sheet is too small, the field's top sits just under the chrome.
+            const shift = revealShift(
+              rect,
+              0,
+              y + revealTopOf(source),
+              Math.min(y + height, line),
+            );
             if (shift <= 0) {
               resolve(null);
               return;

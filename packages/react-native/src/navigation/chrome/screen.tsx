@@ -23,7 +23,7 @@ import type {ScrollViewProps, StyleProp, ViewStyle} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
 import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
-import {useRevealRoom} from '../../internal/revealAbove';
+import {setRevealTop, useRevealRoom} from '../../internal/revealAbove';
 import {
   RevealScrollerProvider,
   useRevealScroller,
@@ -498,6 +498,11 @@ function useScreenScrollPropsWithFill(
     };
   }, [frameKey]);
   const isRTL = a.isRTL;
+  // Where the screen's top chrome ends over the scroll view, for a reveal above a sheet (internal/revealAbove): the same
+  // top a ScreenScroll's reveal keeps clear.
+  const chromeTop = useRef(screen.top);
+  chromeTop.current = screen.top;
+  setRevealTop(target, () => chromeTop.current);
   const props = useMemo<ScreenScrollProps>(() => {
     const refreshControl = onRefresh ? (
       <RefreshControl

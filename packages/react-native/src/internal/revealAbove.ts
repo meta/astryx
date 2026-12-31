@@ -31,6 +31,22 @@ export interface RevealMeasurable {
   ): void;
 }
 
+const tops = new WeakMap<object, () => number>();
+
+/**
+ * Registers where the screen's top chrome (status bar, header, search row) ends over `owner`'s scroll view, in dp from
+ * the scroll view's top (the screen's scroll props: navigation/chrome/screen). A reveal keeps the whole field below it.
+ */
+export function setRevealTop(owner: object, top: () => number): void {
+  tops.set(owner, top);
+}
+
+/** The top chrome's bottom over `owner`'s scroll view (dp from its top), or 0 when none was registered. */
+export function revealTopOf(owner: object | null): number {
+  const top = owner === null ? undefined : tops.get(owner)?.();
+  return typeof top === 'number' && Number.isFinite(top) && top > 0 ? top : 0;
+}
+
 let warnedNoContentView = false;
 
 /**

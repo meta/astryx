@@ -12,6 +12,9 @@ import {List} from '../List/List';
 import {ListItem} from '../List/ListItem';
 import {useScreenScrollProps} from '../navigation/chrome/screen';
 import {InsetsProvider} from '../platform/insets';
+import {ScreenInsetsProvider} from '../navigation/core/insets';
+import {RouteContext} from '../navigation/core/contexts';
+import {useProvidedChromeScroll} from '../platform/chromeScroll';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
@@ -977,6 +980,74 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       expect(page.offset).toBe(last.y);
     } finally {
       jest.useRealTimers();
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it("a header 176 px tall (a large font size) over the page: the whole field stays below it; when the band to the sheet is too small, the field's top sits just under the header", async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const HEADER = 176;
+      const SHEET_TOP = 300;
+      const TALL = 140;
+      let source: ReturnType<typeof createChromeScroll> | null = null;
+      function Probe() {
+        // The screen's scroll props register where its top chrome ends.
+        useScreenScrollProps();
+        source = useProvidedChromeScroll() as typeof source;
+        return null;
+      }
+      const tree = mount(
+        <RouteContext.Provider
+          value={{key: 'header-route', name: 'Docs'} as never}>
+          <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+            <ScreenInsetsProvider
+              base={{top: HEADER, right: 0, bottom: 0, left: 0}}>
+              <ChromeScrollProvider scrollKey="header-route">
+                <Probe />
+                {dateInput}
+              </ChromeScrollProvider>
+            </ScreenInsetsProvider>
+          </InsetsProvider>
+        </RouteContext.Provider>,
+        0,
+        scrollTo,
+      );
+      act(() => source!.scrollViewRef(pageScrollView(scrollTo)));
+      const fieldY = 300;
+      for (const node of tree.root.findAll(
+        each =>
+          each.props.accessibilityLabel === 'Due' &&
+          each.props.accessibilityRole === 'button' &&
+          each.instance != null,
+      )) {
+        const view = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        view.measureInWindow = callback =>
+          callback(FIELD.x, fieldY, FIELD.width, TALL);
+        view.measureLayout = (_relative, success) =>
+          success(FIELD.x, fieldY, FIELD.width, TALL);
+      }
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {
+            layout: {x: 0, y: SHEET_TOP, width: W, height: H - SHEET_TOP},
+          },
+        }),
+      );
+      await act(async () => {});
+      // The field (140 tall) needs 148 to clear the sheet, but only 116 keeps its top under the header.
+      expect(scrollTo.mock.calls[0]![0].y).toBe(
+        fieldY - (HEADER + REVEAL_MARGIN),
+      );
+    } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);
     }
   });
