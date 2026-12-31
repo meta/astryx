@@ -838,9 +838,14 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           viewportListeners.delete(onViewport);
           resolve();
         };
+        // The content-size report can come before the native view has the new size, and a jump (no animation) would
+        // stop at the old end: the scroll waits two frames after the report.
+        const settle = () =>
+          requestAnimationFrame(() => requestAnimationFrame(finish));
         const onViewport = (next: ChromeScrollViewport) => {
           if (next.contentHeight >= grown - 0.5) {
-            finish();
+            viewportListeners.delete(onViewport);
+            settle();
           }
         };
         viewportListeners.add(onViewport);

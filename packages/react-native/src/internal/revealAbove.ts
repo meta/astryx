@@ -5,7 +5,8 @@
  * @input a scroll owner (the RevealScroller of platform/keyboardReveal, or a chrome scroll source of
  *   platform/chromeScroll), the reveal-above it registers, and the room a chrome scroll source can add under its content
  * @output `RevealAbove`, `setRevealAbove`, `revealAboveOf`: scroll a window rect above a window line and give back the
- *   scroll it made; `RevealRoom`, `setRevealRoom`, `revealRoomOf`, `useRevealRoom`: temporary room under the content
+ *   scroll it made; `RevealRoom`, `setRevealRoom`, `revealRoomOf`, `useRevealRoom`: temporary room under the content;
+ *   `markRevealRoom`, `revealRoomIn`: which content style already carries it
  * @position A surface that covers the bottom of the page (the date fields' bottom sheet, internal/sheetReveal) knows
  *   its own top. It asks the page's scroll owner to move the field above that line, and to scroll back on close. Android's
  *   scroll view stops at the content's end, so a field near the end needs room under the content first: the screen's
@@ -72,6 +73,30 @@ export function setRevealRoom(owner: object, room: RevealRoom): void {
 /** The room of `owner`, or null. */
 export function revealRoomOf(owner: object | null): RevealRoom | null {
   return owner === null ? null : (rooms.get(owner) ?? null);
+}
+
+const marked = new WeakMap<object, number>();
+
+/**
+ * Marks a content style that already carries `room` dp of reveal room in its bottom padding (the screen's scroll
+ * helpers). A page that compares bottom paddings (ListGroupedPage) takes the room out first and adds it back after,
+ * so the room is never absorbed by a larger bottom of the page's own.
+ */
+export function markRevealRoom<T extends object>(style: T, room: number): T {
+  if (room > 0) {
+    marked.set(style, room);
+  }
+  return style;
+}
+
+/** The reveal room a content style (or a style array) already carries, from `markRevealRoom`; 0 when none. */
+export function revealRoomIn(style: unknown): number {
+  if (Array.isArray(style)) {
+    return style.reduce<number>((sum, part) => sum + revealRoomIn(part), 0);
+  }
+  return typeof style === 'object' && style !== null
+    ? (marked.get(style) ?? 0)
+    : 0;
 }
 
 const noRoom = () => () => undefined;

@@ -23,7 +23,11 @@ import type {ScrollViewProps, StyleProp, ViewStyle} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
 import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
-import {useRevealRoom} from '../../internal/revealAbove';
+import {
+  markRevealRoom,
+  revealRoomIn,
+  useRevealRoom,
+} from '../../internal/revealAbove';
 import {
   RevealScrollerProvider,
   useRevealScroller,
@@ -321,16 +325,27 @@ export function iosDrawnBottomInset(input: {
 }
 
 /** Internal: `fill: 'visible'`'s two keys over a merged content style (a larger numeric `minHeight` of the caller's stays). */
-function withFill(style: ViewStyle, fill: ViewStyle | undefined): ViewStyle {
+/**
+ * `room`: the reveal room the style's bottom padding carries (internal/revealAbove). The fill's minimum height grows by
+ * it too, so a page shorter than its frame still gets longer by the room, and the style stays marked with it.
+ */
+function withFill(
+  style: ViewStyle,
+  fill: ViewStyle | undefined,
+  room = 0,
+): ViewStyle {
   if (fill === undefined) {
-    return style;
+    return markRevealRoom(style, room);
   }
   const theirs = typeof style.minHeight === 'number' ? style.minHeight : 0;
-  return {
-    ...style,
-    flexGrow: 0,
-    minHeight: Math.max(theirs, fill.minHeight as number),
-  };
+  return markRevealRoom(
+    {
+      ...style,
+      flexGrow: 0,
+      minHeight: Math.max(theirs, fill.minHeight as number) + room,
+    },
+    room,
+  );
 }
 
 export type ScreenRefresh = {
@@ -530,9 +545,11 @@ function useScreenScrollPropsWithFill(
         : null),
       ...(fill
         ? {
+            // The merged style still carries the screen's reveal room (ListGroupedPage adds it, never compares it).
             contentContainerStyle: withFill(
               mergeScreenContentStyle(contentPadding, undefined, isRTL),
               fill,
+              revealRoomIn(contentPadding),
             ),
           }
         : contentPadding
@@ -613,17 +630,21 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
   const bottom = ios ? 0 : scrollBottom + revealRoom;
   const left = Math.max(0, screen.left);
   const right = Math.max(0, screen.right);
+  const room = ios ? 0 : revealRoom;
   return useMemo<ViewStyle | undefined>(
     () =>
       top > 0 || bottom > 0 || left > 0 || right > 0
-        ? {
-            ...(top > 0 ? {paddingTop: top} : null),
-            ...(bottom > 0 ? {paddingBottom: bottom} : null),
-            ...(left > 0 ? {paddingLeft: left} : null),
-            ...(right > 0 ? {paddingRight: right} : null),
-          }
+        ? markRevealRoom(
+            {
+              ...(top > 0 ? {paddingTop: top} : null),
+              ...(bottom > 0 ? {paddingBottom: bottom} : null),
+              ...(left > 0 ? {paddingLeft: left} : null),
+              ...(right > 0 ? {paddingRight: right} : null),
+            },
+            room,
+          )
         : undefined,
-    [top, bottom, left, right],
+    [top, bottom, left, right, room],
   );
 }
 
@@ -653,7 +674,12 @@ export function useScreenContentStyle(
   const isRTL = useAstryx().isRTL;
   const fill = useScreenVisibleFill(options?.fill, frameKey);
   return useMemo(
-    () => withFill(mergeScreenContentStyle(padding, yours, isRTL), fill),
+    () =>
+      withFill(
+        mergeScreenContentStyle(padding, yours, isRTL),
+        fill,
+        revealRoomIn(padding),
+      ),
     [padding, yours, isRTL, fill],
   );
 }
