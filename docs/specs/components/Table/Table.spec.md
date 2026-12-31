@@ -866,7 +866,10 @@ INV17 record this exception, and INV1 records the comparators' part.
 The refs keep each plugin object stable, so a new config object with the same
 values re-renders no row. Changed sticky keys give the plugin a new object, so
 header and body cells re-pin together. Selection and tree cells read their
-config during render and update through the plugin's store after each commit.
+config during render. A tree cell re-renders after a commit when its row meta or
+label changes; a selection cell re-renders only when its checked state changes,
+so a new lock or row label reaches a selection row already shown when that row
+renders again.
 `sortedData` applies a new comparator on the next change to the data, the sort
 or the locale; `applySort` keeps its identity and sorts with the newest
 comparators.
