@@ -1419,6 +1419,93 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it('a ScreenScroll page whose bottom bar slides away: the scroll back stops at the short end, the bar comes back, and exactly one correction lands at the saved offset', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const END = 1000;
+      const source = createChromeScroll();
+      const report = (end: number) =>
+        act(() => source.boundsProps.onContentSizeChange(W, end + H));
+      let end = END;
+      const scrolls: number[] = [];
+      let fakeView: ReactTestInstance | null = null;
+      // The ScreenScroll's own scroll event (offset, content and layout), as the platform sends it after a scroll.
+      const scrolled = () =>
+        act(() =>
+          fakeView!.props.onScroll({
+            nativeEvent: {
+              contentOffset: {x: 0, y: page.offset},
+              contentSize: {width: W, height: end + H},
+              layoutMeasurement: {width: W, height: H},
+            },
+          }),
+        );
+      const scrollTo = jest.fn((options: {y: number; animated?: boolean}) => {
+        scrolls.push(options.y);
+        if (options.y > END) {
+          // The reveal's scroll past the end lands; the bar slides away.
+          page.offset = options.y;
+          end = END - 260;
+          report(end);
+          scrolled();
+          return;
+        }
+        const from = scrolls.length > 1 ? scrolls[scrolls.length - 2]! : 0;
+        page.offset = Math.max(0, Math.min(options.y, end));
+        scrolled();
+        if (options.y < from) {
+          setTimeout(() => {
+            end = END;
+            report(end);
+          }, 700);
+        }
+      });
+      act(() =>
+        source.boundsProps.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
+        } as never),
+      );
+      report(END);
+      page.offset = END;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          <Screen>{dateInput}</Screen>
+        </ChromeScrollProvider>,
+        0,
+        scrollTo,
+      );
+      fakeView = tree.root.findAll(
+        node => (node.type as unknown) === 'RCTFakeScrollView',
+      )[0]!;
+      scrolled();
+      const fieldTop = H - 60;
+      placeAtOffset(tree, END + fieldTop, END);
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 50) {
+          act(() => jest.advanceTimersByTime(50));
+          await act(async () => {});
+        }
+      };
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+        }),
+      );
+      await advance(1000);
+      const opened = scrolls.length;
+      closeSheetOf(tree);
+      await advance(3000);
+      // The scroll back (stopped at the short end), then one correction once the bar is back.
+      expect(scrolls.slice(opened)).toEqual([END, END]);
+      expect(page.offset).toBe(END);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
   it('a field at the end of a page whose bottom bar slides away as it scrolls: the scroll back stops at the short end, the bar comes back, and exactly one correction lands at the saved offset', async () => {
     jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
@@ -2279,6 +2366,38 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       view.scrollTo({y: START + 40, animated: false});
       await advance(2000);
       expect(page.offset).toBe(START + 40);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
+  it('a ScreenScroll page: the app scrolls the page itself right after a close; the check stands down and leaves the page where the app put it', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const START = 400;
+      page.offset = START;
+      const fieldTop = H - 120;
+      const tree = mount(<Screen>{dateInput}</Screen>, fieldTop, scrollTo);
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 10) {
+          act(() => jest.advanceTimersByTime(10));
+          await act(async () => {});
+        }
+      };
+      openSheet(tree, fieldTop);
+      await advance(500);
+      closeSheetOf(tree);
+      await act(async () => {});
+      expect(page.offset).toBe(START);
+      const view = tree.root.findAll(
+        node => (node.type as unknown) === 'RCTFakeScrollView',
+      )[0]!.instance as {scrollTo: (options: {y: number}) => void};
+      view.scrollTo({y: 250});
+      await advance(2000);
+      expect(page.offset).toBe(250);
     } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);
       jest.useRealTimers();

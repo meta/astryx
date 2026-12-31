@@ -163,6 +163,7 @@ export function useRevealScroller({
 } = {}): RevealScrollerOwner {
   const node = React.useRef<ScrollViewLike | null>(null);
   const offset = React.useRef(0);
+  const maxOffset = React.useRef<number | undefined>(undefined);
   const motion = useMotion();
   const settings = React.useRef({topInset, reduced: motion.reduced});
   settings.current = {topInset, reduced: motion.reduced};
@@ -254,6 +255,7 @@ export function useRevealScroller({
         // `topInset` is the chrome's bottom as a window line (the screen's top inset).
         topLine: () => settings.current.topInset,
         key: () => revealViewKey(view),
+        end: () => maxOffset.current,
       };
     };
     setRevealAbove(made, (rect, line, animated, target, room, token) =>
@@ -290,7 +292,20 @@ export function useRevealScroller({
   );
   const handleScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-      offset.current = event.nativeEvent.contentOffset.y;
+      const {contentOffset, contentSize, layoutMeasurement} = event.nativeEvent;
+      offset.current = contentOffset.y;
+      // The page's longest offset as of this scroll (a sheet reveal's check tells a short content end from a move).
+      if (
+        contentSize !== undefined &&
+        layoutMeasurement !== undefined &&
+        contentSize.height > 0 &&
+        layoutMeasurement.height > 0
+      ) {
+        maxOffset.current = Math.max(
+          0,
+          contentSize.height - layoutMeasurement.height,
+        );
+      }
       ownScroll.current?.(event);
     },
     [],
