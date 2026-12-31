@@ -2380,7 +2380,10 @@ export function Lightbox({
       }
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        stage.toggle();
+        // A held key is one press, so its auto-repeat does not toggle again.
+        if (!e.repeat) {
+          stage.toggle();
+        }
       }
     },
     [stage],

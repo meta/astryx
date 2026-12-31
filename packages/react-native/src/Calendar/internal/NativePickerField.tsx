@@ -7,8 +7,8 @@
  * @output The platform's native picker (platform/presentation/pickers.ts host props), handed the theme's accent and
  *   mode, the locale, the Astryx field (PickerTrigger) the picker opens from (the iOS sheet, Android's Material dialogs),
  *   and the library's words. Focus returns to the field when the picker closes.
- * @position DateInput, TimeInput and DateTimeInput (NativeDatePickerField) and DateRangeInput (NativeDateRangePickerField)
- *   render it when useDatePresentation resolves to `native`; the field shell (label, description, status) stays theirs.
+ * @position TimeInput and DateTimeInput (NativeDatePickerField) and DateRangeInput (NativeDateRangePickerField) render it
+ *   when useDatePresentation resolves to `native` (DateInput draws only the Astryx picker); the field shell (label, description, status) stays theirs.
  * Haptics: the `select` moment when a pick commits from a surface that played no OS feedback (`feedback: 'none'`: the
  *   inline calendar and time list, the Material dialogs), never on UIDatePicker's wheels, which tick.
  */

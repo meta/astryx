@@ -864,6 +864,30 @@ describe('CodeBlock', () => {
     await user.keyboard(' ');
     expect(header).toHaveAttribute('aria-expanded', 'true');
   });
+
+  it.each(['Enter', ' '])(
+    'toggles collapse once for a held %j, whose auto-repeat changes nothing',
+    key => {
+      render(
+        <CodeBlock
+          code={LONG_CODE}
+          language="javascript"
+          title="example"
+          isCollapsible
+        />,
+      );
+      const header = screen
+        .getAllByRole('button')
+        .find(el => el.hasAttribute('aria-expanded'))!;
+      fireEvent.keyDown(header, {key});
+      const repeat = fireEvent.keyDown(header, {key, repeat: true});
+      expect(header).toHaveAttribute('aria-expanded', 'false');
+      fireEvent.keyDown(header, {key, repeat: true});
+      expect(header).toHaveAttribute('aria-expanded', 'false');
+      // The repeat's default is still cancelled.
+      expect(repeat).toBe(false);
+    },
+  );
 });
 
 describe('CodeBlock theme target names', () => {

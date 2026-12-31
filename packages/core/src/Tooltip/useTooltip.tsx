@@ -855,10 +855,13 @@ function useTooltip(
         return false;
       }
       // Browsers mark a pointer's focus on a text field focus-visible, so
-      // after a pointer press only a text field opens the tooltip.
+      // after a pointer press only a text field opens the tooltip. Before any
+      // input, a trigger that opens on `always` does too.
+      const modality = getInteractionModality(target);
       if (
         !isTextField(target) &&
-        getInteractionModality(target) === 'pointer'
+        (modality === 'pointer' ||
+          (modality === 'none' && focusTrigger !== 'always'))
       ) {
         return false;
       }

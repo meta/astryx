@@ -47,6 +47,11 @@ beforeEach(async () => {
   rtl = await import('@testing-library/react');
   ({useTooltip, isTooltipLayerLoaded, loadTooltipLayer} =
     await import('./tooltipTrigger'));
+  // Focus counts as keyboard focus only after a key press.
+  const {__startInteractionModalityTrackingForTest} =
+    await import('../utils/interactionModality');
+  __startInteractionModalityTrackingForTest();
+  rtl.fireEvent.keyDown(document.body, {key: 'Tab'});
   vi.useFakeTimers();
 });
 

@@ -72,36 +72,32 @@ describe('DateInput', () => {
     expect(renderEveryExample(examples).length).toBe(4 * storyCount(examples));
   });
 
-  it('contract: core defaults; presentation and nativePicker shared (library default adaptive-bottom-sheet: Astryx draws unless a theme or the provider opts in; unset nativePicker has no default); dateConstraints, changeAction web-only; base props on the control', () => {
+  it('contract: core defaults; presentation offers only the Astryx surfaces (default adaptive-bottom-sheet); nativePicker and calendar not offered; dateConstraints, changeAction web-only; base props on the control', () => {
     expect(DATE_INPUT_CONTRACT.core.placeholder?.default).toBe('Select a date');
     expect(DATE_INPUT_CONTRACT.core.format?.default).toBe('date_long');
     expect(DATE_INPUT_CONTRACT.core.statusVariant?.default).toBe('attached');
     expect(DATE_INPUT_CONTRACT.baseTarget).toBe('control');
     expect(DATE_INPUT_CONTRACT.webOnly).toEqual(
-      expect.arrayContaining(['dateConstraints', 'changeAction', 'width']),
+      expect.arrayContaining([
+        'dateConstraints',
+        'changeAction',
+        'width',
+        'nativePicker',
+        'calendar',
+      ]),
     );
     expect(DATE_INPUT_CONTRACT.core.presentation?.default).toBe(
       'adaptive-bottom-sheet',
     );
-    expect(DATE_INPUT_CONTRACT.core.nativePicker?.default).toBeUndefined();
     expect(DATE_INPUT_CONTRACT.core.presentation?.values).toEqual([
       'popover',
       'bottom-sheet',
-      'native',
       'adaptive-bottom-sheet',
-      'adaptive-native',
     ]);
-    expect(DATE_INPUT_CONTRACT.core.nativePicker?.values).toEqual([
-      'touch',
-      'always',
-      'never',
-    ]);
-    expect(DATE_INPUT_CONTRACT.divergesFromUpstream).toEqual([
-      'presentation',
-      'nativePicker',
-      'calendar',
-      'pickerStyle',
-    ]);
+    expect(DATE_INPUT_CONTRACT.core.nativePicker).toBeUndefined();
+    expect(DATE_INPUT_CONTRACT.core.calendar).toBeUndefined();
+    expect(DATE_INPUT_CONTRACT.core.pickerStyle).toBeUndefined();
+    expect(DATE_INPUT_CONTRACT.divergesFromUpstream).toEqual(['presentation']);
   });
 
   it('shows the committed value in its format; a typed date commits on blur, an invalid or out-of-range one reverts, empty clears', () => {

@@ -31,6 +31,7 @@ import {
   useTableSortable,
   type TableSortState,
 } from './plugins/sortable/useTableSortable';
+import {__startInteractionModalityTrackingForTest} from '../utils/interactionModality';
 // Loaded up front, so the tooltip renders at once.
 import '../Tooltip/Tooltip';
 
@@ -80,6 +81,7 @@ let restore: (() => void) | null = null;
 // Focus counts as keyboard focus only after a key press: the modality reader
 // is shared across the document, so each test starts from a keyboard press.
 beforeEach(() => {
+  __startInteractionModalityTrackingForTest();
   fireEvent.keyDown(document.body, {key: 'Tab'});
 });
 
