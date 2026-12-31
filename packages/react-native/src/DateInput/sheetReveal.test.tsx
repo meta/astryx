@@ -25,6 +25,7 @@ import {
 import {
   RevealScrollerProvider,
   useRevealScroller,
+  type RevealScroller,
 } from '../platform/keyboardReveal';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {
@@ -33,6 +34,7 @@ import {
   type PresentationHostProps,
 } from '../platform/presentationHost';
 import {useRevealRoom} from '../internal/revealAbove';
+import {chromeScrollReveal} from '../internal/chromeScrollReveal';
 import {useSheetFieldReveal} from '../internal/sheetReveal';
 import type {SheetFieldReveal} from '../internal/sheetReveal';
 import {DateInput} from './DateInput';
@@ -106,8 +108,11 @@ function nodeMock(fieldTop: number, scrollTo: jest.Mock) {
 }
 
 /** ScreenScroll's provider: useRevealScroller on the page's scroll view, provided around its content. */
+/** The last Screen's scroller: a test reveals with it as a keyboard does. */
+const screenScroller: {current: RevealScroller | null} = {current: null};
 function Screen({children}: {children: React.ReactNode}) {
   const reveal = useRevealScroller();
+  screenScroller.current = reveal.scroller;
   return (
     <RevealScrollerProvider value={reveal.scroller}>
       {React.createElement('RCTFakeScrollView', reveal.scrollProps)}
@@ -432,13 +437,7 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     try {
       const scrollTo = jest.fn();
       const source = createChromeScroll();
-      act(() =>
-        source.scrollViewRef({
-          measureInWindow: (callback: Parameters<Measure>[0]) =>
-            callback(0, 0, W, H),
-          scrollTo,
-        }),
-      );
+      act(() => source.scrollViewRef(pageScrollView(scrollTo)));
       // A short page: its content is exactly the viewport, so the scroll view cannot move at all.
       act(() => {
         source.boundsProps.onLayout({
@@ -568,8 +567,7 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
           measureInWindow: Measure;
           scrollTo: jest.Mock;
         };
-        host.measureInWindow = callback => callback(0, 0, W, H);
-        host.scrollTo = scrollTo;
+        Object.assign(host, pageScrollView(scrollTo));
         const pageBottom = () =>
           Number(
             (
@@ -714,7 +712,14 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       collapsed = collapses;
       offset = next;
     });
-    return {scrollTo, offset: () => offset};
+    return {
+      scrollTo,
+      offset: () => offset,
+      /** A person moves the page (no programmatic scroll). */
+      drag: (to: number) => {
+        offset = to;
+      },
+    };
   }
 
   function followPage(
@@ -843,18 +848,145 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  // The check after a close never fights a person or another owner.
+  async function flush(ms: number) {
+    for (let at = 0; at < ms; at += 50) {
+      await act(async () => {});
+      act(() => jest.advanceTimersByTime(50));
+    }
+    await act(async () => {});
+  }
+  function openAndClose(tree: ReactTestRenderer) {
+    press(field(tree.root));
+    act(() =>
+      panel(tree.root)!.props.onLayout({
+        nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+      }),
+    );
+  }
+  function closeSheet(tree: ReactTestRenderer) {
+    const sheet = tree.root.findAll(
+      node => (node.type as unknown) === 'Modal',
+    )[0]!;
+    act(() => sheet.props.onRequestClose());
+  }
+
+  it('a drag right after a close cancels the check: the page stays where the finger put it', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const model = largeTitlePage(INSET_OFFSET, 44, false);
+      const source = createChromeScroll();
+      act(() =>
+        source.scrollViewRef({
+          measureInWindow: ((callback: Parameters<Measure>[0]) =>
+            callback(0, 0, W, H)) as Measure,
+          scrollTo: model.scrollTo,
+          getInnerViewRef: () => ({
+            measureInWindow: ((callback: Parameters<Measure>[0]) =>
+              callback(0, -model.offset(), W, H)) as Measure,
+          }),
+        }),
+      );
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        0,
+        model.scrollTo,
+      );
+      await flush(50);
+      followPage(tree, CONTENT_Y, model);
+      openAndClose(tree);
+      await flush(600);
+      closeSheet(tree);
+      const afterClose = model.scrollTo.mock.calls.length;
+      // iOS left the page one title height past its top; the person drags at once.
+      source.boundsProps.onScrollBeginDrag?.({} as never);
+      model.drag(-300);
+      await flush(1000);
+      expect(model.scrollTo.mock.calls.length).toBe(afterClose);
+      expect(model.offset()).toBe(-300);
+    } finally {
+      jest.useRealTimers();
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it('a keyboard reveal right after a close is not undone', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const tree = mount(<Screen>{dateInput}</Screen>, 0, scrollTo);
+      await flush(50);
+      page.offset = 0;
+      placeAtOffset(tree, CONTENT_Y, 0);
+      openAndClose(tree);
+      await flush(600);
+      closeSheet(tree);
+      await act(async () => {});
+      const keyboard = screenScroller.current!.reveal(
+        {x: 0, y: H - 30, width: W, height: 30},
+        0,
+      );
+      await flush(1000);
+      await act(async () => {
+        await keyboard;
+      });
+      const last = scrollTo.mock.calls[scrollTo.mock.calls.length - 1]![0];
+      expect(last.y).toBeGreaterThan(0);
+      expect(page.offset).toBe(last.y);
+    } finally {
+      jest.useRealTimers();
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it("a Popover's reveal right after a close is not undone", async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() => source.scrollViewRef(pageScrollView(scrollTo)));
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        0,
+        scrollTo,
+      );
+      await flush(50);
+      placeAtOffset(tree, CONTENT_Y, 0);
+      openAndClose(tree);
+      await flush(600);
+      closeSheet(tree);
+      await act(async () => {});
+      const popover = chromeScrollReveal(source)!(
+        {x: 0, y: H - 30, width: W, height: 30},
+        0,
+        false,
+      );
+      await flush(1000);
+      await act(async () => {
+        await popover;
+      });
+      const last = scrollTo.mock.calls[scrollTo.mock.calls.length - 1]![0];
+      expect(last.y).toBeGreaterThan(0);
+      expect(page.offset).toBe(last.y);
+    } finally {
+      jest.useRealTimers();
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
   it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
     fakeAccessibilityInfo.set('reduceMotion', true);
     try {
       const scrollTo = jest.fn();
       const source = createChromeScroll();
-      act(() =>
-        source.scrollViewRef({
-          measureInWindow: (callback: Parameters<Measure>[0]) =>
-            callback(0, 0, W, H),
-          scrollTo,
-        }),
-      );
+      act(() => source.scrollViewRef(pageScrollView(scrollTo)));
       const fieldTop = H - 120;
       const tree = mount(
         <ChromeScrollProvider source={source}>

@@ -31,16 +31,20 @@ export interface RevealMeasurable {
   ): void;
 }
 
+let warnedNoContentView = false;
+
 /**
  * Reads the page's scroll offset from the page's own content view: the scroll view's window y less its content
  * container's window y. The container sits at offset 0 of the content, so this holds with any content inset (iOS rests
  * at a negative offset below its bars and large title) and whatever the content holds (a field inside a scrolled inner
- * area or a transform does not change it). `null` when the scroll view gives no content container.
+ * area or a transform does not change it). `null` when the scroll view gives no content container; with `warn`, a dev
+ * warning says so once (the caller then falls back to the scroll events' offset).
  */
 export function readPageOffset(
   scrollView: unknown,
   frame: RevealMeasurable,
   callback: (offset: number | null) => void,
+  warn = false,
 ): void {
   type WithInner = {
     getInnerViewRef?: () => unknown;
@@ -52,6 +56,12 @@ export function readPageOffset(
   const inner = holder?.getInnerViewRef?.() as
     Partial<RevealMeasurable> | null | undefined;
   if (typeof inner?.measureInWindow !== 'function') {
+    if (warn && __DEV__ && !warnedNoContentView) {
+      warnedNoContentView = true;
+      console.warn(
+        "Astryx: the page's scroll view gives no content view (getInnerViewRef), so a date sheet's reveal reads the page offset from scroll events, which can lag; spread the screen's scroll props on a ScrollView, FlatList or SectionList.",
+      );
+    }
     callback(null);
     return;
   }
@@ -68,37 +78,86 @@ export function readPageOffset(
   }
 }
 
+/** How long after a scroll's planned end the check runs when no scroll-end report comes. */
+const SETTLE_FALLBACK_MS = 150;
+
+// The one pending check (settleOffset): a person's scroll, another reveal or a newer check cancels it.
+let pending: {cancel: () => void; ended: () => void} | null = null;
+
+/** Cancels the pending check: a finger on the page, a scroll it starts, or another reveal (keyboard, Popover, sheet). */
+export function cancelRevealSettle(): void {
+  const current = pending;
+  pending = null;
+  current?.cancel();
+}
+
+/** A scroll's end report (a programmatic scroll's animation ended): the pending check runs now. */
+export function revealScrollEnded(): void {
+  pending?.ended();
+}
+
 /**
- * After a reveal's scroll settles (`delay` ms, then two frames), puts the page at offset `target` if the platform left
- * it elsewhere: iOS moves the offset on its own when a large title collapses or expands with the scroll (a close left the
- * page one title height past its top, and the next close twice that). One correcting jump, no animation. Returns the
- * cancel (a later scroll of the same reveal replaces this one).
+ * After a reveal's scroll ends, puts the page at offset `target` if the platform left it elsewhere: iOS moves the offset
+ * on its own when a large title collapses or expands with the scroll (a close left the page one title height past its
+ * top, and the next close twice that). The check runs two frames after the scroll's end report, or `delay` +
+ * SETTLE_FALLBACK_MS after the scroll when none comes. It corrects only when the page is still where the scroll left it
+ * (two readings a frame apart agree), with one jump and no animation. It never fights a person or another owner: a touch
+ * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`).
  */
 export function settleOffset(
   read: (callback: (offset: number | null) => void) => void,
   target: number,
   delay: number,
   scrollTo: (y: number) => void,
-): () => void {
+): void {
+  cancelRevealSettle();
   let cancelled = false;
+  let started = false;
   const check = () => {
-    if (cancelled) {
-      return;
-    }
-    read(offset => {
-      if (!cancelled && offset !== null && Math.abs(offset - target) > 0.5) {
-        scrollTo(target);
+    read(first => {
+      if (cancelled || first === null || Math.abs(first - target) <= 0.5) {
+        return;
       }
+      requestAnimationFrame(() =>
+        read(second => {
+          // Still where the scroll left it: nobody else moved the page since.
+          if (
+            !cancelled &&
+            second !== null &&
+            Math.abs(second - first) <= 0.5
+          ) {
+            scrollTo(target);
+          }
+        }),
+      );
     });
   };
-  const timer = setTimeout(
-    () => requestAnimationFrame(() => requestAnimationFrame(check)),
-    delay,
-  );
-  return () => {
-    cancelled = true;
+  const run = () => {
+    if (cancelled || started) {
+      return;
+    }
+    started = true;
     clearTimeout(timer);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (!cancelled) {
+          check();
+        }
+        if (pending === entry) {
+          pending = null;
+        }
+      }),
+    );
   };
+  const timer = setTimeout(run, delay + SETTLE_FALLBACK_MS);
+  const entry = {
+    cancel: () => {
+      cancelled = true;
+      clearTimeout(timer);
+    },
+    ended: run,
+  };
+  pending = entry;
 }
 
 /**

@@ -47,7 +47,9 @@ import {
 } from '../internal/chromeScrollReveal';
 import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
 import {
+  cancelRevealSettle,
   readPageOffset,
+  revealScrollEnded,
   setRevealAbove,
   setRevealRoom,
   settleOffset,
@@ -649,8 +651,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     // A finger on the content holds rest off. Android's scroll view can scroll a drag with no drag report: when the
     // scroll starts, the JavaScript touch is cancelled, and no report says when the finger lifts. So a cancelled touch
     // still holds rest off (up to CHROME_SCROLL_HOLD_MAX_MS of stillness), until a touch ends or a drag report comes.
+    // A finger on the page, or a scroll it starts, is the person's: a sheet reveal's pending check stands down.
     onTouchStart: () => {
       touching = true;
+      cancelRevealSettle();
       scheduleRest();
     },
     onTouchEnd: event => {
@@ -662,6 +666,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     },
     onScrollBeginDrag: () => {
       dragging = true;
+      cancelRevealSettle();
       scheduleRest();
     },
     onScrollEndDrag: () => {
@@ -671,10 +676,13 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     },
     onMomentumScrollBegin: () => {
       coasting = true;
+      cancelRevealSettle();
       scheduleRest();
     },
+    // Also the end of a programmatic animated scroll (iOS): a sheet reveal's pending check runs now.
     onMomentumScrollEnd: () => {
       coasting = false;
+      revealScrollEnded();
       scheduleRest();
     },
   };
@@ -783,6 +791,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     source,
     (rect, below, animated) =>
       new Promise<boolean>(resolve => {
+        // A pending check of a sheet's reveal must not undo this one (internal/revealAbove).
+        cancelRevealSettle();
         const host = (
           current === null ? null : (scrollHostOf(current) ?? current)
         ) as {
@@ -858,8 +868,6 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         setRoom(room + need);
       }),
   });
-  // The pending check after a reveal's scroll (settleOffset): a newer reveal replaces it.
-  let settling: () => void = () => undefined;
   // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
   setRevealAbove(
     source,
@@ -882,7 +890,9 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         // seeds the source as measureOffsetFrom does. The page scrolls from it and comes back to exactly it.
         const frame = {measureInWindow: measureHost};
         const read = (callback: (at: number | null) => void) =>
-          readPageOffset(current, frame, callback);
+          readPageOffset(current, frame, callback, true);
+        // This reveal owns the page now: a pending check of an earlier one must not move it.
+        cancelRevealSettle();
         const scroll = () =>
           measureHost((_x, y, _width, height) => {
             const shift = revealShift(rect, 0, y, Math.min(y + height, line));
@@ -890,7 +900,6 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
               resolve(null);
               return;
             }
-            settling();
             read(measured => {
               const before = measured ?? readOffset();
               if (measured !== null) {
@@ -913,11 +922,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
                   return;
                 }
                 // iOS can move the offset on its own (a large title collapsing or expanding).
-                settling = settleOffset(read, before + shift, settle, to);
+                settleOffset(read, before + shift, settle, to);
                 resolve(() => {
-                  settling();
                   scrollTo(before, animated);
-                  settling = settleOffset(read, before, settle, to);
+                  settleOffset(read, before, settle, to);
                   // The room goes once the page is back inside its own content.
                   setTimeout(() => revealRoom?.clear(), settle);
                 });

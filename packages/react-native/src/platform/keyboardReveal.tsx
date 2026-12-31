@@ -30,6 +30,7 @@ import {keyboardFrame} from './keyboard';
 import {useMotion} from './useMotion';
 import {scrollHostOf} from '../../platform/src/nativeEvent';
 import {
+  cancelRevealSettle,
   readPageOffset,
   setRevealAbove,
   settleOffset,
@@ -151,8 +152,6 @@ export function useRevealScroller({
 } = {}): RevealScrollerOwner {
   const node = React.useRef<ScrollViewLike | null>(null);
   const offset = React.useRef(0);
-  // The pending check after a reveal's scroll (settleOffset): a newer reveal replaces it.
-  const settling = React.useRef<() => void>(() => undefined);
   const motion = useMotion();
   const settings = React.useRef({topInset, reduced: motion.reduced});
   settings.current = {topInset, reduced: motion.reduced};
@@ -165,6 +164,8 @@ export function useRevealScroller({
     const made: RevealScroller = {
       reveal: (rect, below, target) =>
         new Promise<boolean>(resolve => {
+          // A pending check of a sheet's reveal must not undo this one (internal/revealAbove).
+          cancelRevealSettle();
           const view = scrollTarget(node.current);
           const keyboardTop = keyboardFrame().top;
           if (view == null) {
@@ -227,7 +228,9 @@ export function useRevealScroller({
           // only: none yet on a fresh screen, where iOS rests at its negative inset offset, or stale after a scroll it
           // did not see). The page scrolls from it and comes back to exactly it.
           const read = (callback: (at: number | null) => void) =>
-            readPageOffset(view, view, callback);
+            readPageOffset(view, view, callback, true);
+          // This reveal owns the page now: a pending check of an earlier one must not move it.
+          cancelRevealSettle();
           const scroll = () =>
             view.measureInWindow((_x, y, _width, height) => {
               const shift = revealShift(
@@ -240,7 +243,6 @@ export function useRevealScroller({
                 resolve(null);
                 return;
               }
-              settling.current();
               read(measured => {
                 const before = measured ?? offset.current;
                 offset.current = before;
@@ -252,16 +254,10 @@ export function useRevealScroller({
                   () => {
                     view.scrollTo?.({y: before + shift, animated});
                     // iOS can move the offset on its own (a large title collapsing or expanding).
-                    settling.current = settleOffset(
-                      read,
-                      before + shift,
-                      settle,
-                      to,
-                    );
+                    settleOffset(read, before + shift, settle, to);
                     resolve(() => {
-                      settling.current();
                       view.scrollTo?.({y: before, animated});
-                      settling.current = settleOffset(read, before, settle, to);
+                      settleOffset(read, before, settle, to);
                       setTimeout(() => room?.clear(), settle);
                     });
                   },
