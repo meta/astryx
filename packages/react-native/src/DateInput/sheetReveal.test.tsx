@@ -231,9 +231,6 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
     const host: PresentationHost = {
       isAvailable: () => true,
-      // deprecated-only
-      version: () => null,
-      // /deprecated-only
       supports: kind => kind === 'sheet',
       component: MockHost,
     };
@@ -272,9 +269,6 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
     const host: PresentationHost = {
       isAvailable: () => true,
-      // deprecated-only
-      version: () => null,
-      // /deprecated-only
       supports: kind => kind === 'sheet',
       component: MockHost,
     };
