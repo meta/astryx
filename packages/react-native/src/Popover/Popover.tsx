@@ -411,7 +411,10 @@ export function Popover({
   // The no-side sheet keeps the trigger above its top: the page scrolls it up by only what the sheet covers, and back
   // to exactly where it was as the sheet closes, by any route (internal/sheetReveal: a reveal provider's scroll view,
   // else the chrome scroll source's, and only for a trigger inside it; a modal surface provides neither).
-  const sheetReveal = useSheetFieldReveal(() => anchor.ref.current);
+  const sheetReveal = useSheetFieldReveal(
+    () => anchor.ref.current,
+    open && noSideSheet,
+  );
   const noSide = React.useRef(noSideSheet);
   noSide.current = noSideSheet;
   const reportSheetTop = React.useCallback(

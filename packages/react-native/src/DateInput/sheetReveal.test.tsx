@@ -39,6 +39,7 @@ import {
 } from '../platform/presentationHost';
 import {
   cancelRevealSettle,
+  revealScrollEnded,
   revealAboveOf,
   revealRoomOf,
   useRevealRoom,
@@ -1828,6 +1829,122 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       }
     },
   );
+
+  it('iOS, a close mid-reveal: an earlier scroll end report starts the check while the page still moves (the large title expanding moves the offset by its height); the check looks again and puts the page back at its start', async () => {
+    jest.useFakeTimers();
+    try {
+      const TITLE = 52;
+      const START = 400;
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      const view = pageScrollView(scrollTo);
+      // After the scroll back, iOS moves the offset by the title's height on its own, over a few frames.
+      let moving: number[] = [];
+      const scrollView = view.scrollTo;
+      view.scrollTo = options => {
+        scrollView(options);
+        if (options.y === START && options.animated === true) {
+          moving = [START - 10, START - 25, START - 40, START - TITLE];
+        }
+      };
+      page.read = () => {
+        if (moving.length > 0) {
+          page.offset = moving.shift()!;
+        }
+        return page.offset;
+      };
+      act(() => source.scrollViewRef(view));
+      page.offset = START;
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 10) {
+          act(() => jest.advanceTimersByTime(10));
+          await act(async () => {});
+        }
+      };
+      openSheet(tree, fieldTop);
+      await advance(100);
+      closeSheetOf(tree);
+      // The open scroll's end report arrives late, as the scroll back starts.
+      act(() => revealScrollEnded());
+      await advance(2000);
+      expect(page.offset).toBe(START);
+    } finally {
+      page.read = null;
+      jest.useRealTimers();
+    }
+  });
+
+  it("a late top report of a sheet that has closed (before the field's next open) starts no reveal; the next open reveals again", async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const fieldTop = H - 60;
+      let reveal!: SheetFieldReveal;
+      const view = {
+        measureInWindow: (callback: Parameters<Measure>[0]) =>
+          callback(FIELD.x, fieldTop - page.offset, FIELD.width, FIELD.height),
+        measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+          success(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+      };
+      function Opener({open}: {open: boolean}) {
+        reveal = useSheetFieldReveal(() => view as never, open);
+        return null;
+      }
+      const tree = mount(
+        <Screen>
+          <Opener open />
+        </Screen>,
+        fieldTop,
+        scrollTo,
+      );
+      const missing = (top: number) =>
+        fieldTop + FIELD.height + REVEAL_MARGIN - top;
+      await act(async () => reveal.onSheetTop(H - 100));
+      expect(page.offset).toBe(missing(H - 100));
+      // The close, then a late report of the closing sheet, before its owner re-renders closed.
+      await act(async () => {
+        reveal.onSheetClose();
+        reveal.onSheetTop(H - SHEET);
+      });
+      await flushAll();
+      expect(scrollTo.mock.calls.map(call => call[0].y)).toEqual([
+        missing(H - 100),
+        0,
+      ]);
+      act(() =>
+        tree.update(
+          themedElement(
+            <Screen>
+              <Opener open={false} />
+            </Screen>,
+          ),
+        ),
+      );
+      await act(async () => reveal.onSheetTop(H - SHEET));
+      expect(page.offset).toBe(0);
+      act(() =>
+        tree.update(
+          themedElement(
+            <Screen>
+              <Opener open />
+            </Screen>,
+          ),
+        ),
+      );
+      await act(async () => reveal.onSheetTop(H - SHEET));
+      expect(page.offset).toBe(missing(H - SHEET));
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
 
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();

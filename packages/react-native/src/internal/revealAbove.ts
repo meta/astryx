@@ -112,6 +112,8 @@ export function revealVisibleTop(
 
 /** How long after a scroll's planned end the check runs when no scroll-end report comes. */
 const SETTLE_FALLBACK_MS = 150;
+/** How many times a check that finds the page still moving looks again before it gives up. */
+const SETTLE_MOVING_CHECKS = 3;
 /** How long a check waits for the page's content to reach its target again (the bottom bar coming back) at most. */
 const SETTLE_END_WAIT_MS = 1500;
 
@@ -248,8 +250,20 @@ export function settleOffset(
       }
       frame(() =>
         read(second => {
-          // Still where the scroll left it: nobody else moved the page since.
-          if (cancelled || second === null || Math.abs(second - first) > 0.5) {
+          if (cancelled || second === null) {
+            finish();
+            return;
+          }
+          // Still moving: the check ran before the scroll ended (an earlier scroll's end report, or iOS moving the
+          // offset as a large title expands). It checks again at the next end report, or a short while later; a touch
+          // or another scroll owner's start still cancels it.
+          if (Math.abs(second - first) > 0.5) {
+            if (moving < SETTLE_MOVING_CHECKS) {
+              moving += 1;
+              started = false;
+              timer = setTimeout(run, SETTLE_FALLBACK_MS);
+              return;
+            }
             finish();
             return;
           }
@@ -291,7 +305,8 @@ export function settleOffset(
     clearTimeout(timer);
     frame(() => frame(check));
   };
-  const timer = setTimeout(run, delay + SETTLE_FALLBACK_MS);
+  let moving = 0;
+  let timer = setTimeout(run, delay + SETTLE_FALLBACK_MS);
   const entry = {
     key,
     token,

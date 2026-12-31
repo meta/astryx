@@ -36,6 +36,11 @@ interface OpeningToken extends RevealToken {
   waitingTop: number | null;
 }
 
+/** The token before the first opening: closed, so the first report starts an opening. */
+function closedToken(): OpeningToken {
+  return {...newToken(0), closed: true, backTaken: true};
+}
+
 function newToken(id: number): OpeningToken {
   return {
     id,
@@ -57,9 +62,14 @@ function takeWayBack(opening: OpeningToken): void {
   opening.back();
 }
 
-/** Keeps `field` above its own bottom sheet (see the file comment). */
+/**
+ * Keeps `field` above its own bottom sheet (see the file comment). `isOpen`: whether the sheet is open now. A report
+ * that comes after a close and before the next open (a late layout or presentation report of the closing sheet) is
+ * ignored. Without it, every report after a close starts a new opening.
+ */
 export function useSheetFieldReveal(
   field: () => HostInstance | null,
+  isOpen?: boolean,
 ): SheetFieldReveal {
   const provided = useRevealScrollerContext();
   const chromeSource = useProvidedChromeScroll();
@@ -67,19 +77,25 @@ export function useSheetFieldReveal(
   const owner = provided ?? chromeSource;
   // The screen's chrome scroll source holds the room a field near the content's end needs (Android).
   const room = revealRoomOf(chromeSource);
-  const latest = React.useRef({owner, reduced, field, room});
-  latest.current = {owner, reduced, field, room};
+  const latest = React.useRef({owner, reduced, field, room, isOpen});
+  latest.current = {owner, reduced, field, room, isOpen};
+  // Counts the sheet's openings (closed → open), so a report of an opening that has closed cannot start a new one.
+  const openings = React.useRef(0);
+  const wasOpen = React.useRef(false);
+  if (isOpen === true && !wasOpen.current) {
+    openings.current += 1;
+  }
+  wasOpen.current = isOpen === true;
   // A sheet reports its top as it rises (its first reports can come before it has its full height). Each report whose
   // top is higher than the last one revealed for scrolls by what is still missing, one at a time: a report that comes
   // while a scroll runs waits for it, and only the highest waiting one counts. Each opening is one token with one way
   // back (the first scroll's, to where the page was before the opening). Every scroll the opening starts checks the
   // token right before it scrolls (internal/revealAbove); a close marks it closed, drops what waits for it and takes
   // the way back once. Nothing scrolls for a closed opening.
-  const token = React.useRef<OpeningToken>(newToken(0));
+  const token = React.useRef<OpeningToken>(closedToken());
 
   const onSheetClose = React.useCallback(() => {
     const closed = token.current;
-    token.current = newToken(closed.id + 1);
     closed.closed = true;
     closed.waitingTop = null;
     cancelRevealSettle(closed);
@@ -92,7 +108,19 @@ export function useSheetFieldReveal(
         onSheetClose();
         return;
       }
-      const at = token.current;
+      const open = latest.current.isOpen;
+      if (open === false) {
+        return;
+      }
+      let at = token.current;
+      if (at.closed) {
+        // A new opening, unless the open sheet is still the one that closed (its late report).
+        if (open === true && at.id === openings.current) {
+          return;
+        }
+        at = newToken(open === true ? openings.current : at.id + 1);
+        token.current = at;
+      }
       if (at.revealedTop !== null && top >= at.revealedTop - 0.5) {
         return;
       }

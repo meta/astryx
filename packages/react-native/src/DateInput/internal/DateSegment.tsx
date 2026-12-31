@@ -163,7 +163,10 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
   // Touch: the open picker is the field's focus for an InputGroup's ring (the typed field reports its input's focus).
   // The bottom sheet never covers the field: the page scrolls the whole control box (its border and padding included:
   // it grows past the press target at a large font size) above the sheet's top, and back on close.
-  const sheetReveal = useSheetFieldReveal(() => box.current ?? toggle.current);
+  const sheetReveal = useSheetFieldReveal(
+    () => box.current ?? toggle.current,
+    isOpen && editable,
+  );
   const setOpen = (next: boolean) => {
     if (!next) {
       sheetReveal.onSheetClose();
