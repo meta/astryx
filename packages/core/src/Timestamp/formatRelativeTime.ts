@@ -13,13 +13,15 @@
  */
 
 import type {Locale} from '../i18n/types';
-import {plainDateDiffDays, plainDateFromDate} from '../utils/plainDate';
+import {
+  plainDateDiffDays,
+  plainDateDiffMonths,
+  plainDateFromDate,
+} from '../utils/plainDate';
 
 const MINUTE = 60;
 const HOUR = 3600;
 const DAY = 86400;
-const MONTH = 30 * DAY;
-const YEAR = 365 * DAY;
 
 /**
  * Tolerance for treating a future timestamp as the present. Values this close
@@ -76,23 +78,31 @@ export function formatRelativeTime(
   } else if (absDiff < DAY) {
     count = Math.floor(absDiff / HOUR);
     unit = 'hour';
-  } else if (absDiff < MONTH) {
-    count = Math.floor(absDiff / DAY);
-    unit = 'day';
-  } else if (absDiff < YEAR) {
-    count = Math.floor(absDiff / MONTH);
-    unit = 'month';
   } else {
-    count = Math.floor(absDiff / YEAR);
-    unit = 'year';
+    // Months and years are calendar months between the two local dates, so a
+    // month is as long as the months it spans: fewer than one reads in days,
+    // and twelve or more in years.
+    const months = Math.abs(
+      plainDateDiffMonths(plainDateFromDate(date), plainDateFromDate(now)),
+    );
+    if (months >= 12) {
+      count = Math.floor(months / 12);
+      unit = 'year';
+    } else if (months >= 1) {
+      count = months;
+      unit = 'month';
+    } else {
+      count = Math.floor(absDiff / DAY);
+      unit = 'day';
+    }
   }
 
   // Intl uses positive values for the future and negative values for the past.
   let value = diffSeconds < 0 ? count : -count;
-  // Past days count local calendar days, not 24-hour blocks. On a 25-hour day
-  // an instant from earlier today can be over 24 hours old. It stays in hours.
-  // The count stays below the month tier.
-  if (style === 'long' && unit === 'day' && value < 0) {
+  // Past days count local calendar days, not 24-hour blocks, in both styles.
+  // On a 25-hour day an instant from earlier today can be over 24 hours old.
+  // It stays in hours.
+  if (unit === 'day' && value < 0) {
     const calendarDays = plainDateDiffDays(
       plainDateFromDate(date),
       plainDateFromDate(now),
@@ -101,7 +111,7 @@ export function formatRelativeTime(
       unit = 'hour';
       value = -Math.floor(absDiff / HOUR);
     } else {
-      value = -Math.min(calendarDays, MONTH / DAY - 1);
+      value = -calendarDays;
     }
   }
   // Preserve the long form's existing "yesterday" idiom. The compact form is

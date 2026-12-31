@@ -106,7 +106,7 @@ export const docs = {
     ],
     anatomy: [
       {name: 'Icon', required: false, description: 'A leading icon that identifies the token type, like a user avatar or category symbol.'},
-      {name: 'Label', required: true, description: 'The visible text. Also used as the accessible name when isLabelHidden is true.'},
+      {name: 'Label', required: true, description: 'The visible text. Also used as the accessible name when isLabelHidden is true, unless a caller aria-labelledby names the token\u2019s link or button, or a caller aria-label names a clickable token\u2019s button.'},
       {name: 'End content', required: false, description: 'Trailing content after the label, like a count badge or status dot.'},
       {name: 'Remove button', required: false, description: 'An X button that appears when onRemove is provided, letting users dismiss the token.'},
     ],
@@ -212,7 +212,7 @@ export const docsZh = {
     ],
     anatomy: [
       {name: 'Icon', required: false, description: 'A leading icon that identifies the token type, like a user avatar or category symbol.'},
-      {name: 'Label', required: true, description: 'The visible text. Also used as the accessible name when isLabelHidden is true.'},
+      {name: 'Label', required: true, description: 'The visible text. Also used as the accessible name when isLabelHidden is true, unless a caller aria-labelledby names the token\u2019s link or button, or a caller aria-label names a clickable token\u2019s button.'},
       {name: 'End content', required: false, description: 'Trailing content after the label, like a count badge or status dot.'},
       {name: 'Remove button', required: false, description: 'An X button that appears when onRemove is provided, letting users dismiss the token.'},
     ],

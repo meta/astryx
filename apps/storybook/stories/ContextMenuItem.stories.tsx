@@ -10,6 +10,7 @@ import {
   TrashIcon,
 } from '@heroicons/react/24/outline';
 import * as stylex from '@stylexjs/stylex';
+import {openContextMenuInPlay} from './openContextMenuInPlay';
 
 const styles = stylex.create({
   trigger: {
@@ -74,14 +75,12 @@ export const States: Story = {
     </ContextMenu>
   ),
   play: async ({canvasElement}) => {
-    canvasElement
-      .querySelector('[data-testid="context-menu-item-audit-trigger"]')
-      ?.dispatchEvent(
-        new MouseEvent('contextmenu', {
-          bubbles: true,
-          clientX: 40,
-          clientY: 40,
-        }),
-      );
+    await openContextMenuInPlay(
+      canvasElement.querySelector(
+        '[data-testid="context-menu-item-audit-trigger"]',
+      ),
+      40,
+      40,
+    );
   },
 };

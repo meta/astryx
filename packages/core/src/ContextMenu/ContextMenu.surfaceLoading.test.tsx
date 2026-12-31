@@ -10,7 +10,8 @@
  *   menu again, until a load succeeds
  * @position Validates ContextMenu's on-demand menu surface
  *   (lazyContextMenuSurface.ts). Each test starts from a fresh module
- *   registry and holds the surface module's load until it releases it.
+ *   registry, holds the surface module's load until it releases it, and ends
+ *   only when its loads have finished.
  */
 
 import {
@@ -27,6 +28,7 @@ import {act, fireEvent, render, screen} from '@testing-library/react';
 let loads = 0;
 let release: () => void = () => {};
 let failNext = false;
+let pending: Promise<unknown>[] = [];
 
 // Transform the menu's module graph once, so each test's fresh registry
 // evaluates it without the cold transform.
@@ -35,21 +37,27 @@ beforeAll(async () => {
 }, 60000);
 
 // Each evaluation of the menu module counts as one load, held until released.
+async function heldSurfaceLoad<T>(original: () => Promise<T>): Promise<T> {
+  loads += 1;
+  if (failNext) {
+    failNext = false;
+    throw new Error('the connection dropped');
+  }
+  await new Promise<void>(resolve => {
+    const previous = release;
+    release = () => {
+      previous();
+      resolve();
+    };
+  });
+  return original();
+}
+
 function mockSurfaceLoad() {
   vi.doMock('./ContextMenuSurface', async original => {
-    loads += 1;
-    if (failNext) {
-      failNext = false;
-      throw new Error('the connection dropped');
-    }
-    await new Promise<void>(resolve => {
-      const previous = release;
-      release = () => {
-        previous();
-        resolve();
-      };
-    });
-    return original();
+    const load = heldSurfaceLoad(original);
+    pending.push(load);
+    return load;
   });
 }
 
@@ -57,6 +65,7 @@ beforeEach(() => {
   loads = 0;
   release = () => {};
   failNext = false;
+  pending = [];
   vi.resetModules();
   mockSurfaceLoad();
   HTMLElement.prototype.showPopover = vi.fn(function (this: HTMLElement) {
@@ -73,9 +82,16 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+// A test can pass while its load is still running. The next test resets the
+// modules and asks again; a load still running from the test before can
+// answer that request without the new mock, so the count stays 0. Each test
+// releases its loads and waits for them, and for the module loads Vitest
+// tracks, before it ends.
+afterEach(async () => {
   vi.doUnmock('./ContextMenuSurface');
   release();
+  await Promise.allSettled(pending);
+  await vi.dynamicImportSettled();
 });
 
 async function renderMenu() {

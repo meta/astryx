@@ -14,14 +14,17 @@
 
 import type {ResolvedThemeAdaptationRule} from './themeAdaptations';
 import {deriveStatusRoleTokens} from './statusRoleDerivation';
+import {colorDefaults} from './tokens.stylex';
 import {
   analyzeDeclarationValue,
   canonicalizeDeclarationName,
+  substituteVarReferences,
 } from './declarationBoundary';
 
 /**
- * Public tokens whose canonical default references another public token: the
- * status roles, `--duration-exit` and `--radius-chat`. StyleX owns the
+ * Public tokens whose value follows another public token where a theme sets
+ * the source: the status roles, `--duration-exit`, `--radius-chat` and
+ * `--color-border-control`. StyleX owns the
  * document defaults. A theme that authors a source repeats its omitted token
  * at the theme root so nested Theme regions bind the alias locally without
  * changing authored-token metadata.
@@ -53,6 +56,9 @@ export const SCOPED_REFERENCE_DEFAULTS: ReadonlyArray<
   ['--color-border-error', '--color-text-error'],
   ['--duration-exit', '--duration-fast'],
   ['--radius-chat', '--radius-container'],
+  // Core's control edge is its own value, but a theme that sets its border
+  // and no control edge gets a control edge that matches its border.
+  ['--color-border-control', '--color-border'],
 ];
 
 const STATUS_ROLE_ORDER = new Map(
@@ -297,11 +303,17 @@ export function generatedScopedStatusRoleDefaults(
     ) {
       continue;
     }
-    const isSafe = states.every(
-      ({values}) =>
-        values[role] !== undefined ||
-        !tokenValuesWouldHaveCycleWithValue(values, role, alias),
-    );
+    // Each adaptation rule writes its own control edge
+    // (controlEdgeRuleWrites), so the control edge's root alias only needs
+    // the root itself to be free of a cycle.
+    const isSafe =
+      role === CONTROL_EDGE
+        ? !tokenValuesWouldHaveCycleWithValue(authoredRoot, role, alias)
+        : states.every(
+            ({values}) =>
+              values[role] !== undefined ||
+              !tokenValuesWouldHaveCycleWithValue(values, role, alias),
+          );
     if (isSafe) {
       entries.push([role, alias]);
       for (const {values} of states) {
@@ -327,4 +339,189 @@ export function authoredStatusRoleEntries(
     const value = canonicalTokens[role];
     return value === undefined ? [] : [[role, stringifyTokenValue(value)]];
   });
+}
+
+const CONTROL_EDGE = '--color-border-control';
+const CONTROL_EDGE_ALIAS = 'var(--color-border)';
+
+/**
+ * Whether `--color-border` in these values reaches `--color-border-control`
+ * through any chain of references. Deriving the control edge from such a
+ * border is a cycle.
+ */
+export function borderReachesControlEdge(values: TokenValues): boolean {
+  return (
+    values['--color-border'] !== undefined &&
+    tokenValuesWouldHaveCycleWithValue(values, CONTROL_EDGE, CONTROL_EDGE_ALIAS)
+  );
+}
+
+/** An authored token value as theme resolution writes it. */
+// SYNC: resolveThemeValues.ts (resolveTokenValue) writes a tuple this way.
+export function authoredTokenText(value: unknown): string {
+  return Array.isArray(value) && value.length === 2
+    ? `light-dark(${String(value[0])}, ${String(value[1])})`
+    : stringifyTokenValue(value);
+}
+
+/**
+ * Whether a resolved theme's `--color-border-control` came from its color seed
+ * (its own or one it extends) rather than from a token an author set. A seed
+ * replaces an edge a base theme set, so the resolved edge is compared with the
+ * authored one.
+ */
+export function hasGeneratedControlEdge(theme: {
+  tokens?: Readonly<Record<string, string>>;
+  __axes?: {color?: unknown};
+  __inputTokens?: Readonly<Partial<Record<string, unknown>>>;
+}): boolean {
+  const resolved = theme.tokens?.[CONTROL_EDGE];
+  const authored = theme.__inputTokens?.[CONTROL_EDGE];
+  return (
+    theme.__axes?.color != null &&
+    resolved !== undefined &&
+    (authored === undefined || authoredTokenText(authored) !== resolved)
+  );
+}
+
+function substituteAll(
+  values: TokenValues,
+  value: string,
+  seen: ReadonlySet<string> = new Set(),
+): string {
+  return substituteVarReferences(value, reference =>
+    seen.has(reference) ||
+    !Object.prototype.hasOwnProperty.call(values, reference)
+      ? null
+      : substituteAll(
+          values,
+          stringifyTokenValue(values[reference]),
+          new Set([...seen, reference]),
+        ),
+  );
+}
+
+function referencedTokens(values: TokenValues, from: string): Set<string> {
+  const reached = new Set<string>();
+  const stack = [from];
+  while (stack.length > 0) {
+    const token = stack.pop();
+    if (
+      token === undefined ||
+      reached.has(token) ||
+      !Object.prototype.hasOwnProperty.call(values, token)
+    ) {
+      continue;
+    }
+    reached.add(token);
+    stack.push(
+      ...analyzeDeclarationValue(stringifyTokenValue(values[token])).references,
+    );
+  }
+  return reached;
+}
+
+/**
+ * The control edge each adaptation rule writes, by rule index. A rule that
+ * sets the border, or a token the border reads, writes `var(--color-border)`,
+ * unless its border could reach the control edge through any value the theme
+ * root or any rule gives a token. Then it writes the theme root's edge as a
+ * plain value (the root border's value with its references resolved, the
+ * seed's computed edge, or `inherit` when the root has neither, or when that
+ * value could itself reach the control edge). Where rules
+ * match together, the edge in force is the latest one written, and its
+ * border and every token after it take one of those values, so no generated
+ * edge refers to itself. A rule that sets its own control edge, or a theme
+ * root that sets one, needs none.
+ */
+export function controlEdgeRuleWrites(
+  tokens: Record<string, string>,
+  localTokens: Record<string, string> | undefined,
+  rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
+  isRootEdgeGenerated: boolean,
+): Map<number, string> {
+  const writes = new Map<number, string>();
+  const rootValues = createTokenCascade(tokens, {}, localTokens).values;
+  const rootEdge = rootValues[CONTROL_EDGE];
+  if (rules.length === 0 || (rootEdge !== undefined && !isRootEdgeGenerated)) {
+    return writes;
+  }
+  const rootDerives =
+    rootEdge === undefined &&
+    rootValues['--color-border'] !== undefined &&
+    !borderReachesControlEdge(rootValues);
+  // The root border's value as the page reads it: its references resolved
+  // through the theme root, then through Core's colour defaults.
+  const rootEdgeValue = rootDerives
+    ? substituteAll(
+        {...colorDefaults, ...rootValues},
+        stringifyTokenValue(rootValues['--color-border']),
+      )
+    : rootEdge !== undefined
+      ? stringifyTokenValue(rootEdge)
+      : 'inherit';
+  const ruleValues = rules.map(
+    rule => createTokenCascade(rule.tokens, rule.localTokens).values,
+  );
+  // Every value each token takes, at the root or in any rule.
+  const anyValues = new Map<string, string[]>();
+  for (const values of [rootValues, ...ruleValues]) {
+    for (const [token, value] of Object.entries(values)) {
+      anyValues.set(token, [
+        ...(anyValues.get(token) ?? []),
+        stringifyTokenValue(value),
+      ]);
+    }
+  }
+  const couldReachEdge = (borders: ReadonlyArray<string>): boolean => {
+    const seen = new Set<string>();
+    const stack = borders.flatMap(
+      value => analyzeDeclarationValue(value).references,
+    );
+    while (stack.length > 0) {
+      const token = stack.pop()!;
+      if (token === CONTROL_EDGE) {
+        return true;
+      }
+      if (seen.has(token)) {
+        continue;
+      }
+      seen.add(token);
+      for (const value of anyValues.get(token) ?? []) {
+        stack.push(...analyzeDeclarationValue(value).references);
+      }
+    }
+    return false;
+  };
+  ruleValues.forEach((own, index) => {
+    if (own[CONTROL_EDGE] !== undefined) {
+      return;
+    }
+    const values = effectiveAdaptationTokenValues(
+      tokens,
+      localTokens,
+      [],
+      rules,
+      [index],
+    );
+    const chain = referencedTokens(values, '--color-border');
+    if (!Object.keys(own).some(token => chain.has(token))) {
+      return;
+    }
+    const borders =
+      own['--color-border'] !== undefined
+        ? [stringifyTokenValue(own['--color-border'])]
+        : (anyValues.get('--color-border') ?? []);
+    if (!couldReachEdge(borders)) {
+      writes.set(index, CONTROL_EDGE_ALIAS);
+      return;
+    }
+    // The root's edge can still read a token a rule sets; then the rule
+    // inherits the edge instead.
+    writes.set(
+      index,
+      couldReachEdge([rootEdgeValue]) ? 'inherit' : rootEdgeValue,
+    );
+  });
+  return writes;
 }

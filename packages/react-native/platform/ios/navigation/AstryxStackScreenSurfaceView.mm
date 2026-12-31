@@ -43,6 +43,7 @@
 #import "AstryxStackScreenSurfaceView.h"
 #import "AstryxStackHostSurfaceView.h"
 #import "AstryxBackSwipeGate.h"
+#import "AstryxScrollTarget.h"
 #import "AstryxContentScrollRule.h"
 #import "AstryxLargeTitleRule.h"
 #import "AstryxScreenLayoutRule.h"
@@ -265,6 +266,10 @@ CGFloat AstryxStackCollapsedLargeTitleExtra(UINavigationController *navigation)
   CFTimeInterval _barEdgeLastTrigger;
   __weak UIScrollView *_barEdgeObserved;
   __weak UIScrollView *_contentScrollView;
+  /** The view that carried the scroll target id when `_contentScrollView` was taken in it (nil for the screen-wide
+   *  search), and that view's React tag then (AstryxScrollTargetResolver: a recycled view mounted again has a new one). */
+  __weak UIView *_contentOwner;
+  NSInteger _contentOwnerTag;
   /** The content scroll view whose right-to-left mirror the screen took off (its indicator side then follows UIKit). */
   __weak UIScrollView *_unmirroredScrollView;
   AstryxBackSwipeGate *_backSwipeGate;
@@ -1196,6 +1201,12 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
   NSString *nativeID = _scrollViewNativeID ?: @"";
   BOOL hasNativeID = nativeID.length > 0;
   BOOL holdsOne = _contentScrollView != nil && [_contentScrollView isDescendantOfView:self];
+  // A scroll view held as the target's is held only while it is still the target (the shared rule): the id moved to
+  // another list, or the engine recycled the view for another list (a new React tag), and the screen looks again. A
+  // live target, a wrapper View around the list included, is never searched for again.
+  if (holdsOne && hasNativeID && !_contentFromFallback) {
+    holdsOne = [AstryxScrollTargetResolver isScrollView:_contentScrollView heldForOwner:_contentOwner nativeID:nativeID ownerTag:_contentOwnerTag];
+  }
   if (!AstryxContentScrollLooksAgain(holdsOne, _contentFromFallback, hasNativeID, _targetLookedUpSinceMount)) return;
   // The scroll target (§7): the view carrying the screen's `scrollViewNativeID` (a ScrollView's component view, whose
   // UIScrollView is inside it) — searched inside it; without it, the whole screen.
@@ -1211,7 +1222,12 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
       UIScrollView *scrollView = (UIScrollView *)view;
       // A pager is never the content scroll view of the screen-wide search (the gate's shape rule, ≤ 1 pt tolerance).
       if (AstryxContentScrollAccepts(where, AstryxBackSwipeIsHorizontalShape(scrollView))) {
-        if (_contentScrollView != scrollView) {
+        UIView *owner = where == AstryxContentScrollInTarget ? target : nil;
+        NSInteger tag = owner != nil ? owner.tag : -1;
+        BOOL changed = [AstryxScrollTargetResolver isChangeFrom:_contentScrollView heldTag:_contentOwnerTag to:scrollView tag:tag];
+        _contentOwner = owner;
+        _contentOwnerTag = tag;
+        if (changed) {
           // A re-registered scroll view (a list re-mount) keeps the screen's decision and touch: first appearance only.
           _largeTitleSettlePending = NO;
           [self dropLargeTitlePanTarget];
@@ -1224,6 +1240,7 @@ static void *AstryxBarEdgeOffsetContext = &AstryxBarEdgeOffsetContext;
         [self unmirrorContentScrollView];
         [_chrome contentScrollViewDidChange:scrollView];
         [self expandLargeTitleFor:scrollView];
+        if (changed) [self.host screenContentScrollViewDidChange:self];
         return;
       }
     }

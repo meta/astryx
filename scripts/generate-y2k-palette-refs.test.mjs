@@ -3,7 +3,7 @@
 /**
  * @file Focused tests for Y2K's selected palette-reference wrapper.
  * @input Synthetic Y2K theme references and full-palette literals.
- * @output Proof that Y2K binds the shared generator to both required outputs.
+ * @output Proof that Y2K binds the shared generator to its package output.
  * @position Regression coverage for generate-y2k-palette-refs.mjs.
  */
 
@@ -18,7 +18,6 @@ import {countSelectedRefs} from './generate-selected-palette-refs.mjs';
 import {
   FULL_PALETTE_REL,
   SELECTED_REFS_REL,
-  TEMPLATE_REFS_REL,
   THEME_SOURCE_REL,
   generateY2KPaletteRefs,
 } from './generate-y2k-palette-refs.mjs';
@@ -102,7 +101,7 @@ describe('Y2K selected palette ref generation', () => {
     }
   });
 
-  it('generates the package artifact and CLI template through the shared path', () => {
+  it('generates the package artifact through the shared path', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'astryx-y2k-refs-'));
     try {
       const themeSource = path.join(root, THEME_SOURCE_REL);
@@ -116,7 +115,6 @@ describe('Y2K selected palette ref generation', () => {
       expect(countSelectedRefs(generated.selected)).toBe(3);
       expect(generated.outputs).toEqual([
         path.join(root, SELECTED_REFS_REL),
-        path.join(root, TEMPLATE_REFS_REL),
       ]);
       expect(generated.content).toContain(
         "// Generated from the committed full palette for the stops used by Y2K's",
@@ -134,9 +132,9 @@ describe('Y2K selected palette ref generation', () => {
       }
 
       expect(generateY2KPaletteRefs({root, check: true}).problems).toEqual([]);
-      fs.appendFileSync(path.join(root, TEMPLATE_REFS_REL), '// stale\n');
+      fs.appendFileSync(path.join(root, SELECTED_REFS_REL), '// stale\n');
       expect(generateY2KPaletteRefs({root, check: true}).problems).toEqual([
-        {output: path.join(root, TEMPLATE_REFS_REL), reason: 'differs'},
+        {output: path.join(root, SELECTED_REFS_REL), reason: 'differs'},
       ]);
     } finally {
       fs.rmSync(root, {recursive: true, force: true});

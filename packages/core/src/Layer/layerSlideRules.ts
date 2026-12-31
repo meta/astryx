@@ -51,7 +51,10 @@
 
 import type {LayerPlacement} from './useLayer';
 import {layerViewportInset} from './layerViewportInset.stylex';
-import {viewportRuleNames} from './layerViewportFallbacks.stylex';
+import {
+  layerFlipTactics,
+  viewportRuleNames,
+} from './layerViewportFallbacks.stylex';
 
 /** The custom property a layer writes its anchor clearance to. */
 export const LAYER_CLEARANCE_PROPERTY = '--_astryx-layer-clearance';
@@ -256,7 +259,7 @@ export function getAnchorClearFallbacks(placement: LayerPlacement): string {
     return '';
   }
   const opposite = placement === 'above' ? 'below' : 'above';
-  return `flip-block, ${besideRuleName('end')}, ${besideRuleName('start')}, ${fitRuleName(placement)}, ${fitRuleName(opposite)}`;
+  return `${layerFlipTactics.clear} ${besideRuleName('end')}, ${besideRuleName('start')}, ${fitRuleName(placement)}, ${fitRuleName(opposite)}`;
 }
 
 type BlockPlacement = 'above' | 'below';

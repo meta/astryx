@@ -28,6 +28,7 @@ import {
   type ChangeEvent,
   type ClipboardEvent,
   type FocusEvent,
+  type MouseEvent,
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
@@ -67,6 +68,7 @@ import {useAnnounce} from '../hooks/useAnnounce';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useSize} from '../SizeContext/SizeContext';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {characterCount} from '../utils/characters';
 import {
   textEntryTraitAttributes,
@@ -93,6 +95,12 @@ import {useDevWarning} from '../hooks/useDevWarning';
 
 registerEnglishFallback(english);
 const COUNTER_WARNING_THRESHOLD = 0.8;
+
+// The space under the text that the counter strip covers.
+const COUNTER_SPACE = spacingVars['--spacing-7'];
+// Where the text and the counter end when a counter shows: past the inline
+// inset by the grip's corner.
+const COUNTER_TEXT_END = `calc(var(--_textarea-inline-padding) + ${spacingVars['--spacing-2']})`;
 
 const styles = stylex.create({
   // The wrapper is a bare positioning context. The <textarea> spans the full
@@ -164,9 +172,33 @@ const styles = stylex.create({
   textareaWithBusyStatus: {
     paddingInlineEnd: `calc(var(--_textarea-inline-padding) + ${spacingVars['--spacing-12']})`,
   },
-  // Reserve bottom padding so text clears the character counter overlay.
+  // Reserve the counter strip's height at the bottom, and keep the caret's
+  // line above it. The text ends before the resize grip's corner, which the
+  // strip leaves uncovered.
   textareaWithCounter: {
-    paddingBottom: spacingVars['--spacing-7'],
+    paddingBottom: COUNTER_SPACE,
+    scrollPaddingBlockEnd: COUNTER_SPACE,
+    paddingInlineEnd: COUNTER_TEXT_END,
+  },
+  // A strip in the box's background along the bottom, from the start edge to
+  // the counter's end, so text scrolled into the bottom space is hidden at
+  // every scroll position. It stops short of the resize grip. A press on it
+  // lands on the box, which focuses the textarea, never on a hidden line.
+  wrapperWithCounter: {
+    '::before': {
+      content: '""',
+      position: 'absolute',
+      insetInlineStart: 0,
+      insetInlineEnd: COUNTER_TEXT_END,
+      bottom: 0,
+      // The box's own bottom padding, which a theme may set, is added below
+      // the strip's height, so the strip reaches the textarea's bottom space.
+      boxSizing: 'content-box',
+      height: COUNTER_SPACE,
+      paddingBlockEnd: 'inherit',
+      backgroundColor: 'inherit',
+      borderEndStartRadius: 'inherit',
+    },
   },
   startIcon: {
     position: 'absolute',
@@ -185,12 +217,12 @@ const styles = stylex.create({
     gap: spacingVars['--spacing-2'],
   },
   // Character counter lives inside the input container, anchored at the
-  // bottom end underneath the textarea, aligned to the same inline inset as
-  // the text.
+  // bottom end over the counter strip, aligned to the same inline inset as the
+  // text.
   counter: {
     position: 'absolute',
     bottom: spacingVars['--spacing-1'],
-    insetInlineEnd: 'var(--_textarea-inline-padding)',
+    insetInlineEnd: COUNTER_TEXT_END,
     pointerEvents: 'none',
     display: 'flex',
     alignItems: 'center',
@@ -638,6 +670,14 @@ export function TextArea({
     isTapAreaEnabled: () => !effectivelyDisabled,
   });
 
+  // A press on the box itself, such as on the counter strip, keeps focus in
+  // the textarea, which the browser would otherwise move off the field.
+  const keepFocusOnStripPress = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) {
+      event.preventDefault();
+    }
+  };
+
   // Focus textarea when clicking anywhere on the wrapper (icons, padding, etc.)
   const {onClick: handleWrapperClick, onMouseUp: handleWrapperMouseUp} =
     useInputContainer({
@@ -658,18 +698,23 @@ export function TextArea({
       }}
       onClick={handleWrapperClick}
       onMouseUp={handleWrapperMouseUp}
+      onMouseDown={maxLength != null ? keepFocusOnStripPress : undefined}
       {...fieldFrameProps}
       {...mergeProps(
-        themeProps('text-area', {
-          size,
-          status: status?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-          readonly: isReadOnly ? 'readonly' : null,
-        }),
+        withFieldBox(
+          themeProps('text-area', {
+            size,
+            status: status?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+            readonly: isReadOnly ? 'readonly' : null,
+          }),
+          labelFieldHost == null,
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,
           styles.wrapper,
+          maxLength != null && styles.wrapperWithCounter,
           isDisabled && inputWrapperStyles.disabled,
           isDisabled && inputDisabledFocusStyles.ring,
           status && inputStatusBorderStyles[status.type],
@@ -739,6 +784,7 @@ export function TextArea({
             textareaSizeStyles[size],
             isDisabled && styles.textareaDisabled,
             hasStartIcon && styles.textareaWithStartIcon,
+            maxLength != null && styles.textareaWithCounter,
             // Reserve trailing space only when the end slot actually renders
             // something (spinner or on-field status icon). The `detached`
             // status variant suppresses the on-field icon — its glyph lives
@@ -746,7 +792,6 @@ export function TextArea({
             // text for an icon that never appears.
             (isBusy || statusIcon != null) && styles.textareaWithStatus,
             isBusy && statusIcon != null && styles.textareaWithBusyStatus,
-            maxLength != null && styles.textareaWithCounter,
           ),
         )}
         {...(labelFieldHost &&

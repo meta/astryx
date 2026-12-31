@@ -10,7 +10,7 @@
  */
 
 import {describe, it, expect, vi} from 'vitest';
-import {render, screen, fireEvent} from '@testing-library/react';
+import {act, render, screen, fireEvent} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import userEvent from '@testing-library/user-event';
 import * as stylex from '@stylexjs/stylex';
@@ -440,6 +440,10 @@ describe('TreeList', () => {
     fireEvent.keyDown(document.body, {key: 'Tab'});
     screen.getByText('First').closest('li')!.focus();
     fireEvent.keyDown(document.activeElement!, {key: 'ArrowDown'});
+    // A browser fires the keyup on the row that took focus. jsdom's
+    // :focus-visible check reads that keyup; without it, the result depends on
+    // the element an earlier case left as the last focus-visible one.
+    fireEvent.keyUp(document.activeElement!, {key: 'ArrowDown'});
     expect(second).toHaveFocus();
 
     expect(
@@ -1591,6 +1595,19 @@ describe('TreeList', () => {
     expect(tabbable[0]).toBe(screen.getByText('Banana').closest('li'));
   });
 
+  it('moves the single tab stop to a treeitem focused by a click or programmatically', () => {
+    render(<TreeList items={flatItems} />);
+    const treeitems = screen.getAllByRole('treeitem');
+
+    act(() => treeitems[2].focus());
+
+    expect(treeitems[2]).toHaveAttribute('tabindex', '0');
+    expect(treeitems[0]).toHaveAttribute('tabindex', '-1');
+    expect(
+      treeitems.filter(el => el.getAttribute('tabindex') === '0'),
+    ).toHaveLength(1);
+  });
+
   // ===========================================================================
   // APG keyboard navigation
   // ===========================================================================
@@ -1716,6 +1733,30 @@ describe('TreeList', () => {
     expect(screen.queryByText('Child 1')).not.toBeInTheDocument();
     await user.keyboard('{Enter}');
     expect(screen.getByText('Child 1')).toBeInTheDocument();
+  });
+
+  it('a held Enter or Space runs a row action once', () => {
+    const onClick = vi.fn();
+    const items: TreeListItemData[] = [{id: 'a', label: 'Apple', onClick}];
+    render(<TreeList items={items} />);
+    const apple = screen.getByText('Apple').closest('li')!;
+    apple.focus();
+    fireEvent.keyDown(apple, {key: 'Enter'});
+    fireEvent.keyDown(apple, {key: 'Enter', repeat: true});
+    fireEvent.keyDown(apple, {key: 'Enter', repeat: true});
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(apple, {key: ' '});
+    fireEvent.keyDown(apple, {key: ' ', repeat: true});
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('a held Enter expands a parent once', () => {
+    render(<TreeList items={collapsedParentItems} />);
+    const parent = screen.getByText('Parent').closest('li')!;
+    parent.focus();
+    fireEvent.keyDown(parent, {key: 'Enter'});
+    fireEvent.keyDown(parent, {key: 'Enter', repeat: true});
+    expect(parent).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('typeahead moves focus to the next item matching typed characters', async () => {

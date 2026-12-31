@@ -12,8 +12,10 @@
 // Tooltip hook
 export {useTooltip} from './tooltipTrigger';
 export type {
+  TooltipClickTrigger,
   TooltipFocusTrigger,
   TooltipTouchTrigger,
+  TooltipTriggerProps,
   TooltipOptions,
   TooltipReturn,
 } from './useTooltip';

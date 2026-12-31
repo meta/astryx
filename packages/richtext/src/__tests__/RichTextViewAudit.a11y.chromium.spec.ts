@@ -17,8 +17,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -33,6 +33,7 @@ const DIGIT_TASKS_STORY = 'richtext-richtexteditor--view-digit-tasks';
 
 // The view's root: the element that holds the read-only content editable.
 const VIEW = 'div:has(> [data-lexical-editor][contenteditable="false"])';
+const AXE_OPTIONS: CheckAxeOptions = {include: VIEW};
 
 const DOCUMENT = [
   '# Release notes',
@@ -108,22 +109,6 @@ async function pageSensors(page: Page) {
       storybookError: document.body.classList.contains('sb-show-errordisplay'),
     };
   }, VIEW);
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include(VIEW)
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations = results.violations.flatMap(violation =>
-    violation.nodes.map(
-      node =>
-        `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-    ),
-  );
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, passes: results.passes.length};
 }
 
 /** Roles, task checkboxes, the code block's copy button and the table. */
@@ -300,7 +285,7 @@ for (const mode of ['light', 'dark'] as const) {
       run: async (page, check, frame) => {
         const reading = await readView(page);
         checkDocument(reading, direction, check);
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {reading, axe});
       },
     });
@@ -322,7 +307,7 @@ for (const direction of ['ltr', 'rtl'] as const) {
       // then takes a tab stop.
       check(reading.table?.overflows === true, 'table does not overflow');
       check(reading.table?.tabIndex === 0, `group ${reading.table?.tabIndex}`);
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, AXE_OPTIONS);
       await frame('rest', {reading, axe});
     },
   });

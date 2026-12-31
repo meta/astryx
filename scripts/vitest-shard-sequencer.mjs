@@ -11,7 +11,7 @@
  * @output The specifications this leg runs. With `record <log>…`, a fresh
  *   durations file (the same record) from Node leg logs; with `record --ui
  *   <log>…`, the UI record from UI leg logs.
- * @position `sequence.sequencer` in vitest.config.ts, so every `--shard` run,
+ * @position `sequence.sequencer` in vitest.config.mts, so every `--shard` run,
  *   the Main workflow's legs and pull requests' alike, splits the `node` project
  *   this way. Vitest's own split deals files out by a hash of their path, by
  *   count, so slow files can pile into one leg while other legs idle: on

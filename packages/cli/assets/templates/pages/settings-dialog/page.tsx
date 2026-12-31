@@ -88,6 +88,7 @@ import {Selector} from '@astryxdesign/core/Selector';
 import {SideNav, SideNavItem, SideNavSection} from '@astryxdesign/core/SideNav';
 import {Stack, StackItem} from '@astryxdesign/core/Stack';
 import {Switch} from '@astryxdesign/core/Switch';
+import {Tab, TabList} from '@astryxdesign/core/TabList';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Theme} from '@astryxdesign/core/theme';
@@ -2592,25 +2593,22 @@ function SettingsPanelTabs({
   onSelectPanel: (panel: PanelId) => void;
 }) {
   return (
-    <HStack
-      as="nav"
-      aria-label="Settings sections"
-      gap={1}
-      wrap="nowrap"
-      isScrollable
-      paddingInline={3}
-      paddingBlock={2}>
-      {PANELS.map(panel => (
-        <Button
-          key={panel.id}
-          label={panel.label}
-          icon={<Icon icon={panel.icon} size="sm" />}
-          variant={panel.id === activePanel ? 'secondary' : 'ghost'}
-          size="sm"
-          onClick={() => onSelectPanel(panel.id)}
-        />
-      ))}
-    </HStack>
+    <VStack paddingInline={3} paddingBlock={2}>
+      <TabList
+        aria-label="Settings sections"
+        size="sm"
+        value={activePanel}
+        onChange={value => onSelectPanel(value as PanelId)}>
+        {PANELS.map(panel => (
+          <Tab
+            key={panel.id}
+            value={panel.id}
+            label={panel.label}
+            icon={<Icon icon={panel.icon} size="sm" />}
+          />
+        ))}
+      </TabList>
+    </VStack>
   );
 }
 

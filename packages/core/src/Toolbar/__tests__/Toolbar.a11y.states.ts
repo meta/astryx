@@ -26,7 +26,8 @@ export interface ToolbarBindingState {
   readonly endControls: ReadonlyArray<ToolbarControl>;
   /** Relation name → accessible name of the control it designates. */
   readonly controls: Readonly<
-    Record<'first-control' | 'second-control' | 'last-control', string>
+    Record<'first-control' | 'second-control' | 'last-control', string> &
+      Partial<Record<'first-item' | 'last-item', string>>
   >;
   readonly facts: ToolbarStateFacts;
 }
@@ -93,7 +94,7 @@ export const TOOLBAR_BINDING_STATES = [
   {
     id: 'first-control-disabled',
     summary:
-      'a Toolbar whose first button is disabled, so Tab enters on the first enabled button and the arrows skip the disabled one',
+      'a Toolbar whose first button is disabled, so Tab enters on the first enabled button, and wrap and Home reach the disabled one',
     storyId: story('first-control-disabled'),
     label: 'Edit actions',
     startControls: [
@@ -106,6 +107,7 @@ export const TOOLBAR_BINDING_STATES = [
       'first-control': 'Cut',
       'second-control': 'Copy',
       'last-control': 'Paste',
+      'first-item': 'Undo',
     },
     facts: HORIZONTAL_LTR,
   },

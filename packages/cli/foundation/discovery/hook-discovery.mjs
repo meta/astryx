@@ -8,7 +8,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {listDir, listDirEntries, pathExists} from '../fs/listing-cache.mjs';
 import {existsCaseExact} from '../fs/paths.mjs';
-import {levenshteinDistance} from '../text/string-utils.mjs';
 import {compareText} from '../text/compare-text.mjs';
 
 /** The folders the hook lookup never enters, at any depth of `src`. */
@@ -226,7 +225,7 @@ function readHookKeywords(docPath) {
 /**
  * Find the .doc.mjs file for a hook by name.
  * Searches hooks/ directory and component directories.
- * Matches both exact name and with 'use' prefix stripped.
+ * Matches only exact, case-folded, or `use`-prefix variants; returns null otherwise.
  *
  * @param {string | null} coreDir null in a run that reads no Core
  * @param {string} name - Hook name (e.g. 'useMediaQuery', 'MediaQuery', 'mediaquery')
@@ -274,30 +273,13 @@ export function findHookDoc(coreDir, name) {
     }
   }
 
-  // 4. Fuzzy fallback: levenshtein distance on discovered hooks
-  const allHooks = discoverHooks(coreDir);
-  const allNames = Object.values(allHooks).flat();
-  const needle = name.toLowerCase();
-
-  let bestMatch = null;
-  let bestDist = Infinity;
-  for (const hookName of allNames) {
-    const dist = levenshteinDistance(needle, hookName.toLowerCase());
-    if (dist < bestDist) {
-      bestDist = dist;
-      bestMatch = hookName;
-    }
-  }
-
-  if (bestMatch && bestDist <= 3) {
-    return findHookDoc(coreDir, bestMatch);
-  }
-
   return null;
 }
 
 /**
- * Recursively search a directory for a hook doc matching any of the candidate names.
+ * Recursively search a directory for a hook doc matching any of the candidate
+ * names. Only a hook's doc file counts (HOOK_DOC_FILE_RE), so a component's
+ * `Layer.doc.mjs` is never read as the hook `Layer`.
  * @param {string} dirPath
  * @param {string[]} candidates
  * @returns {string | null}
@@ -309,7 +291,7 @@ function searchDirForHookDoc(dirPath, candidates) {
     if (entry.isDirectory() && !HOOK_SKIP_DIRS.has(entry.name)) {
       const found = searchDirForHookDoc(path.join(dirPath, entry.name), candidates);
       if (found) return found;
-    } else if (entry.isFile() && entry.name.endsWith('.doc.mjs')) {
+    } else if (entry.isFile() && HOOK_DOC_FILE_RE.test(entry.name)) {
       const hookName = hookNameFromFile(entry.name);
       for (const candidate of candidates) {
         if (hookName === candidate || hookName.toLowerCase() === candidate.toLowerCase()) {

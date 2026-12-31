@@ -23,6 +23,7 @@ import type {
 import {isAndroid} from '../../platform/constants';
 import {useScreenBaseInsets, useScreenInsets} from '../core/insets';
 import {useHeaderSearchInset} from '../stack/HeaderSearchField';
+import {useScreenAndroidTopUnderBars} from './screen';
 import {StickyScrollContext} from './stickyScroll';
 
 type StickyHeaderComponentType = NonNullable<
@@ -30,12 +31,20 @@ type StickyHeaderComponentType = NonNullable<
 >;
 type StickyHeaderProps = Parameters<StickyHeaderComponentType>[0];
 
-/** Drawn top chrome beyond the host's base other than the header search row (a drawn header), constant. */
+/**
+ * Top chrome over the content other than the header search row, constant: drawn chrome beyond the host's base (a drawn
+ * header), and on Android the bars the content lies under (the status bar edge to edge, a native bar over the content),
+ * which the content's top padding clears there too.
+ */
 function useStickyBand(): number {
   const screen = useScreenInsets();
   const baseTop = useScreenBaseInsets().top;
   const row = useHeaderSearchInset();
-  return Math.max(0, Math.max(row, Math.max(0, screen.top - baseTop)) - row);
+  const underBars = useScreenAndroidTopUnderBars();
+  return (
+    Math.max(0, Math.max(row, Math.max(0, screen.top - baseTop)) - row) +
+    underBars
+  );
 }
 
 /**

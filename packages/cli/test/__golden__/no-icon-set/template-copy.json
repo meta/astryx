@@ -46,6 +46,8 @@
       "SideNavSection",
       "SideNavItem",
       "LayoutContent",
+      "TabList",
+      "Tab",
       "Center",
       "Dialog",
       "Layout"

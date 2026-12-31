@@ -240,10 +240,14 @@ describe('Timestamp', () => {
     rerender(<Timestamp value={Date.now() / 1000 - 86399} format="relative" />);
     expect(screen.getByText('23 hours ago')).toBeInTheDocument();
 
+    // A day short of a calendar month stays in days: Feb 26 on Mar 25.
     rerender(
-      <Timestamp value={Date.now() / 1000 - 2591999} format="relative" />,
+      <Timestamp
+        value={new Date(2026, 1, 26, 12).getTime() / 1000}
+        format="relative"
+      />,
     );
-    expect(screen.getByText('29 days ago')).toBeInTheDocument();
+    expect(screen.getByText('27 days ago')).toBeInTheDocument();
 
     // Same guarantee on the future side.
     rerender(<Timestamp value={Date.now() / 1000 + 3599} format="relative" />);
@@ -328,7 +332,7 @@ describe('Timestamp', () => {
         'long',
       ),
     ).toBe('3 days ago');
-    // The compact form stays numeric.
+    // The compact form counts the same calendar days and stays numeric.
     expect(
       formatRelativeTime(
         new Date(2026, 11, 12, 11, 45, 38),
@@ -336,7 +340,123 @@ describe('Timestamp', () => {
         'en-US',
         'narrow',
       ),
+    ).toBe('2d ago');
+    expect(
+      formatRelativeTime(
+        new Date(2026, 11, 13, 10, 41, 55),
+        now,
+        'en-US',
+        'narrow',
+      ),
     ).toBe('1d ago');
+  });
+
+  describe('months and years are calendar months', () => {
+    // Local-time constructors keep the calendar dates fixed in any zone.
+    const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12);
+    const relative = (date: Date, now: Date, style: 'long' | 'narrow') =>
+      formatRelativeTime(date, now, 'en-US', style);
+
+    it.each([
+      // [instant, now, long, narrow]
+      [at(2026, 6, 25), at(2026, 12, 22), '5 months ago', '5mo ago'],
+      [at(2026, 6, 22), at(2026, 12, 22), '6 months ago', '6mo ago'],
+      [at(2025, 12, 27), at(2026, 12, 22), '11 months ago', '11mo ago'],
+      [at(2025, 12, 23), at(2026, 12, 22), '11 months ago', '11mo ago'],
+      [at(2025, 12, 22), at(2026, 12, 22), '1 year ago', '1y ago'],
+      [at(2024, 12, 23), at(2026, 12, 22), '1 year ago', '1y ago'],
+      [at(2024, 12, 22), at(2026, 12, 22), '2 years ago', '2y ago'],
+    ])('reads %s seen on %s as "%s"', (date, now, long, narrow) => {
+      expect(relative(date, now, 'long')).toBe(long);
+      expect(relative(date, now, 'narrow')).toBe(narrow);
+    });
+
+    it('never reads 12 months: twelve calendar months are a year', () => {
+      const now = at(2026, 12, 22);
+      for (let days = 330; days <= 366; days++) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - days);
+        expect(relative(date, now, 'long')).not.toBe('12 months ago');
+        expect(relative(date, now, 'narrow')).not.toBe('12mo ago');
+      }
+    });
+
+    it('clamps a month end to the shorter month', () => {
+      expect(relative(at(2027, 1, 31), at(2027, 2, 28), 'long')).toBe(
+        '1 month ago',
+      );
+      expect(relative(at(2027, 1, 31), at(2027, 2, 27), 'long')).toBe(
+        '27 days ago',
+      );
+      expect(relative(at(2027, 3, 31), at(2027, 4, 30), 'long')).toBe(
+        '1 month ago',
+      );
+    });
+
+    it('counts a leap day as the end of February', () => {
+      expect(relative(at(2028, 2, 29), at(2029, 2, 28), 'long')).toBe(
+        '1 year ago',
+      );
+      expect(relative(at(2028, 2, 28), at(2029, 2, 27), 'long')).toBe(
+        '11 months ago',
+      );
+      // 365 days in a leap year is a day short of a calendar year.
+      expect(relative(at(2028, 1, 1), at(2028, 12, 31), 'long')).toBe(
+        '11 months ago',
+      );
+    });
+
+    it('reads the days just under a month in days, and a whole month as a month', () => {
+      // Mar 1 to Mar 31 is 30 days and no whole month; Mar 1 to Apr 1 is one.
+      expect(relative(at(2026, 3, 1), at(2026, 3, 31), 'long')).toBe(
+        '30 days ago',
+      );
+      // The short form counts the same calendar days, across the 8 Mar
+      // daylight-saving change in zones that have one.
+      expect(relative(at(2026, 3, 1), at(2026, 3, 31), 'narrow')).toBe(
+        '30d ago',
+      );
+      expect(relative(at(2026, 3, 1), at(2026, 4, 1), 'long')).toBe(
+        '1 month ago',
+      );
+    });
+
+    it('counts the future the same way', () => {
+      const now = at(2026, 6, 25);
+      expect(relative(at(2026, 12, 22), now, 'long')).toBe('in 5 months');
+      expect(relative(at(2026, 12, 22), now, 'narrow')).toBe('in 5mo');
+      expect(relative(at(2027, 6, 24), now, 'long')).toBe('in 11 months');
+      expect(relative(at(2027, 6, 25), now, 'long')).toBe('in 1 year');
+    });
+
+    it('counts calendar months across daylight-saving changes', () => {
+      const originalTZ = process.env.TZ;
+      process.env.TZ = 'America/New_York';
+      try {
+        // 8 Mar 2026 springs forward: Feb 8 00:30 to Mar 8 00:30 is a month.
+        expect(
+          relative(
+            new Date(2026, 1, 8, 0, 30),
+            new Date(2026, 2, 8, 0, 30),
+            'long',
+          ),
+        ).toBe('1 month ago');
+        // 1 Nov 2026 falls back: Oct 1 23:30 to Nov 1 00:10 is a month.
+        expect(
+          relative(
+            new Date(2026, 9, 1, 23, 30),
+            new Date(2026, 10, 1, 0, 10),
+            'long',
+          ),
+        ).toBe('1 month ago');
+      } finally {
+        if (originalTZ === undefined) {
+          delete process.env.TZ;
+        } else {
+          process.env.TZ = originalTZ;
+        }
+      }
+    });
   });
 
   it('counts calendar days across daylight-saving changes', () => {

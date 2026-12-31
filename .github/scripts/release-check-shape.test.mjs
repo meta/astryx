@@ -91,10 +91,10 @@ describe('release-check legs', () => {
       step => step.name === 'Run accessibility spec-test contracts',
     ).run;
     expect(run).toContain(
-      'node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" > contract-tests.txt',
+      'node .github/scripts/a11y-contract-shard.mjs --shard "${{ matrix.shard }}/${{ strategy.job-total }}" --workers-file contract-workers.txt > contract-tests.txt',
     );
     expect(run).toContain(
-      'pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium',
+      'A11Y_CONTRACT_WORKERS="$(cat contract-workers.txt)" pnpm exec playwright test --test-list contract-tests.txt --config playwright.config.ts --project chromium',
     );
   });
 

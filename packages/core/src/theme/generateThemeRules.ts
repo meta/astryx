@@ -68,6 +68,8 @@ import {
   reachableAdaptationMatchSets,
   stringifyTokenValue,
   tokenValuesWouldHaveCycleWithValue,
+  controlEdgeRuleWrites,
+  hasGeneratedControlEdge,
 } from './statusRoleDefaults';
 import {readerTextSizeEntries} from './dynamicType';
 import {splitTopLevelWhitespace} from './tokenReferences';
@@ -779,11 +781,19 @@ function mediaRoleRestorationValue(role: string, value: string): string {
     : 'inherit';
 }
 
+/** Scoped-alias roles whose root value the theme's color seed generated. */
+function generatedScopedRoles(theme: ThemeRuleSource): ReadonlySet<string> {
+  return hasGeneratedControlEdge(theme)
+    ? new Set(['--color-border-control'])
+    : new Set();
+}
+
 function generatedAdaptationStatusRoleDefaults(
   rootTokens: Record<string, string>,
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][][] {
   const aliases = rules.map((): [string, string][] => []);
   const rootValues = createTokenCascade(
@@ -803,6 +813,12 @@ function generatedAdaptationStatusRoleDefaults(
     ),
   }));
 
+  const controlEdgeWrites = controlEdgeRuleWrites(
+    rootTokens,
+    rootLocalTokens,
+    rules,
+    generatedRoles.has('--color-border-control'),
+  );
   for (const [index, rule] of rules.entries()) {
     const authoredRule = createTokenCascade(
       rule.tokens,
@@ -823,6 +839,11 @@ function generatedAdaptationStatusRoleDefaults(
         }
       }
     }
+    // Each rule writes its own control edge (controlEdgeRuleWrites).
+    const controlEdge = controlEdgeWrites.get(index);
+    if (controlEdge !== undefined) {
+      aliases[index].push(['--color-border-control', controlEdge]);
+    }
     // Roles this rule derived count as set: they are not overwritten by an
     // alias, and roles that follow them (icon and border) alias them here.
     const ruleRoles = new Map(aliases[index]);
@@ -831,6 +852,7 @@ function generatedAdaptationStatusRoleDefaults(
       const alias = `var(${source})`;
       const rootRole = rootValues[role];
       if (
+        role === '--color-border-control' ||
         ruleRoles.has(role) ||
         authoredRule[role] !== undefined ||
         (ruleSources[source] === undefined &&
@@ -867,6 +889,7 @@ function generatedMediaStatusRoleDefaults(
   rootLocalTokens: Record<string, string> | undefined,
   rules: ReadonlyArray<ResolvedThemeAdaptationRule>,
   rootAliases: ReadonlyArray<readonly [string, string]>,
+  generatedRoles: ReadonlySet<string> = new Set(),
 ): [string, string][] {
   const aliases: [string, string][] = [];
   const rootValues = createTokenCascade(
@@ -914,7 +937,8 @@ function generatedMediaStatusRoleDefaults(
         !aliases.some(([emitted]) => emitted === source)) ||
       (rootRole !== undefined &&
         !tokenValueIsAliasOf(rootRole, source) &&
-        !rootDerived.has(role))
+        !rootDerived.has(role) &&
+        !generatedRoles.has(role))
     ) {
       continue;
     }
@@ -1117,6 +1141,7 @@ function adaptationStatusRoleDefaults(
     context.theme.localTokens,
     context.rules,
     context.rootAliases,
+    generatedScopedRoles(context.theme),
   );
   return context.adaptationAliases;
 }
@@ -1357,7 +1382,11 @@ function generateComponentRules(
     darkPageSides = new Set<MediaSide>(),
   }: ComponentRuleOptions = {},
 ): void {
-  for (const [component, rules] of Object.entries(components)) {
+  // `field-box` shares its element with each input's own target. Its rules come
+  // first, so an input's own rule wins at the same weight.
+  const {'field-box': fieldBox, ...targets} = components;
+  const ordered = fieldBox ? {'field-box': fieldBox, ...targets} : components;
+  for (const [component, rules] of Object.entries(ordered)) {
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its
@@ -1683,6 +1712,7 @@ function expandComponentDeclarations(
   // - `vars`: emit internal CSS custom property declarations
   // - `expand: 'container'`: expand padding to container layout tokens
   // - `replaces: true`: emit only the var, dropping the source property
+  // - `under`: write the property as the fallback of a component's variable
   let finalProps = props;
   const derivedProps: [string, string][] = [];
   let containerExpanded = false;
@@ -1804,6 +1834,11 @@ function expandComponentDeclarations(
   if (replacedProps.size > 0) {
     finalProps = finalProps.filter(([p]) => !replacedProps.has(p));
   }
+
+  finalProps = finalProps.map(([prop, value]) => {
+    const under = getDerivedVars(component, prop).find(e => e.under)?.under;
+    return [prop, under ? `var(${under}, ${value})` : value];
+  });
 
   derivedProps.push(...cornerProps, ...sideProps);
   if (derivedProps.length > 0) {
@@ -2663,6 +2698,7 @@ export function generateOnMediaCSS(
       theme.localTokens,
       rules,
       rootAliases,
+      generatedScopedRoles(theme),
     );
     mediaStatusRoleDefaults.set(side, statusRoleDefaults);
     const ownNames = new Set([

@@ -47,6 +47,11 @@ beforeEach(async () => {
   rtl = await import('@testing-library/react');
   ({useTooltip, isTooltipLayerLoaded, loadTooltipLayer} =
     await import('./tooltipTrigger'));
+  // Focus counts as keyboard focus only after a key press.
+  const {__startInteractionModalityTrackingForTest} =
+    await import('../utils/interactionModality');
+  __startInteractionModalityTrackingForTest();
+  rtl.fireEvent.keyDown(document.body, {key: 'Tab'});
   vi.useFakeTimers();
 });
 
@@ -561,6 +566,39 @@ describe('useTooltip — first load', () => {
     });
     expect(openTooltip()).toBeNull();
   });
+
+  it.each([
+    ['Enter', 'keyDown'],
+    [' ', 'keyUp'],
+  ] as const)(
+    'pins on %j on a span toggle trigger before the layer code loads',
+    async (key, phase) => {
+      function SpanToggle() {
+        const tooltip = useTooltip({
+          clickTrigger: 'toggle',
+          focusTrigger: 'never',
+        });
+        return (
+          <div>
+            <span {...tooltip.triggerProps} aria-label="Help">
+              ?
+            </span>
+            {tooltip.renderTooltip('Helpful text')}
+          </div>
+        );
+      }
+      rtl.render(<SpanToggle />);
+      const span = rtl.screen.getByRole('button', {name: 'Help'});
+      expect(isTooltipLayerLoaded()).toBe(false);
+      const event = rtl.createEvent[phase](span, {key});
+      rtl.fireEvent(span, event);
+      // A pressed key never scrolls the page or is lost to a missing layer.
+      expect(event.defaultPrevented).toBe(true);
+      await settleLoad();
+      expect(openTooltip()).toHaveTextContent('Helpful text');
+      expect(span).toHaveAttribute('aria-expanded', 'true');
+    },
+  );
 
   it('loads at once for isDefaultOpen and for a controlled open', async () => {
     rtl.render(<Harness isDefaultOpen />);

@@ -45,7 +45,11 @@ import {useFocusTrapInternal} from '../hooks/useFocusTrap';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {isElement, isHTMLElement} from '../utils/nodeType';
-import {focusableWithin, takesFocusAsIs} from '../utils/focusReturn';
+import {
+  attemptFocus,
+  focusableWithin,
+  takesFocusAsIs,
+} from '../utils/focusReturn';
 import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import type {StyleXStyles} from '@stylexjs/stylex';
 import {
@@ -88,17 +92,6 @@ declare const process: {readonly env: {readonly NODE_ENV?: string}};
  * Popover.tsx); initial focus skips it.
  */
 export const FALLBACK_CLOSE_SELECTOR = '[data-astryx-popover-fallback-close]';
-
-function attemptFocus(element: HTMLElement): boolean {
-  try {
-    element.focus();
-  } catch {
-    // Ignore non-focusable elements; the caller will try the next target.
-  }
-  // The element's own document: a popover rendered into a second document
-  // (an iframe, a Picture-in-Picture window) never moves this one's focus.
-  return element.ownerDocument.activeElement === element;
-}
 
 function focusFirstContentControl(container: HTMLElement): boolean {
   const focusable = preferTabStops(

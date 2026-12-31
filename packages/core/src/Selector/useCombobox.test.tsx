@@ -24,6 +24,7 @@ import {LayerDepthProvider} from '../Layer/LayerDepthContext';
 import {resetLayerStackForTests} from '../Layer/layerStack';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useCombobox} from './hooks';
+import type {SelectorOptionData} from './types';
 
 type Person = {value: string; label: string; disabled?: boolean};
 
@@ -440,5 +441,33 @@ describe('useCombobox field props — pointer (FR6)', () => {
     box.focus();
     expect(fireEvent.mouseDown(screen.getByRole('listbox'))).toBe(false);
     expect(fireEvent.mouseDown(option('Ada'))).toBe(false);
+  });
+});
+
+describe('useCombobox listbox name (spec:AST-075 FR3)', () => {
+  const TEAM: SelectorOptionData[] = [{value: 'ada', label: 'Ada'}];
+
+  function NamedList({label}: {label?: string}) {
+    const combobox = useCombobox({
+      selectableItems: TEAM,
+      isOpen: true,
+      onOpen: () => {},
+      onClose: () => {},
+      listboxId: 'team',
+      label,
+    });
+    return (
+      <ul {...combobox.getListboxProps()}>
+        <li {...combobox.getOptionProps(0)}>Ada</li>
+      </ul>
+    );
+  }
+
+  it('names the listbox from label', () => {
+    render(<NamedList label="Teammates" />);
+
+    expect(
+      screen.getByRole('listbox', {name: 'Teammates'}),
+    ).toBeInTheDocument();
   });
 });

@@ -150,7 +150,9 @@ const DESIGN_BIDI_DR6: AstryxRecord = {
  * toolbar. Relations: `before` and `after` (focusable controls outside the
  * toolbar on either side of it in the page Tab order), and `first-control`,
  * `second-control` and `last-control` (the first, second and last enabled
- * controls, in the order the arrow keys visit them).
+ * controls, in the order the arrow keys visit them). A binding whose arrow keys
+ * reach disabled controls also names `first-item` and `last-item`, the first
+ * and last controls disabled or not, where wrap, Home and End land.
  */
 export interface ToolbarStateFacts {
   /** The axis the controls are arranged on, and so which arrows move between them. */
@@ -189,6 +191,19 @@ function arrowKeys(facts: ToolbarStateFacts): {
   return facts.direction === 'rtl'
     ? {next: 'ArrowLeft', previous: 'ArrowRight'}
     : {next: 'ArrowRight', previous: 'ArrowLeft'};
+}
+
+/** The relation `name`, or `fallback` when the binding does not name it. */
+async function relatedOr(
+  harness: {related(name: string): Promise<Subject>},
+  name: string,
+  fallback: string,
+): Promise<Subject> {
+  try {
+    return await harness.related(name);
+  } catch {
+    return harness.related(fallback);
+  }
 }
 
 async function focusOrFail(control: Subject, name: string): Promise<void> {
@@ -386,8 +401,8 @@ export const TOOLBAR_PATTERN: PatternContract<ToolbarStateFacts> =
         enforcement: 'required',
         run: async ({harness, facts}) => {
           const {next, previous} = arrowKeys(facts);
-          const first = await harness.related('first-control');
-          const last = await harness.related('last-control');
+          const first = await relatedOr(harness, 'first-item', 'first-control');
+          const last = await relatedOr(harness, 'last-item', 'last-control');
           await focusOrFail(last, 'last control');
           await harness.press(next);
           await expectFocused(
@@ -405,8 +420,7 @@ export const TOOLBAR_PATTERN: PatternContract<ToolbarStateFacts> =
       },
       {
         id: 'toolbar.keys.home-and-end',
-        outcome:
-          'Home moves focus to the first enabled control and End to the last.',
+        outcome: 'Home moves focus to the first control and End to the last.',
         sources: [WCAG_2_1_1, APG_HOME_END, AST_020_FR15],
         covers: ['2.1.1-keyboard', 'apg-interaction'],
         appliesWhen: {
@@ -417,8 +431,8 @@ export const TOOLBAR_PATTERN: PatternContract<ToolbarStateFacts> =
         alsoNeeds: ['dom'],
         enforcement: 'required',
         run: async ({harness}) => {
-          const first = await harness.related('first-control');
-          const last = await harness.related('last-control');
+          const first = await relatedOr(harness, 'first-item', 'first-control');
+          const last = await relatedOr(harness, 'last-item', 'last-control');
           await focusOrFail(
             await harness.related('second-control'),
             'second control',

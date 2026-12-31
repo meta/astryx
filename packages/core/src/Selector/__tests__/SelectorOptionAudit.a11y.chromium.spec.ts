@@ -16,8 +16,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -110,31 +110,12 @@ async function isInactive(page: Page, selector: string) {
   }, selector);
 }
 
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations: string[] = [];
-  const excepted: string[] = [];
-  for (const violation of results.violations) {
-    for (const node of violation.nodes) {
-      const target = node.target.join(' ');
-      const line = `${violation.id} ${target}: ${node.failureSummary}`;
-      if (
-        violation.id === 'color-contrast' &&
-        (await isInactive(page, target))
-      ) {
-        excepted.push(line);
-      } else {
-        violations.push(line);
-      }
-    }
-  }
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, excepted, passes: results.passes.length};
+/** axe options: a contrast failure inside an inactive part is excused. */
+function axeOptions(page: Page): CheckAxeOptions {
+  return {
+    except: async ({rule, target}) =>
+      rule === 'color-contrast' && isInactive(page, target),
+  };
 }
 
 /** Every visible SelectorOption row: its parts, geometry and reset styles. */
@@ -277,7 +258,7 @@ for (const mode of ['light', 'dark'] as const) {
             `${name}: description is not below the label`,
           );
         }
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, axeOptions(page));
         await frame('open', {rows, axe});
       },
     });
@@ -309,7 +290,7 @@ for (const mode of ['light', 'dark'] as const) {
             `${name}: end content is not after the text`,
           );
         }
-        const stackedAxe = await checkAxe(page, check);
+        const stackedAxe = await checkAxe(page, check, axeOptions(page));
         await frame('stacked-open', {stacked, axe: stackedAxe});
         await page.keyboard.press('Escape');
         await settle(page);
@@ -327,7 +308,7 @@ for (const mode of ['light', 'dark'] as const) {
             `${row.texts[0]?.text}: the inline description is on another line`,
           );
         }
-        const inlineAxe = await checkAxe(page, check);
+        const inlineAxe = await checkAxe(page, check, axeOptions(page));
         await frame('inline-open', {inline, axe: inlineAxe});
       },
     });
@@ -361,7 +342,7 @@ for (const mode of ['light', 'dark'] as const) {
       for (const row of rows) {
         checkReset(check, row, row.texts[0]?.text ?? '?');
       }
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('rest', {rows, lines, axe});
     },
   });

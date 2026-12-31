@@ -2,7 +2,7 @@
 
 /**
  * @file Setup for every file in the `node` Vitest project.
- * @position vitest.config.ts: the `node` project's `setupFiles`.
+ * @position vitest.config.mts: the `node` project's `setupFiles`.
  *
  * Every worker runs in the run's home folder (test-utils/test-home.mjs): it
  * refuses to start when its home folder, or the CLI's cache or configuration

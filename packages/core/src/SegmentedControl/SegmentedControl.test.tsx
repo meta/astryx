@@ -29,6 +29,7 @@ import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {SegmentedControl} from './SegmentedControl';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
+import {Toolbar} from '../Toolbar/Toolbar';
 import {colorVars, fontWeightVars} from '../theme/tokens.stylex';
 import {stubMatchMedia} from '../__tests__/stubMatchMedia';
 
@@ -694,6 +695,137 @@ describe('SegmentedControl keyboard navigation', () => {
 
     expect(handleChange).toHaveBeenCalledWith('table');
     expect(screen.getByRole('radio', {name: 'Table'})).toHaveFocus();
+  });
+
+  describe('ArrowDown and ArrowUp (WAI-ARIA radio group, #8990)', () => {
+    function renderControl(value: string, handleChange = vi.fn()) {
+      render(
+        <SegmentedControl value={value} onChange={handleChange} label="View">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" isDisabled />
+          <SegmentedControlItem value="table" label="Table" />
+          <SegmentedControlItem value="board" label="Board" />
+        </SegmentedControl>,
+      );
+      return handleChange;
+    }
+
+    it('ArrowDown moves to the next enabled segment and selects it', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('grid');
+
+      screen.getByRole('radio', {name: 'Grid'}).focus();
+      await user.keyboard('{ArrowDown}');
+
+      expect(handleChange).toHaveBeenCalledWith('table');
+      expect(screen.getByRole('radio', {name: 'Table'})).toHaveFocus();
+    });
+
+    it('ArrowUp moves to the previous enabled segment and selects it', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('table');
+
+      screen.getByRole('radio', {name: 'Table'}).focus();
+      await user.keyboard('{ArrowUp}');
+
+      expect(handleChange).toHaveBeenCalledWith('grid');
+      expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
+    });
+
+    it('ArrowDown wraps from the last segment to the first', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('board');
+
+      screen.getByRole('radio', {name: 'Board'}).focus();
+      await user.keyboard('{ArrowDown}');
+
+      expect(handleChange).toHaveBeenCalledWith('grid');
+      expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
+    });
+
+    it('ArrowUp wraps from the first segment to the last', async () => {
+      const user = userEvent.setup();
+      const handleChange = renderControl('grid');
+
+      screen.getByRole('radio', {name: 'Grid'}).focus();
+      await user.keyboard('{ArrowUp}');
+
+      expect(handleChange).toHaveBeenCalledWith('board');
+      expect(screen.getByRole('radio', {name: 'Board'})).toHaveFocus();
+    });
+
+    it('keeps document order in a right-to-left layout', async () => {
+      const user = userEvent.setup();
+      const handleChange = vi.fn();
+      // The direction goes on the control itself: useListFocus reads it from
+      // the radiogroup, and jsdom computes `dir` only on the element carrying it.
+      render(
+        <SegmentedControl
+          value="list"
+          onChange={handleChange}
+          label="View"
+          dir="rtl">
+          <SegmentedControlItem value="grid" label="Grid" />
+          <SegmentedControlItem value="list" label="List" />
+          <SegmentedControlItem value="table" label="Table" />
+        </SegmentedControl>,
+      );
+      const grid = screen.getByRole('radio', {name: 'Grid'});
+      const list = screen.getByRole('radio', {name: 'List'});
+      const table = screen.getByRole('radio', {name: 'Table'});
+
+      // The layout is right-to-left: ArrowRight moves toward the start.
+      list.focus();
+      await user.keyboard('{ArrowRight}');
+      expect(handleChange).toHaveBeenLastCalledWith('grid');
+      expect(grid).toHaveFocus();
+
+      // ArrowDown and ArrowUp still follow document order.
+      list.focus();
+      await user.keyboard('{ArrowDown}');
+      expect(handleChange).toHaveBeenLastCalledWith('table');
+      expect(table).toHaveFocus();
+
+      list.focus();
+      await user.keyboard('{ArrowUp}');
+      expect(handleChange).toHaveBeenLastCalledWith('grid');
+      expect(grid).toHaveFocus();
+    });
+
+    it('leaves ArrowDown and ArrowUp to an enclosing vertical toolbar', async () => {
+      const user = userEvent.setup();
+      render(
+        <Toolbar
+          label="Actions"
+          orientation="vertical"
+          startContent={
+            <>
+              <button type="button">Before</button>
+              <SegmentedControl value="list" onChange={() => {}} label="View">
+                <SegmentedControlItem value="list" label="List" />
+                <SegmentedControlItem value="grid" label="Grid" />
+              </SegmentedControl>
+              <button type="button">After</button>
+            </>
+          }
+        />,
+      );
+      const before = screen.getByRole('button', {name: 'Before'});
+      const list = screen.getByRole('radio', {name: 'List'});
+      const grid = screen.getByRole('radio', {name: 'Grid'});
+      const after = screen.getByRole('button', {name: 'After'});
+
+      before.focus();
+      await user.keyboard('{ArrowDown}');
+      expect(list).toHaveFocus();
+      await user.keyboard('{ArrowDown}');
+      expect(grid).toHaveFocus();
+      // The toolbar moves on past the last segment instead of wrapping.
+      await user.keyboard('{ArrowDown}');
+      expect(after).toHaveFocus();
+      await user.keyboard('{ArrowUp}');
+      expect(grid).toHaveFocus();
+    });
   });
 });
 
@@ -2054,6 +2186,116 @@ describe('SegmentedControl focus handlers cannot cancel built-in focus behavior 
     act(() => screen.getByRole('radio', {name: 'Grid'}).focus());
     expect(hintIsOpen()).toBe(true);
     act(() => screen.getByText('before').focus());
+    expect(hintIsOpen()).toBe(false);
+  });
+
+  function hintKeys() {
+    const hint = document.querySelector('[popover="manual"][popover-open]');
+    return [...(hint?.querySelectorAll('kbd') ?? [])].map(
+      key => key.textContent,
+    );
+  }
+
+  it('names all four arrows in the keyboard hint', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <SegmentedControl value="list" onChange={() => {}} label="View">
+          <SegmentedControlItem value="list" label="List" />
+          <SegmentedControlItem value="grid" label="Grid" />
+        </SegmentedControl>
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(hintKeys()).toEqual(['←', '→', '↑', '↓']);
+  });
+
+  it('names only ArrowLeft and ArrowRight in the hint inside a vertical toolbar', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <Toolbar
+        label="Actions"
+        orientation="vertical"
+        startContent={
+          <>
+            <button type="button">Before</button>
+            <SegmentedControl value="list" onChange={() => {}} label="View">
+              <SegmentedControlItem value="list" label="List" />
+              <SegmentedControlItem value="grid" label="Grid" />
+            </SegmentedControl>
+          </>
+        }
+      />,
+    );
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(hintKeys()).toEqual(['←', '→']);
+  });
+
+  it('opens no hint wider than the hint of an enclosing horizontal toolbar', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <SegmentedControl value="list" onChange={() => {}} label="View">
+                <SegmentedControlItem value="list" label="List" />
+                <SegmentedControlItem value="grid" label="Grid" />
+              </SegmentedControl>
+              <button type="button">After</button>
+            </>
+          }
+        />
+      </>,
+    );
+    screen.getByRole('button', {name: 'before'}).focus();
+    await user.tab();
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    const openHints = [
+      ...document.querySelectorAll('[popover="manual"][popover-open]'),
+    ].map(hint =>
+      [...hint.querySelectorAll('kbd')].map(key => key.textContent),
+    );
+    // Only the innermost group's hint shows when keyboard groups nest.
+    expect(openHints).toEqual([['←', '→']]);
+  });
+
+  it('closes the keyboard hint on an arrow press the enclosing vertical toolbar handles', async () => {
+    treatFocusAsKeyboardFocus();
+    const user = userEvent.setup();
+    render(
+      <Toolbar
+        label="Actions"
+        orientation="vertical"
+        startContent={
+          <>
+            <button type="button">Before</button>
+            <SegmentedControl value="list" onChange={() => {}} label="View">
+              <SegmentedControlItem value="list" label="List" />
+              <SegmentedControlItem value="grid" label="Grid" />
+              <SegmentedControlItem value="table" label="Table" />
+            </SegmentedControl>
+            <button type="button">After</button>
+          </>
+        }
+      />,
+    );
+    screen.getByRole('button', {name: 'Before'}).focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', {name: 'List'})).toHaveFocus();
+    expect(hintIsOpen()).toBe(true);
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
     expect(hintIsOpen()).toBe(false);
   });
 });

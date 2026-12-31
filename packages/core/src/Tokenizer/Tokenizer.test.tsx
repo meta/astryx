@@ -682,6 +682,21 @@ describe('Tokenizer', () => {
       expect(onBlur).not.toHaveBeenCalled();
     });
 
+    it('moves focus that reaches a token’s own control before any input to the input', () => {
+      __resetInteractionModalityForTest();
+      render(
+        <Tokenizer
+          label="Members"
+          searchSource={userSource}
+          value={[users[0]]}
+          onChange={() => {}}
+          renderToken={item => <button type="button">Edit {item.label}</button>}
+        />,
+      );
+      act(() => screen.getByRole('button', {name: 'Edit Alice'}).focus());
+      expect(screen.getByRole('combobox')).toHaveFocus();
+    });
+
     it('focuses the input after a mouse removes a token', () => {
       expectFinePrimaryPointer();
       const {input, remove} = renderPair();
@@ -1998,6 +2013,38 @@ describe('Tokenizer', () => {
         screen.getByRole('button', {name: 'Remove Charlie'}),
       ).toBeInTheDocument();
       expect(input).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('adds one result for a held Enter, whose auto-repeat adds no more', async () => {
+      const user = userEvent.setup();
+      const {source} = countingSource();
+      render(<Members source={source} />);
+      const input = await openFocusList(user);
+
+      fireEvent.keyDown(input, {key: 'Enter'});
+      for (let i = 0; i < 2; i++) {
+        await act(async () => {
+          await new Promise(r => setTimeout(r, 20));
+        });
+        fireEvent.keyDown(input, {key: 'Enter', repeat: true});
+      }
+      await act(async () => {
+        await new Promise(r => setTimeout(r, 20));
+      });
+      expect(
+        screen.getByRole('button', {name: 'Remove Alice'}),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', {name: 'Remove Bob'}),
+      ).not.toBeInTheDocument();
+      expect(input).toHaveAttribute('aria-expanded', 'true');
+      expect(activeOptionName(input)).toBe('Bob');
+
+      // The next fresh press still picks.
+      fireEvent.keyDown(input, {key: 'Enter'});
+      expect(
+        screen.getByRole('button', {name: 'Remove Bob'}),
+      ).toBeInTheDocument();
     });
 
     it('keeps a choice the caller does not commit, and a later search still loads', async () => {

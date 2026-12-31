@@ -204,6 +204,7 @@ extension Theme {
       radius: RadiusTokens(
         chat: 12,
         container: 12,
+        dataKey: 2,
         element: 8,
         full: 9999,
         inner: 4,
@@ -438,6 +439,7 @@ extension Theme {
       radius: RadiusTokens(
         chat: 12,
         container: 12,
+        dataKey: 2,
         element: 8,
         full: 9999,
         inner: 4,

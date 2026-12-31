@@ -14,6 +14,7 @@ import {
   recordTestDurations,
   testKey,
   testListLines,
+  legWorkers,
   unitsWall,
 } from './a11y-contract-shard.mjs';
 
@@ -99,8 +100,35 @@ describe('a11y contract shards', () => {
     ).toThrow(/Not enough contract shards/);
     const other = testsOf('packages/other-timing.spec.ts', 1);
     const legs = partitionTests([...timing, ...other], 2, recorded, source);
-    expect(legs.map(leg => leg.length)).toEqual([1, 1]);
+    expect(legs.map(leg => leg.length)).toEqual([0, 2]);
     expect(selectedOnce([...timing, ...other], legs)).toBe(true);
+  });
+
+  it('runs every timing proof in one leg on one worker, one file after another', () => {
+    const timing = testsOf('packages/timing.spec.ts', 3);
+    const other = testsOf('packages/other-timing.spec.ts', 2);
+    const suite = [...tests, ...other, ...timing];
+    const marked = new Set([timing[0].file, other[0].file]);
+    const source = file => (marked.has(file) ? '// @a11y-isolated' : '');
+    const legs = partitionTests(suite, 7, recorded, source);
+    expect(legs).toHaveLength(7);
+    expect(selectedOnce(suite, legs)).toBe(true);
+    // The last leg holds both proofs, whole, and nothing else.
+    expect(legs[6].map(unit => unit.file)).toEqual([
+      'packages/other-timing.spec.ts',
+      'packages/timing.spec.ts',
+    ]);
+    expect(legs[6].every(unit => unit.parts === 1)).toBe(true);
+    expect(legWorkers(legs[6])).toBe(1);
+    // Its wall time is the proofs' sum: they never run side by side.
+    expect(unitsWall(legs[6], legWorkers(legs[6]))).toBe(
+      legs[6].reduce((sum, unit) => sum + unit.seconds, 0),
+    );
+    // The six shared legs keep every other test and their workers.
+    for (const leg of legs.slice(0, 6)) {
+      expect(leg.some(unit => marked.has(unit.file))).toBe(false);
+      expect(legWorkers(leg)).toBe(4);
+    }
   });
 
   it('cuts a file longer than a leg’s share into consecutive parts in different legs', () => {

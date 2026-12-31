@@ -345,14 +345,10 @@ export function useInlineListWindow({
     () =>
       createListWindowSegments(
         count,
-        1,
+        index => offsets[index],
         start,
         end,
         isWindowed ? focusIndex : undefined,
-      ).map(segment =>
-        segment.type === 'gap'
-          ? {...segment, height: offsets[segment.end] - offsets[segment.start]}
-          : segment,
       ),
     [count, start, end, isWindowed, focusIndex, offsets],
   );

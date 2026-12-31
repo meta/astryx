@@ -50,9 +50,14 @@ import {usePressFeedback} from '../hooks/usePressFeedback';
 import {
   cancelNestedPress,
   hasInteractiveAncestor,
+  PRESSABLE_CONTAINER_ATTRIBUTE,
 } from '../hooks/useClickableContainer';
 import type {TokenColorMap} from './index';
-import {disabledInteractionProps} from '../utils/disabledInteraction';
+import {
+  disabledInteractionProps,
+  stopDisabledClick,
+  withholdCallerHandlers,
+} from '../utils/disabledInteraction';
 import {isSafeDestination} from '../utils/safeUrl';
 import {TokenNamingContext} from './TokenNamingContext';
 import {cutTextDirection, truncatedTextStyles} from '../utils/textDirection';
@@ -178,7 +183,6 @@ const styles = stylex.create({
   disabled: {
     cursor: 'default',
     opacity: 0.5,
-    pointerEvents: 'none' as const,
   },
   labelHidden: {
     position: 'absolute' as const,
@@ -346,6 +350,7 @@ export function Token({
   className,
   style,
   'data-testid': testId,
+  'aria-label': ariaLabel,
   'aria-labelledby': ariaLabelledBy,
   'aria-describedby': ariaDescribedBy,
   'aria-haspopup': ariaHasPopup,
@@ -358,6 +363,11 @@ export function Token({
   // document controller once, so the token's output stays a pure function
   // of its props.
   const pressable = usePressFeedback();
+  // A disabled token runs no caller pointer or mouse handler, as a disabled
+  // Button runs none. Other keys still reach the caller.
+  const callerProps = isDisabled
+    ? {...withholdCallerHandlers(rest, true), onKeyDown: rest.onKeyDown}
+    : rest;
   const t = useComponentTranslator();
   const LinkComponent = useLinkComponent();
   const role = useInteractiveRole({href, onClick, isDisabled});
@@ -425,6 +435,7 @@ export function Token({
   // Naming, popup and pressed inputs reach the element that owns the token's
   // action: the inner button of a clickable token, otherwise the root.
   const labellingProps = {
+    'aria-label': ariaLabel,
     'aria-labelledby': ariaLabelledBy,
     'aria-describedby': ariaDescribedBy,
     'aria-haspopup': ariaHasPopup,
@@ -471,7 +482,7 @@ export function Token({
           className,
           style,
         )}
-        {...rest}
+        {...callerProps}
         {...labellingProps}
         {...disabledInteractionProps(rest.onKeyDown)}
         {...sharedProps}>
@@ -506,7 +517,7 @@ export function Token({
             className,
             style,
           )}
-          {...rest}
+          {...callerProps}
           {...labellingProps}
           {...(isDisabled ? {'aria-disabled': true} : {})}
           {...sharedProps}>
@@ -566,14 +577,14 @@ export function Token({
             sizeStyles[size],
             colorStyles[color],
             styles.interactive,
-            interactionOverlayStyles.backgroundImage,
+            !isDisabled && interactionOverlayStyles.backgroundImage,
             isDisabled && styles.disabled,
             xstyle,
           ),
           className,
           style,
         )}
-        {...rest}
+        {...callerProps}
         {...labellingProps}
         {...sharedProps}
       />,
@@ -610,7 +621,10 @@ export function Token({
     return withFocusHandoff(
       <span
         ref={ref}
-        onClick={isDisabled ? undefined : handleContainerClick}
+        onClick={isDisabled ? stopDisabledClick : handleContainerClick}
+        // The chip is a pressable container, so a card or row around it
+        // neither runs nor shows a press for a click on the chip.
+        {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
         {...pressable}
         {...mergeProps(
           themeProps('token', {
@@ -626,24 +640,25 @@ export function Token({
             sizeStyles[size],
             colorStyles[color],
             styles.interactive,
-            interactionOverlayStyles.backgroundImage,
+            !isDisabled && interactionOverlayStyles.backgroundImage,
             isDisabled && styles.disabled,
             xstyle,
           ),
           className,
           style,
         )}
-        {...rest}
+        {...callerProps}
         {...sharedProps}
-        onPointerDown={
-          isDisabled ? rest.onPointerDown : handleContainerPointerDown
-        }>
+        onPointerDown={isDisabled ? undefined : handleContainerPointerDown}>
         {icon}
         <button
           type="button"
           onClick={effectiveOnClick}
-          aria-label={ariaLabelledBy == null ? naming?.actionName : undefined}
           {...labellingProps}
+          aria-label={
+            ariaLabel ??
+            (ariaLabelledBy == null ? naming?.actionName : undefined)
+          }
           aria-disabled={isDisabled || undefined}
           {...(isDisabled ? disabledInteractionProps() : null)}
           {...focusOwnerProps}

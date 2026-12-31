@@ -8,7 +8,7 @@
  * @position Shared test helper; imported by component tests that need to prove
  *   a style prop reached the element
  *
- * Vitest compiles StyleX with `runtimeInjection: true` (see vitest.config.ts),
+ * Vitest compiles StyleX with `runtimeInjection: true` (see vitest.config.mts),
  * so the generated atomic rules are live in `document.styleSheets` during a
  * test. Asserting on the declaration a class carries — rather than on the
  * hashed class name itself — keeps these assertions stable across StyleX hash

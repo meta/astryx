@@ -17,8 +17,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -123,31 +123,12 @@ async function isInactive(page: Page, selector: string) {
   }, selector);
 }
 
-async function checkAxe(page: Page, check: Check) {
-  const results = await new AxeBuilder({page})
-    .include('body')
-    .exclude('#storybook-docs')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  const violations: string[] = [];
-  const excepted: string[] = [];
-  for (const violation of results.violations) {
-    for (const node of violation.nodes) {
-      const target = node.target.join(' ');
-      const line = `${violation.id} ${target}: ${node.failureSummary}`;
-      if (
-        violation.id === 'color-contrast' &&
-        (await isInactive(page, target))
-      ) {
-        excepted.push(line);
-      } else {
-        violations.push(line);
-      }
-    }
-  }
-  check(violations.length === 0, `axe: ${violations.join(' | ')}`);
-  check(results.passes.length > 0, 'axe checked nothing');
-  return {violations, excepted, passes: results.passes.length};
+/** axe options: a contrast failure inside an inactive part is excused. */
+function axeOptions(page: Page): CheckAxeOptions {
+  return {
+    except: async ({rule, target}) =>
+      rule === 'color-contrast' && isInactive(page, target),
+  };
 }
 
 /** Every trigger's semantics, paint and geometry, plus the open popup. */
@@ -398,7 +379,7 @@ for (const mode of ['light', 'dark'] as const) {
           (restTrigger?.text ?? '').includes('Select a fruit'),
           `placeholder ${restTrigger?.text}`,
         );
-        const restAxe = await checkAxe(page, check);
+        const restAxe = await checkAxe(page, check, axeOptions(page));
         await frame('rest', {rest, axe: restAxe});
 
         await page.keyboard.press('Tab');
@@ -456,7 +437,7 @@ for (const mode of ['light', 'dark'] as const) {
         for (const item of open.options) {
           check(item.box.height >= 24, `${item.text} row ${item.box.height}px`);
         }
-        const openAxe = await checkAxe(page, check);
+        const openAxe = await checkAxe(page, check, axeOptions(page));
         await frame('open-keyboard', {
           open,
           ringContrast,
@@ -552,7 +533,7 @@ for (const mode of ['light', 'dark'] as const) {
         `pointer ring ${banana?.outlineStyle}`,
       );
       check(banana?.cursor === 'pointer', `option cursor ${banana?.cursor}`);
-      const hoverAxe = await checkAxe(page, check);
+      const hoverAxe = await checkAxe(page, check, axeOptions(page));
       await frame('option-hover', {banana, axe: hoverAxe});
 
       await page.locator('[role="option"]', {hasText: 'Orange'}).hover();
@@ -649,7 +630,7 @@ for (const mode of ['light', 'dark'] as const) {
             'a non-error status is aria-invalid',
           );
         }
-        const axe = await checkAxe(page, check);
+        const axe = await checkAxe(page, check, axeOptions(page));
         await frame('rest', {rest, axe});
         if (entry.key === 'ghost') {
           await page
@@ -708,7 +689,7 @@ for (const mode of ['light', 'dark'] as const) {
       await settle(page);
       const clicked = await readSelectors(page);
       check(clicked.list == null, 'a disabled selector opened');
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('rest', {rest, hovered: hovered.triggers[0], axe});
     },
   });
@@ -750,7 +731,7 @@ for (const mode of ['light', 'dark'] as const) {
       await settle(page);
       const pressed = await readSelectors(page);
       check(pressed.list == null, 'ArrowDown opened a disabled selector');
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('focus-reason', {trigger, described, axe});
     },
   });
@@ -787,7 +768,7 @@ for (const mode of ['light', 'dark'] as const) {
           )?.value ?? null,
       );
       check(submitted === 'Alice', `form value ${submitted}`);
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('focus', {trigger, submitted, axe});
     },
   });
@@ -806,7 +787,7 @@ for (const mode of ['light', 'dark'] as const) {
       });
       const loadingBusy = await loadingTrigger.getAttribute('aria-busy');
       check(loadingBusy === 'true', `loading aria-busy ${loadingBusy}`);
-      const restAxe = await checkAxe(page, check);
+      const restAxe = await checkAxe(page, check, axeOptions(page));
       await frame('rest', {rest, axe: restAxe});
 
       await page.locator('#storybook-root [role="combobox"]').first().click();
@@ -825,7 +806,7 @@ for (const mode of ['light', 'dark'] as const) {
         (empty.list?.text ?? '').includes('No options'),
         `empty text ${empty.list?.text}`,
       );
-      const emptyAxe = await checkAxe(page, check);
+      const emptyAxe = await checkAxe(page, check, axeOptions(page));
       await frame('open-empty', {list: empty.list, axe: emptyAxe});
       await page.keyboard.press('Escape');
 
@@ -889,7 +870,7 @@ for (const mode of ['light', 'dark'] as const) {
         option(arrowed, 'Apple')?.active === true,
         'ArrowDown did not start at Apple',
       );
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('filtered', {filtered, arrowed: arrowed.focus, axe});
       await page.keyboard.press('Enter');
       await settle(page);
@@ -918,7 +899,7 @@ for (const mode of ['light', 'dark'] as const) {
       check(clear != null, 'no clear button with a value');
       // The shared input clear button's size belongs to the input family; the
       // receipt records it rather than failing on it.
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('rest', {rest, clearTarget: clear, axe});
       await page.keyboard.press('Tab');
       await page.keyboard.press('Tab');
@@ -978,7 +959,7 @@ for (const mode of ['light', 'dark'] as const) {
       for (const item of open.options) {
         check(item.box.height >= 24, `${item.text} row ${item.box.height}px`);
       }
-      const axe = await checkAxe(page, check);
+      const axe = await checkAxe(page, check, axeOptions(page));
       await frame('open', {open, axe});
       await page.keyboard.press('Escape');
       await expect(

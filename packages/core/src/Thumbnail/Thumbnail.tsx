@@ -47,6 +47,7 @@ import {mergeProps} from '../utils';
 import {themeProps} from '../utils/themeProps';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
+import {reportMissedImageError} from '../utils/missedImageError';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import {cancelNestedPress} from '../hooks/useClickableContainer';
 import {
@@ -76,6 +77,12 @@ export interface ThumbnailProps extends BaseProps<HTMLDivElement> {
    * dev-time warning.
    */
   alt?: string;
+  /**
+   * The image's native `loading` attribute. Use `'lazy'` for thumbnails
+   * outside the first viewport, such as in a long list. Left out, the image
+   * has no `loading` attribute.
+   */
+  htmlLoading?: 'eager' | 'lazy';
   /**
    * Accessible label for the thumbnail (e.g. file name).
    * Not rendered visually — shown in a tooltip on hover and on keyboard
@@ -387,6 +394,7 @@ function ImagePlaceholder() {
 export function Thumbnail({
   src,
   alt,
+  htmlLoading,
   label,
   onRemove,
   onClick,
@@ -468,8 +476,10 @@ export function Thumbnail({
     <>
       {showImage && (
         <img
+          ref={image => reportMissedImageError(image, () => setErroredSrc(src))}
           src={src}
           alt={alt ?? ''}
+          loading={htmlLoading}
           role={isImageDecorative ? 'presentation' : undefined}
           aria-hidden={isImageDecorative || undefined}
           onError={() => setErroredSrc(src)}

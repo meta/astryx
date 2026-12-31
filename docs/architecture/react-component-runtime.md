@@ -676,10 +676,10 @@ contracts.
   reads: "Stores values only. Refs to DOM nodes are not attached yet when this
   runs." Internal: never in `hooks/index.ts` or the package entry; Lab imports
   both from `@astryxdesign/core/internal/committed-ref`, as it reaches other
-  Core internals. Lab imports `createSharedContext`, its one export, from
-  `@astryxdesign/core/internal/shared-context`, so a Lab component's context
-  reaches a swizzled copy's provider under one shared key (`spec:AST-110`
-  FR3).
+  Core internals. Lab and `@astryxdesign/charts` import `createSharedContext`, its one export,
+  from `@astryxdesign/core/internal/shared-context`, so a Lab or Charts
+  component's context reaches a swizzled copy's provider under one shared key
+  (`spec:AST-110` FR3).
 - `packages/core/src/hooks/useDraftState.ts` — Core's one shared draft hook
   (INV3a, DEC-6). `useDraftState(source, initial?, isEqual?)` returns
   `[draft, setDraft, reset]`; `reset` keeps one identity, and `setDraft`
@@ -722,8 +722,10 @@ contracts.
   order. The rest are an Effect hook (`useIsomorphicLayoutEffect`), a
   media-query read (`matchesMediaQuery`) and DOM reads and checks
   (`containsAlongFlatTree`, `deepActiveElement`, `takesFocusAsIs`,
-  `isHTMLElement`). The package entry and the other internal entries export
-  none of these. Internal: never in the package entry.
+  `isHTMLElement`). The package entry exports none of these; of the other
+  internal entries, only `internal/flat-tree` exports `containsAlongFlatTree`,
+  for Charts (`architecture:layer-runtime`). Internal: never in the package
+  entry.
 
 ## Deciding specs
 

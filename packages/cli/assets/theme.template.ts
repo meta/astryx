@@ -145,7 +145,10 @@ export const myTheme = defineTheme({
    * or a checkbox or radio box) toward 3:1 against its surface and page body
    * today. That is not a guarantee: whether a rendered control needs a 3:1 edge
    * is decided per control, in context (design:non-text-contrast DR3, DR6), so
-   * check each control's identifying cue, not the token alone.
+   * check each control's identifying cue, not the token alone. A
+   * --color-border you set below replaces that generated edge: the control
+   * edge then follows your border, unless you also set --color-border-control
+   * or your border refers to var(--color-border-control).
    *
    * Either way the check is the same: resolve the pair in BOTH modes and
    * measure it. `useTheme()` and `resolveThemeTokens()` return the resolved
@@ -191,8 +194,8 @@ export const myTheme = defineTheme({
 
   /**
    * Radius scale. `base` is the unit in px; `multiplier` scales every step
-   * (0 = square and brutalist, 2 = very soft). --radius-none and --radius-full
-   * are fixed and never scaled.
+   * (0 = square and brutalist, 2 = very soft). --radius-none, --radius-full
+   * and --radius-data-key are fixed and never scaled.
    *
    * Reference: `astryx docs shape`.
    */
@@ -248,7 +251,8 @@ export const myTheme = defineTheme({
   //   --focus-outline-* width · style · color · offset
   //   --border-width   hairline thickness shared by bordered surfaces
   //   --radius-*       none · inner · element · container · page · chat · full
-  //                    (chat defaults to container)
+  //                    · data-key (chat defaults to container; data-key is the
+  //                    fixed corner of a chart legend or tooltip key)
   //   --shadow-*       low/med/high + inset-{hover,selected,success,warning,error}
   //   --duration-*     {fast,medium,slow} × {-min, base, -max} · exit
   //                    (dismissal; defaults to fast)

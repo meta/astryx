@@ -43,6 +43,14 @@ describe('expandRadiusScale', () => {
     expect(tokens['--radius-full']).toBe('9999px');
   });
 
+  it('keeps the data key radius at 2px at every multiplier', () => {
+    for (const multiplier of [0, 1, 2]) {
+      expect(
+        expandRadiusScale({base: 4, multiplier})['--radius-data-key'],
+      ).toBe('2px');
+    }
+  });
+
   it('rounds fractional results to nearest integer', () => {
     const tokens = expandRadiusScale({base: 3, multiplier: 1.3});
     // 3 * 1 * 1.3 = 3.9 → 4px
@@ -123,5 +131,28 @@ describe('--radius-chat', () => {
     });
 
     expect(css({name: 'ChatNoRadius'})).not.toContain('--radius-chat');
+  });
+});
+
+describe('--radius-data-key', () => {
+  const resolved = (theme: ReturnType<typeof defineTheme>) =>
+    resolveThemeTokens(theme, {mode: 'light'})['--radius-data-key'];
+
+  it('stays 2px in a theme whose radius scale doubles every step', () => {
+    expect(
+      resolved(defineTheme({name: 'soft', radius: {base: 4, multiplier: 2}})),
+    ).toBe('2px');
+  });
+
+  it('takes the value a theme sets through tokens, over its radius scale', () => {
+    expect(
+      resolved(
+        defineTheme({
+          name: 'keys',
+          radius: {base: 4, multiplier: 2},
+          tokens: {'--radius-data-key': '3px'},
+        }),
+      ),
+    ).toBe('3px');
   });
 });

@@ -758,6 +758,7 @@ describe('audited package and story routing', () => {
       'RichTextEditor',
       'RichTextEditorAutoLinkPlugin',
       'RichTextEditorLinkPopoverPlugin',
+      'RichTextEditorSelectionToolbar',
       'RichTextEditorTablePlugin',
       'RichTextEditorToolbar',
       'RichTextView',
@@ -1009,6 +1010,10 @@ describe('audited package and story routing', () => {
           title: 'RichText/RichTextEditor',
         },
         {
+          id: 'richtext-richtexteditor--with-selection-toolbar',
+          title: 'RichText/RichTextEditor',
+        },
+        {
           id: 'richtext-richtexteditor--with-table',
           title: 'RichText/RichTextEditor',
         },
@@ -1027,6 +1032,7 @@ describe('audited package and story routing', () => {
       'richtext-richtexteditor--with-toolbar',
       'richtext-richtexteditor--with-auto-link',
       'richtext-richtexteditor--with-link-popover-plugin',
+      'richtext-richtexteditor--with-selection-toolbar',
       'richtext-richtexteditor--with-table',
       'richtext-richtexteditor--markdown-serializers',
     ]);
@@ -1064,7 +1070,7 @@ describe('audited package and story routing', () => {
     });
   });
 
-  it('classifies Rich Text and Vega owners without package aliases, with the table and link popover plugins still gaps', () => {
+  it('classifies Rich Text and Vega owners without package aliases, with the table plugin, the link popover plugin and the selection toolbar still gaps', () => {
     const components = [
       ...richTextComponents.map(component => `richtext/${component}`),
       ...vegaComponents.map(component => `vega/${component}`),
@@ -1093,16 +1099,18 @@ describe('audited package and story routing', () => {
       })),
     });
 
-    // The table plugin and the link popover plugin have route-only stories
-    // and no curated measurement or verified N/A yet. The table plugin owns
-    // arrow-key movement between cells and its table's scroll region; the
-    // link popover plugin owns an anchored layer whose start edge follows the
-    // text direction. Each stays a gap until it is measured in RTL.
+    // The table plugin, the link popover plugin and the selection toolbar
+    // have route-only stories and no curated measurement or verified N/A yet.
+    // The table plugin owns arrow-key movement between cells and its table's
+    // scroll region; the link popover plugin and the selection toolbar own
+    // anchored layers whose start edge follows the text direction, and the
+    // toolbar's arrow keys follow it too. Each stays a gap until it is
+    // measured in RTL.
     expect(coverage).toMatchObject({
-      total: 7,
+      total: 8,
       measured: 2,
       verifiedNa: 3,
-      gaps: 2,
+      gaps: 3,
       staleVerifiedNa: 0,
     });
     expect(coverage.results.map(result => result.component)).toEqual(

@@ -35,7 +35,8 @@ import {CheckboxListContext} from './CheckboxListContext';
 import {ItemDescriptionContext} from '../Item/ItemDescriptionContext';
 import {joinAriaIDs} from '../utils/inputAria';
 import {useMergedRefs} from '../hooks/useMergedRefs';
-import {themeDataAttributes} from '../utils/themeProps';
+import {mergeProps} from '../utils/mergeProps';
+import {themeProps} from '../utils/themeProps';
 import type {ItemAlign} from '../Item';
 import {
   registerEnglishFallback,
@@ -357,7 +358,13 @@ export function CheckboxListItem({
   return (
     <ListItem
       {...restProps}
-      {...themeDataAttributes({selected: isCheckedRow ? 'selected' : null})}
+      {...mergeProps(
+        themeProps('checkbox-list-item', {
+          selected: isCheckedRow ? 'selected' : null,
+          disabled: effectiveDisabled ? 'disabled' : null,
+        }),
+        {className, style},
+      )}
       ref={ref}
       label={namesFromVisibleLabel ? <span id={labelID}>{label}</span> : label}
       description={description}
@@ -383,8 +390,6 @@ export function CheckboxListItem({
           xstyle,
         ] as StyleXStyles
       }
-      className={className}
-      style={style}
       startContent={
         // Only the row's own checkbox: a checkbox placed in the row's content
         // keeps its own press.

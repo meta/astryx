@@ -7,6 +7,7 @@ import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
 import {Switch} from '../Switch/Switch';
 import {Text} from '../Text/Text';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import type {DropdownMenuOption} from './DropdownMenu';
 import {MenuBottomSheetActionList} from './MenuBottomSheetActionList';
 
@@ -41,6 +42,15 @@ function renderList() {
 }
 
 describe('MenuBottomSheetActionList', () => {
+  it('keeps focus on the row a screen reader picks with no key or press sent', () => {
+    __resetInteractionModalityForTest();
+    renderList();
+    const row = screen.getByRole('button', {name: 'Rename'});
+    row.focus();
+    fireEvent.click(row, {detail: 0});
+    expect(row).toHaveFocus();
+  });
+
   it('a cancelled finger clears the row it lit in the sheet\u2019s action list; a mouse keeps its highlight (spec:AST-094 FR28, spec:AST-017 FR59)', () => {
     const {unmount} = renderList();
     fireEvent.pointerDown(
@@ -363,5 +373,46 @@ describe('MenuBottomSheetActionList', () => {
       press(row('Cut').querySelector('svg')!, 'touch');
       expect(onSelect).toHaveBeenCalledWith('Cut');
     });
+  });
+
+  it('a held Enter is one press: the key\u2019s auto-repeat on a row of the sheet is cancelled, so the opening key does not activate the first row (component:DropdownMenu FR12)', () => {
+    renderList();
+    const row = screen.getByRole('button', {name: 'Rename'});
+    // fireEvent returns false when the keydown was cancelled; the browser
+    // then does not click the button.
+    expect(fireEvent.keyDown(row, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'Enter', repeat: true})).toBe(false);
+    // Space clicks on its key-up, so a repeat of it is left alone, and so is
+    // any other key.
+    expect(fireEvent.keyDown(row, {key: ' ', repeat: true})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'ArrowDown', repeat: true})).toBe(true);
+  });
+
+  it('a held Enter in a control in a row’s content is left alone: only the row’s own action is cancelled (component:DropdownMenu FR12)', () => {
+    const items: DropdownMenuOption[] = [
+      {
+        label: 'Notes',
+        onClick: () => {},
+        endContent: (
+          <>
+            <input type="text" aria-label="Note" />
+            <button type="button">Clear</button>
+          </>
+        ),
+      },
+    ];
+    render(
+      <MenuBottomSheetActionList
+        items={items}
+        onSelect={() => {}}
+        onOpenSubmenu={() => {}}
+      />,
+    );
+    const field = screen.getByRole('textbox', {name: 'Note'});
+    const clear = screen.getByRole('button', {name: 'Clear'});
+    const row = screen.getByRole('button', {name: 'Notes'});
+    expect(fireEvent.keyDown(field, {key: 'Enter', repeat: true})).toBe(true);
+    expect(fireEvent.keyDown(clear, {key: 'Enter', repeat: true})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'Enter', repeat: true})).toBe(false);
   });
 });

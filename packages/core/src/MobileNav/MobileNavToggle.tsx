@@ -36,6 +36,7 @@ import {createModuleLoader} from '../utils/moduleLoader';
 import {createSharedContext} from '../utils/sharedContext';
 import {sharedState} from '../utils/sharedRealm';
 import {warnOnce} from '../utils/devWarning';
+import {isRenderable} from '../utils/isRenderable';
 import type * as MobileNavModule from './MobileNav';
 import type {MobileNavProps} from './MobileNav';
 import {
@@ -257,7 +258,9 @@ export function MobileNavToggle({
       ref={ref}
       variant="ghost"
       label={label}
-      icon={children ?? <Icon icon="menu" color="inherit" />}
+      icon={
+        isRenderable(children) ? children : <Icon icon="menu" color="inherit" />
+      }
       onClick={composeEventHandlers(toggleMobileNav, onClick)}
       onPointerEnter={composeEventHandlers(
         loadDrawerOnHover,

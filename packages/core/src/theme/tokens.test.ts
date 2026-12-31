@@ -44,6 +44,7 @@ describe('resolveThemeTokens', () => {
     expect(tokens['--color-text-primary']).toBe('#0A1317');
     expect(tokens['--spacing-1']).toBe('0.25rem');
     expect(tokens['--border-width']).toBe('1px');
+    expect(tokens['--radius-data-key']).toBe('2px');
   });
 
   it('resolves --border-width when overridden in defineTheme', () => {

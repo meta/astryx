@@ -76,6 +76,11 @@ function copyRecursive(src, dest) {
   fs.copyFileSync(src, dest, fs.constants.COPYFILE_EXCL);
 }
 
+/** `file` as a repository path, with forward slashes on every OS. */
+function repoRelative(root, file) {
+  return path.relative(root, file).split(path.sep).join('/');
+}
+
 /**
  * Merge one directory (e.g. `__tests__`) into an existing target directory.
  * Files are copied in; a same-named file is a genuine conflict and throws.
@@ -91,7 +96,7 @@ function mergeDirInto(src, dest, root) {
     } else {
       if (fs.existsSync(to)) {
         throw new Error(
-          `codemod-next: refusing to overwrite existing ${path.relative(root, to)}`,
+          `codemod-next: refusing to overwrite existing ${repoRelative(root, to)}`,
         );
       }
       fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
@@ -276,8 +281,8 @@ export async function promoteCodemodNext({root = DEFAULT_ROOT} = {}) {
       filesToFormat.push(existingIndexPath);
       removeRecursive(src);
       promoted.push({
-        from: path.relative(root, src),
-        to: path.relative(root, dest),
+        from: repoRelative(root, src),
+        to: repoRelative(root, dest),
       });
       continue;
     }
@@ -287,8 +292,8 @@ export async function promoteCodemodNext({root = DEFAULT_ROOT} = {}) {
       mergeDirInto(src, dest, root);
       removeRecursive(src);
       promoted.push({
-        from: path.relative(root, src),
-        to: path.relative(root, dest),
+        from: repoRelative(root, src),
+        to: repoRelative(root, dest),
       });
       continue;
     }
@@ -296,14 +301,14 @@ export async function promoteCodemodNext({root = DEFAULT_ROOT} = {}) {
     // Default: move the file/dir in; a same-named target is a real conflict.
     if (fs.existsSync(dest)) {
       throw new Error(
-        `codemod-next: refusing to overwrite existing ${path.relative(root, dest)}`,
+        `codemod-next: refusing to overwrite existing ${repoRelative(root, dest)}`,
       );
     }
     copyRecursive(src, dest);
     removeRecursive(src);
     promoted.push({
-      from: path.relative(root, src),
-      to: path.relative(root, dest),
+      from: repoRelative(root, src),
+      to: repoRelative(root, dest),
     });
   }
 

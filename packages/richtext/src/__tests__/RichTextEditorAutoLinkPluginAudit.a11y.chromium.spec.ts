@@ -17,8 +17,8 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
@@ -26,6 +26,8 @@ import {
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
 import {resetAuditEvidence} from '@astryxdesign/a11y-spec/evidence';
+
+const AXE_OPTIONS: CheckAxeOptions = {include: '#storybook-root'};
 
 const EVIDENCE = path.resolve(
   'test-results/rich-text-editor-auto-link-plugin-audit-evidence',
@@ -81,32 +83,6 @@ async function pageSensors(page: Page) {
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     storybookError: document.body.classList.contains('sb-show-errordisplay'),
   }));
-}
-
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(
-        node =>
-          `${violation.id} ${node.target.join(' ')}: ${node.failureSummary}`,
-      ),
-    ),
-    passes: results.passes.length,
-  };
-}
-
-async function checkAxe(page: Page, check: Check) {
-  const result = await axe(page);
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes > 0, 'axe checked nothing');
-  return result;
 }
 
 /** Every anchor in the editor, with the attributes the plugin writes. */
@@ -200,7 +176,7 @@ for (const mode of ['light', 'dark'] as const) {
             .count();
           check(count === 1, `link named "${name}": ${count}`);
         }
-        const axeResult = await checkAxe(page, check);
+        const axeResult = await checkAxe(page, check, AXE_OPTIONS);
         await frame('linked', {links, axe: axeResult});
       },
     });

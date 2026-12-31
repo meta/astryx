@@ -12,14 +12,19 @@ import {createHash} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
 import {expect, test, type Page} from '@astryxdesign/a11y-spec/playwright';
+import {checkAxe, type CheckAxeOptions} from '@astryxdesign/a11y-spec/axe';
 import {holdMotionStill} from '@astryxdesign/a11y-spec/chromium';
 import {
   DEFAULT_STORYBOOK_DIR,
   serveStorybook,
   type StaticServer,
 } from '@astryxdesign/a11y-spec/storybook';
+
+const AXE_OPTIONS: CheckAxeOptions = {
+  include: '#storybook-root',
+  mustPass: {rule: 'button-name', message: 'axe did not check names'},
+};
 
 const OUTPUT = path.resolve('more-menu-audit-evidence');
 
@@ -238,28 +243,6 @@ function checkTrigger(
   );
 }
 
-/** Axe on the story root, WCAG 2.2 A and AA rules. */
-async function axe(page: Page) {
-  const results = await new AxeBuilder({page})
-    .include('#storybook-root')
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  return {
-    violations: results.violations.flatMap(violation =>
-      violation.nodes.map(node => `${violation.id}: ${node.failureSummary}`),
-    ),
-    passes: results.passes.map(pass => pass.id),
-  };
-}
-
-function checkAxe(check: Check, result: Awaited<ReturnType<typeof axe>>) {
-  check(
-    result.violations.length === 0,
-    `axe: ${result.violations.join(' | ')}`,
-  );
-  check(result.passes.includes('button-name'), 'axe did not check names');
-}
-
 /** Chromium's accessibility-tree node for the named button. */
 async function axButton(page: Page, name: string) {
   const cdp = await page.context().newCDPSession(page);
@@ -443,8 +426,7 @@ for (const mode of ['light', 'dark'] as const) {
             size: 'md',
           });
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {list, axe: result});
         await driveMenu(page, check, frame, 'More options', direction);
       },
@@ -497,8 +479,7 @@ for (const mode of ['light', 'dark'] as const) {
           }
           observed[expected.label] = list;
         }
-        const result = await axe(page);
-        checkAxe(check, result);
+        const result = await checkAxe(page, check, AXE_OPTIONS);
         await frame('rest', {observed, axe: result});
       },
     });

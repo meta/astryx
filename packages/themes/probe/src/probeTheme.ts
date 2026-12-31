@@ -1335,6 +1335,32 @@ export const probeTheme = defineTheme({
         borderColor: 'hsl(139.5 91% 25%)',
         outlineColor: 'hsl(167.1 89% 25%)',
       },
+      disabled: {
+        backgroundColor: 'hsl(296.8 76% 58%)',
+        color: 'hsl(308.0 77% 12%)',
+        borderColor: 'hsl(280.1 73% 25%)',
+        outlineColor: 'hsl(50.9 79% 25%)',
+      },
+    },
+    'checkbox-list-item': {
+      base: {
+        backgroundColor: 'hsl(240.5 82% 52%)',
+        color: 'hsl(335.2 81% 12%)',
+        borderColor: 'hsl(190.4 85% 25%)',
+        outlineColor: 'hsl(147.3 88% 25%)',
+      },
+      selected: {
+        backgroundColor: 'hsl(291.8 91% 54%)',
+        color: 'hsl(283.0 78% 12%)',
+        borderColor: 'hsl(170.3 82% 25%)',
+        outlineColor: 'hsl(263.8 71% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(4.9 82% 62%)',
+        color: 'hsl(169.5 72% 12%)',
+        borderColor: 'hsl(28.7 88% 25%)',
+        outlineColor: 'hsl(8.6 88% 25%)',
+      },
     },
     citation: {
       base: {
@@ -2418,6 +2444,50 @@ export const probeTheme = defineTheme({
         color: 'hsl(259.5 74% 12%)',
         borderColor: 'hsl(218.5 79% 25%)',
         outlineColor: 'hsl(238.4 75% 25%)',
+      },
+    },
+    'field-box': {
+      base: {
+        backgroundColor: 'hsl(198.0 76% 52%)',
+        color: 'hsl(82.6 91% 12%)',
+        borderColor: 'hsl(180.9 94% 25%)',
+        outlineColor: 'hsl(311.6 90% 25%)',
+      },
+      'status:warning': {
+        backgroundColor: 'hsl(322.4 78% 59%)',
+        color: 'hsl(266.2 93% 12%)',
+        borderColor: 'hsl(222.6 93% 25%)',
+        outlineColor: 'hsl(291.8 92% 25%)',
+      },
+      'status:error': {
+        backgroundColor: 'hsl(344.3 71% 45%)',
+        color: 'hsl(189.9 72% 12%)',
+        borderColor: 'hsl(264.6 78% 25%)',
+        outlineColor: 'hsl(293.1 74% 25%)',
+      },
+      'status:success': {
+        backgroundColor: 'hsl(171.3 78% 58%)',
+        color: 'hsl(301.1 73% 12%)',
+        borderColor: 'hsl(223.8 92% 25%)',
+        outlineColor: 'hsl(117.8 87% 25%)',
+      },
+      'size:sm': {
+        backgroundColor: 'hsl(3.9 70% 64%)',
+        color: 'hsl(146.5 85% 12%)',
+        borderColor: 'hsl(237.4 83% 25%)',
+        outlineColor: 'hsl(357.3 81% 25%)',
+      },
+      'size:md': {
+        backgroundColor: 'hsl(189.9 70% 64%)',
+        color: 'hsl(141.8 90% 12%)',
+        borderColor: 'hsl(298.4 87% 25%)',
+        outlineColor: 'hsl(80.9 73% 25%)',
+      },
+      'size:lg': {
+        backgroundColor: 'hsl(299.6 70% 64%)',
+        color: 'hsl(58.1 88% 12%)',
+        borderColor: 'hsl(324.6 82% 25%)',
+        outlineColor: 'hsl(349.8 77% 25%)',
       },
     },
     'field-label': {
@@ -4215,6 +4285,12 @@ export const probeTheme = defineTheme({
         color: 'hsl(143.1 70% 12%)',
         borderColor: 'hsl(228.7 72% 25%)',
         outlineColor: 'hsl(255.0 78% 25%)',
+      },
+      disabled: {
+        backgroundColor: 'hsl(312.6 82% 48%)',
+        color: 'hsl(307.1 78% 12%)',
+        borderColor: 'hsl(348.9 83% 25%)',
+        outlineColor: 'hsl(153.7 74% 25%)',
       },
     },
     'radio-list-item': {

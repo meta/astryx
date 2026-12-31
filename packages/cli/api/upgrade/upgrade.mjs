@@ -72,6 +72,30 @@ function migrationCommand(options) {
 export async function upgrade(options = {}, {cwd = process.cwd()} = {}) {
   logger.log('\nUpgrade');
 
+  if (options.codemod === '') {
+    const msg =
+      '`--codemod` needs a codemod name. Use --list to see available codemods.';
+    logger.error(msg);
+    logger.log('Aborted\n');
+    throw new AstryxError(
+      msg,
+      [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
+
+  if (options.skipCodemod?.includes('')) {
+    const msg =
+      '`--skip-codemod` needs a codemod name. Use --list to see available codemods.';
+    logger.error(msg);
+    logger.log('Aborted\n');
+    throw new AstryxError(
+      msg,
+      [{name: 'astryx upgrade --list', reason: 'list the codemods'}],
+      ERROR_CODES.ERR_INVALID_ARGUMENT,
+    );
+  }
+
   if (options.list && options.registry) {
     const msg = '`--list` and `--registry` cannot be used together.';
     logger.error(msg);

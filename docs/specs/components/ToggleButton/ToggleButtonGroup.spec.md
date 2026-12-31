@@ -95,13 +95,13 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
-| Concept     | Closed values or states      | Meaning                          | Availability by variant/orientation/state | Default       | Owner                         | Stability | Invalid-value behavior                                                   |
-| ----------- | ---------------------------- | -------------------------------- | ----------------------------------------- | ------------- | ----------------------------- | --------- | ------------------------------------------------------------------------ |
-| Type        | `single`, `multiple`         | How many members may be pressed. | Always; fixes the `value` shape.          | `single`      | `component:ToggleButtonGroup` | Stable    | TypeScript rejects a `value` or `onChange` that does not match the type. |
-| Value       | `string \| null`, `string[]` | The selected member values.      | Always; required.                         | required      | `component:ToggleButtonGroup` | Stable    | A value no member carries selects nothing visible.                       |
-| Orientation | `horizontal`, `vertical`     | Row or column layout.            | Always.                                   | `horizontal`  | `component:ToggleButtonGroup` | Stable    | TypeScript rejects other values.                                         |
-| Size        | `sm`, `md`, `lg`             | Default member size.             | Always; a member's own `size` wins.       | members' `md` | `family:buttons`              | Stable    | TypeScript rejects other values.                                         |
-| Disabled    | off, on                      | Every member is disabled.        | Always.                                   | off           | `component:ToggleButtonGroup` | Stable    | Not applicable.                                                          |
+| Concept     | Closed values or states      | Meaning                          | Availability by variant/orientation/state | Default                                | Owner                         | Stability | Invalid-value behavior                                                   |
+| ----------- | ---------------------------- | -------------------------------- | ----------------------------------------- | -------------------------------------- | ----------------------------- | --------- | ------------------------------------------------------------------------ |
+| Type        | `single`, `multiple`         | How many members may be pressed. | Always; fixes the `value` shape.          | `single`                               | `component:ToggleButtonGroup` | Stable    | TypeScript rejects a `value` or `onChange` that does not match the type. |
+| Value       | `string \| null`, `string[]` | The selected member values.      | Always; required.                         | required                               | `component:ToggleButtonGroup` | Stable    | A value no member carries selects nothing visible.                       |
+| Orientation | `horizontal`, `vertical`     | Row or column layout.            | Always.                                   | `horizontal`                           | `component:ToggleButtonGroup` | Stable    | TypeScript rejects other values.                                         |
+| Size        | `sm`, `md`, `lg`             | Default member size.             | Always; a member's own `size` wins.       | the nearest size provider's, else `md` | `family:buttons`              | Stable    | TypeScript rejects other values.                                         |
+| Disabled    | off, on                      | Every member is disabled.        | Always.                                   | off                                    | `component:ToggleButtonGroup` | Stable    | Not applicable.                                                          |
 
 ## Behavioral and layout contract
 
@@ -120,7 +120,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 ### Allowed variation
 
 - **AV1 — Members.** Members are ToggleButtons; a member without `value` reads
-  only the group's size and disabled state and otherwise behaves standalone.
+  only the group's size and disabled state and otherwise behaves standalone. A
+  group with no `size` lets its members use the container's size.
 
 ### Representative states
 
@@ -136,7 +137,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 - **ORD1 — Member pressed state.** For a valued member, the group's selection;
   the member's own `isPressed` is ignored.
-- **ORD2 — Member size.** Member `size`, then group `size`, then `md`.
+- **ORD2 — Member size.** Member `size`, then group `size`, then the nearest
+  size provider's, then `md`.
 - **ORD3 — Member disabled.** Group disabled or member disabled.
 
 ### Performance and resources
@@ -148,8 +150,9 @@ Consumer migration instructions belong in consumer docs and release notes.
   Any other group reads no box. When a press begins, the tracker reads the
   group's box once. It reads each enabled toggle's box three times for a
   finger or a pen, which picks the nearest target. A press that
-  lands on a toggle reads that toggle's box once more, one read per press and
-  none per frame (`architecture:react-component-runtime` INV18). Only when the
+  lands on a toggle reads that toggle's box twice more, once for the group's
+  check and once for the toggle's own press check. Each read happens once
+  per press and none per frame (`architecture:react-component-runtime` INV18). Only when the
   press is on the toggle's band outside its box does it also read the controls
   under the pointer, so the band takes no tap on a control outside the group
   (`spec:AST-094` DEC-33). A finger's or a

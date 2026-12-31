@@ -125,6 +125,7 @@ import type {ThemeMotionConfig} from './themeMotion';
 import type {RadiusScaleConfig} from './expandRadiusScale';
 import type {ColorScaleConfig} from './expandColorScale';
 import {resolveThemeValues, type ThemeValuesInput} from './resolveThemeValues';
+import {hasGeneratedControlEdge} from './statusRoleDefaults';
 import {
   normalizeThemeAdaptations,
   resolveThemeAdaptationRules,
@@ -363,7 +364,8 @@ export interface DefineThemeInput<
    * Radius configuration. Generates radius token overrides
    * from a base unit and multiplier.
    *
-   * --radius-none and --radius-full are always fixed (never affected by multiplier).
+   * --radius-none, --radius-full and --radius-data-key are always fixed (never
+   * affected by multiplier).
    * --radius-inner through --radius-page = base * step * multiplier.
    *
    * When omitted, themes use the hardcoded defaults (base=4, multiplier=1).
@@ -974,6 +976,9 @@ export function defineTheme<
   // when it sets no motion of its own (FR2).
   const {tokens, components} = resolveThemeValues(ownValues, seed, {
     inheritedCharacter: baseMotion?.character,
+    generatedControlEdgeBeneath:
+      base !== undefined && hasGeneratedControlEdge(base),
+    localTokens: {...base?.localTokens, ...input.localTokens},
   });
 
   // On-media token overrides (base's resolved surface, then defaults, then

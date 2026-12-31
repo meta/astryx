@@ -40,6 +40,7 @@ import {
   controlColor,
   drag,
   flick,
+  FrameStarvationError,
   holdThenDrag,
   markElement,
   MARKER_RGB,
@@ -936,7 +937,7 @@ async function pitchOf(page: Page): Promise<number> {
  * cast keeps delivering frames while the row stands still. The evidence is
  * written under `evidence`, and `during` names the glide for a starved run.
  */
-async function busyProof(
+async function busyProofRun(
   page: Page,
   marked: Locator,
   travel: number,
@@ -1010,6 +1011,106 @@ async function busyProof(
   });
   return proof;
 }
+
+/** How many runs a busy proof may take to get one with enough frames. */
+const BUSY_PROOF_RUNS = 3;
+
+/**
+ * Whether `error` says the run drew too few frames in its judged part to
+ * judge the row: the machine starved it, or the block began so late that
+ * little of the glide was left. Such a run measures nothing; it is not red.
+ */
+function isFrameShortfall(error: unknown): boolean {
+  return (
+    error instanceof FrameStarvationError ||
+    (error instanceof Error && error.message.startsWith('requireFrames:'))
+  );
+}
+
+/**
+ * `run`, repeated after `again` when a run draws too few frames to judge, up
+ * to `BUSY_PROOF_RUNS` runs. The first run with enough frames is judged, with
+ * the same checks as one run. Any other error fails at once, so a row that
+ * stands still, or a glide too short for the judged part, still fails.
+ */
+async function untilMeasured<T>(
+  run: () => Promise<T>,
+  again: () => Promise<unknown>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await run();
+    } catch (error) {
+      if (attempt >= BUSY_PROOF_RUNS || !isFrameShortfall(error)) {
+        throw error;
+      }
+      test.info().annotations.push({
+        type: 'busy proof run not measured',
+        description: `run ${attempt}: ${String(error)}`,
+      });
+      await again();
+    }
+  }
+}
+
+/** `busyProofRun` until a run is measured, each again on a fresh story. */
+async function busyProof(
+  page: Page,
+  ...rest: Parameters<typeof busyProofRun> extends [Page, ...infer R]
+    ? R
+    : never
+): ReturnType<typeof busyProofRun> {
+  return untilMeasured(
+    async () => busyProofRun(page, ...rest),
+    async () => openStory(page, storybook(), 'core-list--reorderable'),
+  );
+}
+
+test('a busy proof runs again after a run with too few frames, at most three times, and fails at once on anything else', async () => {
+  const short = new Error(
+    'requireFrames: the page drew 3 frames while the row glides, where the proof needs 4.',
+  );
+  let runs = 0;
+  let resets = 0;
+  const judged = await untilMeasured(
+    async () => {
+      runs++;
+      if (runs < 3) {
+        throw short;
+      }
+      return 'judged';
+    },
+    async () => {
+      resets++;
+    },
+  );
+  expect([judged, runs, resets]).toEqual(['judged', 3, 2]);
+
+  runs = 0;
+  await expect(
+    untilMeasured(
+      async () => {
+        runs++;
+        throw short;
+      },
+      async () => {},
+    ),
+  ).rejects.toBe(short);
+  expect(runs).toBe(BUSY_PROOF_RUNS);
+
+  runs = 0;
+  const red = new Error('the row stood still while the control moved');
+  await expect(
+    untilMeasured(
+      async () => {
+        runs++;
+        throw red;
+      },
+      async () => {},
+    ),
+  ).rejects.toBe(red);
+  expect(runs).toBe(1);
+});
 
 test.describe('the preview, the drop and the handle under a finger', () => {
   test.beforeEach(async ({page}) => {

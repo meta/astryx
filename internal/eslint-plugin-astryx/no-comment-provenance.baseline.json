@@ -785,13 +785,11 @@
     "AST-004",
     "FR1",
     "FR2",
-    "FR3",
     "FR8",
     "FR9",
     "spec quote",
     "spec:AST-056",
     "spec:AST-058",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
@@ -893,9 +891,7 @@
     "spec:AST-085"
   ],
   "packages/core/src/Switch/Switch.tsx": [
-    "FR2",
     "FR6",
-    "spec:AST-085",
     "spec:AST-085",
     "spec:AST-086"
   ],

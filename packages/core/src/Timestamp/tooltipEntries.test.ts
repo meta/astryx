@@ -7,7 +7,7 @@
  * @position Unit tests for the pure tooltip-line formatter
  *
  * These tests must pass under ANY machine timezone. The repo pins TZ neither in
- * vitest.config.ts nor in CI, so a developer machine (e.g. America/New_York) and
+ * vitest.config.mts nor in CI, so a developer machine (e.g. America/New_York) and
  * CI (typically UTC) run the same assertions. Every exact-string expectation
  * therefore names an explicit zone and uses a `system_*` format, which is built
  * from numeric parts and is both timezone- and locale-independent. Assertions

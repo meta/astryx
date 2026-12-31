@@ -51,7 +51,10 @@ import {resolveLayerPortalTarget} from './layerHost';
 import {layerTextReset} from './layerTextReset.stylex';
 import {layerStructureReset} from './layerStructureReset.stylex';
 import {layerViewportInset} from './layerViewportInset.stylex';
-import {viewportFitSuffix} from './layerViewportFallbacks.stylex';
+import {
+  layerFlipTactics,
+  viewportFitSuffix,
+} from './layerViewportFallbacks.stylex';
 import {keyboardLiftStyle, useLayerKeyboardClearance} from './LayerTouch';
 import {
   readLayerEntranceSide,
@@ -1209,7 +1212,7 @@ function portalDir(
 export function getPositionTryFallbacks(
   placement: LayerPlacement = 'above',
 ): string {
-  return `flip-block, flip-inline, flip-block flip-inline, ${slideRuleName(placement, 'same')}, ${slideRuleName(placement, 'opposite')}`;
+  return `${layerFlipTactics.standard} ${slideRuleName(placement, 'same')}, ${slideRuleName(placement, 'opposite')}`;
 }
 
 /**

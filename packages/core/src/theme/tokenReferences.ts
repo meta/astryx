@@ -18,12 +18,14 @@
  */
 
 /**
- * Call `visit` for each top-level character of a CSS value. A top-level
- * character is outside parentheses and outside quoted strings. In a quoted
- * string, a backslash escapes the next character. The scan stops when `visit`
- * returns true.
+ * Call `visit` for each character of a CSS value outside quoted strings,
+ * along with its parenthesis nesting depth. In a quoted string, a backslash
+ * escapes the next character. The scan stops when `visit` returns true.
  */
-function scanTopLevel(input: string, visit: (index: number) => boolean): void {
+export function scanOutsideQuotes(
+  input: string,
+  visit: (index: number, depth: number) => boolean,
+): void {
   let depth = 0;
   let quote: '"' | "'" | null = null;
   let isEscaped = false;
@@ -57,10 +59,22 @@ function scanTopLevel(input: string, visit: (index: number) => boolean): void {
       continue;
     }
 
-    if (depth === 0 && visit(i)) {
+    if (visit(i, depth)) {
       return;
     }
   }
+}
+
+/**
+ * Call `visit` for each top-level character of a CSS value. A top-level
+ * character is outside parentheses and outside quoted strings. In a quoted
+ * string, a backslash escapes the next character. The scan stops when `visit`
+ * returns true.
+ */
+function scanTopLevel(input: string, visit: (index: number) => boolean): void {
+  scanOutsideQuotes(input, (index, depth) =>
+    depth === 0 ? visit(index) : false,
+  );
 }
 
 /**

@@ -159,7 +159,7 @@ describe('StyleX configs', () => {
     'packages/charts/babel.config.cjs',
     'packages/richtext/babel.config.cjs',
     'scripts/build-css.mjs',
-    'vitest.config.ts',
+    'vitest.config.mts',
     'apps/storybook/.storybook/main.ts',
     'apps/storybook/vite.config.ts',
     'apps/sandbox/vite.config.mts',

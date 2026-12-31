@@ -54,7 +54,7 @@ export function emitCommonJsDeclarations(root, entries) {
     }
     const target = file.replace(/\.d\.ts$/, '.d.cts');
     fs.writeFileSync(target, toCommonJsDeclarations(source));
-    written.push(path.relative(root, target));
+    written.push(path.relative(root, target).split(path.sep).join('/'));
   }
   return written.sort();
 }

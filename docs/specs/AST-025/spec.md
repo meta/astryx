@@ -143,6 +143,12 @@ the behavior.
   owner. A non-overflowing candidate and a candidate effective only on the other
   axis MUST be skipped. Arbitrary Sticky placement in flowing content MUST remain
   possible; fixed header/footer slots are not a general substitute.
+  Exception: while a Table's own Scroll region scrolls its columns inline,
+  `module:Table/useTableSticky` clips the region's block axis
+  (`overflow: auto clip`). In Chrome 156 and later the Table's header and footer
+  then use the outer block owner; in Safari and Firefox it computes to
+  `auto hidden`, the region becomes their nearest CSS scroll container on both
+  axes, and they stay in flow (`module:Table/useTableSticky` FR8).
 - **FR11 — Native CSS sticky is conditional implementation detail.** Native
   `position: sticky` MAY be used when the browser's nearest CSS scroll container
   is also the system's effective owner on the requested axis. The implementation
@@ -203,9 +209,10 @@ the behavior.
 - **FR17 — Axis combinations are closed.** The system MUST NOT expose arbitrary
   pairs of `visible`, `clip`, `hidden`, `auto`, and `scroll`. CSS computes
   `visible` to `auto` and `clip` to `hidden` when paired with a non-visible value on
-  the other axis, so those apparent combinations do not preserve independent-axis
-  semantics. Content that must escape the non-scrolling axis requires separate
-  structure or a Layer.
+  the other axis, except that Chrome 156 and later keeps `clip` beside `auto`
+  (FR10), so those apparent combinations do not preserve independent-axis
+  semantics in every browser. Content that must escape the non-scrolling axis
+  requires separate structure or a Layer.
 - **FR18 — Nested ownership is deterministic.** The nearest effective owner on the
   applicable axis wins. Orthogonal nested areas MAY coexist. Same-axis nesting MUST
   preserve chaining by default and MUST be deliberate in the owning component's
@@ -215,14 +222,7 @@ the behavior.
   sticky columns, and sticky headers share one viewport. Table MUST NOT require a
   separate public ScrollableArea component merely to participate. An arbitrary
   external wrapper cannot satisfy Table's internal ownership contract unless Table
-  explicitly accepts and coordinates that owner. A scroll container configured on
-  the Table is such an owner on the block axis only: the Table scrolls in it where
-  it is the Table's nearest effective block owner (FR18), its inline overflow
-  stays in the Table's own scroll wrapper, and its sticky header and footer
-  attach to it where it is their nearest effective block owner (FR10, FR18). A
-  data-mode Table given a rows capability keeps the viewport Table owns, whether
-  its rows window or fall back to full rendering, until a later record says
-  otherwise (`component:Table` FR36, DEC-13).
+  explicitly accepts and coordinates that owner. Table accepts no outer scroll container as an owner of its own: when `module:Table/useTableSticky` sticks its header and footer, they stick to their nearest effective block owner (FR10, FR18), the page or a pane around the Table, or the Table's own scroll wrapper while it scrolls the rows, and a data-mode Table given a rows capability measures that wrapper (`component:Table` FR19, FR38, FR39). With `isScrollable={false}` the Table has no scroll wrapper on either axis.
 - **FR20 — The reference component integrates container geometry.** ScrollableArea
   MUST publish the actual logical padding of its content box, using zero when no
   padding is requested. Its viewport MAY consume inherited padding only through an
@@ -425,7 +425,7 @@ Representative public evidence:
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | FR1–FR4          | Unit geometry and computed-style tests plus browser matrix                                                                                                                                                                                        | inline, block, both; fitting, exact fit, >1px overflow; scroll-capable and non-scrollable computed values; horizontal, vertical, and sideways writing modes; LTR and RTL                                     | A declaration or excess geometry alone becomes an owner, an effective axis is missed, or physical direction leaks into the contract                                                                              |
 | FR5–FR9          | Observer lifecycle and integration tests                                                                                                                                                                                                          | viewport resize, content resize, async resource, hidden/show, reconnect, classic scrollbar                                                                                                                   | State remains stale, reports fitting while unmeasurable, loops, or publishes redundant updates                                                                                                                   |
-| FR10, FR11, FR18 | Real-browser nested Sticky matrix                                                                                                                                                                                                                 | arbitrary flow position; each logical edge; orthogonal and same-axis owners; inactive inner candidate                                                                                                        | Sticky binds to a non-effective or cross-axis owner, cannot appear mid-flow, or stacks against the wrong boundary                                                                                                |
+| FR10, FR11, FR18 | Real-browser nested Sticky matrix                                                                                                                                                                                                                 | arbitrary flow position; each logical edge; orthogonal and same-axis owners; inactive inner candidate; a wide Table with `Table.sticky`, where the browser keeps `clip` beside `auto` and where it does not  | Sticky binds to a non-effective or cross-axis owner, cannot appear mid-flow, or stacks against the wrong boundary                                                                                                |
 | FR12, FR13       | Keyboard and accessibility-tree tests                                                                                                                                                                                                             | fit/overflow, named viewport, native link/button delegation, excluded roles, nested owners, forward/reverse entry, pointer/programmatic focus, dynamic eligibility, full Arrow/Page range in Chromium/WebKit | Content is unreachable, a fitting area adds an unexplained stop, an existing path gains a duplicate stop, naming is absent, or focus moves on change                                                             |
 | FR12 naming      | Accessibility-tree tests                                                                                                                                                                                                                          | owner-named `group` viewport, from the caller's label and from the translated default; the page's single `main` landmark as viewport, relying on its role; a second `main` landmark as viewport              | A non-landmark viewport is not a `group` named by its owner, or a second `main` viewport without a name passes                                                                                                   |
 | FR14             | Wheel/touch/keyboard chaining browser tests                                                                                                                                                                                                       | fitting child, active child, each edge, contain and chain                                                                                                                                                    | A fitting child creates a dead wheel zone or explicit containment leaks to an inactive axis                                                                                                                      |

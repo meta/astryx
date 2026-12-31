@@ -11,6 +11,7 @@
  */
 import React from 'react';
 import {
+  Animated,
   FlatList,
   Platform,
   ScrollView,
@@ -19,11 +20,13 @@ import {
   View,
 } from 'react-native';
 import renderer, {act} from 'react-test-renderer';
-import type {ReactTestRenderer} from 'react-test-renderer';
+import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {mockNavigationHosts} from '../../../platform/src/testing';
 import type {NavigationHostsMock} from '../../../platform/src/testing';
 import {InsetsProvider} from '../../platform/insets';
 import {themedElement} from '../../../test/render';
+import {peekKeyedChromeScroll} from '../../platform/chromeScroll';
+import {ScreenStickyHeader} from './stickyHeader';
 import {findByTestID} from '../../../test/tree';
 import {
   NavigationRoot,
@@ -461,4 +464,101 @@ describe('Android uncovered top: only the part over the scroll view', () => {
       act(() => tree.unmount());
     });
   });
+});
+
+describe('Android: a sticky header pins where the content starts', () => {
+  // React Native's ScrollView wraps each sticky child in StickyHeaderComponent; the test renderer's ScrollView does not.
+  function StickyScrollView({
+    children,
+    stickyHeaderIndices = [],
+    StickyHeaderComponent,
+    ...rest
+  }: {
+    children?: React.ReactNode;
+    stickyHeaderIndices?: number[];
+    StickyHeaderComponent?: typeof ScreenStickyHeader;
+  }) {
+    const own = React.useRef(new Animated.Value(0)).current;
+    return (
+      <View {...rest}>
+        {React.Children.toArray(children).map((child, index) =>
+          StickyHeaderComponent && stickyHeaderIndices.includes(index) ? (
+            <StickyHeaderComponent
+              key={`sticky-${index}`}
+              scrollAnimatedValue={own}
+              nextHeaderLayoutY={undefined}
+              onLayout={() => undefined}
+              inverted={false}
+              scrollViewHeight={undefined}>
+              {child as React.ReactElement}
+            </StickyHeaderComponent>
+          ) : (
+            child
+          ),
+        )}
+      </View>
+    );
+  }
+  function StickyListPage() {
+    const scroll = useScreenScrollProps();
+    return (
+      <FlatList
+        testID="sticky-list"
+        {...scroll}
+        data={[1, 2, 3]}
+        keyExtractor={item => String(item)}
+        renderItem={() => <Text>row</Text>}
+        ListHeaderComponent={<Text>switch</Text>}
+        stickyHeaderIndices={[0]}
+        renderScrollComponent={(props: object) => (
+          <StickyScrollView {...props} />
+        )}
+      />
+    );
+  }
+  function translateOf(node: ReactTestInstance): number {
+    const style = StyleSheet.flatten(node.props.style) as {
+      transform?: Array<{translateY: unknown}>;
+    };
+    const value = style.transform?.[0]?.translateY;
+    return typeof value === 'number'
+      ? value
+      : (value as {__getValue(): number}).__getValue();
+  }
+
+  it.each([
+    [
+      'no bar over the top (the status bar, edge to edge)',
+      {headerShown: false},
+      STATUS_BAR,
+    ],
+    ['a transparent bar', {headerTransparent: true}, 88],
+  ] as const)(
+    '%s: the pinned header sits at the content top padding, not under the bars',
+    (_name, options, top) => {
+      withOS('android', () => {
+        const tree = mount(app(options as StackOptions, StickyListPage));
+        const key = routeKeyOf(tree);
+        act(() => hosts.screenInsets(key, {top, right: 0, bottom: 0, left: 0}));
+        expect(paddingTopOf(tree, 'sticky-list')).toBe(top);
+        const header = tree.root
+          .findByType(ScreenStickyHeader)
+          .find(
+            n =>
+              typeof n.type === 'string' &&
+              typeof n.props.onLayout === 'function',
+          );
+        // The header is the list's first child: it starts at the content's top padding.
+        act(() =>
+          header.props.onLayout({
+            nativeEvent: {layout: {x: 0, y: top, width: 390, height: 60}},
+          }),
+        );
+        act(() => peekKeyedChromeScroll(key).scrollY.setValue(500));
+        // Pinned: it travels with the offset, so it stays where the content starts (top), below the bars.
+        expect(translateOf(header)).toBe(500);
+        act(() => tree.unmount());
+      });
+    },
+  );
 });
