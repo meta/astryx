@@ -48,7 +48,7 @@ interface OpeningToken extends RevealToken {
   /** The sheet line and the field's height the last reveal scroll was computed for. */
   lastLine: number | null;
   lastHeight: number | null;
-  /** Reveal scrolls made so far (a backstop: at most REVEAL_SCROLLS_MAX per opening). */
+  /** Reveal scrolls made so far (a dev warning past REVEAL_SCROLLS_WARN). */
   scrolls: number;
 }
 
@@ -73,11 +73,15 @@ function newToken(id: number): OpeningToken {
   };
 }
 
-/** The most reveal scrolls one opening makes (a backstop: inputs that keep changing). */
-const REVEAL_SCROLLS_MAX = 4;
+/**
+ * Past this many reveal scrolls in one opening, a dev build warns once (inputs that keep changing). Only a warning: a
+ * recompute needs a changed input, so the scrolls are bounded by the reports, and a sheet that rises in many steps
+ * still gets each catch-up.
+ */
+const REVEAL_SCROLLS_WARN = 8;
 /** A change of an input smaller than this is not a change (dp). */
 const REVEAL_INPUT_SLOP = 0.5;
-let warnedScrollCap = false;
+let warnedManyScrolls = false;
 
 /**
  * Whether an input of the opening's last reveal scroll changed since: the sheet line, or the top chrome line (a header
@@ -222,16 +226,6 @@ export function useSheetFieldReveal(
         at.inFlight = false;
         return;
       }
-      if (at.scrolls >= REVEAL_SCROLLS_MAX) {
-        at.inFlight = false;
-        if (__DEV__ && !warnedScrollCap) {
-          warnedScrollCap = true;
-          console.warn(
-            `Astryx: a date sheet's reveal stopped after ${REVEAL_SCROLLS_MAX} scrolls in one opening (its target kept moving).`,
-          );
-        }
-        return;
-      }
       at.lastLine = line;
       at.lastHeight = height;
       void reveal(
@@ -248,6 +242,16 @@ export function useSheetFieldReveal(
         }
         if (back !== null) {
           at.scrolls += 1;
+          if (
+            __DEV__ &&
+            at.scrolls > REVEAL_SCROLLS_WARN &&
+            !warnedManyScrolls
+          ) {
+            warnedManyScrolls = true;
+            console.warn(
+              `Astryx: a date sheet's reveal scrolled more than ${REVEAL_SCROLLS_WARN} times in one opening (its sheet or top chrome kept moving).`,
+            );
+          }
         }
         if (at.closed) {
           at.inFlight = false;

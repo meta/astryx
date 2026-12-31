@@ -2880,6 +2880,45 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it('a sheet that rises in 6 steps (each top report higher, each after the scroll before it came to rest): every catch-up lands, and the whole box ends above the final top', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() => source.scrollViewRef(pageScrollView(scrollTo)));
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      followPage(tree, fieldTop, {offset: () => page.offset});
+      press(field(tree.root));
+      const tops = [60, 120, 180, 240, 300, SHEET].map(rise => H - rise);
+      for (const top of tops) {
+        act(() =>
+          panel(tree.root)!.props.onLayout({
+            nativeEvent: {layout: {x: 0, y: top, width: W, height: H - top}},
+          }),
+        );
+        for (let at = 0; at < 600; at += 20) {
+          act(() => jest.advanceTimersByTime(20));
+          await act(async () => {});
+        }
+      }
+      expect(scrollTo.mock.calls.length).toBeGreaterThan(4);
+      expect(
+        fieldTop - page.offset + FIELD.height + REVEAL_MARGIN,
+      ).toBeLessThanOrEqual(H - SHEET);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
   it('a header that collapses late gets exactly one follow-up scroll, and nothing after it', async () => {
     jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
