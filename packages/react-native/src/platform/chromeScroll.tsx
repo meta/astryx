@@ -962,6 +962,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       scrollTo: (y, animated) => scrollTo(y, animated),
       topLine: () => revealTopOf(source),
       key: () => revealViewKey(current),
+      end: () => (content > 0 && viewport > 0 ? maxOffset() : undefined),
     };
   };
   setRevealAbove(source, (rect, line, animated, target, revealRoom, token) =>

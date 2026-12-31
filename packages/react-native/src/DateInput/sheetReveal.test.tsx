@@ -39,6 +39,7 @@ import {
 } from '../platform/presentationHost';
 import {
   cancelRevealSettle,
+  setRevealTop,
   revealScrollEnded,
   revealAboveOf,
   revealRoomOf,
@@ -61,12 +62,25 @@ const trees: ReactTestRenderer[] = [];
  * The page's scroll offset as its content view shows it (the content container sits at window y `−offset`): a test
  * sets where the page is without a scroll event; a scroll moves it, unless `read` models the platform.
  */
-const page: {offset: number; read: (() => number) | null; top: number} = {
+const page: {
+  offset: number;
+  read: (() => number) | null;
+  top: number;
+  line: number;
+} = {
   offset: 0,
   read: null,
   // The scroll view's top in the window (Android lays it out below a drawn header).
   top: 0,
+  // The top chrome's line the Screen's reveal keeps clear (a large title collapsing moves it, iOS).
+  line: 0,
 };
+const lineListeners = new Set<() => void>();
+/** The top chrome's line moves (iOS: a large title collapses or expands): the Screen re-renders with it. */
+function moveLine(by: number) {
+  page.line += by;
+  act(() => lineListeners.forEach(listener => listener()));
+}
 const pageOffset = () => (page.read ? page.read() : page.offset);
 /** A page scroll view at the window's top: its frame, its content view, and scrolls that move the page. */
 function pageScrollView(scrollTo: jest.Mock) {
@@ -88,6 +102,7 @@ afterEach(() => {
   page.offset = 0;
   page.read = null;
   page.top = 0;
+  page.line = 0;
   act(() => {
     for (const tree of trees.splice(0)) {
       tree.unmount();
@@ -151,7 +166,14 @@ function nodeMock(fieldTop: number, scrollTo: jest.Mock) {
 /** The last Screen's scroller: a test reveals with it as a keyboard does. */
 const screenScroller: {current: RevealScroller | null} = {current: null};
 function Screen({children}: {children: React.ReactNode}) {
-  const reveal = useRevealScroller();
+  const [, rerender] = React.useReducer((count: number) => count + 1, 0);
+  React.useEffect(() => {
+    lineListeners.add(rerender);
+    return () => {
+      lineListeners.delete(rerender);
+    };
+  }, []);
+  const reveal = useRevealScroller({topInset: page.line});
   screenScroller.current = reveal.scroller;
   return (
     <RevealScrollerProvider value={reveal.scroller}>
@@ -745,10 +767,14 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     const scrollTo = jest.fn(({y}: {y: number; animated?: boolean}) => {
       let next = y;
       const collapses = next > rest + title;
+      // iOS moves the offset by the title's height as it collapses or expands, and the bar's line with it.
+      // (The bar's report of its new line comes a frame later.)
       if (collapses && !collapsed && onCollapse) {
         next += title;
+        setTimeout(() => moveLine(-title), 16);
       } else if (!collapses && collapsed) {
         next -= title;
+        setTimeout(() => moveLine(title), 16);
       }
       collapsed = collapses;
       offset = next;
@@ -1163,17 +1189,28 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     try {
       const calls: {y: number; room: number}[] = [];
       const source = createChromeScroll();
-      // A scroll that takes 600 ms to land (a slow animated scroll back): the content view reads the old offset until then.
+      // A scroll that takes 600 ms to land (a slow animated scroll back): the offset moves a little every frame.
       const view = pageScrollView(jest.fn());
       const roomNow = () => revealRoomOf(source)!.get();
+      let glide: {from: number; to: number; at: number} | null = null;
+      page.read = () => {
+        if (glide !== null) {
+          const done = Math.min(1, (Date.now() - glide.at) / 600);
+          page.offset = glide.from + (glide.to - glide.from) * done;
+          if (done >= 1) {
+            glide = null;
+          }
+        }
+        return page.offset;
+      };
       view.scrollTo = (options: {y: number; animated?: boolean}) => {
         calls.push({y: options.y, room: roomNow()});
-        setTimeout(
-          () => {
-            page.offset = options.y;
-          },
-          options.animated === false ? 0 : 600,
-        );
+        if (options.animated === false) {
+          glide = null;
+          page.offset = options.y;
+          return;
+        }
+        glide = {from: page.offset, to: options.y, at: Date.now()};
       };
       act(() => source.scrollViewRef(view));
       act(() => {
@@ -1791,6 +1828,9 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
             }),
           );
           await act(async () => {});
+          // The bar reports its collapsed line (a frame later), and the close lands before the open's check runs.
+          act(() => jest.advanceTimersByTime(50));
+          await act(async () => {});
           const closedAt = model.scrollTo.mock.calls.length;
           const sheet = tree.root.findAll(
             node => (node.type as unknown) === 'Modal',
@@ -1847,9 +1887,15 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
           moving = [START - 10, START - 25, START - 40, START - TITLE];
         }
       };
+      // The bar's line moves down by the title's height as the title expands (the offset's drift).
+      let line = 100;
+      setRevealTop(source, () => line);
       page.read = () => {
         if (moving.length > 0) {
           page.offset = moving.shift()!;
+          if (moving.length === 0) {
+            line += TITLE;
+          }
         }
         return page.offset;
       };
@@ -2090,6 +2136,50 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       fakeAccessibilityInfo.set('reduceMotion', false);
     }
   });
+
+  for (const drift of [0, 52]) {
+    it(`the app scrolls the page itself right after a close${drift > 0 ? ', while the large title also moves the bar' : ''}: the check stands down and leaves the page where the app put it`, async () => {
+      jest.useFakeTimers();
+      fakeAccessibilityInfo.set('reduceMotion', true);
+      try {
+        const scrollTo = jest.fn();
+        const source = createChromeScroll();
+        const view = pageScrollView(scrollTo);
+        let line = 100;
+        setRevealTop(source, () => line);
+        act(() => source.scrollViewRef(view));
+        const START = 400;
+        page.offset = START;
+        const fieldTop = H - 120;
+        const tree = mount(
+          <ChromeScrollProvider source={source}>
+            {dateInput}
+          </ChromeScrollProvider>,
+          fieldTop,
+          scrollTo,
+        );
+        const advance = async (ms: number) => {
+          for (let at = 0; at < ms; at += 10) {
+            act(() => jest.advanceTimersByTime(10));
+            await act(async () => {});
+          }
+        };
+        openSheet(tree, fieldTop);
+        await advance(500);
+        closeSheetOf(tree);
+        await act(async () => {});
+        expect(page.offset).toBe(START);
+        // The app's own scroll (not a library path), and maybe the bar's line moving at the same time.
+        view.scrollTo({y: 250, animated: false});
+        line += drift;
+        await advance(2000);
+        expect(page.offset).toBe(250);
+      } finally {
+        fakeAccessibilityInfo.set('reduceMotion', false);
+        jest.useRealTimers();
+      }
+    });
+  }
 
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();

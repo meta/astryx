@@ -219,6 +219,14 @@ export function revealBoxShift(
   return Math.max(0, Math.min(need, rect.y - (visibleTop + margin)));
 }
 
+/** What explains a page that is not where a reveal's scroll left it (`settleOffset`). */
+export interface RevealDrift {
+  /** The top chrome's line now (window y): a large title collapsing or expanding moves it and the offset. */
+  topLine(): number;
+  /** The page's longest offset now, when known (its content's end). */
+  end?(): number | undefined;
+}
+
 /**
  * After a reveal's scroll ends, puts the page at offset `target` if the platform left it elsewhere: iOS moves the offset
  * on its own when a large title collapses or expands with the scroll (a close left the page one title height past its
@@ -238,8 +246,13 @@ export function settleOffset(
   onDone?: (cancelled: boolean) => void,
   waitEnd?: (target: number, onReached: () => void) => () => void,
   token?: RevealToken,
+  explain?: RevealDrift,
 ): void {
   cancelRevealSettle();
+  // What the platform may change on its own after the scroll: the top chrome line (a large title collapsing or
+  // expanding moves the offset by the same amount, the other way), and the content's end (Android: shorter for a
+  // moment). Any other difference means someone else moved the page.
+  const startLine = explain?.topLine();
   let cancelled = false;
   let started = false;
   let done = false;
@@ -279,6 +292,10 @@ export function settleOffset(
           // Still moving: the check ran before the scroll ended (an earlier scroll's end report, or iOS moving the
           // offset as a large title expands). It checks again at the next end report, or a short while later; a touch
           // or another scroll owner's start still cancels it.
+          const end = explain?.end?.();
+          // Stopped at the content's end, short of the target (Android: the content is shorter for a moment).
+          const clamped =
+            end !== undefined && target > end && Math.abs(second - end) <= 1;
           if (Math.abs(second - first) > 0.5) {
             if (moving < SETTLE_MOVING_CHECKS) {
               moving += 1;
@@ -292,6 +309,19 @@ export function settleOffset(
           if (token?.closed === true) {
             finish();
             return;
+          }
+          if (explain !== undefined && startLine !== undefined) {
+            const drift = startLine - explain.topLine();
+            if (Math.abs(second - target - drift) <= 1 && !clamped) {
+              scrollTo(target);
+              finish();
+              return;
+            }
+            if (!clamped) {
+              // Not the platform's drift: the app (or another owner) moved the page. Stand down for good.
+              finish();
+              return;
+            }
           }
           if (waitEnd === undefined) {
             scrollTo(target);
@@ -409,6 +439,8 @@ export interface RevealAboveAdapter {
   topLine(): number;
   /** The key of the scroll view's pending check (`revealViewKey`). */
   key(): object | null;
+  /** The page's longest offset now, when the owner knows it (its content's end). */
+  end?(): number | undefined;
 }
 
 /** The reveal's numbers, from platform/keyboardReveal (passed in: that module registers the owners). */
@@ -473,6 +505,10 @@ export function runRevealAbove(
             adapter.scrollTo(at, false);
           };
           const key = adapter.key();
+          const drift: RevealDrift = {
+            topLine: () => adapter.topLine(),
+            end: () => adapter.end?.(),
+          };
           // Android stops at the content's end: the screen's room comes first.
           void (room?.ensure(shift, before) ?? Promise.resolve()).then(() => {
             if (token?.closed === true) {
@@ -523,6 +559,7 @@ export function runRevealAbove(
               },
               undefined,
               token,
+              drift,
             );
             resolve(() => {
               adapter.scrollTo(before, animated);
@@ -536,6 +573,8 @@ export function runRevealAbove(
                 to,
                 () => room?.clearWhenBack(read),
                 room?.whenEnd,
+                undefined,
+                drift,
               );
             });
           });
