@@ -17,6 +17,9 @@
   header (taller at a large font size); when the space between the header and the sheet is too small, its top sits just
   under the header. A `Popover` whose content fits neither side opens as a bottom sheet the same way: its trigger stays
   above the sheet, and the page returns to exactly where it was when the sheet closes, by any route.
+- **The internal entry (`@astryxdesign/react-native/internal`) no longer exports `chromeScrollReveal`,
+  `setChromeScrollReveal` and `ChromeScrollReveal`.** Nothing called them; a bottom sheet over the page uses
+  `revealAboveOf`.
 - **Removed: DateInput's native picker options. `DateInput` draws the Astryx picker on every platform.** Its
   `presentation` takes `'popover'`, `'bottom-sheet'` and `'adaptive-bottom-sheet'` (the default: the bottom-sheet
   calendar on touch, the popover once a mouse or trackpad is used on the field); `'native'` and `'adaptive-native'` are

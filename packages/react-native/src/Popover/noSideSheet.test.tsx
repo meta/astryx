@@ -29,12 +29,15 @@ import {
 } from '../platform/keyboardReveal';
 import type {RevealScroller} from '../platform/keyboardReveal';
 import {SwitchesWhileOpenContext} from '../internal/floatingReserve';
+import {cancelRevealSettle} from '../internal/revealAbove';
 import {Popover} from './Popover';
 
 const FIELD = {x: 16, height: 40, width: 200};
 
 const trees: ReactTestRenderer[] = [];
 afterEach(() => {
+  // A page's check after a sheet's scroll back runs on timers: none outlives its test.
+  cancelRevealSettle();
   act(() => {
     for (const tree of trees.splice(0)) {
       tree.unmount();

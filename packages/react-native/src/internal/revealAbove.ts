@@ -94,17 +94,38 @@ export function readPageOffset(
   }
 }
 
+/**
+ * The top of the visible part of a scroll view, a window y: the scroll view's own top or the screen's top chrome
+ * (status bar, header, search row; a window line), whichever is lower. A scroll view laid out below a drawn header
+ * (Android) already starts under it; one that runs under the bars (iOS) starts at the window's top. Both scroll owners
+ * (useRevealScroller, createChromeScroll) take it from here.
+ */
+export function revealVisibleTop(
+  scrollViewTop: number,
+  chromeTop: number,
+): number {
+  return Math.max(scrollViewTop, chromeTop);
+}
+
 /** How long after a scroll's planned end the check runs when no scroll-end report comes. */
 const SETTLE_FALLBACK_MS = 150;
 
-// The one pending check (settleOffset): a person's scroll, another reveal or a newer check cancels it.
-let pending: {cancel: () => void; ended: () => void} | null = null;
+// The one pending check (settleOffset) and its owner: a person's scroll, another reveal, a newer check or the owner's
+// scroll view going away cancels it.
+let pending: {owner: object; cancel: () => void; ended: () => void} | null =
+  null;
 
-/** Cancels the pending check: a finger on the page, a scroll it starts, or another reveal (keyboard, Popover, sheet). */
-export function cancelRevealSettle(): void {
+/**
+ * Cancels the pending check: a finger on the page, a scroll it starts, or another reveal (keyboard, Popover, sheet).
+ * With `owner`, only that owner's check (its scroll view went away).
+ */
+export function cancelRevealSettle(owner?: object): void {
   const current = pending;
+  if (current === null || (owner !== undefined && current.owner !== owner)) {
+    return;
+  }
   pending = null;
-  current?.cancel();
+  current.cancel();
 }
 
 /** A scroll's end report (a programmatic scroll's animation ended): the pending check runs now. */
@@ -118,9 +139,11 @@ export function revealScrollEnded(): void {
  * top, and the next close twice that). The check runs two frames after the scroll's end report, or `delay` +
  * SETTLE_FALLBACK_MS after the scroll when none comes. It corrects only when the page is still where the scroll left it
  * (two readings a frame apart agree), with one jump and no animation. It never fights a person or another owner: a touch
- * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`).
+ * or a scroll start on the page, or another reveal, cancels it (`cancelRevealSettle`); so does `owner`'s scroll view
+ * going away. `onDone` runs once, after the check or a cancel.
  */
 export function settleOffset(
+  owner: object,
   read: (callback: (offset: number | null) => void) => void,
   target: number,
   delay: number,
@@ -131,10 +154,20 @@ export function settleOffset(
   let cancelled = false;
   let started = false;
   let done = false;
-  // Once, after the check (and its correction) or a cancel: the Android room goes only once the page is back.
+  const frames = new Set<number>();
+  const frame = (callback: () => void) => {
+    const id = requestAnimationFrame(() => {
+      frames.delete(id);
+      callback();
+    });
+    frames.add(id);
+  };
   const finish = () => {
     if (!done) {
       done = true;
+      if (pending === entry) {
+        pending = null;
+      }
       onDone?.();
     }
   };
@@ -144,7 +177,7 @@ export function settleOffset(
         finish();
         return;
       }
-      requestAnimationFrame(() =>
+      frame(() =>
         read(second => {
           // Still where the scroll left it: nobody else moved the page since.
           if (
@@ -165,24 +198,16 @@ export function settleOffset(
     }
     started = true;
     clearTimeout(timer);
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (!cancelled) {
-          check();
-        } else {
-          finish();
-        }
-        if (pending === entry) {
-          pending = null;
-        }
-      }),
-    );
+    frame(() => frame(check));
   };
   const timer = setTimeout(run, delay + SETTLE_FALLBACK_MS);
   const entry = {
+    owner,
     cancel: () => {
       cancelled = true;
       clearTimeout(timer);
+      frames.forEach(id => cancelAnimationFrame(id));
+      frames.clear();
       finish();
     },
     ended: run,
@@ -199,6 +224,13 @@ export interface RevealRoom {
   /** `from`: the scroll offset the scroll starts at, when the caller measured it. */
   ensure(shift: number, from?: number): Promise<void>;
   clear(): void;
+  /**
+   * Removes the room once the page is back inside its own content (its offset, read with `read`, fits without the
+   * room): at once when it fits, else when the page next comes to rest there. A newer `ensure` keeps it.
+   */
+  clearWhenBack(
+    read?: (callback: (offset: number | null) => void) => void,
+  ): void;
   /** The room now (dp), and its changes: for the content padding that draws it. */
   get(): number;
   subscribe(listener: () => void): () => void;

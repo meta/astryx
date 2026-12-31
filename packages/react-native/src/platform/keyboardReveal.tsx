@@ -32,6 +32,7 @@ import {scrollHostOf} from '../../platform/src/nativeEvent';
 import {
   cancelRevealSettle,
   readPageOffset,
+  revealVisibleTop,
   setRevealAbove,
   settleOffset,
 } from '../internal/revealAbove';
@@ -227,23 +228,27 @@ export function useRevealScroller({
           // The page's offset is read from its own content view when the reveal starts (`offset` follows scroll events
           // only: none yet on a fresh screen, where iOS rests at its negative inset offset, or stale after a scroll it
           // did not see). The page scrolls from it and comes back to exactly it.
-          const read = (callback: (at: number | null) => void) =>
-            readPageOffset(view, view, callback, true);
+          // A missing content view warns once, at the reveal's start; the checks after it read quietly.
+          const read = (callback: (at: number | null) => void, warn = false) =>
+            readPageOffset(view, view, callback, warn);
+          const readStart = (callback: (at: number | null) => void) =>
+            read(callback, true);
           // This reveal owns the page now: a pending check of an earlier one must not move it.
           cancelRevealSettle();
           const scroll = () =>
             view.measureInWindow((_x, y, _width, height) => {
+              // `topInset` is the chrome's bottom as a window line (the screen's top inset).
               const shift = revealShift(
                 rect,
                 0,
-                y + settings.current.topInset,
+                revealVisibleTop(y, settings.current.topInset),
                 Math.min(y + height, line),
               );
               if (shift <= 0) {
                 resolve(null);
                 return;
               }
-              read(measured => {
+              readStart(measured => {
                 const before = measured ?? offset.current;
                 offset.current = before;
                 const settle = animated ? REVEAL_SETTLE_MS : 0;
@@ -254,12 +259,13 @@ export function useRevealScroller({
                   () => {
                     view.scrollTo?.({y: before + shift, animated});
                     // iOS can move the offset on its own (a large title collapsing or expanding).
-                    settleOffset(read, before + shift, settle, to);
+                    settleOffset(made, read, before + shift, settle, to);
                     resolve(() => {
                       view.scrollTo?.({y: before, animated});
-                      // The room goes only once the page is back (after the check): it cannot cut the scroll back short.
-                      settleOffset(read, before, settle, to, () =>
-                        room?.clear(),
+                      // The room goes only once the page is back inside its content (after the check, or later when a
+                      // touch or another reveal cancelled it): it cannot cut the scroll back short.
+                      settleOffset(made, read, before, settle, to, () =>
+                        room?.clearWhenBack(read),
                       );
                     });
                   },
@@ -284,6 +290,10 @@ export function useRevealScroller({
 
   const ref = React.useCallback<React.RefCallback<ScrollViewLike | null>>(
     instance => {
+      // A sheet reveal's pending check belongs to the scroll view it scrolled: it must not touch a view that went away.
+      if (instance !== node.current) {
+        cancelRevealSettle(scroller);
+      }
       node.current = instance;
       const outer = own.current;
       if (typeof outer === 'function') {
@@ -293,7 +303,7 @@ export function useRevealScroller({
           instance;
       }
     },
-    [],
+    [scroller],
   );
   const handleScroll = React.useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
