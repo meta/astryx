@@ -174,6 +174,20 @@ describe('CodeBlock', () => {
       expect(rows[3].querySelector('.astryx-token-keyword')).not.toBeNull();
     });
 
+    it('paints each diff row on its own, so an edited docstring opener carries nothing', () => {
+      const edit =
+        '@@ -1,9 +1,9 @@\n def load(path):\n-    """Load the file.\n+    """Load the file at path.\n \n     More.\n     """\n     return open(path).read()\n \n def save(path):\n     """Save."""';
+      const {container} = render(
+        <CodeBlock code={edit} language="python" isDiff />,
+      );
+      const rows = container.querySelectorAll('[data-line]');
+      const returnRow = rows[7];
+      expect(
+        returnRow.querySelector('.astryx-token-keyword')?.textContent,
+      ).toBe('return');
+      expect(returnRow.querySelector('.astryx-token-string')).toBeNull();
+    });
+
     it('keeps the header and names the viewport diff / tsx diff', () => {
       const {rerender} = render(<CodeBlock code={diff} isDiff />);
       expect(screen.getByRole('group', {name: 'diff'})).toBeInTheDocument();
