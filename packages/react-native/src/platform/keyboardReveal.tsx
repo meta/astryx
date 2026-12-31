@@ -202,7 +202,7 @@ export function useRevealScroller({
     // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back.
     setRevealAbove(
       made,
-      (rect, line, animated, target) =>
+      (rect, line, animated, target, room) =>
         new Promise<(() => void) | null>(resolve => {
           const view = scrollTarget(node.current);
           if (view == null) {
@@ -222,8 +222,17 @@ export function useRevealScroller({
                 return;
               }
               const before = offset.current;
-              view.scrollTo?.({y: before + shift, animated});
-              resolve(() => view.scrollTo?.({y: before, animated}));
+              // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
+              void (room?.ensure(shift) ?? Promise.resolve()).then(() => {
+                view.scrollTo?.({y: before + shift, animated});
+                resolve(() => {
+                  view.scrollTo?.({y: before, animated});
+                  setTimeout(
+                    () => room?.clear(),
+                    animated ? REVEAL_SETTLE_MS : 0,
+                  );
+                });
+              });
             });
           if (target === undefined) {
             scroll();

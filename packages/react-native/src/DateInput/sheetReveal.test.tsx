@@ -6,7 +6,7 @@
  * jumps under Reduce Motion. Render-model facts (layout events and measures are driven by hand).
  */
 import React from 'react';
-import {Dimensions, View} from 'react-native';
+import {Dimensions, Platform, View} from 'react-native';
 import renderer, {act} from 'react-test-renderer';
 import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
 import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
@@ -27,6 +27,7 @@ import {
   type PresentationHost,
   type PresentationHostProps,
 } from '../platform/presentationHost';
+import {useRevealRoom} from '../internal/revealAbove';
 import {useSheetFieldReveal} from '../internal/sheetReveal';
 import type {SheetFieldReveal} from '../internal/sheetReveal';
 import {DateInput} from './DateInput';
@@ -338,6 +339,75 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
         expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: false});
       }
     } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it('Android, the last field of a short page: the screen adds room under its content, then the page scrolls the field above the sheet; on close it scrolls back and the room goes', async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    const os = Platform.OS;
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() =>
+        source.scrollViewRef({
+          measureInWindow: (callback: Parameters<Measure>[0]) =>
+            callback(0, 0, W, H),
+          scrollTo,
+        }),
+      );
+      // A short page: its content is exactly the viewport, so the scroll view cannot move at all.
+      act(() => {
+        source.boundsProps.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
+        } as never);
+        source.boundsProps.onContentSizeChange(W, H);
+      });
+      const rooms: number[] = [];
+      // The screen's content padding: it draws the room, and the content grows by it.
+      function Content() {
+        const room = useRevealRoom(source);
+        rooms.push(room);
+        React.useEffect(() => {
+          source.boundsProps.onContentSizeChange(W, H + room);
+        }, [room]);
+        return null;
+      }
+      const fieldTop = H - 60;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          <Content />
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      await act(async () => {});
+      Object.defineProperty(Platform, 'OS', {
+        value: 'android',
+        configurable: true,
+      });
+      openSheet(tree, fieldTop);
+      await act(async () => {});
+      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      expect(rooms[rooms.length - 1]).toBe(Math.ceil(shortfall));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({
+        y: shortfall,
+        animated: false,
+      });
+      const sheet = tree.root.findAll(
+        node => (node.type as unknown) === 'Modal',
+      )[0]!;
+      act(() => sheet.props.onRequestClose());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo.mock.calls[1]![0]).toMatchObject({y: 0});
+      expect(rooms[rooms.length - 1]).toBe(0);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
       fakeAccessibilityInfo.set('reduceMotion', false);
     }
   });

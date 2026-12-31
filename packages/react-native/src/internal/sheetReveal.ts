@@ -17,7 +17,7 @@ import type {HostInstance} from 'react-native';
 import {useProvidedChromeScroll} from '../platform/chromeScroll';
 import {useRevealScrollerContext} from '../platform/keyboardReveal';
 import {useMotion} from '../platform/useMotion';
-import {revealAboveOf} from './revealAbove';
+import {revealAboveOf, revealRoomOf} from './revealAbove';
 
 export interface SheetFieldReveal {
   /** Provide through SheetTopReportContext around the sheet. */
@@ -34,8 +34,10 @@ export function useSheetFieldReveal(
   const chromeSource = useProvidedChromeScroll();
   const reduced = useMotion().reduced;
   const owner = provided ?? chromeSource;
-  const latest = React.useRef({owner, reduced, field});
-  latest.current = {owner, reduced, field};
+  // The screen's chrome scroll source holds the room a field near the content's end needs (Android).
+  const room = revealRoomOf(chromeSource);
+  const latest = React.useRef({owner, reduced, field, room});
+  latest.current = {owner, reduced, field, room};
   // At most one scroll per opening. A report that needs no scroll (the sheet's first report can come before it has its
   // final height) leaves the next report free to scroll. `opening` counts openings, so a reveal that resolves after its
   // sheet closed scrolls back at once.
@@ -62,6 +64,7 @@ export function useSheetFieldReveal(
         top,
         !latest.current.reduced,
         node,
+        latest.current.room,
       ).then(back => {
         if (inFlight.current === at) {
           inFlight.current = null;

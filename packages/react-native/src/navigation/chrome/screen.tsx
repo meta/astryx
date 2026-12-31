@@ -23,11 +23,13 @@ import type {ScrollViewProps, StyleProp, ViewStyle} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
 import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
+import {useRevealRoom} from '../../internal/revealAbove';
 import {
   RevealScrollerProvider,
   useRevealScroller,
 } from '../../platform/keyboardReveal';
 import type {ChromeScrollBoundsProps} from '../../platform/chromeScroll';
+import {useProvidedChromeScroll} from '../../platform/chromeScroll';
 import {useScreenScrollTarget} from './scrollTarget';
 import {RouteContext} from '../core/contexts';
 import {useAstryx} from '../../theme/useAstryx';
@@ -604,9 +606,11 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
     useAndroidTopUnderBars(key);
   const ios = isIOS();
   // Android has no automatic adjustment, and the content runs edge to edge. So the content pads the bottom room its
-  // screen provides.
+  // screen provides, plus the room a sheet over the page asks for while it is open (internal/revealAbove: Android's
+  // scroll view stops at the content's end).
   const scrollBottom = useScrollContentBottomInset();
-  const bottom = ios ? 0 : scrollBottom;
+  const revealRoom = useRevealRoom(useProvidedChromeScroll());
+  const bottom = ios ? 0 : scrollBottom + revealRoom;
   const left = Math.max(0, screen.left);
   const right = Math.max(0, screen.right);
   return useMemo<ViewStyle | undefined>(
