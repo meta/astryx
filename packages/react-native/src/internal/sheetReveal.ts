@@ -17,7 +17,12 @@ import type {HostInstance} from 'react-native';
 import {useProvidedChromeScroll} from '../platform/chromeScroll';
 import {useRevealScrollerContext} from '../platform/keyboardReveal';
 import {useMotion} from '../platform/useMotion';
-import {cancelRevealSettle, revealAboveOf, revealRoomOf} from './revealAbove';
+import {
+  cancelRevealSettle,
+  revealAboveOf,
+  revealRoomOf,
+  subscribeRevealTopMoved,
+} from './revealAbove';
 import type {RevealToken} from './revealAbove';
 
 export interface SheetFieldReveal {
@@ -27,13 +32,19 @@ export interface SheetFieldReveal {
   readonly onSheetClose: () => void;
 }
 
-/** One opening of the sheet: the reveal token every scroll checks, its one way back and its reveal state. */
+/**
+ * One opening of the sheet. It owns the current sheet line (the latest top report), the one way back, and the
+ * subscription to the top chrome line; every reveal reads the line from here when it computes.
+ */
 interface OpeningToken extends RevealToken {
   back: (() => void) | null;
   backTaken: boolean;
+  /** A reveal of this opening runs (its scroll has not come to rest). */
   inFlight: boolean;
-  revealedTop: number | null;
-  waitingTop: number | null;
+  line: number | null;
+  /** A report came while a reveal ran: one recompute once it comes to rest. */
+  pending: boolean;
+  stopTop: (() => void) | null;
 }
 
 /** The token before the first opening: closed, so the first report starts an opening. */
@@ -48,13 +59,16 @@ function newToken(id: number): OpeningToken {
     back: null,
     backTaken: false,
     inFlight: false,
-    revealedTop: null,
-    waitingTop: null,
+    line: null,
+    pending: false,
+    stopTop: null,
   };
 }
 
 /** The opening's way back, at most once: to where the page was before the opening's first scroll. */
 function takeWayBack(opening: OpeningToken): void {
+  opening.stopTop?.();
+  opening.stopTop = null;
   if (opening.back === null || opening.backTaken) {
     return;
   }
@@ -86,25 +100,103 @@ export function useSheetFieldReveal(
     openings.current += 1;
   }
   wasOpen.current = isOpen === true;
-  // A sheet reports its top as it settles (its first reports can come before it has its final height: higher or lower).
-  // Each report of a new top scrolls by what is still missing for it, one at a time (a report that comes while a scroll
-  // runs waits for it, and only the newest waiting one counts). The field only ever moves up: a lower top needs no
-  // scroll unless the field was held under the top chrome, and then it moves into the room the lower top leaves. Each opening is one token with one way
-  // back (the first scroll's, to where the page was before the opening). Every scroll the opening starts checks the
-  // token right before it scrolls (internal/revealAbove); a close marks it closed, drops what waits for it and takes
-  // the way back once. Nothing scrolls for a closed opening.
+  // A sheet reports its top as it settles (its first reports can come before it has its final height: higher or lower),
+  // and a drawn header reports its collapse after the scroll that collapsed it. Each report recomputes once through the
+  // opening: what is still missing for the field against the opening's current sheet line and the current top chrome
+  // line, at most one scroll, the field only ever moving up. A report that comes while a reveal's scroll runs waits for
+  // it to come to rest (Android drops a new scroll to the same place while it stops a running one). Every scroll the
+  // opening starts checks the token right before it scrolls (internal/revealAbove); a close marks it closed, drops the
+  // subscription and takes the way back once. Nothing scrolls for a closed opening.
   const token = React.useRef<OpeningToken>(closedToken());
 
   const onSheetClose = React.useCallback(() => {
     const closed = token.current;
     closed.closed = true;
-    closed.waitingTop = null;
+    closed.pending = false;
+    closed.stopTop?.();
+    closed.stopTop = null;
     cancelRevealSettle(closed);
     takeWayBack(closed);
   }, []);
 
+  const recompute = React.useCallback(function run(at: OpeningToken): void {
+    if (at.closed || at.line === null) {
+      return;
+    }
+    if (at.inFlight) {
+      at.pending = true;
+      return;
+    }
+    const node = latest.current.field();
+    const reveal = revealAboveOf(latest.current.owner);
+    if (node === null || reveal === null) {
+      return;
+    }
+    at.inFlight = true;
+    // A cancelled scroll (a touch, the page's own scroll) drops the waiting recompute: the person has the page now.
+    const rest = (cancelled = false) => {
+      if (!at.inFlight) {
+        return;
+      }
+      at.inFlight = false;
+      at.settled = undefined;
+      const again = at.pending;
+      at.pending = false;
+      if (again && !cancelled) {
+        run(at);
+      }
+    };
+    // A scroll that came to rest recomputes once: a header may have collapsed with it (the field moves into the room
+    // it freed). Nothing missing means no scroll, so this ends.
+    at.settled = cancelled => {
+      if (!cancelled) {
+        at.pending = true;
+      }
+      rest(cancelled);
+    };
+    // The opening hears the top chrome line until it closes; a field that went away (its screen unmounted with the
+    // sheet open) drops the subscription at the next report.
+    at.stopTop ??= subscribeRevealTopMoved(() => {
+      if (at.closed || latest.current.field() === null) {
+        at.stopTop?.();
+        at.stopTop = null;
+        return;
+      }
+      run(at);
+    });
+    const line = at.line;
+    node.measureInWindow((x, y, width, height) => {
+      if (at.closed) {
+        at.inFlight = false;
+        return;
+      }
+      void reveal(
+        {x, y, width, height},
+        line,
+        !latest.current.reduced,
+        node,
+        latest.current.room,
+        at,
+      ).then(back => {
+        // The first scroll of the opening keeps its way back (to where the page was before it).
+        if (back !== null && at.back === null) {
+          at.back = back;
+        }
+        if (at.closed) {
+          at.inFlight = false;
+          // A scroll that started before the close and resolved after it: the opening's way back, once.
+          takeWayBack(at);
+          return;
+        }
+        if (back === null) {
+          rest();
+        }
+      });
+    });
+  }, []);
+
   const onSheetTop = React.useCallback(
-    function onTop(top: number | null): void {
+    (top: number | null): void => {
       if (top === null) {
         onSheetClose();
         return;
@@ -122,51 +214,13 @@ export function useSheetFieldReveal(
         at = newToken(open === true ? openings.current : at.id + 1);
         token.current = at;
       }
-      if (at.revealedTop !== null && Math.abs(top - at.revealedTop) <= 0.5) {
+      if (at.line !== null && Math.abs(top - at.line) <= 0.5) {
         return;
       }
-      if (at.inFlight) {
-        at.waitingTop = top;
-        return;
-      }
-      const node = latest.current.field();
-      const reveal = revealAboveOf(latest.current.owner);
-      if (node === null || reveal === null) {
-        return;
-      }
-      at.inFlight = true;
-      at.revealedTop = top;
-      node.measureInWindow((x, y, width, height) => {
-        if (at.closed) {
-          return;
-        }
-        void reveal(
-          {x, y, width, height},
-          top,
-          !latest.current.reduced,
-          node,
-          latest.current.room,
-          at,
-        ).then(back => {
-          at.inFlight = false;
-          // The first scroll of the opening keeps its way back (to where the page was before it).
-          if (back !== null && at.back === null) {
-            at.back = back;
-          }
-          if (at.closed) {
-            // A scroll that started before the close and resolved after it: the opening's way back, once.
-            takeWayBack(at);
-            return;
-          }
-          const next = at.waitingTop;
-          at.waitingTop = null;
-          if (next !== null) {
-            onTop(next);
-          }
-        });
-      });
+      at.line = top;
+      recompute(at);
     },
-    [onSheetClose],
+    [onSheetClose, recompute],
   );
 
   return React.useMemo(

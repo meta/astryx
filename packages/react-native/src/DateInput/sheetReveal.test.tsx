@@ -40,6 +40,7 @@ import {
 import {
   cancelRevealSettle,
   notifyRevealTopMoved,
+  revealTopListenerCount,
   setRevealTop,
   revealScrollEnded,
   revealAboveOf,
@@ -1679,8 +1680,16 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
   });
 
   it('a sheet that reports its top as it rises (its first report still low): each higher report scrolls by what is still missing, and close goes back to where the page was before the first', async () => {
+    jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
     try {
+      // The next report waits for the scroll before it to come to rest.
+      const rest = async () => {
+        for (let at = 0; at < 600; at += 20) {
+          act(() => jest.advanceTimersByTime(20));
+          await act(async () => {});
+        }
+      };
       const scrollTo = jest.fn();
       const tree = mount(<Screen>{dateInput}</Screen>, 0, scrollTo);
       const fieldTop = H - 60;
@@ -1698,9 +1707,9 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       rise(100);
       await act(async () => {});
       rise(SHEET);
-      await act(async () => {});
+      await rest();
       rise(SHEET);
-      await act(async () => {});
+      await rest();
       const missing = (top: number) =>
         fieldTop + FIELD.height + REVEAL_MARGIN - top;
       expect(scrollTo.mock.calls.map(call => call[0].y)).toEqual([
@@ -1708,12 +1717,11 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
         missing(H - SHEET),
       ]);
       closeSheetOf(tree);
-      await act(async () => {
-        await new Promise(resolve => setTimeout(resolve, 0));
-      });
+      await rest();
       expect(scrollTo.mock.calls[scrollTo.mock.calls.length - 1]![0].y).toBe(0);
     } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
     }
   });
 
@@ -2168,8 +2176,16 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
   });
 
   it('a sheet whose first report is HIGHER than its final top (it settles lower): the field first held under the header moves into the room the final top leaves, and the whole box clears the sheet', async () => {
+    jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
     try {
+      // The next report waits for the scroll before it to come to rest.
+      const rest = async () => {
+        for (let at = 0; at < 600; at += 20) {
+          act(() => jest.advanceTimersByTime(20));
+          await act(async () => {});
+        }
+      };
       const scrollTo = jest.fn();
       let source: ReturnType<typeof createChromeScroll> | null = null;
       function Probe() {
@@ -2221,13 +2237,13 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       report(128);
       await act(async () => {});
       report(176);
-      await act(async () => {});
-      await act(async () => {});
+      await rest();
       const top = 515 - page.offset;
       expect(top).toBeGreaterThanOrEqual(88);
       expect(top + 88).toBeLessThanOrEqual(176);
     } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
     }
   });
 
@@ -2533,6 +2549,69 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it("a second top report while the first reveal's animated scroll still runs waits for it to come to rest: no scroll interrupts it", async () => {
+    jest.useFakeTimers();
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      const view = pageScrollView(scrollTo);
+      const scrollView = view.scrollTo;
+      // An animated scroll lands 300 ms after it starts; a scroll asked for meanwhile would stop it.
+      let landing: ReturnType<typeof setTimeout> | null = null;
+      let interrupted = false;
+      view.scrollTo = options => {
+        if (landing !== null) {
+          interrupted = true;
+        }
+        if (options.animated === true) {
+          scrollTo(options);
+          landing = setTimeout(() => {
+            landing = null;
+            scrollView({...options, animated: false});
+            act(() => source.boundsProps.onMomentumScrollEnd?.({} as never));
+          }, 300);
+          return;
+        }
+        scrollView(options);
+      };
+      act(() => source.scrollViewRef(view));
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      followPage(tree, fieldTop, {offset: () => page.offset});
+      press(field(tree.root));
+      const report = (top: number) =>
+        act(() =>
+          panel(tree.root)!.props.onLayout({
+            nativeEvent: {layout: {x: 0, y: top, width: W, height: H - top}},
+          }),
+        );
+      report(H - SHEET - 40);
+      await act(async () => {});
+      // The second report, 170 ms later (the first open after a launch).
+      for (let at = 0; at < 170; at += 10) {
+        act(() => jest.advanceTimersByTime(10));
+        await act(async () => {});
+      }
+      report(H - SHEET);
+      for (let at = 0; at < 2000; at += 20) {
+        act(() => jest.advanceTimersByTime(20));
+        await act(async () => {});
+      }
+      expect(interrupted).toBe(false);
+      expect(
+        fieldTop - page.offset + FIELD.height + REVEAL_MARGIN,
+      ).toBeLessThanOrEqual(H - SHEET);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("Android, the first open after a launch: the sheet's second top report stops the first animated scroll a few points in and the new scroll to the same place is dropped; the check finds the page still near its start and makes the scroll again", async () => {
     jest.useFakeTimers();
     try {
@@ -2586,6 +2665,177 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       jest.useRealTimers();
     }
   });
+
+  /** A sheet's top reports, the field's box height and how the page scrolls, against a header that collapses late. */
+  type LateCase = {
+    reports: number[];
+    box: number;
+    animated: boolean;
+    /** Advance this long between reports (ms). */
+    gap: number;
+    /** How long after the page passes 88 the header reports its collapse (ms). */
+    collapseAfter: number;
+  };
+  const lateCases: Array<[string, LateCase]> = [
+    [
+      'one report at 176 (Reduce Motion)',
+      {reports: [176], box: 70, animated: false, gap: 0, collapseAfter: 200},
+    ],
+    [
+      '128 then 176 before the first check (Reduce Motion)',
+      {
+        reports: [128, 176],
+        box: 70,
+        animated: false,
+        gap: 50,
+        collapseAfter: 200,
+      },
+    ],
+    [
+      '128 then 176 after the animated scroll landed, before its check (350 ms)',
+      {
+        reports: [128, 176],
+        box: 70,
+        animated: true,
+        gap: 360,
+        collapseAfter: 200,
+      },
+    ],
+    [
+      '128, its check, then 176, then the collapse (an 88-tall box)',
+      {
+        reports: [128, 176],
+        box: 88,
+        animated: false,
+        gap: 1000,
+        collapseAfter: 1500,
+      },
+    ],
+  ];
+
+  it.each(lateCases)(
+    'a header that collapses after the scroll, sheet reports %s: the whole box ends between the collapsed header (88) and the final sheet top (176); close returns to the start and leaves no listener',
+    async (_name, {reports, box, animated, gap, collapseAfter}) => {
+      jest.useFakeTimers();
+      fakeAccessibilityInfo.set('reduceMotion', !animated);
+      try {
+        const scrollTo = jest.fn();
+        let source: ReturnType<typeof createChromeScroll> | null = null;
+        let setAway!: (away: number) => void;
+        function Probe() {
+          useScreenScrollProps();
+          source = useProvidedChromeScroll() as typeof source;
+          return null;
+        }
+        function Header({children}: {children: React.ReactNode}) {
+          const [away, set] = React.useState(0);
+          setAway = set;
+          return (
+            <TopChromeAwayContext.Provider value={away}>
+              {children}
+            </TopChromeAwayContext.Provider>
+          );
+        }
+        // As the screen's insets report it: the header's collapsed part, and pending reveals hear of it.
+        const reportAway = (away: number) =>
+          act(() => {
+            setAway(away);
+            notifyRevealTopMoved();
+          });
+        const tree = mount(
+          <RouteContext.Provider
+            value={{key: 'late-case-route', name: 'Docs'} as never}>
+            <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+              <ScreenInsetsProvider
+                base={{top: 176, right: 0, bottom: 0, left: 0}}>
+                <Header>
+                  <ChromeScrollProvider scrollKey="late-case-route">
+                    <Probe />
+                    {dateInput}
+                  </ChromeScrollProvider>
+                </Header>
+              </ScreenInsetsProvider>
+            </InsetsProvider>
+          </RouteContext.Provider>,
+          0,
+          scrollTo,
+        );
+        const view = pageScrollView(scrollTo);
+        const land = view.scrollTo;
+        let collapsed = false;
+        // The page lands (at once, or 350 ms later for an animated scroll); the header reports its collapse 200 ms
+        // after the page passes 88, and its return at once.
+        view.scrollTo = options => {
+          const settle = () => {
+            land({...options, animated: false});
+            if (options.y >= 88 && !collapsed) {
+              collapsed = true;
+              setTimeout(() => reportAway(88), collapseAfter);
+            } else if (options.y < 88 && collapsed) {
+              collapsed = false;
+              reportAway(0);
+            }
+          };
+          if (options.animated === true) {
+            scrollTo(options);
+            setTimeout(() => {
+              settle();
+              act(() => source!.boundsProps.onMomentumScrollEnd?.({} as never));
+            }, 350);
+            return;
+          }
+          settle();
+        };
+        act(() => source!.scrollViewRef(view));
+        for (const node of tree.root.findAll(isFieldHost)) {
+          const host = node.instance as {
+            measureInWindow: Measure;
+            measureLayout: (
+              relative: unknown,
+              success: Parameters<Measure>[0],
+            ) => void;
+          };
+          host.measureInWindow = callback =>
+            callback(FIELD.x, 504 - page.offset, FIELD.width, box);
+          host.measureLayout = (_relative, success) =>
+            success(FIELD.x, 504, FIELD.width, box);
+        }
+        const advance = async (ms: number) => {
+          for (let at = 0; at < ms; at += 10) {
+            act(() => jest.advanceTimersByTime(10));
+            await act(async () => {});
+          }
+        };
+        // Openings of earlier screens that went away drop their subscriptions at the next report.
+        act(() => notifyRevealTopMoved());
+        await advance(50);
+        const listenersBefore = revealTopListenerCount();
+        press(field(tree.root));
+        for (const [index, top] of reports.entries()) {
+          if (index > 0) {
+            await advance(gap);
+          }
+          act(() =>
+            panel(tree.root)!.props.onLayout({
+              nativeEvent: {layout: {x: 0, y: top, width: W, height: H - top}},
+            }),
+          );
+        }
+        await advance(3000);
+        const boxTop = 504 - page.offset;
+        expect(boxTop).toBeGreaterThanOrEqual(88);
+        expect(boxTop + box).toBeLessThanOrEqual(176);
+        closeSheetOf(tree);
+        await advance(2000);
+        expect(page.offset).toBe(0);
+        // The opening's subscription went with its close.
+        expect(revealTopListenerCount()).toBe(listenersBefore);
+      } finally {
+        fakeAccessibilityInfo.set('reduceMotion', false);
+        jest.useRealTimers();
+      }
+    },
+  );
 
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();

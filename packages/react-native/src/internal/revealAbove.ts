@@ -62,11 +62,17 @@ export function notifyRevealTopMoved(): void {
   );
 }
 
-function subscribeRevealTopMoved(listener: () => void): () => void {
+/** Calls `listener` (two frames after `notifyRevealTopMoved`) until the returned stop runs. */
+export function subscribeRevealTopMoved(listener: () => void): () => void {
   topListeners.add(listener);
   return () => {
     topListeners.delete(listener);
   };
+}
+
+/** How many reveals listen for the top chrome line now (none once every opening has closed). */
+export function revealTopListenerCount(): number {
+  return topListeners.size;
 }
 
 /** The top chrome's bottom for `owner` (a window y in dp), or 0 when none was registered. */
@@ -153,6 +159,11 @@ const SETTLE_END_WAIT_MS = 1500;
 export interface RevealToken {
   readonly id: number;
   closed: boolean;
+  /**
+   * Called once a reveal scroll of this opening has come to rest: its check finished, or was cancelled (`cancelled`: a
+   * touch, the page's own scroll, the scroll view going away).
+   */
+  settled?: ((cancelled: boolean) => void) | undefined;
 }
 
 /**
@@ -196,33 +207,6 @@ export function cancelRevealSettle(scope?: object | null): void {
 /** A scroll's end report (a programmatic scroll's animation ended): the pending check runs now. */
 export function revealScrollEnded(): void {
   pending?.ended();
-}
-
-/**
- * What a reveal still has to scroll once its scroll is at rest, because the top chrome moved with it: a drawn header
- * that collapses as the page scrolls frees its room only after the scroll starts (at the start, the band between the
- * expanded header and the sheet can be too small for the field). `rect` is the field's window rect at the start, the page
- * has scrolled by `scrolled` since; `startTop` and `nowTop` are the chrome's bottom then and now (window y).
- */
-export function revealStillMissing(
-  rect: {y: number; height: number},
-  scrolled: number,
-  scrollView: {y: number; height: number},
-  line: number,
-  startTop: number,
-  nowTop: number,
-  margin: number,
-): number {
-  if (nowTop >= startTop - 0.5) {
-    return 0;
-  }
-  const more = revealBoxShift(
-    {y: rect.y - scrolled, height: rect.height},
-    revealVisibleTop(scrollView.y, nowTop),
-    Math.min(scrollView.y + scrollView.height, line),
-    margin,
-  );
-  return more <= 0.5 ? 0 : more;
 }
 
 /**
@@ -569,46 +553,6 @@ export function runRevealAbove(
               resolve(null);
               return;
             }
-            // Once the page is at rest, a header that collapsed with the scroll has freed room: the field moves up by
-            // what is still missing.
-            let stopTop: (() => void) | null = null;
-            let following = false;
-            const followUp = () => {
-              if (token?.closed === true) {
-                stopTop?.();
-                stopTop = null;
-                return;
-              }
-              if (following) {
-                return;
-              }
-              following = true;
-              read(at => {
-                if (at === null || token?.closed === true) {
-                  following = false;
-                  return;
-                }
-                const more = revealStillMissing(
-                  rect,
-                  at - before,
-                  {y, height},
-                  line,
-                  startTop,
-                  adapter.topLine(),
-                  metrics.margin,
-                );
-                if (more <= 0) {
-                  following = false;
-                  return;
-                }
-                void (room?.ensure(more, at) ?? Promise.resolve()).then(() => {
-                  following = false;
-                  if (token?.closed !== true) {
-                    adapter.scrollTo(at + more, animated);
-                  }
-                });
-              });
-            };
             // iOS can move the offset on its own (a large title collapsing or expanding).
             settleOffset(
               key,
@@ -616,23 +560,14 @@ export function runRevealAbove(
               before + shift,
               settle,
               to,
-              cancelled => {
-                if (cancelled || token?.closed === true) {
-                  return;
-                }
-                followUp();
-                // The header's collapse can be reported a few renders after the scroll ended: the field follows
-                // the line when it moves, until the opening closes.
-                stopTop = subscribeRevealTopMoved(followUp);
-              },
+              // The opening hears when its scroll has come to rest (internal/sheetReveal recomputes from there).
+              cancelled => token?.settled?.(cancelled),
               undefined,
               token,
               drift,
               before,
             );
             resolve(() => {
-              stopTop?.();
-              stopTop = null;
               adapter.scrollTo(before, animated);
               // The room goes only once the page is back inside its content (after the check, or later when a touch
               // or another reveal cancelled it): it cannot cut the scroll back short.
