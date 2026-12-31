@@ -592,9 +592,19 @@ export function createFileProtectionResolver(
         ancestor = path.dirname(ancestor);
       }
       const ancestorWithin = relativeWithin(ancestor, resolvedRoot);
+      let realAncestor;
+      try {
+        realAncestor =
+          ancestorWithin == null ? null : fs.realpathSync(ancestor);
+      } catch (error) {
+        throw new ProtectionSourceError(
+          within,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
       if (
         ancestorWithin == null ||
-        fs.realpathSync(ancestor) !== path.resolve(realRoot, ancestorWithin)
+        realAncestor !== path.resolve(realRoot, ancestorWithin)
       ) {
         throw new ProtectionSourceError(
           within,
