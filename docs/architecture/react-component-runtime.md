@@ -157,8 +157,8 @@ those contracts, and one user-facing rule that no component owns: how a
   floor. Where only an Effect calls the callback, `useEffectEvent` replaces it
   once that floor reaches 19.2. One exception is the owner's decision of
   2026-12-06 (DEC-6): the shared draft hook's insertion Effect keeps its commit
-  record, which is not an outside system. A second exception is the owner's
-  decision of 2026-11-12 (`component:Table/DEC-15`, INV4): Table's plugin hooks
+  record, which is not an outside system. A second exception is
+  `component:Table/DEC-15` (INV4), whose owner decision is pending: Table's plugin hooks
   keep their latest config in refs written during render, not through
   `useCommittedRef`. A render React discards leaves its config in those refs
   until the next render writes them, so a press in that window, and a Table
@@ -196,7 +196,7 @@ those contracts, and one user-facing rule that no component owns: how a
 - **INV4 — Mutable refs do not become hidden rendered state.** Refs MAY hold general
   non-rendering mutable data. A ref mutation MUST NOT be the sole source for a value
   later read to produce React-rendered output.
-  The owner's decision of 2026-11-12 (`component:Table/DEC-15`) makes an
+  `component:Table/DEC-15`, whose owner decision is pending, makes an
   exception for Table's plugin hooks: they MAY keep their latest config in refs
   written during render. A new config object with the same values re-renders no
   row.

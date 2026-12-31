@@ -853,22 +853,23 @@ handling are Table's contract.
 ### DEC-15 — Plugin hooks keep their latest config in refs written during render
 
 **Reference:** `component:Table/DEC-15`
-**Decider:** `cixzhang`, `2026-11-12`
+**Decider:** `cixzhang`, pending
 
-Table's plugin hooks keep their latest config in refs written during render
-where a per-site audit shows that a committed ref breaks them. These are the filtering, pagination, sortable and tree data configs, the sticky
-columns' resolved keys, and the sort state's comparators. Each of them is read
-while Table renders. The selection config is read only through the plugin's
-store after each commit, so it is kept through `useCommittedRef`.
-`architecture:react-component-runtime` INV3, INV4 and INV17 record this
-exception, and INV1 records the comparators' part.
+Table's plugin hooks keep their latest config in refs written during render:
+the filtering, pagination, selection, sortable and tree data configs, the
+sticky columns' resolved keys, and the sort state's comparators. A per-site
+audit found that a committed ref breaks each of them, because each is read
+during a render: Table's, a cell's, or for the comparators the caller's,
+through `applySort`. `architecture:react-component-runtime` INV3, INV4 and
+INV17 record this exception, and INV1 records the comparators' part.
 
 The refs keep each plugin object stable, so a new config object with the same
 values re-renders no row. Changed sticky keys give the plugin a new object, so
-header and body cells re-pin together. Selection and tree cells update through
-the plugin's store after each commit. `sortedData` applies a new comparator on
-the next change to the data, the sort or the locale; `applySort` keeps its
-identity and sorts with the newest comparators.
+header and body cells re-pin together. Selection and tree cells read their
+config during render and update through the plugin's store after each commit.
+`sortedData` applies a new comparator on the next change to the data, the sort
+or the locale; `applySort` keeps its identity and sorts with the newest
+comparators.
 
 Rejected: moving the config into state or memo dependencies, which re-creates
 the plugin object and re-renders every row on each change.
