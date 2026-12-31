@@ -156,6 +156,43 @@ describe('visual gate capture identity', () => {
   });
 });
 
+// The scout asks before pr-visual runs whether a focused check runs or the
+// pull request needs the whole plan (spec:AST-030 FR13): #15749 planned 284
+// shots for the 240-shot budget, and the whole plan ran unscouted and timed out.
+describe('budget', () => {
+  const budget = maxShots =>
+    spawnSync(
+      process.execPath,
+      [
+        SCRIPT,
+        'budget',
+        '--plan-file',
+        plan,
+        '--max-shots',
+        String(maxShots),
+        '--out',
+        output,
+      ],
+      {encoding: 'utf8'},
+    );
+
+  it('asks for the whole plan (exit 3) when the focused plan is over budget, and writes no verdict', () => {
+    const result = budget(0);
+    expect(result.status, result.stderr).toBe(3);
+    expect(result.stdout).toContain(
+      '1 shots exceeds the 0-shot budget; asking for the whole plan.',
+    );
+    expect(fs.existsSync(output)).toBe(false);
+  });
+
+  it('answers 0 for a focused plan within budget, and captures nothing', () => {
+    const result = budget(5);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain('The focused check runs: 1 shots.');
+    expect(fs.existsSync(output)).toBe(false);
+  });
+});
+
 // Each case spawns the gate on a 192-story index; a loaded CI runner can take
 // longer than the default 30 s for the first, cold spawn.
 describe(
@@ -242,6 +279,56 @@ describe(
       expect(result.stderr).not.toMatch(/ReferenceError/);
       expect(result.status).toBe(0);
       expect(verdict().status).toBe('skipped');
+    });
+
+    // budget answers the scout as check would: the whole plan (exit 3) for
+    // an over-budget scope, a scope with no stable story, and a touched
+    // scope whose stories have no accepted baseline shot yet (a new
+    // component); the focused check (exit 0) otherwise. It captures nothing.
+    it('budget asks for the whole plan exactly where check would', () => {
+      const index = JSON.parse(
+        fs.readFileSync(path.join(storybook, 'index.json'), 'utf8'),
+      );
+      index.entries['core-newwidget--default'] = {
+        type: 'story',
+        id: 'core-newwidget--default',
+        title: 'Core/newwidget',
+        name: 'default',
+        componentPath: '../../packages/core/src/newwidget/index.ts',
+        importPath: './stories/fixture.stories.tsx',
+        tags: ['visual-baseline'],
+      };
+      fs.writeFileSync(
+        path.join(storybook, 'index.json'),
+        JSON.stringify(index),
+      );
+      const over = gate(
+        'budget',
+        '--components',
+        folders[0],
+        '--dependents',
+        folders.join(','),
+      );
+      expect(over.status, over.stderr).toBe(3);
+      expect(over.stdout).toContain('asking for the whole plan');
+      const noStory = gate(
+        'budget',
+        '--components',
+        '',
+        '--dependents',
+        'nosuchfolder',
+      );
+      expect(noStory.status, noStory.stderr).toBe(3);
+      const nothingToCapture = gate('budget', '--components', 'newwidget');
+      expect(nothingToCapture.status, nothingToCapture.stderr).toBe(3);
+      const focused = gate('budget', '--components', folders[0]);
+      expect(focused.status, focused.stderr).toBe(0);
+      expect(focused.stdout).toMatch(
+        /The focused check runs: [1-9]\d* shots\./,
+      );
+      // check asks for the whole plan for the new component too.
+      expect(gate('check', '--components', 'newwidget').status).toBe(3);
+      expect(fs.existsSync(path.join(output, 'verdict.json'))).toBe(false);
     });
 
     it('names the themes it cannot read, runs no pnpm build, and leaves every theme dist as it was', () => {
