@@ -143,6 +143,8 @@ export function revealVisibleTop(
 
 /** How long after a scroll's planned end the check runs when no scroll-end report comes. */
 const SETTLE_FALLBACK_MS = 150;
+/** A reveal scrolls only for more than this much shortfall (dp). */
+const REVEAL_SLOP = 1;
 /** How close to its start a page counts as not having scrolled (a stopped scroll can leave it a few points in). */
 const SETTLE_DROPPED_SLOP = 8;
 /** The largest move iOS makes on its own around a large title (its collapse is 44 to 52 pt), with room to spare. */
@@ -164,6 +166,8 @@ export interface RevealToken {
    * touch, the page's own scroll, the scroll view going away).
    */
   settled?: ((cancelled: boolean) => void) | undefined;
+  /** The top chrome line the opening's last reveal scroll was computed for, and how to read it now. */
+  scrolledFor?: {topLine: number; topLineNow: () => number} | undefined;
 }
 
 /**
@@ -522,7 +526,8 @@ export function runRevealAbove(
           Math.min(y + height, line),
           metrics.margin,
         );
-        if (shift <= 0) {
+        // Less than a point is not worth a scroll (and cannot loop).
+        if (shift <= REVEAL_SLOP) {
           resolve(null);
           return;
         }
@@ -552,6 +557,12 @@ export function runRevealAbove(
               room?.clear();
               resolve(null);
               return;
+            }
+            if (token !== undefined) {
+              token.scrolledFor = {
+                topLine: startTop,
+                topLineNow: () => adapter.topLine(),
+              };
             }
             // iOS can move the offset on its own (a large title collapsing or expanding).
             settleOffset(

@@ -45,6 +45,11 @@ interface OpeningToken extends RevealToken {
   /** A report came while a reveal ran: one recompute once it comes to rest. */
   pending: boolean;
   stopTop: (() => void) | null;
+  /** The sheet line and the field's height the last reveal scroll was computed for. */
+  lastLine: number | null;
+  lastHeight: number | null;
+  /** Reveal scrolls made so far (a backstop: at most REVEAL_SCROLLS_MAX per opening). */
+  scrolls: number;
 }
 
 /** The token before the first opening: closed, so the first report starts an opening. */
@@ -62,7 +67,35 @@ function newToken(id: number): OpeningToken {
     line: null,
     pending: false,
     stopTop: null,
+    lastLine: null,
+    lastHeight: null,
+    scrolls: 0,
   };
+}
+
+/** The most reveal scrolls one opening makes (a backstop: inputs that keep changing). */
+const REVEAL_SCROLLS_MAX = 4;
+/** A change of an input smaller than this is not a change (dp). */
+const REVEAL_INPUT_SLOP = 0.5;
+let warnedScrollCap = false;
+
+/**
+ * Whether an input of the opening's last reveal scroll changed since: the sheet line, or the top chrome line (a header
+ * that collapsed with the scroll). The field's height is checked by a measure after this.
+ */
+function inputsChanged(opening: OpeningToken): boolean {
+  if (
+    opening.lastLine === null ||
+    opening.line === null ||
+    Math.abs(opening.line - opening.lastLine) > REVEAL_INPUT_SLOP
+  ) {
+    return true;
+  }
+  const scrolled = opening.scrolledFor;
+  return (
+    scrolled !== undefined &&
+    Math.abs(scrolled.topLineNow() - scrolled.topLine) > REVEAL_INPUT_SLOP
+  );
 }
 
 /** The opening's way back, at most once: to where the page was before the opening's first scroll. */
@@ -146,13 +179,32 @@ export function useSheetFieldReveal(
         run(at);
       }
     };
-    // A scroll that came to rest recomputes once: a header may have collapsed with it (the field moves into the room
-    // it freed). Nothing missing means no scroll, so this ends.
+    // A scroll that came to rest recomputes only when an input changed since that scroll: the sheet line, the top
+    // chrome line (a header that collapsed with it) or the field's height. A target the page cannot reach then stops
+    // after one try.
     at.settled = cancelled => {
-      if (!cancelled) {
-        at.pending = true;
+      if (cancelled || inputsChanged(at)) {
+        if (!cancelled) {
+          at.pending = true;
+        }
+        rest(cancelled);
+        return;
       }
-      rest(cancelled);
+      // The field's height (a value or a font change while the sheet is open).
+      const field = latest.current.field();
+      if (field === null) {
+        rest();
+        return;
+      }
+      field.measureInWindow((_x, _y, _width, height) => {
+        if (
+          at.lastHeight !== null &&
+          Math.abs(height - at.lastHeight) > REVEAL_INPUT_SLOP
+        ) {
+          at.pending = true;
+        }
+        rest();
+      });
     };
     // The opening hears the top chrome line until it closes; a field that went away (its screen unmounted with the
     // sheet open) drops the subscription at the next report.
@@ -170,6 +222,18 @@ export function useSheetFieldReveal(
         at.inFlight = false;
         return;
       }
+      if (at.scrolls >= REVEAL_SCROLLS_MAX) {
+        at.inFlight = false;
+        if (__DEV__ && !warnedScrollCap) {
+          warnedScrollCap = true;
+          console.warn(
+            `Astryx: a date sheet's reveal stopped after ${REVEAL_SCROLLS_MAX} scrolls in one opening (its target kept moving).`,
+          );
+        }
+        return;
+      }
+      at.lastLine = line;
+      at.lastHeight = height;
       void reveal(
         {x, y, width, height},
         line,
@@ -181,6 +245,9 @@ export function useSheetFieldReveal(
         // The first scroll of the opening keeps its way back (to where the page was before it).
         if (back !== null && at.back === null) {
           at.back = back;
+        }
+        if (back !== null) {
+          at.scrolls += 1;
         }
         if (at.closed) {
           at.inFlight = false;

@@ -2837,6 +2837,128 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     },
   );
 
+  it('a target the page cannot reach (the page stops at 100, the field needs 348): the reveal scrolls at most twice in 10 s, and the field ends as high as the page allows', async () => {
+    jest.useFakeTimers();
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      const view = pageScrollView(scrollTo);
+      const scrollView = view.scrollTo;
+      // The page cannot scroll past 100 (its content ends there).
+      view.scrollTo = options => {
+        scrollView({...options, y: Math.min(options.y, 100)});
+        if (options.animated === true) {
+          setTimeout(() => {
+            act(() => source.boundsProps.onMomentumScrollEnd?.({} as never));
+          }, 300);
+        }
+      };
+      act(() => source.scrollViewRef(view));
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      followPage(tree, fieldTop, {offset: () => page.offset});
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+        }),
+      );
+      for (let at = 0; at < 10000; at += 50) {
+        act(() => jest.advanceTimersByTime(50));
+        await act(async () => {});
+      }
+      expect(scrollTo.mock.calls.length).toBeLessThanOrEqual(2);
+      expect(page.offset).toBe(100);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('a header that collapses late gets exactly one follow-up scroll, and nothing after it', async () => {
+    jest.useFakeTimers();
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      let source: ReturnType<typeof createChromeScroll> | null = null;
+      let setAway!: (away: number) => void;
+      function Probe() {
+        useScreenScrollProps();
+        source = useProvidedChromeScroll() as typeof source;
+        return null;
+      }
+      function Header({children}: {children: React.ReactNode}) {
+        const [away, set] = React.useState(0);
+        setAway = set;
+        return (
+          <TopChromeAwayContext.Provider value={away}>
+            {children}
+          </TopChromeAwayContext.Provider>
+        );
+      }
+      const tree = mount(
+        <RouteContext.Provider
+          value={{key: 'one-follow-route', name: 'Docs'} as never}>
+          <InsetsProvider insets={{top: 24, right: 0, bottom: 0, left: 0}}>
+            <ScreenInsetsProvider
+              base={{top: 176, right: 0, bottom: 0, left: 0}}>
+              <Header>
+                <ChromeScrollProvider scrollKey="one-follow-route">
+                  <Probe />
+                  {dateInput}
+                </ChromeScrollProvider>
+              </Header>
+            </ScreenInsetsProvider>
+          </InsetsProvider>
+        </RouteContext.Provider>,
+        0,
+        scrollTo,
+      );
+      act(() => source!.scrollViewRef(pageScrollView(scrollTo)));
+      for (const node of tree.root.findAll(isFieldHost)) {
+        const host = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        host.measureInWindow = callback =>
+          callback(FIELD.x, 504 - page.offset, FIELD.width, 70);
+        host.measureLayout = (_relative, success) =>
+          success(FIELD.x, 504, FIELD.width, 70);
+      }
+      const advance = async (ms: number) => {
+        for (let at = 0; at < ms; at += 20) {
+          act(() => jest.advanceTimersByTime(20));
+          await act(async () => {});
+        }
+      };
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: 176, width: W, height: H - 176}},
+        }),
+      );
+      await advance(1000);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      act(() => {
+        setAway(88);
+        notifyRevealTopMoved();
+      });
+      await advance(5000);
+      expect(scrollTo.mock.calls.map(call => call[0].y)).toEqual([320, 406]);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+      jest.useRealTimers();
+    }
+  });
+
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
