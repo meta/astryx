@@ -43,17 +43,27 @@ import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
 import {ChromeScrollContext} from '../internal/chromeScrollReveal';
 import {REVEAL_MARGIN, REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+
+/** The reveal-above flow's numbers: the same as a ScreenScroll's (platform/keyboardReveal). */
+const REVEAL_METRICS: RevealAboveMetrics = {
+  margin: REVEAL_MARGIN,
+  settleMs: REVEAL_SETTLE_MS,
+  shift: revealShift,
+};
 import {
   cancelRevealSettle,
   revealViewKey,
   readPageOffset,
   revealScrollEnded,
   revealTopOf,
-  revealStillMissing,
-  revealVisibleTop,
+  runRevealAbove,
   setRevealAbove,
   setRevealRoom,
-  settleOffset,
+} from '../internal/revealAbove';
+import type {
+  RevealAboveAdapter,
+  RevealAboveMetrics,
+  RevealMeasurable,
 } from '../internal/revealAbove';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
@@ -922,143 +932,49 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       }),
   });
   // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
-  setRevealAbove(
-    source,
-    (rect, line, animated, target, revealRoom, token) =>
-      new Promise<(() => void) | null>(resolve => {
-        const host = (
-          current === null ? null : (scrollHostOf(current) ?? current)
-        ) as {
-          measureInWindow?: (
-            callback: (x: number, y: number, w: number, h: number) => void,
-          ) => void;
-        } | null;
-        if (typeof host?.measureInWindow !== 'function') {
-          resolve(null);
-          return;
+  // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back,
+  // through the one shared flow (internal/revealAbove `runRevealAbove`).
+  const openReveal = (): RevealAboveAdapter | null => {
+    const host = (
+      current === null ? null : (scrollHostOf(current) ?? current)
+    ) as {measureInWindow?: RevealMeasurable['measureInWindow']} | null;
+    if (typeof host?.measureInWindow !== 'function') {
+      return null;
+    }
+    const frame = {measureInWindow: host.measureInWindow.bind(host)};
+    return {
+      host: frame,
+      layoutHost: host,
+      // From the scroll view's own content view, against the host's window frame.
+      read: (callback, warn = false) =>
+        readPageOffset(current, frame, callback, warn),
+      fallbackOffset: () => readOffset(),
+      // The start offset seeds the source, as measureOffsetFrom does.
+      started: (before, measured) => {
+        if (measured) {
+          seeded = true;
+          if (before !== offset) {
+            offset = before;
+            notifyViewport();
+          }
         }
-        const measureHost = host.measureInWindow.bind(host);
-        // The page's offset is read from its own content view when the reveal starts (the value's reading lags: no
-        // scroll yet on a fresh screen, where iOS rests at its negative inset offset, or a native-driven scroll), and it
-        // seeds the source as measureOffsetFrom does. The page scrolls from it and comes back to exactly it.
-        const frame = {measureInWindow: measureHost};
-        // A missing content view warns once, at the reveal's start; the checks after it read quietly.
-        const read = (callback: (at: number | null) => void, warn = false) =>
-          readPageOffset(current, frame, callback, warn);
-        const readStart = (callback: (at: number | null) => void) =>
-          read(callback, true);
-        // This reveal owns the page now: a pending check of an earlier one must not move it.
-        cancelRevealSettle();
-        const scroll = () =>
-          measureHost((_x, y, _width, height) => {
-            // The whole field stays below the screen's top chrome (a header taller at a large font size): when the
-            // band between it and the sheet is too small, the field's top sits just under the chrome.
-            const startTop = revealTopOf(source);
-            const shift = revealShift(
-              rect,
-              0,
-              revealVisibleTop(y, startTop),
-              Math.min(y + height, line),
-            );
-            if (shift <= 0) {
-              resolve(null);
-              return;
-            }
-            readStart(measured => {
-              const before = measured ?? readOffset();
-              if (measured !== null) {
-                seeded = true;
-                if (measured !== offset) {
-                  offset = measured;
-                  notifyViewport();
-                }
-              }
-              const settle = animated ? REVEAL_SETTLE_MS : 0;
-              const to = (at: number) => {
-                scrollTo(at, false);
-              };
-              const key = revealViewKey(current);
-              void (
-                revealRoom?.ensure(shift, before) ?? Promise.resolve()
-              ).then(() => {
-                // Nothing scrolls for an opening that has closed.
-                if (token?.closed === true) {
-                  revealRoom?.clearWhenBack(read);
-                  resolve(null);
-                  return;
-                }
-                if (!scrollTo(before + shift, animated)) {
-                  revealRoom?.clear();
-                  resolve(null);
-                  return;
-                }
-                // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is at
-                // rest, a header that collapsed with the scroll has freed room: the field moves up by what is still
-                // missing (the way back stays `before`).
-                settleOffset(
-                  key,
-                  read,
-                  before + shift,
-                  settle,
-                  to,
-                  cancelled => {
-                    if (cancelled || token?.closed === true) {
-                      return;
-                    }
-                    read(at => {
-                      if (at === null) {
-                        return;
-                      }
-                      const more = revealStillMissing(
-                        rect,
-                        at - before,
-                        {y, height},
-                        line,
-                        startTop,
-                        revealTopOf(source),
-                        REVEAL_MARGIN,
-                      );
-                      if (more > 0) {
-                        void (
-                          revealRoom?.ensure(more, at) ?? Promise.resolve()
-                        ).then(() => {
-                          if (token?.closed !== true) {
-                            scrollTo(at + more, animated);
-                          }
-                        });
-                      }
-                    });
-                  },
-                  undefined,
-                  token,
-                );
-                resolve(() => {
-                  scrollTo(before, animated);
-                  // The room goes only once the page is back inside its content (after the check, or later when a
-                  // touch or another reveal cancelled it): it cannot cut the scroll back short.
-                  settleOffset(
-                    key,
-                    read,
-                    before,
-                    settle,
-                    to,
-                    () => revealRoom?.clearWhenBack(read),
-                    revealRoom?.whenEnd,
-                  );
-                });
-              });
-            });
-          });
-        if (target === undefined) {
-          scroll();
-          return;
-        }
-        try {
-          target.measureLayout(host, scroll, () => resolve(null));
-        } catch {
-          resolve(null);
-        }
-      }),
+      },
+      scrollTo: (y, animated) => scrollTo(y, animated),
+      topLine: () => revealTopOf(source),
+      key: () => revealViewKey(current),
+    };
+  };
+  setRevealAbove(source, (rect, line, animated, target, revealRoom, token) =>
+    runRevealAbove(
+      openReveal,
+      REVEAL_METRICS,
+      rect,
+      line,
+      animated,
+      target,
+      revealRoom,
+      token,
+    ),
   );
   return source;
 }

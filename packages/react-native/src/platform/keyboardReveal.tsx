@@ -33,10 +33,12 @@ import {
   cancelRevealSettle,
   revealViewKey,
   readPageOffset,
-  revealStillMissing,
-  revealVisibleTop,
+  runRevealAbove,
   setRevealAbove,
-  settleOffset,
+} from '../internal/revealAbove';
+import type {
+  RevealAboveAdapter,
+  RevealAboveMetrics,
 } from '../internal/revealAbove';
 
 /** A rectangle in window coordinates: the platform's `Rect` (the safe-area module's, the same shape). */
@@ -82,6 +84,14 @@ export function useRevealScrollerContext(): RevealScroller | null {
 export const REVEAL_MARGIN = 8;
 /** How long a programmatic animated scroll is given to settle before the caller measures again. */
 export const REVEAL_SETTLE_MS = 320;
+
+/** The reveal-above flow's numbers (internal/revealAbove `runRevealAbove`). */
+const REVEAL_METRICS: RevealAboveMetrics = {
+  margin: REVEAL_MARGIN,
+  settleMs: REVEAL_SETTLE_MS,
+  shift: (rect, below, visibleTop, visibleBottom) =>
+    revealShift(rect, below, visibleTop, visibleBottom),
+};
 
 /**
  * How far to scroll (dp, positive = content moves up) so `rect` plus `below` clears `visibleBottom`, without moving the
@@ -164,6 +174,13 @@ export function useRevealScroller({
   ownScroll.current = onScroll;
 
   const scroller = React.useMemo<RevealScroller>(() => {
+    // The page's offset, read from its own content view: the keyboard reveal and the reveal above a sheet share it
+    // (scroll events lag: none yet on a fresh screen, or a scroll the page did not report).
+    const readOffsetOf = (
+      view: ScrollViewLike,
+      callback: (offset: number | null) => void,
+      warn = false,
+    ) => readPageOffset(view, view, callback, warn);
     const made: RevealScroller = {
       reveal: (rect, below, target) =>
         new Promise<boolean>(resolve => {
@@ -192,8 +209,8 @@ export function useRevealScroller({
                 return;
               }
               const animated = !settings.current.reduced;
-              // From the page's own content view, as the reveal above a sheet reads it (scroll events can lag).
-              readPageOffset(view, view, measured => {
+              // From the page's own content view: the same read as the reveal above a sheet (the adapter below).
+              readOffsetOf(view, measured => {
                 const from = measured ?? offset.current;
                 offset.current = from;
                 view.scrollTo?.({y: from + shift, animated});
@@ -217,127 +234,41 @@ export function useRevealScroller({
           }
         }),
     };
-    // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back.
-    setRevealAbove(
-      made,
-      (rect, line, animated, target, room, token) =>
-        new Promise<(() => void) | null>(resolve => {
-          const view = scrollTarget(node.current);
-          if (view == null) {
-            resolve(null);
-            return;
-          }
-          // The page's offset is read from its own content view when the reveal starts (`offset` follows scroll events
-          // only: none yet on a fresh screen, where iOS rests at its negative inset offset, or stale after a scroll it
-          // did not see). The page scrolls from it and comes back to exactly it.
-          // A missing content view warns once, at the reveal's start; the checks after it read quietly.
-          const read = (callback: (at: number | null) => void, warn = false) =>
-            readPageOffset(view, view, callback, warn);
-          const readStart = (callback: (at: number | null) => void) =>
-            read(callback, true);
-          // This reveal owns the page now: a pending check of an earlier one must not move it.
-          cancelRevealSettle();
-          const scroll = () =>
-            view.measureInWindow((_x, y, _width, height) => {
-              // `topInset` is the chrome's bottom as a window line (the screen's top inset).
-              const startTop = settings.current.topInset;
-              const shift = revealShift(
-                rect,
-                0,
-                revealVisibleTop(y, startTop),
-                Math.min(y + height, line),
-              );
-              if (shift <= 0) {
-                resolve(null);
-                return;
-              }
-              readStart(measured => {
-                const before = measured ?? offset.current;
-                offset.current = before;
-                const settle = animated ? REVEAL_SETTLE_MS : 0;
-                const to = (at: number) =>
-                  view.scrollTo?.({y: at, animated: false});
-                const key = revealViewKey(view);
-                // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
-                void (room?.ensure(shift, before) ?? Promise.resolve()).then(
-                  () => {
-                    // Nothing scrolls for an opening that has closed.
-                    if (token?.closed === true) {
-                      room?.clearWhenBack(read);
-                      resolve(null);
-                      return;
-                    }
-                    view.scrollTo?.({y: before + shift, animated});
-                    // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is
-                    // at rest, a header that collapsed with the scroll has freed room: the field moves up by what is
-                    // still missing (the way back stays `before`).
-                    settleOffset(
-                      key,
-                      read,
-                      before + shift,
-                      settle,
-                      to,
-                      cancelled => {
-                        if (cancelled || token?.closed === true) {
-                          return;
-                        }
-                        read(at => {
-                          if (at === null) {
-                            return;
-                          }
-                          const more = revealStillMissing(
-                            rect,
-                            at - before,
-                            {y, height},
-                            line,
-                            startTop,
-                            settings.current.topInset,
-                            REVEAL_MARGIN,
-                          );
-                          if (more > 0) {
-                            void (
-                              room?.ensure(more, at) ?? Promise.resolve()
-                            ).then(() => {
-                              if (token?.closed !== true) {
-                                view.scrollTo?.({y: at + more, animated});
-                              }
-                            });
-                          }
-                        });
-                      },
-                      undefined,
-                      token,
-                    );
-                    resolve(() => {
-                      view.scrollTo?.({y: before, animated});
-                      // The room goes only once the page is back inside its content (after the check, or later when a
-                      // touch or another reveal cancelled it): it cannot cut the scroll back short.
-                      settleOffset(
-                        key,
-                        read,
-                        before,
-                        settle,
-                        to,
-                        () => room?.clearWhenBack(read),
-                        room?.whenEnd,
-                      );
-                    });
-                  },
-                );
-              });
-            });
-          if (target === undefined) {
-            scroll();
-            return;
-          }
-          try {
-            target.measureLayout(scrollHostOf(view) ?? view, scroll, () =>
-              resolve(null),
-            );
-          } catch {
-            resolve(null);
-          }
-        }),
+    // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back,
+    // through the one shared flow (internal/revealAbove `runRevealAbove`).
+    const openReveal = (): RevealAboveAdapter | null => {
+      const view = scrollTarget(node.current);
+      if (view == null) {
+        return null;
+      }
+      return {
+        host: view,
+        layoutHost: scrollHostOf(view) ?? view,
+        read: (callback, warn = false) => readOffsetOf(view, callback, warn),
+        fallbackOffset: () => offset.current,
+        started: before => {
+          offset.current = before;
+        },
+        scrollTo: (y, animated) => {
+          view.scrollTo?.({y, animated});
+          return true;
+        },
+        // `topInset` is the chrome's bottom as a window line (the screen's top inset).
+        topLine: () => settings.current.topInset,
+        key: () => revealViewKey(view),
+      };
+    };
+    setRevealAbove(made, (rect, line, animated, target, room, token) =>
+      runRevealAbove(
+        openReveal,
+        REVEAL_METRICS,
+        rect,
+        line,
+        animated,
+        target,
+        room,
+        token,
+      ),
     );
     return made;
   }, []);

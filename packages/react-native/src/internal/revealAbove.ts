@@ -5,7 +5,8 @@
  * @input a scroll owner (the RevealScroller of platform/keyboardReveal, or a chrome scroll source of
  *   platform/chromeScroll), the reveal-above it registers, and the room a chrome scroll source can add under its content
  * @output `RevealAbove`, `setRevealAbove`, `revealAboveOf`: scroll a window rect above a window line and give back the
- *   scroll it made; `RevealRoom`, `setRevealRoom`, `revealRoomOf`, `useRevealRoom`: temporary room under the content
+ *   scroll it made; `runRevealAbove`: that one flow, which each owner runs through a small adapter; `RevealToken`: one
+ *   opening; `RevealRoom`, `setRevealRoom`, `revealRoomOf`, `useRevealRoom`: temporary room under the content
  * @position A surface that covers the bottom of the page (the date fields' bottom sheet, internal/sheetReveal) knows
  *   its own top. It asks the page's scroll owner to move the field above that line, and to scroll back on close. Android's
  *   scroll view stops at the content's end, so a field near the end needs room under the content first: the screen's
@@ -348,6 +349,179 @@ export type RevealAbove = (
   room?: RevealRoom | null,
   token?: RevealToken,
 ) => Promise<(() => void) | null>;
+
+/**
+ * What a scroll owner gives the shared reveal-above flow (`runRevealAbove`) for one reveal: its scroll view's host, how
+ * it reads and scrolls its page, where its top chrome ends, and the key of its scroll view. A ScreenScroll's
+ * RevealScroller and a screen's chrome scroll source differ only here.
+ */
+export interface RevealAboveAdapter {
+  /** The scroll view's host, which measures in the window. */
+  readonly host: RevealMeasurable;
+  /** The node a field measures against (React Native's `measureLayout`). */
+  readonly layoutHost: unknown;
+  /** Reads the page's offset from its own content view (`readPageOffset`); `warn` at the reveal's start only. */
+  read(callback: (offset: number | null) => void, warn?: boolean): void;
+  /** The offset to start from when the content view gives none. */
+  fallbackOffset(): number;
+  /** The start offset the reveal scrolls from (`measured`: read from the content view). */
+  started?(before: number, measured: boolean): void;
+  /** Scrolls the page; false when nothing could scroll. */
+  scrollTo(y: number, animated: boolean): boolean;
+  /** Where the top chrome ends now, as a window y. */
+  topLine(): number;
+  /** The key of the scroll view's pending check (`revealViewKey`). */
+  key(): object | null;
+}
+
+/** The reveal's numbers, from platform/keyboardReveal (passed in: that module registers the owners). */
+export interface RevealAboveMetrics {
+  readonly margin: number;
+  readonly settleMs: number;
+  readonly shift: (
+    rect: Rect,
+    below: number,
+    visibleTop: number,
+    visibleBottom: number,
+  ) => number;
+}
+
+/**
+ * The one reveal-above flow for every scroll owner. It scrolls the field's window `rect` above window `line` (the
+ * sheet's top) and below the top chrome; adds the room a field near the content's end needs first (Android); checks
+ * the offset once the scroll is at rest (`settleOffset`); moves the field up by what is still missing when a header
+ * collapsed with the scroll; and gives back the way back to the exact start offset. Every scroll it starts for an
+ * opening checks `token` right before it scrolls, so nothing scrolls once the opening has closed. Only the way back
+ * (and its own check) runs after the close.
+ */
+export function runRevealAbove(
+  open: () => RevealAboveAdapter | null,
+  metrics: RevealAboveMetrics,
+  rect: Rect,
+  line: number,
+  animated: boolean,
+  target?: RevealTarget,
+  room?: RevealRoom | null,
+  token?: RevealToken,
+): Promise<(() => void) | null> {
+  return new Promise<(() => void) | null>(resolve => {
+    // The owner's scroll view at the reveal's start (none: nothing scrolls).
+    const adapter = open();
+    if (adapter === null) {
+      resolve(null);
+      return;
+    }
+    const host = adapter.host;
+    const read = (callback: (at: number | null) => void) =>
+      adapter.read(callback);
+    // This reveal owns the page now: a pending check of an earlier one must not move it.
+    cancelRevealSettle();
+    const scroll = () =>
+      host.measureInWindow((_x, y, _width, height) => {
+        // The whole field stays below the screen's top chrome (a header taller at a large font size): when the band
+        // between it and the sheet is too small, the field's top sits just under the chrome.
+        const startTop = adapter.topLine();
+        const shift = metrics.shift(
+          rect,
+          0,
+          revealVisibleTop(y, startTop),
+          Math.min(y + height, line),
+        );
+        if (shift <= 0) {
+          resolve(null);
+          return;
+        }
+        // The page's offset is read from its own content view when the reveal starts (an owner's own reading lags:
+        // no scroll yet on a fresh screen, where iOS rests at its negative inset offset, or a scroll it did not see).
+        // The page scrolls from it and comes back to exactly it. A missing content view warns once, here.
+        adapter.read(measured => {
+          const before = measured ?? adapter.fallbackOffset();
+          adapter.started?.(before, measured !== null);
+          const settle = animated ? metrics.settleMs : 0;
+          const to = (at: number) => {
+            adapter.scrollTo(at, false);
+          };
+          const key = adapter.key();
+          // Android stops at the content's end: the screen's room comes first.
+          void (room?.ensure(shift, before) ?? Promise.resolve()).then(() => {
+            if (token?.closed === true) {
+              room?.clearWhenBack(read);
+              resolve(null);
+              return;
+            }
+            if (!adapter.scrollTo(before + shift, animated)) {
+              room?.clear();
+              resolve(null);
+              return;
+            }
+            // iOS can move the offset on its own (a large title collapsing or expanding). Once the page is at rest, a
+            // header that collapsed with the scroll has freed room: the field moves up by what is still missing.
+            settleOffset(
+              key,
+              read,
+              before + shift,
+              settle,
+              to,
+              cancelled => {
+                if (cancelled || token?.closed === true) {
+                  return;
+                }
+                read(at => {
+                  if (at === null) {
+                    return;
+                  }
+                  const more = revealStillMissing(
+                    rect,
+                    at - before,
+                    {y, height},
+                    line,
+                    startTop,
+                    adapter.topLine(),
+                    metrics.margin,
+                  );
+                  if (more > 0) {
+                    void (room?.ensure(more, at) ?? Promise.resolve()).then(
+                      () => {
+                        if (token?.closed !== true) {
+                          adapter.scrollTo(at + more, animated);
+                        }
+                      },
+                    );
+                  }
+                });
+              },
+              undefined,
+              token,
+            );
+            resolve(() => {
+              adapter.scrollTo(before, animated);
+              // The room goes only once the page is back inside its content (after the check, or later when a touch
+              // or another reveal cancelled it): it cannot cut the scroll back short.
+              settleOffset(
+                key,
+                read,
+                before,
+                settle,
+                to,
+                () => room?.clearWhenBack(read),
+                room?.whenEnd,
+              );
+            });
+          });
+        }, true);
+      });
+    if (target === undefined) {
+      scroll();
+      return;
+    }
+    // measureLayout fails for a target outside this scroll view's tree; then nothing scrolls.
+    try {
+      target.measureLayout(adapter.layoutHost, scroll, () => resolve(null));
+    } catch {
+      resolve(null);
+    }
+  });
+}
 
 const owners = new WeakMap<object, RevealAbove>();
 const rooms = new WeakMap<object, RevealRoom>();
