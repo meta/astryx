@@ -24,6 +24,83 @@ export interface RevealTarget {
   ): void;
 }
 
+/** A view that measures in the window (the scroll view's host). */
+export interface RevealMeasurable {
+  measureInWindow(
+    callback: (x: number, y: number, width: number, height: number) => void,
+  ): void;
+}
+
+/**
+ * Reads the page's scroll offset from the page's own content view: the scroll view's window y less its content
+ * container's window y. The container sits at offset 0 of the content, so this holds with any content inset (iOS rests
+ * at a negative offset below its bars and large title) and whatever the content holds (a field inside a scrolled inner
+ * area or a transform does not change it). `null` when the scroll view gives no content container.
+ */
+export function readPageOffset(
+  scrollView: unknown,
+  frame: RevealMeasurable,
+  callback: (offset: number | null) => void,
+): void {
+  type WithInner = {
+    getInnerViewRef?: () => unknown;
+    getScrollResponder?: () => WithInner | null | undefined;
+  };
+  const own = scrollView as WithInner | null;
+  // A FlatList or SectionList: the ScrollView under it holds the content view.
+  const holder = own?.getInnerViewRef ? own : own?.getScrollResponder?.();
+  const inner = holder?.getInnerViewRef?.() as
+    Partial<RevealMeasurable> | null | undefined;
+  if (typeof inner?.measureInWindow !== 'function') {
+    callback(null);
+    return;
+  }
+  const measureInner = inner.measureInWindow.bind(inner);
+  try {
+    frame.measureInWindow((_x, frameY) =>
+      measureInner((_ix, innerY) => {
+        const offset = frameY - innerY;
+        callback(Number.isFinite(offset) ? offset : null);
+      }),
+    );
+  } catch {
+    callback(null);
+  }
+}
+
+/**
+ * After a reveal's scroll settles (`delay` ms, then two frames), puts the page at offset `target` if the platform left
+ * it elsewhere: iOS moves the offset on its own when a large title collapses or expands with the scroll (a close left the
+ * page one title height past its top, and the next close twice that). One correcting jump, no animation. Returns the
+ * cancel (a later scroll of the same reveal replaces this one).
+ */
+export function settleOffset(
+  read: (callback: (offset: number | null) => void) => void,
+  target: number,
+  delay: number,
+  scrollTo: (y: number) => void,
+): () => void {
+  let cancelled = false;
+  const check = () => {
+    if (cancelled) {
+      return;
+    }
+    read(offset => {
+      if (!cancelled && offset !== null && Math.abs(offset - target) > 0.5) {
+        scrollTo(target);
+      }
+    });
+  };
+  const timer = setTimeout(
+    () => requestAnimationFrame(() => requestAnimationFrame(check)),
+    delay,
+  );
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+  };
+}
+
 /**
  * Room under the page's content while a surface covers its bottom. `ensure(shift)` adds what a scroll by `shift` dp
  * needs past the content's end (none where the platform scrolls past it) and resolves once the content has grown, or

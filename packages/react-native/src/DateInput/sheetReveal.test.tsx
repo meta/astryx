@@ -46,7 +46,33 @@ const FIELD = {x: 16, width: 320, height: 40};
 const SHEET = 420;
 
 const trees: ReactTestRenderer[] = [];
+/**
+ * The page's scroll offset as its content view shows it (the content container sits at window y `−offset`): a test
+ * sets where the page is without a scroll event; a scroll moves it, unless `read` models the platform.
+ */
+const page: {offset: number; read: (() => number) | null} = {
+  offset: 0,
+  read: null,
+};
+const pageOffset = () => (page.read ? page.read() : page.offset);
+/** A page scroll view at the window's top: its frame, its content view, and scrolls that move the page. */
+function pageScrollView(scrollTo: jest.Mock) {
+  return {
+    measureInWindow: ((callback: Parameters<Measure>[0]) =>
+      callback(0, 0, W, H)) as Measure,
+    scrollTo: (options: {y: number; animated?: boolean}) => {
+      page.offset = options.y;
+      scrollTo(options);
+    },
+    getInnerViewRef: () => ({
+      measureInWindow: ((callback: Parameters<Measure>[0]) =>
+        callback(0, -pageOffset(), W, H)) as Measure,
+    }),
+  };
+}
 afterEach(() => {
+  page.offset = 0;
+  page.read = null;
   act(() => {
     for (const tree of trees.splice(0)) {
       tree.unmount();
@@ -62,11 +88,7 @@ afterEach(() => {
 function nodeMock(fieldTop: number, scrollTo: jest.Mock) {
   return (element: {type: unknown; props: Record<string, unknown>}) => {
     if (element.type === 'RCTFakeScrollView') {
-      return {
-        measureInWindow: ((callback: Parameters<Measure>[0]) =>
-          callback(0, 0, W, H)) as Measure,
-        scrollTo,
-      };
+      return pageScrollView(scrollTo);
     }
     const isField =
       element.props.accessibilityRole === 'button' &&
@@ -198,6 +220,7 @@ async function cycleAtOffset(
   offset: number,
 ) {
   const from = scrollTo.mock.calls.length;
+  page.offset = offset;
   placeAtOffset(tree, contentY, offset);
   press(field(tree.root));
   act(() =>
@@ -443,6 +466,10 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
         scrollTo,
       );
       await act(async () => {});
+      // The field moves with the page's scroll (the reveal checks where it ended).
+      scrollTo.mockImplementation(({y}: {y: number}) =>
+        placeAtOffset(tree, fieldTop, y),
+      );
       Object.defineProperty(Platform, 'OS', {
         value: 'android',
         configurable: true,
@@ -644,13 +671,7 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
   it("a short page on a fresh screen through the screen's chrome scroll source: the exact shortfall from the measured offset, and the exact restore", async () => {
     const scrollTo = jest.fn();
     const source = createChromeScroll();
-    act(() =>
-      source.scrollViewRef({
-        measureInWindow: (callback: Parameters<Measure>[0]) =>
-          callback(0, 0, W, H),
-        scrollTo,
-      }),
-    );
+    act(() => source.scrollViewRef(pageScrollView(scrollTo)));
     const tree = mount(
       <ChromeScrollProvider source={source}>{dateInput}</ChromeScrollProvider>,
       0,
@@ -668,6 +689,154 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       expect(scrolls.map(scroll => scroll.y)).toEqual([
         INSET_OFFSET + shortfallAt(INSET_OFFSET),
         INSET_OFFSET,
+      ]);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  /**
+   * A page as iOS scrolls it under a large title, at rest at `rest`. A programmatic scroll back that expands the title
+   * again leaves the offset one title height past the top (the device rows: +44 per close, cleared by a touch); a jump that
+   * collapses it (`onCollapse`, Reduce Motion on the device) moves it by the title's height too.
+   */
+  function largeTitlePage(rest: number, title: number, onCollapse: boolean) {
+    let offset = rest;
+    let collapsed = false;
+    const scrollTo = jest.fn(({y}: {y: number; animated?: boolean}) => {
+      let next = y;
+      const collapses = next > rest + title;
+      if (collapses && !collapsed && onCollapse) {
+        next += title;
+      } else if (!collapses && collapsed) {
+        next -= title;
+      }
+      collapsed = collapses;
+      offset = next;
+    });
+    return {scrollTo, offset: () => offset};
+  }
+
+  function followPage(
+    tree: ReactTestRenderer,
+    contentY: number,
+    page: {offset: () => number},
+  ) {
+    for (const node of tree.root.findAll(
+      each =>
+        each.props.accessibilityLabel === 'Due' &&
+        each.props.accessibilityRole === 'button' &&
+        each.instance != null,
+    )) {
+      const view = node.instance as {
+        measureInWindow: Measure;
+        measureLayout: (
+          relative: unknown,
+          success: Parameters<Measure>[0],
+        ) => void;
+      };
+      view.measureInWindow = callback =>
+        callback(FIELD.x, contentY - page.offset(), FIELD.width, FIELD.height);
+      view.measureLayout = (_relative, success) =>
+        success(FIELD.x, contentY, FIELD.width, FIELD.height);
+    }
+  }
+
+  for (const reduced of [false, true]) {
+    it(`iOS, a short page under a large title${reduced ? ', Reduce Motion' : ''}: three open/close cycles; every open puts the field just above the sheet and every close returns the page to its starting offset (within 0.5 pt), though iOS moves the offset by the title's height on its own`, async () => {
+      const TITLE = 44;
+      const model = largeTitlePage(INSET_OFFSET, TITLE, reduced);
+      page.read = model.offset;
+      const tree = mount(<Screen>{dateInput}</Screen>, 0, model.scrollTo);
+      fakeAccessibilityInfo.set('reduceMotion', reduced);
+      // The scroll settles, then the reveal checks where the field ended (two frames later).
+      const wait = async () => {
+        for (let step = 0; step < 6; step += 1) {
+          await act(async () => {});
+          act(() => jest.advanceTimersByTime(100));
+        }
+        await act(async () => {});
+      };
+      jest.useFakeTimers();
+      try {
+        await act(async () => {});
+        followPage(tree, CONTENT_Y, model);
+        const start = CONTENT_Y - model.offset();
+        for (let cycle = 0; cycle < 3; cycle += 1) {
+          press(field(tree.root));
+          act(() =>
+            panel(tree.root)!.props.onLayout({
+              nativeEvent: {
+                layout: {x: 0, y: H - SHEET, width: W, height: SHEET},
+              },
+            }),
+          );
+          await wait();
+          const open = CONTENT_Y - model.offset();
+          expect(open + FIELD.height + REVEAL_MARGIN).toBeCloseTo(H - SHEET, 0);
+          const sheet = tree.root.findAll(
+            node => (node.type as unknown) === 'Modal',
+          )[0]!;
+          act(() => sheet.props.onRequestClose());
+          await wait();
+          expect(Math.abs(CONTENT_Y - model.offset() - start)).toBeLessThan(
+            0.5,
+          );
+        }
+      } finally {
+        jest.useRealTimers();
+        fakeAccessibilityInfo.set('reduceMotion', false);
+      }
+    });
+  }
+
+  it('a field inside a scrolled inner area: the page scrolls by the page shortfall only, from its own offset, and close restores that offset exactly', async () => {
+    const scrollTo = jest.fn();
+    const tree = mount(<Screen>{dateInput}</Screen>, 0, scrollTo);
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const pageAt = 20;
+      const inner = 100;
+      page.offset = pageAt;
+      // The inner area is scrolled by `inner`: the field shows that much higher than its layout position says.
+      const windowY = CONTENT_Y - pageAt - inner;
+      for (const node of tree.root.findAll(
+        each =>
+          each.props.accessibilityLabel === 'Due' &&
+          each.props.accessibilityRole === 'button' &&
+          each.instance != null,
+      )) {
+        const view = node.instance as {
+          measureInWindow: Measure;
+          measureLayout: (
+            relative: unknown,
+            success: Parameters<Measure>[0],
+          ) => void;
+        };
+        view.measureInWindow = callback =>
+          callback(FIELD.x, windowY, FIELD.width, FIELD.height);
+        view.measureLayout = (_relative, success) =>
+          success(FIELD.x, CONTENT_Y, FIELD.width, FIELD.height);
+      }
+      press(field(tree.root));
+      act(() =>
+        panel(tree.root)!.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+        }),
+      );
+      await act(async () => {});
+      const shortfall = windowY + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      expect(shortfall).toBeGreaterThan(0);
+      const sheet = tree.root.findAll(
+        node => (node.type as unknown) === 'Modal',
+      )[0]!;
+      act(() => sheet.props.onRequestClose());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      expect(scrollTo.mock.calls.map(call => call[0].y)).toEqual([
+        pageAt + shortfall,
+        pageAt,
       ]);
     } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);

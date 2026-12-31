@@ -29,7 +29,11 @@ import type {
 import {keyboardFrame} from './keyboard';
 import {useMotion} from './useMotion';
 import {scrollHostOf} from '../../platform/src/nativeEvent';
-import {setRevealAbove} from '../internal/revealAbove';
+import {
+  readPageOffset,
+  setRevealAbove,
+  settleOffset,
+} from '../internal/revealAbove';
 
 /** A rectangle in window coordinates: the platform's `Rect` (the safe-area module's, the same shape). */
 import type {Rect} from '../../platform/src/safeArea/types';
@@ -147,6 +151,8 @@ export function useRevealScroller({
 } = {}): RevealScrollerOwner {
   const node = React.useRef<ScrollViewLike | null>(null);
   const offset = React.useRef(0);
+  // The pending check after a reveal's scroll (settleOffset): a newer reveal replaces it.
+  const settling = React.useRef<() => void>(() => undefined);
   const motion = useMotion();
   const settings = React.useRef({topInset, reduced: motion.reduced});
   settings.current = {topInset, reduced: motion.reduced};
@@ -182,8 +188,16 @@ export function useRevealScroller({
                 return;
               }
               const animated = !settings.current.reduced;
-              view.scrollTo?.({y: offset.current + shift, animated});
-              setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
+              // From the page's own content view, as the reveal above a sheet reads it (scroll events can lag).
+              readPageOffset(view, view, measured => {
+                const from = measured ?? offset.current;
+                offset.current = from;
+                view.scrollTo?.({y: from + shift, animated});
+                setTimeout(
+                  () => resolve(true),
+                  animated ? REVEAL_SETTLE_MS : 0,
+                );
+              });
             });
           if (target === undefined) {
             scroll();
@@ -209,10 +223,12 @@ export function useRevealScroller({
             resolve(null);
             return;
           }
-          // `contentY`: the target's content y (measureLayout). With it, the offset is read from where things are on
-          // screen: `offset` follows scroll events only, so on a fresh screen (none yet, while iOS rests at its negative
-          // inset offset) or after a scroll it did not see, it scrolled from and back to the wrong place.
-          const scroll = (contentY?: number) =>
+          // The page's offset is read from its own content view when the reveal starts (`offset` follows scroll events
+          // only: none yet on a fresh screen, where iOS rests at its negative inset offset, or stale after a scroll it
+          // did not see). The page scrolls from it and comes back to exactly it.
+          const read = (callback: (at: number | null) => void) =>
+            readPageOffset(view, view, callback);
+          const scroll = () =>
             view.measureInWindow((_x, y, _width, height) => {
               const shift = revealShift(
                 rect,
@@ -224,35 +240,41 @@ export function useRevealScroller({
                 resolve(null);
                 return;
               }
-              const measured =
-                contentY === undefined ? Number.NaN : contentY - (rect.y - y);
-              const before = Number.isFinite(measured)
-                ? measured
-                : offset.current;
-              offset.current = before;
-              // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
-              void (room?.ensure(shift, before) ?? Promise.resolve()).then(
-                () => {
-                  view.scrollTo?.({y: before + shift, animated});
-                  resolve(() => {
-                    view.scrollTo?.({y: before, animated});
-                    setTimeout(
-                      () => room?.clear(),
-                      animated ? REVEAL_SETTLE_MS : 0,
+              settling.current();
+              read(measured => {
+                const before = measured ?? offset.current;
+                offset.current = before;
+                const settle = animated ? REVEAL_SETTLE_MS : 0;
+                const to = (at: number) =>
+                  view.scrollTo?.({y: at, animated: false});
+                // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
+                void (room?.ensure(shift, before) ?? Promise.resolve()).then(
+                  () => {
+                    view.scrollTo?.({y: before + shift, animated});
+                    // iOS can move the offset on its own (a large title collapsing or expanding).
+                    settling.current = settleOffset(
+                      read,
+                      before + shift,
+                      settle,
+                      to,
                     );
-                  });
-                },
-              );
+                    resolve(() => {
+                      settling.current();
+                      view.scrollTo?.({y: before, animated});
+                      settling.current = settleOffset(read, before, settle, to);
+                      setTimeout(() => room?.clear(), settle);
+                    });
+                  },
+                );
+              });
             });
           if (target === undefined) {
             scroll();
             return;
           }
           try {
-            target.measureLayout(
-              scrollHostOf(view) ?? view,
-              (_x, contentY) => scroll(contentY),
-              () => resolve(null),
+            target.measureLayout(scrollHostOf(view) ?? view, scroll, () =>
+              resolve(null),
             );
           } catch {
             resolve(null);

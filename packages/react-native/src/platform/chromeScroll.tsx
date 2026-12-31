@@ -46,7 +46,12 @@ import {
   setChromeScrollReveal,
 } from '../internal/chromeScrollReveal';
 import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
-import {setRevealAbove, setRevealRoom} from '../internal/revealAbove';
+import {
+  readPageOffset,
+  setRevealAbove,
+  setRevealRoom,
+  settleOffset,
+} from '../internal/revealAbove';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -853,6 +858,8 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         setRoom(room + need);
       }),
   });
+  // The pending check after a reveal's scroll (settleOffset): a newer reveal replaces it.
+  let settling: () => void = () => undefined;
   // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
   setRevealAbove(
     source,
@@ -870,51 +877,59 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           return;
         }
         const measureHost = host.measureInWindow.bind(host);
-        // `contentY`: the target's content y (measureLayout). With it, the offset is read from where things are on screen
-        // (as measureOffsetFrom does): the value's reading lags (no scroll yet on a fresh screen, a native-driven scroll),
-        // and iOS rests at its negative inset offset, so a reading from the value scrolled from and back to the wrong place.
-        const scroll = (contentY?: number) =>
+        // The page's offset is read from its own content view when the reveal starts (the value's reading lags: no
+        // scroll yet on a fresh screen, where iOS rests at its negative inset offset, or a native-driven scroll), and it
+        // seeds the source as measureOffsetFrom does. The page scrolls from it and comes back to exactly it.
+        const frame = {measureInWindow: measureHost};
+        const read = (callback: (at: number | null) => void) =>
+          readPageOffset(current, frame, callback);
+        const scroll = () =>
           measureHost((_x, y, _width, height) => {
             const shift = revealShift(rect, 0, y, Math.min(y + height, line));
             if (shift <= 0) {
               resolve(null);
               return;
             }
-            const measured =
-              contentY === undefined ? Number.NaN : contentY - (rect.y - y);
-            const before = Number.isFinite(measured) ? measured : readOffset();
-            if (Number.isFinite(measured)) {
-              seeded = true;
-              offset = measured;
-            }
-            void (revealRoom?.ensure(shift, before) ?? Promise.resolve()).then(
-              () => {
+            settling();
+            read(measured => {
+              const before = measured ?? readOffset();
+              if (measured !== null) {
+                seeded = true;
+                if (measured !== offset) {
+                  offset = measured;
+                  notifyViewport();
+                }
+              }
+              const settle = animated ? REVEAL_SETTLE_MS : 0;
+              const to = (at: number) => {
+                scrollTo(at, false);
+              };
+              void (
+                revealRoom?.ensure(shift, before) ?? Promise.resolve()
+              ).then(() => {
                 if (!scrollTo(before + shift, animated)) {
                   revealRoom?.clear();
                   resolve(null);
                   return;
                 }
+                // iOS can move the offset on its own (a large title collapsing or expanding).
+                settling = settleOffset(read, before + shift, settle, to);
                 resolve(() => {
+                  settling();
                   scrollTo(before, animated);
+                  settling = settleOffset(read, before, settle, to);
                   // The room goes once the page is back inside its own content.
-                  setTimeout(
-                    () => revealRoom?.clear(),
-                    animated ? REVEAL_SETTLE_MS : 0,
-                  );
+                  setTimeout(() => revealRoom?.clear(), settle);
                 });
-              },
-            );
+              });
+            });
           });
         if (target === undefined) {
           scroll();
           return;
         }
         try {
-          target.measureLayout(
-            host,
-            (_x, contentY) => scroll(contentY),
-            () => resolve(null),
-          );
+          target.measureLayout(host, scroll, () => resolve(null));
         } catch {
           resolve(null);
         }
