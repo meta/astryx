@@ -1,15 +1,14 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {describe, it, expect} from 'vitest';
+import {describe, it, expect, vi} from 'vitest';
 
-async function applyTransform(source) {
-  const {default: transform} = await import(
-    '../migrate-table-rowexpansion-to-tree.mjs'
-  );
+async function applyTransform(source, path = 'test.tsx') {
+  const {default: transform} =
+    await import('../migrate-table-rowexpansion-to-tree.mjs');
   const jscodeshift = (await import('jscodeshift')).default;
   const j = jscodeshift.withParser('tsx');
   const api = {jscodeshift: j, stats: () => {}, report: () => {}};
-  const file = {source, path: 'test.tsx'};
+  const file = {source, path};
   const result = transform(file, api);
   return result ?? source;
 }
@@ -21,6 +20,76 @@ function normalize(str) {
     .replace(/\s+\}/g, '}')
     .trim();
 }
+
+const IMPORT = `import {useTableRowExpansion, useTableRowExpansionState} from '@astryxdesign/core';`;
+
+/**
+ * Run migrated code over a small tree. The hooks are stand-ins: the state hook
+ * records its config, and `rows` walks that config the way the real hook does.
+ */
+async function runMigrated(source, expandedKeys) {
+  const output = await applyTransform(source, 'test.jsx');
+  const leaf = id => ({id, files: [], meta: {files: []}});
+  const branch = (id, files) => ({id, files, meta: {files}});
+  const lib = branch('lib', [leaf('b.ts')]);
+  const src = branch('src', [lib, leaf('a.ts')]);
+  const files = {src: src.files, lib: lib.files};
+  const load = id => files[id] ?? [];
+  load.fromRow = item => load(item.id);
+  let config;
+  const setExpandedKeys = vi.fn();
+  const scope = {
+    tree: [src],
+    row: [],
+    key: 'files',
+    cyclic: {id: 'cyclic'},
+    load,
+    getRowChildren: item => item.files,
+    getChildren: item => item.files,
+    useCallback: fn => fn,
+    expandedKeys,
+    setExpandedKeys,
+    useTableTreeState(value) {
+      config = value;
+      return {visibleData: 'visible rows', treeConfig: 'tree config'};
+    },
+    useTableTreeData: value => value,
+  };
+  const body = output.replace(/^import .*$/m, '');
+  const [data, plugin] = new Function(
+    ...Object.keys(scope),
+    `${body}; return [data, expansion];`,
+  )(...Object.values(scope));
+
+  const rows = [];
+  const walk = (items, level, ancestors) => {
+    for (const item of items) {
+      const id = config.idKey(item);
+      if (ancestors.includes(id)) continue;
+      rows.push(`${level} ${id}`);
+      if (config.expandedIds?.has(id)) {
+        walk(item[config.childrenKey] ?? [], level + 1, [...ancestors, id]);
+      }
+    }
+  };
+  walk(config.data, 0, []);
+  return {output, config, rows, data, plugin, setExpandedKeys};
+}
+
+const treeSource = ({
+  getChildren = 'getChildren: item => item.children ?? []',
+  binding = 'expansionConfig',
+  pluginArg = 'expansionConfig',
+} = {}) => `${IMPORT}
+const {data, ${binding}} = useTableRowExpansionState({
+  baseData: tree,
+  ${getChildren},
+  getRowKey: item => item.id,
+  expandedKeys,
+  setExpandedKeys,
+});
+const expansion = useTableRowExpansion(${pluginArg});
+`;
 
 describe('migrate-table-rowexpansion-to-tree', () => {
   it('rewrites the useTableRowExpansionState import to useTableTreeState', async () => {
@@ -181,21 +250,164 @@ function C() {
     expect(normalize(output)).toContain('visibleData: data');
   });
 
-  it('leaves a migration guidance comment about expansion state', async () => {
-    const input = `import {Table, useTableRowExpansion, useTableRowExpansionState} from '@astryxdesign/core';
-function C() {
-  const {data, expansionConfig} = useTableRowExpansionState({
-    baseData: tree,
-    getChildren: item => item.children ?? [],
-    getRowKey: item => item.id,
-    expandedKeys,
-    setExpandedKeys,
+  it.each([
+    'getChildren: item => item.files',
+    'getChildren: item => item.files ?? []',
+    'getChildren: item => item.files || []',
+    'getChildren: item => item?.files ?? []',
+    "getChildren: item => item['files']",
+    'getChildren: item => (item.files ?? []) as Row[]',
+    'getChildren: item => item.files!',
+    'getChildren: item => { return item.files ?? []; }',
+    'getChildren: function (item) { return item.files; }',
+    'getChildren(item) { return item.files; }',
+    'getChildren: ({files}) => files ?? []',
+  ])('reads childrenKey from `%s`', async getChildren => {
+    const output = await applyTransform(treeSource({getChildren}));
+    expect(normalize(output)).toContain("childrenKey: 'files'");
+    expect(output).not.toContain('getChildren');
+    expect(output).not.toContain('TODO(astryx upgrade)');
   });
-  const expansion = useTableRowExpansion(expansionConfig);
-  return <Table data={data} columns={cols} idKey="id" plugins={{expansion}} />;
-}`;
-    const output = await applyTransform(input);
-    expect(output).toContain('astryx-migration');
-    expect(output).toContain('defaultExpandedIds');
+
+  it.each([
+    'getChildren: item => load(item.id)',
+    'getChildren(item) { const {id} = item; return load(id); }',
+    'getChildren: item => item.meta.files',
+    'getChildren: item => item[key]',
+    'getChildren: item => item.files.filter(Boolean)',
+    'getChildren: item => (item.files.length ? item.files : row)',
+    'getChildren: load.fromRow',
+    'getChildren: getRowChildren',
+    'getChildren',
+    'getChildren: useCallback(item => item.files, [])',
+  ])(
+    'shows the same rows when `%s` is not one property read',
+    async getChildren => {
+      const {rows, output} = await runMigrated(
+        treeSource({getChildren}),
+        new Set(['src', 'lib']),
+      );
+      expect(rows).toEqual(['0 src', '1 lib', '2 b.ts', '1 a.ts']);
+      expect(output).not.toMatch(/TODO|astryx-migration/);
+    },
+  );
+
+  it('stops at a row that is its own descendant', async () => {
+    const {rows} = await runMigrated(
+      treeSource({getChildren: 'getChildren: item => [cyclic]'}),
+      new Set(['src', 'cyclic']),
+    );
+    expect(rows).toEqual(['0 src', '1 cyclic']);
+  });
+
+  it('keeps expansion controlled by expandedKeys and setExpandedKeys', async () => {
+    const {config, setExpandedKeys} = await runMigrated(
+      treeSource(),
+      new Set(['src']),
+    );
+    expect([...config.expandedIds]).toEqual(['src']);
+    config.onExpandedIdsChange(new Set(['src', 'lib']));
+    expect(setExpandedKeys).toHaveBeenCalledWith(new Set(['src', 'lib']));
+  });
+
+  it.each([
+    ['a variable', 'useTableRowExpansionState(options)'],
+    ['a spread', 'useTableRowExpansionState({...options})'],
+    [
+      'a spread with a key after it',
+      'useTableRowExpansionState({...options, getChildren: item => item.meta.files})',
+    ],
+    [
+      'a spread with a one-property getChildren after it',
+      'useTableRowExpansionState({...options, getChildren: item => item.files, getRowKey: item => item.id})',
+    ],
+    [
+      'a spread with a key before it',
+      'useTableRowExpansionState({getChildren: () => [], ...options})',
+    ],
+  ])('migrates a config passed as %s', async (_name, call) => {
+    const {rows, config, plugin} = await runMigrated(
+      `${IMPORT}
+const options = {baseData: tree, getChildren: item => item.files, getRowKey: item => item.id, expandedKeys, setExpandedKeys};
+const {data, expansionConfig} = ${call};
+const expansion = useTableRowExpansion(expansionConfig);
+`,
+      new Set(['src']),
+    );
+    expect(rows).toEqual(['0 src', '1 lib', '1 a.ts']);
+    expect([...config.expandedIds]).toEqual(['src']);
+    expect(plugin).toBe('tree config');
+  });
+
+  it.each([
+    [
+      'one variable',
+      'const state = CALL; const {data} = state; const expansion = useTableRowExpansion(state.expansionConfig);',
+    ],
+    [
+      'a rest pattern',
+      'const {data, ...rest} = CALL; const expansion = useTableRowExpansion(rest.expansionConfig);',
+    ],
+    [
+      'a return value',
+      'const useFiles = () => CALL; const {data, expansionConfig} = useFiles(); const expansion = useTableRowExpansion(expansionConfig);',
+    ],
+  ])(
+    'keeps the old result names when the result is %s',
+    async (_name, code) => {
+      const call =
+        'useTableRowExpansionState({baseData: tree, getChildren: item => item.files, getRowKey: item => item.id, expandedKeys, setExpandedKeys})';
+      const {plugin, data} = await runMigrated(
+        `${IMPORT}\n${code.replace('CALL', call)}\n`,
+        new Set(['src']),
+      );
+      expect(plugin).toBe('tree config');
+      expect(data).toBe('visible rows');
+    },
+  );
+
+  it('keeps a detail-panel call in a file that also has a tree table', async () => {
+    const output = await applyTransform(`${treeSource()}
+const detail = useTableRowExpansion({expandedKeys, onToggle, getRowKey, renderExpanded});`);
+    expect(output).toContain('const detail = useTableRowExpansion({');
+    expect(output).toMatch(/import \{[^}]*\buseTableRowExpansion\b[^}]*\}/);
+    expect(output).toContain('useTableTreeData(treeConfig)');
+  });
+
+  it('keeps an aliased expansionConfig bound to the name the plugin call reads', async () => {
+    const output = await applyTransform(
+      treeSource({binding: 'expansionConfig: cfg', pluginArg: 'cfg'}),
+    );
+    expect(normalize(output)).toContain('{visibleData: data, treeConfig: cfg}');
+    expect(output).toContain('useTableTreeData(cfg)');
+  });
+
+  it('keeps the expansionConfig binding when code other than the plugin argument reads it', async () => {
+    const output = await applyTransform(
+      treeSource({pluginArg: "{...expansionConfig, indent: 'sm'}"}),
+    );
+    expect(normalize(output)).toContain(
+      '{visibleData: data, treeConfig: expansionConfig}',
+    );
+    expect(output).toContain('...expansionConfig');
+  });
+
+  it('renames the plugin argument with a binding written `expansionConfig: expansionConfig`', async () => {
+    const output = await applyTransform(
+      treeSource({binding: 'expansionConfig: expansionConfig'}),
+    );
+    expect(normalize(output)).toContain('{visibleData: data, treeConfig}');
+    expect(output).toContain('useTableTreeData(treeConfig)');
+  });
+
+  it('keeps the name when a component also receives expansionConfig as a prop', async () => {
+    const output = await applyTransform(`${treeSource()}
+function Child({expansionConfig}) {
+  return useTableRowExpansion(expansionConfig);
+}`);
+    expect(normalize(output)).toContain(
+      '{visibleData: data, treeConfig: expansionConfig}',
+    );
+    expect(output).toContain('return useTableTreeData(expansionConfig);');
   });
 });
