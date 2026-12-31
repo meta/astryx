@@ -198,8 +198,9 @@ export interface UseListFocusReturn<T extends HTMLElement = HTMLElement> {
    * `hasRovingTabIndex`, the focused item takes the tab stop however it took
    * focus (a key, a click, script), so Tab returns to it. A disabled item
    * takes it only when the list keeps a disabled stop. When roving lists
-   * nest, the innermost one moves the stop and an outer one keeps its own. A
-   * no-op otherwise, so it is always safe to attach.
+   * nest, the innermost one places the stop, and an outer list that follows
+   * focus keeps no other stop. A no-op otherwise, so it is always safe to
+   * attach.
    */
   handleFocus: (e: React.FocusEvent) => void;
 
@@ -844,10 +845,15 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
       } else if (stopFollowsFocus && listEl != null && listEl.contains(inner)) {
         // An outer list that follows focus moves its one stop into the inner
         // list: no item outside the inner list keeps a stop. The inner list
-        // keeps the stop it placed.
-        for (const el of getItems()) {
-          if (!inner.contains(el)) {
-            setTabIndex(el, -1);
+        // keeps the stop it placed. Focus beyond the outer list's boundary,
+        // such as in a menu it holds, is not in its row, so its stop stays.
+        const target = e.target as Node;
+        const items = getItems();
+        if (items.some(item => item === target || item.contains(target))) {
+          for (const el of items) {
+            if (!inner.contains(el)) {
+              setTabIndex(el, -1);
+            }
           }
         }
       }

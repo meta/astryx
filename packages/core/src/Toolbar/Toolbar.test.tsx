@@ -27,6 +27,7 @@ import {Avatar} from '../Avatar/Avatar';
 import {AvatarGroup} from '../AvatarGroup/AvatarGroup';
 import {Tab} from '../TabList/Tab';
 import {TabList} from '../TabList/TabList';
+import {TabMenu} from '../TabList/TabMenu';
 import {
   paddingBlockStyles,
   paddingInlineStyles,
@@ -1074,6 +1075,146 @@ describe('Toolbar', () => {
         }
       },
     );
+
+    function rowStops() {
+      return Array.from(
+        screen.getByRole('toolbar').querySelectorAll('[tabindex="0"]'),
+      ).filter(el => el.closest('[popover]') == null);
+    }
+
+    it('keeps the row’s tab stop on a TabMenu trigger while its menu has focus, after Escape and after an outside dismissal', async () => {
+      const user = userEvent.setup();
+      function StripWithMenu() {
+        const [value, setValue] = useState('home');
+        return (
+          <TabList value={value} onChange={setValue}>
+            <Tab label="Home" value="home" />
+            <Tab label="Settings" value="settings" />
+            <TabMenu
+              label="More"
+              options={[
+                {value: 'analytics', label: 'Analytics'},
+                {value: 'reports', label: 'Reports'},
+              ]}
+            />
+          </TabList>
+        );
+      }
+      render(
+        <>
+          <button type="button">Before</button>
+          <Toolbar
+            label="Actions"
+            startContent={
+              <>
+                <Button label="Back" />
+                <StripWithMenu />
+                <Button label="Share" />
+              </>
+            }
+          />
+          <button type="button">After</button>
+        </>,
+      );
+      const more = screen.getByRole('button', {name: /More/});
+      const menuItem = () =>
+        screen.getByRole('menuitemradio', {name: 'Analytics', hidden: true});
+      act(() => screen.getByRole('button', {name: 'Back'}).focus());
+      await pressUntilFocused(user, '{ArrowRight}', more);
+      expect(more).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+
+      // Open the menu from the trigger; focus moves into it.
+      await user.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'true'),
+      );
+      await waitFor(() =>
+        expect(menuItem().closest('[popover]')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      await pressUntilFocused(user, '{ArrowDown}', menuItem());
+      expect(menuItem()).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+
+      // Escape closes the menu and returns focus to the trigger.
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(more).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+      await user.tab({shift: true});
+      expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+
+      // Reopen, then dismiss from outside: focus stays where it went.
+      act(() => more.focus());
+      await user.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'true'),
+      );
+      await waitFor(() =>
+        expect(menuItem().closest('[popover]')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      expect(rowStops()).toEqual([more]);
+      await user.click(screen.getByRole('button', {name: 'After'}));
+      // jsdom has no native light dismiss. Deliver the browser's close event
+      // after focus has moved outside, without restoring it to the trigger.
+      fireEvent(
+        menuItem().closest('[popover]')!,
+        Object.assign(new Event('toggle'), {newState: 'closed'}),
+      );
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+      await user.tab({shift: true});
+      expect(more).toHaveFocus();
+    });
+
+    it('after a click on Share, a nested TabList that renders again puts its own stop back, a second stop in the row', async () => {
+      const user = userEvent.setup();
+      let renderStripAgain = () => {};
+      function Strip() {
+        const [value, setValue] = useState('beta');
+        const [, setRenders] = useState(0);
+        renderStripAgain = () => setRenders(count => count + 1);
+        return (
+          <TabList value={value} onChange={setValue}>
+            <Tab label="Alpha" value="alpha" />
+            <Tab label="Beta" value="beta" />
+            <Tab label="Gamma" value="gamma" />
+          </TabList>
+        );
+      }
+      render(
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <Button label="Back" />
+              <Strip />
+              <Button label="Share" />
+            </>
+          }
+        />,
+      );
+      const share = screen.getByRole('button', {name: 'Share'});
+      await user.click(share);
+      expect(rowStops()).toEqual([share]);
+
+      // The documented gap (component:Toolbar FR4): the strip's own repair
+      // puts its stop back on its selected tab.
+      act(() => renderStripAgain());
+      const beta = screen.getByRole('button', {name: 'Beta'});
+      expect(rowStops()).toEqual([beta, share]);
+      await user.tab({shift: true});
+      expect(beta).toHaveFocus();
+    });
 
     it('under right-to-left ArrowLeft moves through a SegmentedControl to the next control and back, selecting nothing', async () => {
       const user = userEvent.setup();
