@@ -27,6 +27,8 @@ import {
   type PresentationHost,
   type PresentationHostProps,
 } from '../platform/presentationHost';
+import {useSheetFieldReveal} from '../internal/sheetReveal';
+import type {SheetFieldReveal} from '../internal/sheetReveal';
 import {DateInput} from './DateInput';
 
 type Measure = (
@@ -262,6 +264,51 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     act(() => seen[seen.length - 1]!.onUserDismiss({reason: 'swipe'}));
     expect(scrollTo).toHaveBeenCalledTimes(2);
     expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: true});
+  });
+
+  it('a report that needs no scroll (the sheet before its final height) leaves the next report free: one scroll per opening, again after a close', async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const fieldTop = H - 120;
+      let reveal!: SheetFieldReveal;
+      let fieldView: {measureInWindow: Measure} | null = null;
+      function Opener() {
+        reveal = useSheetFieldReveal(() => fieldView as never);
+        return null;
+      }
+      mount(
+        <Screen>
+          <Opener />
+        </Screen>,
+        fieldTop,
+        scrollTo,
+      );
+      fieldView = {
+        measureInWindow: (callback: Parameters<Measure>[0]) =>
+          callback(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+        measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+          success(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+      } as never;
+      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      for (let round = 0; round < 2; round += 1) {
+        // First the stale top (near the window's bottom: nothing to do), then the real one, then the real one again.
+        await act(async () => reveal.onSheetTop(H - 10));
+        expect(scrollTo).toHaveBeenCalledTimes(round * 2);
+        await act(async () => reveal.onSheetTop(H - SHEET));
+        await act(async () => reveal.onSheetTop(H - SHEET));
+        expect(scrollTo).toHaveBeenCalledTimes(round * 2 + 1);
+        expect(scrollTo).toHaveBeenLastCalledWith({
+          y: shortfall,
+          animated: false,
+        });
+        act(() => reveal.onSheetClose());
+        expect(scrollTo).toHaveBeenCalledTimes(round * 2 + 2);
+        expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: false});
+      }
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
   });
 
   it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {

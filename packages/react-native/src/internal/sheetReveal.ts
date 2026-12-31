@@ -36,19 +36,26 @@ export function useSheetFieldReveal(
   const owner = provided ?? chromeSource;
   const latest = React.useRef({owner, reduced, field});
   latest.current = {owner, reduced, field};
-  // One reveal per opening: `opening` counts openings, so a reveal that resolves after its sheet closed scrolls back.
+  // At most one scroll per opening. A report that needs no scroll (the sheet's first report can come before it has its
+  // final height) leaves the next report free to scroll. `opening` counts openings, so a reveal that resolves after its
+  // sheet closed scrolls back at once.
   const opening = React.useRef(0);
-  const revealed = React.useRef<number | null>(null);
+  const inFlight = React.useRef<number | null>(null);
   const restore = React.useRef<(() => void) | null>(null);
 
   const onSheetTop = React.useCallback((top: number) => {
     const node = latest.current.field();
     const reveal = revealAboveOf(latest.current.owner);
-    if (node === null || reveal === null || revealed.current !== null) {
+    const at = opening.current;
+    if (
+      node === null ||
+      reveal === null ||
+      inFlight.current === at ||
+      restore.current !== null
+    ) {
       return;
     }
-    const at = opening.current;
-    revealed.current = at;
+    inFlight.current = at;
     node.measureInWindow((x, y, width, height) => {
       void reveal(
         {x, y, width, height},
@@ -56,6 +63,9 @@ export function useSheetFieldReveal(
         !latest.current.reduced,
         node,
       ).then(back => {
+        if (inFlight.current === at) {
+          inFlight.current = null;
+        }
         if (back === null) {
           return;
         }
@@ -70,7 +80,7 @@ export function useSheetFieldReveal(
 
   const onSheetClose = React.useCallback(() => {
     opening.current += 1;
-    revealed.current = null;
+    inFlight.current = null;
     const back = restore.current;
     restore.current = null;
     back?.();
