@@ -23,11 +23,13 @@ import type {ScrollViewProps, StyleProp, ViewStyle} from 'react-native';
 import {isIOS} from '../../platform/constants';
 import {useInsets} from '../../platform/insets';
 import {useScrollContentBottomInset} from '../../platform/internal/scrollContentBottom';
+import {useRevealRoom} from '../../internal/revealAbove';
 import {
   RevealScrollerProvider,
   useRevealScroller,
 } from '../../platform/keyboardReveal';
 import type {ChromeScrollBoundsProps} from '../../platform/chromeScroll';
+import {useProvidedChromeScroll} from '../../platform/chromeScroll';
 import {useScreenScrollTarget} from './scrollTarget';
 import {RouteContext} from '../core/contexts';
 import {useAstryx} from '../../theme/useAstryx';
@@ -319,7 +321,15 @@ export function iosDrawnBottomInset(input: {
 }
 
 /** Internal: `fill: 'visible'`'s two keys over a merged content style (a larger numeric `minHeight` of the caller's stays). */
-function withFill(style: ViewStyle, fill: ViewStyle | undefined): ViewStyle {
+/**
+ * `room`: the reveal room the style's bottom padding carries (internal/revealAbove). The fill's minimum height grows by
+ * it too, so a page shorter than its frame still gets longer by the room.
+ */
+function withFill(
+  style: ViewStyle,
+  fill: ViewStyle | undefined,
+  room = 0,
+): ViewStyle {
   if (fill === undefined) {
     return style;
   }
@@ -327,8 +337,17 @@ function withFill(style: ViewStyle, fill: ViewStyle | undefined): ViewStyle {
   return {
     ...style,
     flexGrow: 0,
-    minHeight: Math.max(theirs, fill.minHeight as number),
+    minHeight: Math.max(theirs, fill.minHeight as number) + room,
   };
+}
+
+/**
+ * The room a sheet over the page asks for under the screen's scroll content while it is open (internal/revealAbove),
+ * in dp: Android only (iOS scrolls past the content's end). The screen's content padding carries it.
+ */
+function useScreenRevealRoom(): number {
+  const room = useRevealRoom(useProvidedChromeScroll());
+  return isIOS() ? 0 : room;
 }
 
 export type ScreenRefresh = {
@@ -442,6 +461,7 @@ function useScreenScrollPropsWithFill(
   // The route key inside a screen (shared with useScreenContentStyle), else this call's own target.
   const frameKey: FrameKey = React.useContext(RouteContext)?.key ?? target;
   const contentPadding = useScreenContentPadding(frameKey);
+  const revealRoom = useScreenRevealRoom();
   // Android: where the scroll view sits in its window, for the status bar padding (only the part over it). Measured as it
   // mounts (before paint: the layout is synchronous) and whenever it lays out again (an app header above it resizing).
   const scrollNode = useRef<unknown>(null);
@@ -528,9 +548,11 @@ function useScreenScrollPropsWithFill(
         : null),
       ...(fill
         ? {
+            // The merged style still carries the screen's reveal room (ListGroupedPage adds it, never compares it).
             contentContainerStyle: withFill(
               mergeScreenContentStyle(contentPadding, undefined, isRTL),
               fill,
+              revealRoom,
             ),
           }
         : contentPadding
@@ -553,6 +575,7 @@ function useScreenScrollPropsWithFill(
     fill,
     isRTL,
     frameKey,
+    revealRoom,
   ]);
   return {props, fill};
 }
@@ -604,9 +627,11 @@ function useScreenContentPadding(key: FrameKey | null): ViewStyle | undefined {
     useAndroidTopUnderBars(key);
   const ios = isIOS();
   // Android has no automatic adjustment, and the content runs edge to edge. So the content pads the bottom room its
-  // screen provides.
+  // screen provides, plus the room a sheet over the page asks for while it is open (internal/revealAbove: Android's
+  // scroll view stops at the content's end).
   const scrollBottom = useScrollContentBottomInset();
-  const bottom = ios ? 0 : scrollBottom;
+  const revealRoom = useScreenRevealRoom();
+  const bottom = ios ? 0 : scrollBottom + revealRoom;
   const left = Math.max(0, screen.left);
   const right = Math.max(0, screen.right);
   return useMemo<ViewStyle | undefined>(
@@ -646,11 +671,17 @@ export function useScreenContentStyle(
   // none to share).
   const frameKey = useRouteFrameKey();
   const padding = useScreenContentPadding(frameKey);
+  const revealRoom = useScreenRevealRoom();
   const isRTL = useAstryx().isRTL;
   const fill = useScreenVisibleFill(options?.fill, frameKey);
   return useMemo(
-    () => withFill(mergeScreenContentStyle(padding, yours, isRTL), fill),
-    [padding, yours, isRTL, fill],
+    () =>
+      withFill(
+        mergeScreenContentStyle(padding, yours, isRTL),
+        fill,
+        revealRoom,
+      ),
+    [padding, yours, isRTL, fill, revealRoom],
   );
 }
 
