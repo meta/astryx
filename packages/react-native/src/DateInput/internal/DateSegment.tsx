@@ -30,6 +30,8 @@ import type {
   TextInputInstance,
 } from 'react-native';
 import {BottomSheet} from '../../BottomSheet/BottomSheet';
+import {useSheetFieldReveal} from '../../internal/sheetReveal';
+import {SheetTopReportContext} from '../../internal/sheetTopReport';
 import {CalendarView} from '../../Calendar/internal/CalendarView';
 import {
   addDays,
@@ -159,7 +161,15 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
   const words = relativeWords(strings);
 
   // Touch: the open picker is the field's focus for an InputGroup's ring (the typed field reports its input's focus).
+  // The bottom sheet never covers the field: the page scrolls the field above the sheet's top, and back on close. The
+  // field is the press target on touch, the whole box when typed.
+  const sheetReveal = useSheetFieldReveal(() =>
+    isTyped ? box.current : toggle.current,
+  );
   const setOpen = (next: boolean) => {
+    if (!next) {
+      sheetReveal.onSheetClose();
+    }
     setOpenState(next);
     if (!isTyped && next !== isOpen) {
       onFocusChange?.(next);
@@ -322,13 +332,15 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
 
   const sheet =
     surface === 'bottom-sheet' ? (
-      <BottomSheet
-        label={label}
-        isOpen={isOpen && editable}
-        onOpenChange={setOpen}
-        height="hug">
-        {calendar}
-      </BottomSheet>
+      <SheetTopReportContext.Provider value={sheetReveal.onSheetTop}>
+        <BottomSheet
+          label={label}
+          isOpen={isOpen && editable}
+          onOpenChange={setOpen}
+          height="hug">
+          {calendar}
+        </BottomSheet>
+      </SheetTopReportContext.Provider>
     ) : null;
 
   if (!isTyped) {

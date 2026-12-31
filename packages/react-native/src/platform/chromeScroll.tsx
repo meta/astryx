@@ -46,6 +46,7 @@ import {
   setChromeScrollReveal,
 } from '../internal/chromeScrollReveal';
 import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+import {setRevealAbove} from '../internal/revealAbove';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -793,6 +794,46 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           }
           setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
         });
+      }),
+  );
+  // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
+  setRevealAbove(
+    source,
+    (rect, line, animated, target) =>
+      new Promise<(() => void) | null>(resolve => {
+        const host = (
+          current === null ? null : (scrollHostOf(current) ?? current)
+        ) as {
+          measureInWindow?: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => void;
+        } | null;
+        if (typeof host?.measureInWindow !== 'function') {
+          resolve(null);
+          return;
+        }
+        const measureHost = host.measureInWindow.bind(host);
+        const scroll = () =>
+          measureHost((_x, y, _width, height) => {
+            const shift = revealShift(rect, 0, y, Math.min(y + height, line));
+            const before = readOffset();
+            if (shift <= 0 || !scrollTo(before + shift, animated)) {
+              resolve(null);
+              return;
+            }
+            resolve(() => {
+              scrollTo(before, animated);
+            });
+          });
+        if (target === undefined) {
+          scroll();
+          return;
+        }
+        try {
+          target.measureLayout(host, scroll, () => resolve(null));
+        } catch {
+          resolve(null);
+        }
       }),
   );
   return source;

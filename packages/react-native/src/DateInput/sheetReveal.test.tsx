@@ -1,0 +1,252 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+/**
+ * DateInput's bottom sheet never covers its field: when the sheet opens and reports its top, the page scrolls the field
+ * a margin above it, by the shortfall only, and scrolls back when the sheet closes. A field the sheet leaves clear does
+ * not move the page. It works through a ScreenScroll reveal provider and through the screen's chrome scroll source, and
+ * jumps under Reduce Motion. Render-model facts (layout events and measures are driven by hand).
+ */
+import React from 'react';
+import {Dimensions} from 'react-native';
+import renderer, {act} from 'react-test-renderer';
+import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
+import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
+import {themedElement} from '../../test/render';
+import {press} from '../../test/tree';
+import {REVEAL_MARGIN} from '../platform/keyboardReveal';
+import {
+  ChromeScrollProvider,
+  createChromeScroll,
+} from '../platform/chromeScroll';
+import {
+  RevealScrollerProvider,
+  useRevealScroller,
+} from '../platform/keyboardReveal';
+import {BottomSheet} from '../BottomSheet/BottomSheet';
+import {DateInput} from './DateInput';
+
+type Measure = (
+  callback: (x: number, y: number, width: number, height: number) => void,
+) => void;
+
+const {height: H, width: W} = Dimensions.get('window');
+const FIELD = {x: 16, width: 320, height: 40};
+const SHEET = 420;
+
+const trees: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => {
+    for (const tree of trees.splice(0)) {
+      tree.unmount();
+    }
+  });
+  jest.useRealTimers();
+});
+
+/**
+ * Host measures: the field's press target at `fieldTop` (inside the page's scroll view), the stand-in scroll view as
+ * the whole window, everything else empty.
+ */
+function nodeMock(fieldTop: number, scrollTo: jest.Mock) {
+  return (element: {type: unknown; props: Record<string, unknown>}) => {
+    if (element.type === 'RCTFakeScrollView') {
+      return {
+        measureInWindow: ((callback: Parameters<Measure>[0]) =>
+          callback(0, 0, W, H)) as Measure,
+        scrollTo,
+      };
+    }
+    const isField =
+      element.props.accessibilityRole === 'button' &&
+      element.props.accessibilityLabel === 'Due';
+    const frame: [number, number, number, number] = isField
+      ? [FIELD.x, fieldTop, FIELD.width, FIELD.height]
+      : [0, 0, 0, 0];
+    return {
+      measureInWindow: ((callback: Parameters<Measure>[0]) =>
+        callback(...frame)) as Measure,
+      measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+        success(...frame),
+    };
+  };
+}
+
+/** ScreenScroll's provider: useRevealScroller on the page's scroll view, provided around its content. */
+function Screen({children}: {children: React.ReactNode}) {
+  const reveal = useRevealScroller();
+  return (
+    <RevealScrollerProvider value={reveal.scroller}>
+      {React.createElement('RCTFakeScrollView', reveal.scrollProps)}
+      {children}
+    </RevealScrollerProvider>
+  );
+}
+
+function mount(
+  node: React.ReactElement,
+  fieldTop: number,
+  scrollTo: jest.Mock,
+) {
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(themedElement(node), {
+      createNodeMock: nodeMock(fieldTop, scrollTo) as never,
+    });
+  });
+  trees.push(tree);
+  return tree;
+}
+
+const field = (root: ReactTestInstance) =>
+  root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.accessibilityRole === 'button' &&
+      node.props.accessibilityLabel === 'Due',
+  )[0]!;
+
+/** The drawn sheet's panel (role dialog): its layout gives the hug sheet its height. */
+const panel = (root: ReactTestInstance) =>
+  root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.role === 'dialog' &&
+      typeof node.props.onLayout === 'function',
+  )[0];
+
+/** The press target's views (View instances): measured where the test puts the field, inside the page's scroll view. */
+function placeField(tree: ReactTestRenderer, fieldTop: number) {
+  const views = tree.root.findAll(
+    node =>
+      node.props.accessibilityLabel === 'Due' &&
+      node.props.accessibilityRole === 'button' &&
+      node.instance != null,
+  );
+  for (const node of views) {
+    const view = node.instance as {
+      measureInWindow: Measure;
+      measureLayout: (
+        relative: unknown,
+        success: Parameters<Measure>[0],
+      ) => void;
+    };
+    view.measureInWindow = callback =>
+      callback(FIELD.x, fieldTop, FIELD.width, FIELD.height);
+    view.measureLayout = (_relative, success) =>
+      success(FIELD.x, fieldTop, FIELD.width, FIELD.height);
+  }
+}
+
+function openSheet(tree: ReactTestRenderer, fieldTop: number) {
+  placeField(tree, fieldTop);
+  press(field(tree.root));
+  const sheet = panel(tree.root);
+  expect(sheet).toBeDefined();
+  act(() =>
+    sheet!.props.onLayout({
+      nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+    }),
+  );
+}
+
+const dateInput = (
+  <DateInput label="Due" value="2026-03-21" onChange={() => undefined} />
+);
+
+describe("DateInput's bottom sheet keeps its field in view", () => {
+  it('a field the sheet would cover: the page scrolls it above the sheet by the shortfall, and back on close', async () => {
+    const scrollTo = jest.fn();
+    const fieldTop = H - 120;
+    const tree = mount(<Screen>{dateInput}</Screen>, fieldTop, scrollTo);
+    openSheet(tree, fieldTop);
+    await act(async () => {});
+    const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: shortfall, animated: true});
+    // Close: the page scrolls back.
+    const sheet = tree.root.findAll(
+      node => (node.type as unknown) === 'Modal',
+    )[0]!;
+    act(() => sheet.props.onRequestClose());
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: true});
+  });
+
+  it('a field above the sheet: nothing scrolls, open or closed', async () => {
+    const scrollTo = jest.fn();
+    const tree = mount(<Screen>{dateInput}</Screen>, 120, scrollTo);
+    openSheet(tree, 120);
+    await act(async () => {});
+    expect(scrollTo).not.toHaveBeenCalled();
+    const sheet = tree.root.findAll(
+      node => (node.type as unknown) === 'Modal',
+    )[0]!;
+    act(() => sheet.props.onRequestClose());
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("a field in a modal sheet over the page: the page's scroll view does not move", async () => {
+    const scrollTo = jest.fn();
+    const fieldTop = H - 120;
+    const tree = mount(
+      <Screen>
+        <BottomSheet isOpen onOpenChange={() => undefined} label="Form">
+          {dateInput}
+        </BottomSheet>
+      </Screen>,
+      fieldTop,
+      scrollTo,
+    );
+    placeField(tree, fieldTop);
+    press(field(tree.root));
+    const sheets = tree.root.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        node.props.role === 'dialog' &&
+        typeof node.props.onLayout === 'function',
+    );
+    for (const sheet of sheets) {
+      act(() =>
+        sheet.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+        }),
+      );
+    }
+    await act(async () => {});
+    expect(sheets.length).toBe(2);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() =>
+        source.scrollViewRef({
+          measureInWindow: (callback: Parameters<Measure>[0]) =>
+            callback(0, 0, W, H),
+          scrollTo,
+        }),
+      );
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      await act(async () => {});
+      openSheet(tree, fieldTop);
+      await act(async () => {});
+      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({
+        y: shortfall,
+        animated: false,
+      });
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+});
