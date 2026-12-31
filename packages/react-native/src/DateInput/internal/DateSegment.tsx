@@ -18,10 +18,9 @@
  *   Typing is never intercepted: the draft commits on blur or Enter when it reads as a date inside min/max (locale
  *   order, month names, ISO; `intl.ts`), an empty draft clears (`''`), anything else reverts. A field that turns from
  *   touch to the typed field (the first mouse or trackpad press on it) focuses its input.
- *   Focus: opening the calendar ends any text field's focus (no keyboard comes back over another field when it closes);
- *   the sheet's calendar takes screen-reader focus on its selected day when it opens; focus returns to the press target
- *   that opened it (the field on touch, the calendar button when typed) when it closes (the events are sent; what
- *   VoiceOver/TalkBack do is not measured).
+ *   Focus: opening the calendar ends any text field's focus; the sheet's calendar takes screen-reader focus on its
+ *   selected day when it opens; focus returns to the press target that opened it (the field on touch, the calendar
+ *   button when typed) when it closes (the events are sent; what VoiceOver/TalkBack do is not measured).
  */
 import React from 'react';
 import {Keyboard, TextInput as RNTextInput, View} from 'react-native';
@@ -171,9 +170,8 @@ export function DateSegment(props: DateSegmentProps): React.JSX.Element {
     if (!next) {
       sheetReveal.onSheetClose();
     }
-    // The calendar takes the focus from any text field: one left focused under it is focused again when the sheet
-    // closes (iOS gives a presented sheet's opener back its first responder), so the keyboard came back over a field the
-    // person had left, not the date field they opened.
+    // iOS gives a presented sheet's opener back its first responder when the sheet closes. End any text field's focus
+    // before the calendar opens, so its keyboard does not come back.
     if (next && !isOpen) {
       Keyboard.dismiss();
     }
