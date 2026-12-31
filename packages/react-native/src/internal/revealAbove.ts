@@ -137,6 +137,8 @@ export function revealVisibleTop(
 
 /** How long after a scroll's planned end the check runs when no scroll-end report comes. */
 const SETTLE_FALLBACK_MS = 150;
+/** How close to its start a page counts as not having scrolled (a stopped scroll can leave it a few points in). */
+const SETTLE_DROPPED_SLOP = 8;
 /** The largest move iOS makes on its own around a large title (its collapse is 44 to 52 pt), with room to spare. */
 const SETTLE_IOS_DRIFT_MAX = 64;
 /** How many times a check that finds the page still moving looks again before it gives up. */
@@ -274,6 +276,7 @@ export function settleOffset(
   waitEnd?: (target: number, onReached: () => void) => () => void,
   token?: RevealToken,
   explain?: RevealDrift,
+  origin?: number,
 ): void {
   cancelRevealSettle();
   // What the platform may change on its own after the scroll: the top chrome line (a large title collapsing or
@@ -338,6 +341,17 @@ export function settleOffset(
             return;
           }
           if (explain !== undefined && startLine !== undefined) {
+            // Still where the scroll started: the platform dropped the scroll (Android: a newer animated scroll to
+            // the same place while the first one is being stopped). The scroll is made again, as one jump.
+            if (
+              origin !== undefined &&
+              Math.abs(origin - target) > SETTLE_DROPPED_SLOP &&
+              Math.abs(second - origin) <= SETTLE_DROPPED_SLOP
+            ) {
+              scrollTo(target);
+              finish();
+              return;
+            }
             const drift = startLine - explain.topLine();
             const off = second - target;
             // iOS also moves a short page by up to a large title's height without the bar reporting a new line (the
@@ -614,6 +628,7 @@ export function runRevealAbove(
               undefined,
               token,
               drift,
+              before,
             );
             resolve(() => {
               stopTop?.();

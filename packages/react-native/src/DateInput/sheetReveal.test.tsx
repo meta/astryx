@@ -2533,6 +2533,60 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
     }
   });
 
+  it("Android, the first open after a launch: the sheet's second top report stops the first animated scroll a few points in and the new scroll to the same place is dropped; the check finds the page still near its start and makes the scroll again", async () => {
+    jest.useFakeTimers();
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      const view = pageScrollView(scrollTo);
+      const scrollView = view.scrollTo;
+      let calls = 0;
+      view.scrollTo = options => {
+        calls += 1;
+        if (calls === 1) {
+          // The first animated scroll starts, and is stopped 3 points in.
+          scrollView({...options, y: 3});
+          return;
+        }
+        if (calls === 2) {
+          // The new animated scroll to the same place is dropped.
+          scrollTo(options);
+          return;
+        }
+        scrollView(options);
+      };
+      act(() => source.scrollViewRef(view));
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      followPage(tree, fieldTop, {offset: () => page.offset});
+      press(field(tree.root));
+      const report = (top: number) =>
+        act(() =>
+          panel(tree.root)!.props.onLayout({
+            nativeEvent: {layout: {x: 0, y: top, width: W, height: H - top}},
+          }),
+        );
+      report(H - SHEET - 40);
+      await act(async () => {});
+      report(H - SHEET);
+      for (let at = 0; at < 2000; at += 20) {
+        act(() => jest.advanceTimersByTime(20));
+        await act(async () => {});
+      }
+      expect(page.offset).toBe(
+        fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET),
+      );
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("a ScreenScroll page has two owners for one scroll view (its RevealScroller and the route's chrome scroll source): the chrome source's scroll to top right after a close stands the RevealScroller's check down", async () => {
     jest.useFakeTimers();
     fakeAccessibilityInfo.set('reduceMotion', true);
