@@ -136,6 +136,29 @@ const labels = (toolbar: HTMLElement) =>
   );
 const selectedText = () => document.getSelection()?.toString() ?? '';
 
+/**
+ * A browser moves focus into the editable text when a selection is written
+ * there; jsdom does not. Emulate that, so a commit that writes the selection
+ * back takes focus as it does in a browser.
+ */
+function focusTextOnSelectionWrite() {
+  const write = Selection.prototype.setBaseAndExtent;
+  vi.spyOn(Selection.prototype, 'setBaseAndExtent').mockImplementation(
+    function (
+      this: Selection,
+      ...args: Parameters<Selection['setBaseAndExtent']>
+    ) {
+      write.apply(this, args);
+      const anchor = args[0];
+      const element = anchor instanceof Element ? anchor : anchor.parentElement;
+      const host = element?.closest('[contenteditable="true"]');
+      if (host instanceof HTMLElement && document.activeElement !== host) {
+        host.focus({preventScroll: true});
+      }
+    },
+  );
+}
+
 describe('RichTextEditorSelectionToolbar', () => {
   it('adds no content: the value exports the same Markdown while it shows', async () => {
     const editor = await renderEditor();
@@ -288,6 +311,40 @@ describe('RichTextEditorSelectionToolbar', () => {
     await waitFor(() => expect(document.activeElement).toBe(root));
     expect(selectedText()).toBe('launch notes');
     expect(bar()).not.toBeNull();
+  });
+
+  it('keeps focus on a format button pressed from the keyboard, so the next key does not replace the words', async () => {
+    const editor = await renderEditor();
+    await seed(editor);
+    const toolbar = await screen.findByRole('toolbar', {
+      name: 'Selected text',
+      ...h,
+    });
+    focusTextOnSelectionWrite();
+    const root = editor.getRootElement() as HTMLElement;
+    act(() => {
+      fireEvent.keyDown(root, {key: 'F10', code: 'F10', altKey: true});
+    });
+    const bold = toolbar.querySelector(
+      'button[aria-label="Bold"]',
+    ) as HTMLButtonElement;
+    expect(document.activeElement).toBe(bold);
+    await act(async () => {
+      fireEvent.click(bold);
+    });
+    await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+    expect(document.activeElement).toBe(bold);
+    expect(
+      editor
+        .getEditorState()
+        .read(() => $getSelection()?.getTextContent() ?? ''),
+    ).toBe('launch notes');
+    act(() => {
+      fireEvent.keyDown(bold, {key: 'ArrowRight'});
+    });
+    expect(document.activeElement).toBe(
+      toolbar.querySelector('button[aria-label="Italic"]'),
+    );
   });
 
   it('returns focus and the selection to the editor on Escape from a control reached another way', async () => {
