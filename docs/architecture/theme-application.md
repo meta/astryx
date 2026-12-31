@@ -114,8 +114,13 @@ standard width map.
 - **INV1 — The nearest provider wins.** Children read the closest Theme context
   and CSS scope. One exception: a theme's `reducedMotion: 'always'` also reaches
   every nested provider (`spec:AST-108` FR6).
-- **INV2 — Only the root provider changes `<html>`.** Nested providers stay local
-  and cannot change browser chrome or portal-wide theme identity.
+- **INV2 — Only root providers change `<html>`.** Nested providers stay local
+  and cannot change browser chrome or portal-wide theme identity. With several
+  root providers, as in separate React roots, the one that applied last owns
+  `<html>`, and when it unmounts the latest of the others to apply writes
+  `<html>` again (`component:Theme` FR4, DEC-2). Copies of Core that carry this
+  rule share one list of root providers per page; an older copy without it
+  still clears `<html>` when its root provider unmounts.
 - **INV3 — Detached consumers share one root-theme store.** A separate React
   root or fallback viewport reads root attributes and the theme registry through
   one internal store with one observer per document. A normal React portal keeps
