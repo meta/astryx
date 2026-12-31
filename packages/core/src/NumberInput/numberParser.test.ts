@@ -89,6 +89,13 @@ const CORPUS: [string, string, number | null][] = [
   ['١,٢٣٤', 'en-US', 1234],
   ['٣٫٥', 'ar-SA', 3.5],
 
+  // A raised or enclosed digit is not a decimal digit: an exponent or footnote
+  // mark read as one more digit is a different number.
+  ['10²', 'en-US', null],
+  ['1234¹', 'en-US', null],
+  ['5₂', 'en-US', null],
+  ['⑽', 'en-US', null],
+
   // Currency decorates the number without changing its magnitude, so the
   // symbol is dropped and the separators still decide. A number written for
   // another locale still refuses.

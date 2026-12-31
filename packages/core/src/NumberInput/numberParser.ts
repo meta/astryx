@@ -89,6 +89,9 @@ function getLocaleNumberSymbols(locale: Locale | undefined) {
 // Built at runtime rather than written as a literal: see
 // utils/unicodeDigits.ts (Babel's property-escape transform).
 const CURRENCY = new RegExp('\\p{Sc}', 'u');
+// Superscript, subscript, and enclosed digits. NFKC folds them to ASCII, so
+// `10²` would read as 102.
+const NON_DECIMAL_DIGIT = new RegExp('\\p{No}', 'u');
 // Hyphen last: inside the character class this builds, a leading one would
 // open a range.
 const MINUS_SIGNS = '\u2212\u2012\u2013-';
@@ -265,6 +268,9 @@ export function parseLocaleNumber(
   text: string,
   locale?: Locale,
 ): number | null {
+  if (NON_DECIMAL_DIGIT.test(text)) {
+    return null;
+  }
   const normalized = toAsciiDigits(
     text.normalize('NFKC').replace(INVISIBLE_CHARS, ''),
   );
