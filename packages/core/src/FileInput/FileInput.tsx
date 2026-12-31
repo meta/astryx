@@ -105,6 +105,11 @@ function validateFiles(
         if (type.startsWith('.')) {
           return file.name.toLowerCase().endsWith(type);
         }
+        // A file whose type the browser does not know has an empty `type`, so
+        // no prefix can match it.
+        if (type === '*/*' || type === '*') {
+          return true;
+        }
         if (type.endsWith('/*')) {
           return file.type.startsWith(type.slice(0, -1));
         }
