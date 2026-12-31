@@ -8,6 +8,11 @@
   field the sheet leaves clear does not move the page. This works for `ScreenScroll` and for a scroll view given
   `useScreenScrollProps`, only for a field inside that scroll view, without animation under Reduce Motion, and not for a
   field inside a modal surface (a sheet or dialog over the page). No app change is needed.
+- **Fixed: on a short page, the date sheet's reveal starts from where the page is and closes back to it.** The page's
+  scroll position is read from where the field is on screen when the sheet opens, not from the last scroll event. So on a
+  screen that has not scrolled yet (iOS rests below its bars and large title) or after a scroll the page did not report,
+  the field moves exactly as far as needed above the sheet, the page returns to the same place when the sheet closes, and
+  opening it again from any position reveals the field.
 - **Removed: DateInput's native picker options. `DateInput` draws the Astryx picker on every platform.** Its
   `presentation` takes `'popover'`, `'bottom-sheet'` and `'adaptive-bottom-sheet'` (the default: the bottom-sheet
   calendar on touch, the popover once a mouse or trackpad is used on the field); `'native'` and `'adaptive-native'` are

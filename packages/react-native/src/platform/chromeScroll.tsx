@@ -818,11 +818,11 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       };
     },
     clear: () => setRoom(0),
-    ensure: shift =>
+    ensure: (shift, from) =>
       new Promise<void>(resolve => {
         // iOS scrolls past the content's end (scrollToOverflowEnabled on the screen's scroll view).
         const end = maxOffset();
-        const need = Math.ceil(readOffset() + shift - end);
+        const need = Math.ceil((from ?? readOffset()) + shift - end);
         if (Platform.OS !== 'android' || !Number.isFinite(end) || need <= 0) {
           resolve();
           return;
@@ -870,36 +870,51 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           return;
         }
         const measureHost = host.measureInWindow.bind(host);
-        const scroll = () =>
+        // `contentY`: the target's content y (measureLayout). With it, the offset is read from where things are on screen
+        // (as measureOffsetFrom does): the value's reading lags (no scroll yet on a fresh screen, a native-driven scroll),
+        // and iOS rests at its negative inset offset, so a reading from the value scrolled from and back to the wrong place.
+        const scroll = (contentY?: number) =>
           measureHost((_x, y, _width, height) => {
             const shift = revealShift(rect, 0, y, Math.min(y + height, line));
             if (shift <= 0) {
               resolve(null);
               return;
             }
-            const before = readOffset();
-            void (revealRoom?.ensure(shift) ?? Promise.resolve()).then(() => {
-              if (!scrollTo(before + shift, animated)) {
-                revealRoom?.clear();
-                resolve(null);
-                return;
-              }
-              resolve(() => {
-                scrollTo(before, animated);
-                // The room goes once the page is back inside its own content.
-                setTimeout(
-                  () => revealRoom?.clear(),
-                  animated ? REVEAL_SETTLE_MS : 0,
-                );
-              });
-            });
+            const measured =
+              contentY === undefined ? Number.NaN : contentY - (rect.y - y);
+            const before = Number.isFinite(measured) ? measured : readOffset();
+            if (Number.isFinite(measured)) {
+              seeded = true;
+              offset = measured;
+            }
+            void (revealRoom?.ensure(shift, before) ?? Promise.resolve()).then(
+              () => {
+                if (!scrollTo(before + shift, animated)) {
+                  revealRoom?.clear();
+                  resolve(null);
+                  return;
+                }
+                resolve(() => {
+                  scrollTo(before, animated);
+                  // The room goes once the page is back inside its own content.
+                  setTimeout(
+                    () => revealRoom?.clear(),
+                    animated ? REVEAL_SETTLE_MS : 0,
+                  );
+                });
+              },
+            );
           });
         if (target === undefined) {
           scroll();
           return;
         }
         try {
-          target.measureLayout(host, scroll, () => resolve(null));
+          target.measureLayout(
+            host,
+            (_x, contentY) => scroll(contentY),
+            () => resolve(null),
+          );
         } catch {
           resolve(null);
         }

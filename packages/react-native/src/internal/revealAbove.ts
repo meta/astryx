@@ -30,7 +30,8 @@ export interface RevealTarget {
  * after a short wait. `clear()` removes it.
  */
 export interface RevealRoom {
-  ensure(shift: number): Promise<void>;
+  /** `from`: the scroll offset the scroll starts at, when the caller measured it. */
+  ensure(shift: number, from?: number): Promise<void>;
   clear(): void;
   /** The room now (dp), and its changes: for the content padding that draws it. */
   get(): number;

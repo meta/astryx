@@ -209,7 +209,10 @@ export function useRevealScroller({
             resolve(null);
             return;
           }
-          const scroll = () =>
+          // `contentY`: the target's content y (measureLayout). With it, the offset is read from where things are on
+          // screen: `offset` follows scroll events only, so on a fresh screen (none yet, while iOS rests at its negative
+          // inset offset) or after a scroll it did not see, it scrolled from and back to the wrong place.
+          const scroll = (contentY?: number) =>
             view.measureInWindow((_x, y, _width, height) => {
               const shift = revealShift(
                 rect,
@@ -221,26 +224,35 @@ export function useRevealScroller({
                 resolve(null);
                 return;
               }
-              const before = offset.current;
+              const measured =
+                contentY === undefined ? Number.NaN : contentY - (rect.y - y);
+              const before = Number.isFinite(measured)
+                ? measured
+                : offset.current;
+              offset.current = before;
               // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
-              void (room?.ensure(shift) ?? Promise.resolve()).then(() => {
-                view.scrollTo?.({y: before + shift, animated});
-                resolve(() => {
-                  view.scrollTo?.({y: before, animated});
-                  setTimeout(
-                    () => room?.clear(),
-                    animated ? REVEAL_SETTLE_MS : 0,
-                  );
-                });
-              });
+              void (room?.ensure(shift, before) ?? Promise.resolve()).then(
+                () => {
+                  view.scrollTo?.({y: before + shift, animated});
+                  resolve(() => {
+                    view.scrollTo?.({y: before, animated});
+                    setTimeout(
+                      () => room?.clear(),
+                      animated ? REVEAL_SETTLE_MS : 0,
+                    );
+                  });
+                },
+              );
             });
           if (target === undefined) {
             scroll();
             return;
           }
           try {
-            target.measureLayout(scrollHostOf(view) ?? view, scroll, () =>
-              resolve(null),
+            target.measureLayout(
+              scrollHostOf(view) ?? view,
+              (_x, contentY) => scroll(contentY),
+              () => resolve(null),
             );
           } catch {
             resolve(null);

@@ -161,6 +161,61 @@ function openSheet(tree: ReactTestRenderer, fieldTop: number) {
   );
 }
 
+/**
+ * Places the field where a page scrolled to `offset` shows it: window y `contentY − offset` (the scroll view's top is the
+ * window's top), content y `contentY`. No scroll event reports the offset (a fresh screen, or a scroll the page did not see).
+ */
+function placeAtOffset(
+  tree: ReactTestRenderer,
+  contentY: number,
+  offset: number,
+) {
+  for (const node of tree.root.findAll(
+    each =>
+      each.props.accessibilityLabel === 'Due' &&
+      each.props.accessibilityRole === 'button' &&
+      each.instance != null,
+  )) {
+    const view = node.instance as {
+      measureInWindow: Measure;
+      measureLayout: (
+        relative: unknown,
+        success: Parameters<Measure>[0],
+      ) => void;
+    };
+    view.measureInWindow = callback =>
+      callback(FIELD.x, contentY - offset, FIELD.width, FIELD.height);
+    view.measureLayout = (_relative, success) =>
+      success(FIELD.x, contentY, FIELD.width, FIELD.height);
+  }
+}
+
+/** Opens the sheet over a page at `offset` and closes it; returns the scrolls it made. */
+async function cycleAtOffset(
+  tree: ReactTestRenderer,
+  scrollTo: jest.Mock,
+  contentY: number,
+  offset: number,
+) {
+  const from = scrollTo.mock.calls.length;
+  placeAtOffset(tree, contentY, offset);
+  press(field(tree.root));
+  act(() =>
+    panel(tree.root)!.props.onLayout({
+      nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+    }),
+  );
+  await act(async () => {});
+  const sheet = tree.root.findAll(
+    node => (node.type as unknown) === 'Modal',
+  )[0]!;
+  act(() => sheet.props.onRequestClose());
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  return scrollTo.mock.calls.slice(from).map(call => call[0] as {y: number});
+}
+
 const dateInput = (
   <DateInput label="Due" value="2026-03-21" onChange={() => undefined} />
 );
@@ -541,6 +596,83 @@ describe("DateInput's bottom sheet keeps its field in view", () => {
       }
     });
   }
+
+  // iOS rests a screen's scroll view at its negative inset offset (the bars and a large title above the content), and
+  // no scroll event reports it until the page scrolls. A short page: the field sits low, the reveal scrolls past the end.
+  const INSET_OFFSET = -116;
+  const CONTENT_Y = H - 200;
+  const shortfallAt = (offset: number) =>
+    CONTENT_Y - offset + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+
+  it('a short page on a fresh screen (iOS rests at its inset offset, no scroll event yet): the page scrolls by the exact shortfall from where it is, and close restores that exact offset', async () => {
+    const scrollTo = jest.fn();
+    const tree = mount(<Screen>{dateInput}</Screen>, 0, scrollTo);
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrolls = await cycleAtOffset(
+        tree,
+        scrollTo,
+        CONTENT_Y,
+        INSET_OFFSET,
+      );
+      expect(scrolls).toEqual([
+        {y: INSET_OFFSET + shortfallAt(INSET_OFFSET), animated: false},
+        {y: INSET_OFFSET, animated: false},
+      ]);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it('a reopen from an offset the page did not report (a scroll it did not see): the reveal starts from where the page is, and close goes back there', async () => {
+    const scrollTo = jest.fn();
+    const tree = mount(<Screen>{dateInput}</Screen>, 0, scrollTo);
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      await cycleAtOffset(tree, scrollTo, CONTENT_Y, INSET_OFFSET);
+      const moved = 30;
+      const scrolls = await cycleAtOffset(tree, scrollTo, CONTENT_Y, moved);
+      expect(scrolls).toEqual([
+        {y: moved + shortfallAt(moved), animated: false},
+        {y: moved, animated: false},
+      ]);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it("a short page on a fresh screen through the screen's chrome scroll source: the exact shortfall from the measured offset, and the exact restore", async () => {
+    const scrollTo = jest.fn();
+    const source = createChromeScroll();
+    act(() =>
+      source.scrollViewRef({
+        measureInWindow: (callback: Parameters<Measure>[0]) =>
+          callback(0, 0, W, H),
+        scrollTo,
+      }),
+    );
+    const tree = mount(
+      <ChromeScrollProvider source={source}>{dateInput}</ChromeScrollProvider>,
+      0,
+      scrollTo,
+    );
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      await act(async () => {});
+      const scrolls = await cycleAtOffset(
+        tree,
+        scrollTo,
+        CONTENT_Y,
+        INSET_OFFSET,
+      );
+      expect(scrolls.map(scroll => scroll.y)).toEqual([
+        INSET_OFFSET + shortfallAt(INSET_OFFSET),
+        INSET_OFFSET,
+      ]);
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
 
   it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
     fakeAccessibilityInfo.set('reduceMotion', true);
