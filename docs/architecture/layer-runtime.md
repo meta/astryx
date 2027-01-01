@@ -854,8 +854,8 @@ be updated only as that work ships.
 `spec:AST-003` does not cover INV21 or INV22; `spec:AST-059` DEC-9 and DEC-10
 govern them. It does not cover the INV7 gaps either.
 
-INV1 gap: the walk stops only at a native dialog; no Theme marks its wrapper
-as a stop yet (`component:Theme` FR5).
+INV1 gap: the walk stops only at a native dialog; no Theme's wrapper stops it
+(`component:Theme` FR5).
 
 INV11 gap: a StyleX build outside Core that resolves
 `Layer/layerViewportInset.stylex`, as a swizzled layer component imports it, to

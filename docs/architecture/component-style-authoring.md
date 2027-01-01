@@ -140,7 +140,8 @@ not evidence of conformance or violation.
   element that shows it (INV2). The theme runtime may own one shared, empty,
   aria-hidden probe element per document, outside every component's DOM, used
   only to read a platform text size; it renders no content, is not a theming
-  target, and is removed with the last root Theme. A layer mounts exactly one
+  target, and is removed with the last root Theme, or the last Theme with
+  `isPageRoot={false}`, that holds it (`component:Theme` FR5). A layer mounts exactly one
   presentation. The
   only second copy is one transient copy during an exit, a presentation
   switch, a lift from the trigger (`architecture:layer-runtime` INV15), or a
