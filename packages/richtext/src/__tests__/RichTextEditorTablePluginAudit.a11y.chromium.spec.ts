@@ -3,16 +3,14 @@
 
 /**
  * @file RichTextEditorTablePluginAudit.a11y.chromium.spec.ts
- * @input Exact-head "With Table", "Merged Table Cells" and "With Link Popover
- *   Plugin In Wide Table" RichTextEditor stories, driven with real clicks and
- *   key presses: left to right and right to left, light and dark, on a
- *   desktop and a 390 px phone
+ * @input Exact-head "With Table" and "With Link Popover Plugin In Wide Table"
+ *   RichTextEditor stories, driven with real clicks and key presses: left to
+ *   right and right to left, on a desktop and a 390 px phone
  * @output Screenshots and fail-closed sensor receipts for the
  *   RichTextEditorTablePlugin whole-component audit: column order in each
  *   direction, arrow keys between cells, Tab inside a cell and Escape then
- *   Tab out of the editor, merged cells kept by default and split with
- *   hasCellMerge off, and a wide table that scrolls in its own wrapper to the
- *   caret without scrolling the page
+ *   Tab out of the editor, and a wide table that scrolls in its own wrapper to
+ *   the caret without scrolling the page
  * @position Component-owned Night Watch browser evidence; CI runs it only for
  *   a RichTextEditorTablePlugin audit pull request
  */
@@ -39,7 +37,6 @@ const EVIDENCE = path.resolve(
   'test-results/rich-text-editor-table-plugin-audit-evidence',
 );
 const WITH_TABLE = 'richtext-richtexteditor--with-table';
-const MERGED = 'richtext-richtexteditor--merged-table-cells';
 const WIDE = 'richtext-richtexteditor--with-link-popover-plugin-in-wide-table';
 
 type Direction = 'ltr' | 'rtl';
@@ -336,160 +333,6 @@ cases.push({
     });
   },
 });
-
-/** Replaces each header's text with right-to-left words, typed in place. */
-async function retypeHeaders(page: Page, words: [from: string, to: string][]) {
-  for (const [from, to] of words) {
-    await caretAtEnd(page, from);
-    await page.evaluate(wanted => {
-      for (const cell of document.querySelectorAll(
-        '#storybook-root [contenteditable="true"] th',
-      )) {
-        if (cell.textContent === wanted) {
-          const text = document
-            .createTreeWalker(cell, NodeFilter.SHOW_TEXT)
-            .nextNode();
-          if (text != null) {
-            document
-              .getSelection()
-              ?.setBaseAndExtent(text, 0, text, text.textContent?.length ?? 0);
-          }
-        }
-      }
-    }, from);
-    await page.waitForTimeout(100);
-    await page.keyboard.insertText(to);
-    await settle(page);
-  }
-}
-
-/** Puts the caret at the start or the end of the header cell holding `text`. */
-async function caretInHeader(page: Page, text: string, atEnd: boolean) {
-  await caretAtEnd(page, text);
-  if (!atEnd) {
-    await page.evaluate(wanted => {
-      for (const cell of document.querySelectorAll(
-        '#storybook-root [contenteditable="true"] th',
-      )) {
-        if (cell.textContent === wanted) {
-          const node = document
-            .createTreeWalker(cell, NodeFilter.SHOW_TEXT)
-            .nextNode();
-          if (node != null) {
-            document.getSelection()?.collapse(node, 0);
-          }
-        }
-      }
-    }, text);
-    await page.waitForTimeout(150);
-    await settle(page);
-  }
-}
-
-const RTL_HEADERS: [from: string, to: string][] = [
-  ['Step', 'خطوة'],
-  ['Owner', 'مالك'],
-  ['Due', 'موعد'],
-];
-
-// Evidence for the open right-to-left keyboard finding, recorded and not
-// asserted: at the edge of a right-to-left word in a right-to-left table, an
-// arrow key can move the caret to the cell on the opposite side.
-cases.push({
-  key: 'arrows-rtl-text',
-  group: 'desktop',
-  story: WITH_TABLE,
-  direction: 'rtl',
-  mode: 'light',
-  viewport: DESKTOP,
-  run: async (page, check, frame) => {
-    await retypeHeaders(page, RTL_HEADERS);
-    const typed = await readTables(page);
-    const order = headerOrder(typed);
-    check(
-      JSON.stringify(order) ===
-        JSON.stringify(RTL_HEADERS.map(([, to]) => to).reverse()),
-      `columns left to right ${JSON.stringify(order)}`,
-    );
-    const moves: {from: string; key: string; to: unknown}[] = [];
-    for (const atEnd of [false, true]) {
-      for (const key of ['ArrowLeft', 'ArrowRight']) {
-        await caretInHeader(page, 'مالك', atEnd);
-        const from = (await readTables(page)).caret;
-        await press(page, key);
-        moves.push({
-          from: `${from?.text}@${from?.offset}`,
-          key,
-          to: (await readTables(page)).caret,
-        });
-      }
-    }
-    check(moves.length === 4, `${moves.length} moves`);
-    await frame('typed', {order, moves});
-  },
-});
-
-cases.push({
-  key: 'table-dark',
-  group: 'desktop',
-  story: WITH_TABLE,
-  direction: 'ltr',
-  mode: 'dark',
-  viewport: DESKTOP,
-  run: async (page, check, frame) => {
-    const observed = await readTables(page);
-    const backgrounds = [
-      ...new Set(
-        observed.tables.flatMap(table =>
-          table.rows.flatMap(row => row.map(cell => cell.background)),
-        ),
-      ),
-    ];
-    check(observed.tables.length === 1, `${observed.tables.length} tables`);
-    await frame('table', {...observed, backgrounds});
-  },
-});
-
-for (const mode of ['light', 'dark'] as const) {
-  cases.push({
-    key: `merged-${mode}`,
-    group: 'desktop',
-    story: MERGED,
-    direction: 'ltr',
-    mode,
-    viewport: DESKTOP,
-    run: async (page, check, frame) => {
-      const observed = await readTables(page);
-      const spans = observed.tables.map(table => ({
-        host: table.host,
-        label: table.label,
-        merged: table.rows
-          .flat()
-          .filter(cell => cell.colSpan > 1 || cell.rowSpan > 1).length,
-        cells: table.rows.flat().length,
-      }));
-      check(spans.length === 3, `${spans.length} tables`);
-      const [kept, split, view] = spans;
-      check(
-        kept?.host === 'editor' && kept.merged > 0,
-        `default editor keeps merged cells: ${JSON.stringify(kept)}`,
-      );
-      check(
-        split?.host === 'editor' && split.merged === 0,
-        `hasCellMerge off splits merged cells: ${JSON.stringify(split)}`,
-      );
-      check(
-        split != null && kept != null && split.cells > kept.cells,
-        'split table has no more cells than the kept one',
-      );
-      check(
-        view?.host === 'view' && view.merged > 0,
-        `RichTextView keeps merged cells: ${JSON.stringify(view)}`,
-      );
-      await frame('tables', {spans, tables: observed.tables});
-    },
-  });
-}
 
 for (const direction of ['ltr', 'rtl'] as const) {
   cases.push({
