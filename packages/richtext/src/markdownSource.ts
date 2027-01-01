@@ -4,6 +4,7 @@
  * @file markdownSource.ts
  * @input Uses lexical (node state, root, node classes), @lexical/markdown
  *   ($convertFromMarkdownString / $convertToMarkdownString), @lexical/code,
+ *   @lexical/rich-text (heading nodes), markdownHeading.ts (closing runs),
  *   and the plugin node shielding and export in markdownExtensions.ts.
  * @output Exports importMarkdownKeepingSource and $exportMarkdownKeepingSource,
  *   the source-preserving Markdown import and export behind
@@ -31,6 +32,7 @@ import {$convertFromMarkdownString, type Transformer} from '@lexical/markdown';
 import {$isCodeNode} from '@lexical/code';
 import {$isLinkNode} from '@lexical/link';
 import {$isListItemNode, $isListNode} from '@lexical/list';
+import {$isHeadingNode} from '@lexical/rich-text';
 import {
   $createParagraphNode,
   $createTextNode,
@@ -47,6 +49,7 @@ import {
   type NodeKey,
 } from 'lexical';
 import {isMarkedHardLineBreak} from './markdownHardLineBreak';
+import {closingRunStart} from './markdownHeading';
 import {normalizeListIndentation} from './markdownListIndentation';
 import {
   $isImageSource,
@@ -796,6 +799,15 @@ function markedView(
       const before = ordered?.[1] ?? start?.[0];
       if (before != null) {
         text = before + token + text.slice(before.length);
+      }
+    }
+    // Text that ends a heading like its closing `#`s would lose them. Only a
+    // changed group is marked, so a saved heading that already holds them
+    // still exports as it was written.
+    if ($isHeadingNode(node.getParent()) && node.getNextSibling() == null) {
+      const run = closingRunStart(text);
+      if (run !== -1) {
+        text = text.slice(0, run) + token + text.slice(run);
       }
     }
     const view = Object.create(node) as typeof node;

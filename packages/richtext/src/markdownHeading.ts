@@ -10,8 +10,8 @@
  *   Lexical's HEADING, whose pattern allows no indentation and keeps the
  *   closing `#`s as text. Matches core Markdown's ATX headings (CommonMark
  *   0.31 §4.2). Typing shortcuts keep Lexical's own trigger: `# ` makes a
- *   heading. Text that starts like a marker is escaped on export by
- *   markdownSource.ts.
+ *   heading. Text that starts like a marker, or ends a heading like its
+ *   closing `#`s, is escaped on export by markdownSource.ts.
  */
 
 import {HEADING, type ElementTransformer} from '@lexical/markdown';
@@ -20,12 +20,28 @@ import {$isTextNode} from 'lexical';
 /** Lexical's own heading marker, which the typing shortcut keeps using. */
 const SHORTCUT_MARKER = /^(#{1,6})\s/;
 
+const isSpaceOrTab = (character: string | undefined) =>
+  character === ' ' || character === '\t';
+
 /**
- * A heading's closing `#`s: a run of any length after a space or tab, or alone,
- * with only spaces or tabs after it. It is markup, so `## Setup ##` reads
- * "Setup"; the `#` of `C#` follows a letter, so it is text.
+ * Where a heading's closing `#`s start in its text, or -1: a run of any length
+ * after a space or tab, or alone, with only spaces or tabs after it. It is
+ * markup, so `## Setup ##` reads "Setup"; the `#` of `C#` follows a letter, so
+ * it is text. Scans from the end, so a long run of spaces costs one pass.
  */
-const CLOSING_RUN = /(^|[ \t]+)#+[ \t]*$/;
+export function closingRunStart(text: string): number {
+  let end = text.length;
+  while (isSpaceOrTab(text[end - 1])) {
+    end--;
+  }
+  let start = end;
+  while (text[start - 1] === '#') {
+    start--;
+  }
+  return start < end && (start === 0 || isSpaceOrTab(text[start - 1]))
+    ? start
+    : -1;
+}
 
 /**
  * An ATX heading marker: up to three spaces of indentation, then one to six
@@ -35,23 +51,25 @@ const CLOSING_RUN = /(^|[ \t]+)#+[ \t]*$/;
  */
 export const HEADING_MARKERS: ElementTransformer = {
   ...HEADING,
-  // Heading text that ends like a closing run gets its first `#` escaped, so
-  // it reads back as text.
-  export: (node, exportChildren) =>
-    HEADING.export(node, exportChildren)?.replace(
-      /([ \t])(#+[ \t]*)$/,
-      '$1\\$2',
-    ) ?? null,
   regExp: /^ {0,3}(#{1,6})\s/,
   replace: (parentNode, children, match, isImport) => {
     if (!isImport && !SHORTCUT_MARKER.test(match[0])) {
       return false;
     }
-    // On import the line after the marker is one text node, before escapes
-    // and inline formats are read, so `\#` still shows as escaped here.
+    // On import, the rest of the line is one text node. Escapes are still
+    // stand-ins here, so an escaped `#` never ends a closing run.
     const last = children.at(-1);
-    if (isImport && $isTextNode(last)) {
-      last.setTextContent(last.getTextContent().replace(CLOSING_RUN, ''));
+    const run =
+      isImport && $isTextNode(last)
+        ? closingRunStart(last.getTextContent())
+        : -1;
+    if (run !== -1 && $isTextNode(last)) {
+      const text = last.getTextContent();
+      let end = run;
+      while (isSpaceOrTab(text[end - 1])) {
+        end--;
+      }
+      last.setTextContent(text.slice(0, end));
     }
     return HEADING.replace(parentNode, children, match, isImport);
   },
