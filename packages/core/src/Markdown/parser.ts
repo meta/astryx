@@ -3161,6 +3161,22 @@ function blockExtensionColumn(line: string): number | null {
 }
 
 /**
+ * An ATX heading's text without its optional closing `#`s (CommonMark 0.31
+ * §4.2): a run of any length after a space or tab, with only spaces or tabs
+ * after it. The `#` of `# C#` follows a letter, so it is text.
+ */
+function withoutClosingHashes(text: string): string {
+  const trimmed = text.trimEnd();
+  let end = trimmed.length;
+  while (trimmed[end - 1] === '#') {
+    end--;
+  }
+  const closes =
+    end < trimmed.length && (end === 0 || /[ \t]/.test(trimmed[end - 1]));
+  return closes ? trimmed.slice(0, end).trimEnd() : text;
+}
+
+/**
  * A block quote marker: up to three spaces of indentation, then `>`
  * (CommonMark 0.31 §5.1). Text may follow the `>` directly.
  */
@@ -3842,7 +3858,7 @@ function parseMarkdownImpl(
       pushBlock({
         type: 'heading',
         depth: headingMatch[1].length as 1 | 2 | 3 | 4 | 5 | 6,
-        children: parseInlineEntry(headingMatch[2], opts),
+        children: parseInlineEntry(withoutClosingHashes(headingMatch[2]), opts),
       });
       index++;
       continue;
