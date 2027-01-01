@@ -899,6 +899,16 @@ function closesFence(line: string, fence: string): boolean {
   );
 }
 
+/**
+ * A line that opens a bulleted or a numbered list item: the marker, then a
+ * space, or the end of the line when the item is empty (CommonMark 0.31 §5.2).
+ */
+const BULLET_ITEM_LINE = /^ {0,9}[-*+](?: |\r?$)/;
+const NUMBERED_ITEM_LINE = /^ {0,9}\d+[.)](?: |\r?$)/;
+
+/** A list marker with at most spaces after it: an empty item. */
+const EMPTY_ITEM_LINE = /^ {0,9}(?:[-*+]|\d+[.)]) *\r?$/;
+
 /** Where a list item's lines sit: its marker's indentation and content. */
 interface ListItemScope {
   /** The marker's indentation. */
@@ -910,18 +920,18 @@ interface ListItemScope {
 
 /**
  * The list item `line` opens, read as the block parser reads one: a bullet or
- * a number with `.` or `)` after up to nine spaces, then a space. A thematic
- * break opens no item.
+ * a number with `.` or `)` after up to nine spaces, then a space or the end of
+ * the line. A thematic break opens no item.
  */
 function listItemScopeOf(line: string): ListItemScope | null {
   if (isHorizontalRule(line)) {
     return null;
   }
-  const marker = /^( {0,9})([-*+]|\d+[.)]) /.exec(line);
+  const marker = /^( {0,9})([-*+]|\d+[.)])(?: |\r?$)/.exec(line);
   if (marker == null) {
     return null;
   }
-  const markerEnd = marker[0].length;
+  const markerEnd = marker[1].length + marker[2].length + 1;
   const spacesAfter = getIndent(line.slice(markerEnd));
   return {
     base: marker[1].length,
@@ -953,8 +963,9 @@ function topLevelFences(): {
   let itemHadBlank = false;
   let itemFence = '';
   let itemEndsInParagraph = false;
-  // A number other than 1 cannot interrupt an open top-level paragraph.
+  // An open top-level paragraph, and whether it is a blockquote's.
   let paragraphOpen = false;
+  let paragraphQuoted = false;
 
   const isHeadingOrBreak = (text: string) =>
     /^ {0,3}#{1,6}(?:[ \t]|$)/.test(text) || isHorizontalRule(text);
@@ -974,7 +985,12 @@ function topLevelFences(): {
       itemEndsInParagraph = false;
       return;
     }
-    itemEndsInParagraph = text.trim() !== '' && !isHeadingOrBreak(text);
+    // A marker alone under paragraph text continues it; elsewhere it opens an
+    // empty nested item, which holds no paragraph.
+    itemEndsInParagraph =
+      text.trim() !== '' &&
+      !isHeadingOrBreak(text) &&
+      (itemEndsInParagraph || !EMPTY_ITEM_LINE.test(text));
   };
 
   return {
@@ -1004,18 +1020,18 @@ function topLevelFences(): {
         return null;
       }
       const scope = listItemScopeOf(line);
-      if (
-        scope != null &&
-        !(
-          paragraphOpen &&
-          item == null &&
-          scope.ordered &&
-          !/^ {0,9}0*1[.)]/.test(line)
-        )
-      ) {
+      // A number other than 1 cannot interrupt an open paragraph, nor can a
+      // marker alone on its line, unless it ends a blockquote.
+      const opensItem =
+        !paragraphOpen ||
+        item != null ||
+        /^ {0,9}(?:[-*+]|0*1[.)]) /.test(line) ||
+        (paragraphQuoted && /^ {0,9}(?:[-*+]|0*1[.)])\r?$/.test(line));
+      if (scope != null && opensItem) {
         item = scope;
         itemHadBlank = false;
         itemFence = '';
+        itemEndsInParagraph = false;
         paragraphOpen = false;
         readItemLine(line.slice(scope.content));
         return null;
@@ -1037,7 +1053,12 @@ function topLevelFences(): {
         return null;
       }
       item = null;
-      paragraphOpen = !isHeadingOrBreak(line);
+      const text = quotedContent(line);
+      paragraphQuoted =
+        QUOTE_MARKER.test(line) || (paragraphOpen && paragraphQuoted);
+      paragraphOpen =
+        !isHeadingOrBreak(text) &&
+        (paragraphOpen || !EMPTY_ITEM_LINE.test(text));
       return null;
     },
   };
@@ -3220,8 +3241,10 @@ function canContinueParagraphLazily(
     FENCE_LINE.test(line) ||
     isHorizontalRule(line) ||
     QUOTE_MARKER.test(line) ||
-    /^ {0,9}[-*+] /.test(line) ||
-    (insideList ? /^ {0,9}\d+[.)] /.test(line) : /^ {0,9}0*1[.)] /.test(line))
+    BULLET_ITEM_LINE.test(line) ||
+    (insideList
+      ? NUMBERED_ITEM_LINE.test(line)
+      : /^ {0,9}0*1[.)](?: |\r?$)/.test(line))
   ) {
     return false;
   }
@@ -3402,7 +3425,7 @@ function parseList(
   // (CommonMark 5.2). Capture which one this list starts with so its items
   // must all share it — a change of delimiter starts a new list.
   const orderedStart = ordered
-    ? lines[startIndex].match(/^ *(\d+)([.)]) /)
+    ? lines[startIndex].match(/^ *(\d+)([.)])/)
     : null;
   const delim = orderedStart ? orderedStart[2] : '.';
   const escDelim = `\\${delim}`;
@@ -3410,8 +3433,8 @@ function parseList(
   // `+` — and another bullet starts a new list (CommonMark 0.31 §5.3).
   const bullet = ordered ? null : lines[startIndex].trimStart()[0];
   const itemPattern = ordered
-    ? new RegExp(`^ {${baseIndent}}\\d+${escDelim} `)
-    : new RegExp(`^ {${baseIndent}}\\${bullet} `);
+    ? new RegExp(`^ {${baseIndent}}\\d+${escDelim}(?: |\\r?$)`)
+    : new RegExp(`^ {${baseIndent}}\\${bullet}(?: |\\r?$)`);
 
   const start = orderedStart ? parseInt(orderedStart[1], 10) : undefined;
 
@@ -3423,12 +3446,11 @@ function parseList(
     itemPattern.test(line) && !isHorizontalRule(line);
   while (index < lines.length && startsItem(lines[index])) {
     const itemStart = index;
-    const content = ordered
-      ? lines[index].replace(new RegExp(`^ *\\d+${escDelim} `), '')
-      : lines[index].replace(/^ *[-*+] /, '');
     // Where the item's content starts: past the marker and the spaces after
-    // it (one to four; more makes the content indented by one space).
-    const markerEnd = lines[index].length - content.length;
+    // it (one to four; more makes the content indented by one space). A marker
+    // alone on its line counts as one with a space after it.
+    const markerEnd = lines[index].search(/[-*+.)]/) + 2;
+    const content = lines[index].slice(markerEnd);
     const spacesAfter = getIndent(content);
     const contentColumn =
       spacesAfter >= 4 ? markerEnd : markerEnd + spacesAfter;
@@ -3949,7 +3971,7 @@ function parseMarkdownImpl(
     }
 
     // --- Unordered list ---
-    if (/^ {0,9}[-*+] /.test(line)) {
+    if (BULLET_ITEM_LINE.test(line)) {
       const listResult = parseList(
         lines,
         index,
@@ -3964,7 +3986,7 @@ function parseMarkdownImpl(
     }
 
     // --- Ordered list ---
-    if (/^ {0,9}\d+[.)] /.test(line)) {
+    if (NUMBERED_ITEM_LINE.test(line)) {
       const listResult = parseList(
         lines,
         index,
@@ -4693,8 +4715,8 @@ function trimUnsettledStructural(text: string): string {
       continue;
     }
 
-    // Bare list marker with no content: "- " or "1. " (just whitespace after marker)
-    if (/^ {0,9}[-*+] $/.test(last) || /^ {0,9}\d+[.)] $/.test(last)) {
+    // Bare list marker with no content: "-" or "1." (at most spaces after it)
+    if (EMPTY_ITEM_LINE.test(last)) {
       lines.pop();
       continue;
     }
