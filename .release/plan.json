@@ -1,0 +1,1481 @@
+{
+  "schemaVersion": 2,
+  "version": "0.7.37",
+  "branch": "release/v0.7.37",
+  "cutSha": "882f9fff89feefc0618df823ced5761c0858d7a3",
+  "changesets": [
+    {
+      "path": ".changeset/agent-guide-badge-use.md",
+      "sha256": "225fc0d862b98f44227873356f53eab004955c6524feb05268038ee07a87b23e",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The agent guide's `Badge` line now matches the `Badge` doc: \"Badge = a status (Active, Failed) or a category tag; dates, counts and durations are supporting text.\" It said \"Badge = counts only.\" before.",
+      "contributors": [
+        "muga-k"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/alertdialog-compact-action-row.md",
+      "sha256": "b46d4794e3c7264d0458fd9aa0a92b9d151f9f9089f8e1a92e90b3fe51c337a8",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "AlertDialog: on a compact window (the theme's compact definition: by default narrower than 768px or shorter than 500px), with a mouse as under a finger, the two actions share a row in equal halves, Cancel leading, when each label fits its half on one line. When one does not, they stack, the destructive action above Cancel. Before, a mouse stacked them at 640px and below even when both labels fit, and a landscape phone, a small tablet or a narrow desktop window used a trailing row. Right to left, Cancel leads on the right. CSS lays the actions out, so nothing measures them. Where the browser supports `reading-flow`, as Chrome does, Tab follows the screen. In Safari and Firefox, which do not support it yet, Tab reaches the destructive action before Cancel in a shared row; Cancel still takes focus when the alert opens.",
+      "contributors": [
+        "vjeux"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/app-shell-swap-copy-height.md",
+      "sha256": "8d438006f9ef1946b74b86562bb8d526bb1967bbc0f956685d6e1bc47cb87807",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`AppShell`: while the side nav collapses or expands, the content that fades out keeps its layout. Content sized `height: 100%` no longer disappears from it, and a sticky header no longer shifts.",
+      "contributors": [
+        "ejhammond"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/avatar-initials-box-proportional.md",
+      "sha256": "3473ef87c0c6835b4cbcc4bf25404462daae1e854277c09bba401f526d015cfa",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Avatar`: initials are now 40% of the avatar's rendered box instead of 40% of the `size` prop, so a theme that resizes an avatar keeps them in proportion. Default sizes are unchanged. A theme can still set an exact size per tier with an `avatar-fallback` rule.",
+      "contributors": [
+        "HelloOjasMutreja"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/avatar-thumbnail-early-image-failure.md",
+      "sha256": "01114db41bbfb73840c93fbef439f798d0d0d737cfbabc3c141aa65267309db2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Avatar` and `Thumbnail`: on a server-rendered page, an image that fails before React starts now gives way to its fallback (the `fallbackSrc` photo, initials, icon or placeholder), as an image that fails later does. It stayed a broken image before.",
+      "contributors": [
+        "muga-k"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/badge-rule-in-docs.md",
+      "sha256": "5164bee8e72c70eedd14864201ccbc741ab5e743a708c9bb888c4dc0b8d09f4c",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "`astryx docs principles` now says to reserve `Badge` for when a value represents a distinct state (Active, Failed) or a grouping tag (Engineering, Design), in the `Badge` doc's own words, with `StatusDot` or `Token` for a status repeated on every row. Before, it said counts and enumerated states.",
+      "contributors": [
+        "muga-k"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/button-busy-link-shift-click.md",
+      "sha256": "8a1f9b09b28530964bd93b8e5cb362fbc25c2e2591798bce432e3e81b55966b9",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A Shift-click on a busy-only link-mode `Button` (loading or waiting on its `clickAction`, not `isInterruptible`) now keeps the browser's own Shift-click action for a link (a new window in Chrome, Edge and Firefox), like the new-tab click (Command-click on Apple platforms, Control-click elsewhere). The click still runs no `onClick` or `clickAction` and does not reach ancestor click handlers, and a plain click on the busy-only link stays cancelled.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/button-loading-text-shadow.md",
+      "sha256": "21fefd388409d7ff9041fdcde785ec0958a4de17585dd80c81e0413db1dfd02b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Button`: a loading button now hides a theme's `textShadow` with its label, so no ghost of the label shows behind the spinner.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-reject-empty-argument-component-hook-docs.md",
+      "sha256": "1f0bbdb2f874af931f0a8b53cf836a024f6fc3d3f18a7c584d4d6dd243f23053",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx component \"\"`, `astryx hook \"\"` and `astryx docs \"\"` (or `astryx docs <topic> \"\"`) now exit 1 with `ERR_INVALID_ARGUMENT`, as `template`, `swizzle` and `discover` already do. Before, they read the empty string as an omitted argument, exited 0 and dropped the rest of the command. With `--list`, or a non-empty `--category` on `component` and `hook`, a lone empty name is still treated as omitted. To list, leave the name out; to read one entry, name it.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cli-theme-bundle-generated.md",
+      "sha256": "0f615070ee9ff1bde729b120cedfa8ff7a012aaa6e9fc295b58905e9a9313de9",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: the CLI's bundled theme files are built when the package is packed instead of being kept in the repository, and they now sit under `assets/templates/__generated__/themes/` inside the package. Their contents are unchanged, and `astryx theme list`, `theme add` and `theme eject` behave as before. Nothing imports these files from outside the CLI.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/code-inherit-in-media-surface.md",
+      "sha256": "dfae0980b0e3868bd9af69e45ffde83c929f8d56b43a5a15ace9260fd9d9b55c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`<Code color=\"inherit\">` inside a `MediaTheme` surface, such as a Toast, now reads in every theme. The surface does not restyle the code chip, so inherited code text takes the chip's own primary text color, whatever the surrounding text's color is, instead of the surface's text, which drew dark text on a dark chip in Gothic.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-css-unquoted-url.md",
+      "sha256": "5fbcafa171c858089e96c659f4219a873846596626cf10b28ddca9dcc23f7e64",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in CSS, SCSS and Less code, an unquoted `url(https://…)` is colored as a string. Before, everything after its `//` was colored as a comment.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-dockerfile-hash.md",
+      "sha256": "94acc7f5a378cbbc2570a8714f58e771287d978ce08d08a8427e87653ebbf9ec",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in Dockerfile code, a `#` inside a word, as in `repo.git#main`, no longer colors the rest of the line as a comment.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-html-text-quotes.md",
+      "sha256": "34ef42ebda755bd45c16d4c32ade85b340116580ce142a1f1e4e1ee1b46d94b5",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in HTML, XML and SVG code, an apostrophe or quote right after a letter or digit, as in `Don't` or `5'10\"`, no longer starts a string that colors the rest of the line.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-jsx-text-apostrophe.md",
+      "sha256": "4b6cd8c6e38e879a9c0c775079ec7aaa3807dbd5ac85ff67e1d6a495ef3983c2",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in JavaScript, TypeScript and JSX code, an apostrophe in JSX text no longer colors the rest of its line as a string when another apostrophe follows on a later line.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-lightbox-held-key.md",
+      "sha256": "adc299c0206962e92c0dbc69c1ee9718ae1f635b36b60a6c7967806199074640",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "CodeBlock's collapse header and Lightbox's zoom target ignore the auto-repeat of a held Enter or Space, so a held key is one press. A held key no longer collapses and expands a CodeBlock, or zooms a Lightbox image in and out, for as long as it is down.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-markdown-star-lists.md",
+      "sha256": "688bcb1acba6832b7bf4a48ec76ea7623c9dbb6e7858cc78dd7d5d01bd67ea54",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in Markdown code, the items of a `*` bullet list are no longer colored as emphasis.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-multi-line-tokens.md",
+      "sha256": "821247b07b8e4a7df9a861074ad08d98752bf9d3209b355daa8f649b3399c4d1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in the built-in languages and the language modules, a block comment, a triple-quoted string such as a Python docstring, a template literal or a raw string that spans lines now keeps its color on every line. Before, only its first line did and the rest was colored as code. A plain quoted string that spans lines still colors only its first line, and in JavaScript and TypeScript a block comment that directly follows a word, such as `foo/* …`, and spans lines is no longer colored. In JavaScript and TypeScript, a regular expression at the start of a line, right after `(`, `[`, `,`, `{` or `;`, after one of the keywords `return`, `case`, `typeof`, `yield`, `await`, `void`, `delete`, `throw`, `in` and `of`, or after a space that follows `=`, `:`, `!`, `&&`, `||`, `?` or `=>` is now colored as a string, so a quote or `/*` inside it no longer colors what follows. In a diff, each row is still colored on its own, as before.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-php-attributes.md",
+      "sha256": "e3eda9de24b59b3d3c3aefaa0de702f4db3c58ea6a7023419eefe116d4035dfe",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in PHP code, an attribute such as `#[Route('/')]` is no longer colored as a comment.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-python-triple-f-strings.md",
+      "sha256": "6ed51a446461aa2013a9e5f91bd1ae35c1023659ec491f68020cccb898df8e63",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in Python code, a quote inside a triple-quoted f-string no longer ends the string's color.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/codeblock-yaml-plain-quotes.md",
+      "sha256": "3ff58eaad1c08bf825b8842e0769a231805f6a9b047ca43805b043e098111dfd",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`CodeBlock`: in YAML code, an apostrophe or quote inside an unquoted value, as in `don't`, no longer colors the rest of the line as a string, and a backslash no longer escapes the closing quote of a single-quoted value.",
+      "contributors": [
+        "rudycelekli"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/color-parse-rgb-and-format-alpha.md",
+      "sha256": "8583b7a75628404c88d9a9262a2330d5ea57eff0257c22835f0d2e645626496b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`parseRgb` and `parseColor` return `null` for malformed `rgb()`/`rgba()` strings and non-string input; `formatColor` clamps negative alpha to `0` and serializes alpha that rounds to `1` as `#RRGGBB`",
+      "contributors": [
+        "KRISHNA-MANOHAR123"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/command-palette-grouped-value.md",
+      "sha256": "9997bbe32a789937d1e6d79e1a853157d3185e4f57221fe543022a57b9299ef9",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "CommandPalette opens with its `value` highlighted when the results are grouped. If grouping moved that command to another place in the list, the palette highlighted a different command, and Enter ran that one.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/command-palette-held-enter.md",
+      "sha256": "7f563dc4390a3817637c633c75e5b70e74de9c7745d8f4db60e1748c48f65807",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "CommandPalette ignores the auto-repeat of a held Enter. When a palette opens with a result already highlighted, as it can with a `value`, an Enter still held from opening it no longer picks that result and closes the palette.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/composer-held-enter.md",
+      "sha256": "c8bd5ddcf492e0d21cc1e79ea55a1048db51dc798229e10a8340f535143d8db7",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "ChatComposerInput no longer sends the draft on the auto-repeat of a held Enter. Holding Enter a moment too long while picking a mention or command from the trigger menu picked the row and then sent the unfinished message. A new press of Enter still sends.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/core-internal-flat-tree.md",
+      "sha256": "b9d72d9e2b03abda919da3d7e0016ee6308aaf4ba5b433a8ad4472106bcbf894",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: an internal entry carries Core's flat-tree helpers for a planned Charts change, in which a chart's tooltip selection that stays after a touch lifts ends on a scroll of a scroller around the chart. Apps import nothing new, and no component changes.",
+      "contributors": [
+        "marie-lucas"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/course-detail-consolidated.md",
+      "sha256": "20df941f0a46a4a7b67a10e4ee1fd15250fa8fef35e0bbcd6c99d55f5fb42f98",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The `Course Detail` page template adds a save toggle and share action, a teacher row, fact tiles, a preview-lessons dialog, a searchable syllabus, instructor credentials, a rating spread with review search, filter, sort and clamped cards, a next-course shelf, numbered single-open questions and a closing band; the course-includes list moves from the purchase rail to its own section.",
+      "contributors": [
+        "mego1123"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/create-iso-date-time-string.md",
+      "sha256": "e572aae684a766a62963b6763af5d7c02ef3dbc05e7d453cb7b10811edd37bde",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "DateTimeInput: `createISODateTimeString(value)` builds an `ISODateTimeString` from a string, such as a value loaded from storage or an API, without a cast. It returns `null` unless the trimmed input is `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS` with a date that exists in year 0001 or later and a time that `createISOTimeString` accepts: one- or two-digit time fields and an optional seconds fraction, which is dropped (`2026-01-28T9:5` gives `2026-01-28T09:05`). A time zone suffix is rejected, because the value is a wall-clock time. Before, the only way to get an `ISODateTimeString` from a string was `as ISODateTimeString`, which skips validation.",
+      "contributors": [
+        "bstcoc"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/cut-label-arabic-indic-number.md",
+      "sha256": "7bd6ac12e59d520dace9cb646f6dbad11b2139c656db58c9c77d54c46882d536",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A cut label that is a single number in Arabic-Indic digits (Arabic, Persian or Urdu), such as `١٢٬٣٤٥٫٦٧` or `٢٠٢٦/١٢/٢٦`, keeps its first digits. Button, Badge, Token, SegmentedControl, Table headings and the other components that cut a label gave such a label right-to-left direction, so the ellipsis hid the start of the number. Uncut text, and a number with a sign such as `٤٥٪`, look as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/datefield-browsed-month-stays-in-range.md",
+      "sha256": "2f7f4b09ba979c72f05e75f6ade7070fb23daba895aeaad097596d899e2b3640",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DateInput: when an app narrows `min` or `max` under the bottom sheet's month, the heading moves to the nearest month in range with the grid, instead of naming a month the grid no longer shows. DateTimeInput's sheet already did this. Both sheets now keep that month when the range widens again. Before, DateTimeInput's sheet kept it only when the person had moved the month since the sheet opened, and otherwise went back to its opening month.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dictation-late-microphone.md",
+      "sha256": "3294710f2df936a7bc9a464dc4f5f314d779db6f2bf6923ec08ed809b7509d74",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`useSpeechRecognition` and `useChatDictation` close the microphone when listening ends, or the component unmounts, before the microphone has opened, and when the volume meter cannot start. Before, a late microphone stream stayed open, and the browser's recording indicator stayed on, after dictation had ended.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/drawer-autofocus-opener.md",
+      "sha256": "eea830a6b03fb6281687cc5cc4d2af81394a50a31972b5447dd84c459cb8169e",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Drawer: closing returns focus to the opener when a field with `hasAutoFocus` mounts as the drawer opens",
+      "contributors": [
+        "HelloOjasMutreja"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdown-menu-shared-input-listeners.md",
+      "sha256": "9b962525001c7a9820e7ec87e7dfe887ffdcce23e6288a7fa90f56730fe1271d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "DropdownMenu shares Core's input listeners while a press holds its trigger as the invoker; behavior is unchanged",
+      "contributors": [
+        "sontoriyama"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdown-menu-sheet-arrow-open.md",
+      "sha256": "0805afb7f277fa2640091982b2d279a3675c2bf70a7d0d702ec2b7e5045ce4cc",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DropdownMenu bottom sheets now open from the trigger with ArrowDown or ArrowUp, focusing the first or last enabled action respectively.",
+      "contributors": [
+        "bezabyte"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/dropdownmenu-back-row-hit-area.md",
+      "sha256": "7d4de8f937a5f0ff688b8c541aa6e643bd7324b0d67ff374b918777a08b3601d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "DropdownMenuSubMenu: under a finger, the drill-in \"Back to …\" row's touch target now grows toward 44 px where its neighbouring rows leave room. The row itself keeps its size.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/empty-slot-defaults.md",
+      "sha256": "e2588230b326e0ff4a766227820a18671671757ba2cf6ee38c8fc5c5a76156fb",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`AvatarGroupOverflow` shows \"+N\" when its `children` are `false`, `true` or an empty string. `ComplexSelector` shows its placeholder when its `triggerLabel` is also one of these values. Before, the circle and the field were empty.",
+      "contributors": [
+        "qaicore"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/empty-state-description-links.md",
+      "sha256": "0d01e793b644c8adc5a833a5fb0ae408c7b2ec3b00fff7cefd56693bb600c9ad",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "EmptyState's `description` takes a `ReactNode`, so its supporting text can include inline links or emphasis. Buttons and other controls still belong in `actions`. A string description renders as before.",
+      "contributors": [
+        "itsdouges"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/field-box-theme-target.md",
+      "sha256": "06f4db43609a0f267817f3ceb394ea78b9f795d15d436ed81b8c1de0db268b00",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Themes can style the box of every input with one key, `field-box`, for example `'field-box': {base: {borderRadius: '4px'}}`. It covers the text, number, date, time, file, typeahead and tokenizer inputs, PowerSearch, RichTextEditor, and selectors with the `input` variant, and takes `size` and `status` rules. An input's own key, such as `text-input`, wins over an equally specific `field-box` rule. A focused input keeps its focus paint over a `field-box` border or shadow, also when the theme removes the border. In forced colors, a focused FileInput now takes the system highlight color, as other inputs do. Before, a theme had to name every input.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/file-input-rejected-pick-action.md",
+      "sha256": "f53b3aae2ac48bd559d3f9d7a7634150e48ac629f4861df593a4549615113249",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`FileInput` calls `changeAction` with `null` when a rejected pick clears the selected files. Before, only `onChange` heard about it, so an app that uploads through `changeAction` kept a file the field no longer showed.",
+      "contributors": [
+        "ahmadmustafa02"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/fix-cli-hgignore-staged-ancestor.md",
+      "sha256": "4480c9a84d0bbedae61ac1c3293950ebccd8c44d90ea92dfc2e57692cd0cdd7c",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A staged .hgignore whose nearest existing folder cannot be resolved now stops the run with ERR_CODEMOD_PROTECTION_SOURCE, naming the source, instead of a raw file-system error.",
+      "contributors": [
+        "SajanGhimire1"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/fix-cli-version-json-preflight.md",
+      "sha256": "2e2529fe82980d0c910edabfca2d28f7069d26c8ee9232928a15b20d95ec9efa",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "--version --json now reads only root options before --, so a literal `--version` or `-V` after `--` (such as `astryx search --json -- --version`) no longer exits early with a version envelope, while `search --version --json` and `--base @astryxdesign/core --version --json` still return the version envelope.",
+      "contributors": [
+        "SajanGhimire1"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/focus-ring-before-input.md",
+      "sha256": "5310f4b95a92d9d01c1338cd0767a61a4a9f55f9e229e57cf5f85b8f74403c3d",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Focus that Astryx moves before anyone presses a key or a pointer no longer draws the focus ring: the first control of a Dialog, AlertDialog, Popover, Lightbox, Drawer or DropdownMenu that opens then, and a trigger that focus returns to then, MobileNav's, DropdownMenu's and a ghost or secondary Selector's included. The first key without Meta, Alt or Control shows the ring where focus is, and Tab shows it on the next control.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/intl-polyfill-locales-docs.md",
+      "sha256": "f8a2a3c3ace441106b5cae60de6e17153b984efb6183e9a625539f10484c4f41",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The internationalization quick start explains what to do for a locale the browser has no date data for, such as Welsh, Irish or Scottish Gaelic in Chromium: load an `Intl` polyfill with the data of every locale the app shows, only where the browser lacks one of them or a date feature the polyfill checks.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/lightbox-support-arbitrary-react-content-items-2-zldm.md",
+      "sha256": "379493f0cc3e6c120c499f447aa1cba2a4419334dfbd1df9b9aabd1ee6dade46",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Lightbox's `media` takes custom items, `{type: 'custom', content, label, caption?}`, beside images and videos in one gallery, and `useLightbox` takes the same items. The required `label` names a custom item for screen readers. Custom content keeps its own keys and drags, and it never zooms. A caller's `onKeyDown` now runs before Lightbox's arrow keys and `+`, `-` and `0`, so `preventDefault()` there skips Lightbox's shortcut; before, Lightbox's shortcut ran first. A mouse click or a finger's tap on a video whose caption holds an image now keeps the viewer open; before, it closed the viewer.",
+      "contributors": [
+        "jiunshinn"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/linkify-url-trailing-punctuation.md",
+      "sha256": "b8c849904134708cf054147f409a634127a1fa19e7a3c0e18628d0e382a5296e",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`useLinkify` no longer links a `?`, `!`, `.`, `:`, `*`, `_` or `~` that ends a sentence after a URL, and it keeps one level of balanced parentheses inside the URL, such as `Mercury_(planet)`, as Markdown does; nested pairs, pairs that hold a comma, and full-width marks such as `。` are not handled. A URL that really ends in one of `?!.:*_~` now links without that character, and `https://` followed only by such characters stays plain text. Custom patterns match the same text, but a URL's new end can change which custom matches link: one that starts in a mark the URL used to end with now links on its own, and one that follows a `(...)` pair, such as `#123` in `https://example.com/a(b)#123`, is now part of the URL's link.",
+      "contributors": [
+        "abhiramshaji-cyber"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/media-theme-auto-newer-colors.md",
+      "sha256": "0e98a85f1b710c8cb540dd3d68f0da437ca51396ef3405b230e4b27c6a45b0ec",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`MediaTheme` with `mode=\"auto\"`, and `Toast`: a surface written in a newer color syntax, such as `oklch()` or `color-mix()`, is measured, so its text takes the side that reads. They measured the page behind the surface before, which could leave dark text on a dark panel or toast.",
+      "contributors": [
+        "muga-k"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/mobile-nav-toggle-empty-children.md",
+      "sha256": "6d4c7aef82b3da773570b61e478c55aaa5101c08766b8b1f35be793cf91a21dc",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "MobileNavToggle: `false`, `true` or an empty string as `children` keeps the menu icon. Before, the button had no icon.",
+      "contributors": [
+        "qaicore"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/numberinput-steps-through-every-point-of-a-decim-jqwn.md",
+      "sha256": "856923a2e0c1ac9d091850dd628815704dbf65d6190ec59631c06f40afff8b36",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`NumberInput` steps through every point of a decimal grid that starts at a non-zero `min`. With `min={5}` and `step={0.1}`, ArrowUp, the wheel and the increment stepper stopped at `5.1`, and the stepper showed as disabled; they now go on to `5.2`. Stepping down stalled the same way on other grids, such as at `10.3` with `min={10}`.",
+      "contributors": [
+        "xkjr"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/overflow-zero-width-gap.md",
+      "sha256": "c8ed910e6eea20636ba83fe9bd9fd0fd6efab0e4a50d499ae1f4ca9a966d4ac1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A multi-row `OverflowList` now counts the gap after a zero-width item when it packs rows, so an item that only fitted by ignoring that gap folds into the overflow indicator instead of wrapping past the last row.",
+      "contributors": [
+        "r1shabhsharma05"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/powersearch-leading-whitespace-slice.md",
+      "sha256": "441e9cbcaba0df43f2afd0c6d21fbaa5e5d581db79e0c3ec7144ce33e094b117",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`PowerSearch`: field-prefixed value suggestions now slice after leading whitespace and Unicode labels whose lowercase form changes length, instead of leaking characters from the field or operator prefix into the filter value or dropping matching enum suggestions.",
+      "contributors": [
+        "Geervan"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/quiet-roots-share.md",
+      "sha256": "3ee090a1646971ff00c63d524aaf12c8f41c4f29da1a291b6afc5e78dfc8755c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Keep the document theme when one of several independent React roots using `Theme` unmounts.",
+      "contributors": [
+        "nachogris-mafer"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/radio-checkbox-list-disabled-target.md",
+      "sha256": "5891b41ac77c01ed15d234d3550fb6d28e248f1286c67cea757e16856feed134",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`RadioList`'s `radio-list` and `CheckboxList`'s `checkbox-list` theme targets now reflect a disabled list as `data-disabled=\"disabled\"`, so a theme can style a disabled list's group element. No shipped theme styles it, so nothing changes on screen.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/reorder-session-full-order.md",
+      "sha256": "2e43398139c3ea0dc7af66b08b8298a4aaac3143fc1270dd69f6f7a278f7e340",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: the reorder session in `@astryxdesign/core/internal/reorder` can take the rows it reorders, their places in a longer order that is not all mounted, and a step that fits the drag preview to its row's layout. A Lab collection that mounts only some rows then reports each move and announces each place in its full order. The entry is not part of the public API. List, ListInput and TransferList do not change.",
+      "contributors": [
+        "humbertovirtudes"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-format-press-keeps-focus.md",
+      "sha256": "da41d2e67cac8c90b5b341b8bf7c3c2da6a723a7eacc366cd3c41fdd1c5866b5",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "RichTextEditorSelectionToolbar and RichTextEditorToolbar: a format button pressed from the keyboard keeps focus on the button. Before, focus moved back to the text with the words still selected, so the next key replaced them. A pointer press on a button that does not already have keyboard focus still leaves focus in the text.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-link-popover-keyboard-edit.md",
+      "sha256": "6c9e1e2e1b8174e82c50673216714bb98b006de42e897f8a05c487177aaf9166",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "RichTextEditorLinkPopoverPlugin: Enter or Space on the popover's Edit button opens the link form with focus in its address field, as a click on Edit and Cmd/Ctrl+K do. Before, the key press closed the popover and focus left the editor.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/richtext-wide-table-safari.md",
+      "sha256": "a932c74ead9af2f950cc17857ea608aaedc2dbae2fd9e367b539508524d662e5",
+      "packages": [
+        {
+          "name": "@astryxdesign/richtext",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "RichTextEditor, RichTextView: in Safari, a table wider than the editor keeps its column widths and scrolls inside its wrapper, as in other browsers and core Markdown, instead of squeezing to the editor's width and breaking its words one letter per line.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/section-stack-overflow-flex.md",
+      "sha256": "612e3273fda113eb0aa4d730a6d7a0912375389cb4257484782e555b907d7290",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Section takes `isScrollable` and StackItem takes `minWidth`, for multi-pane layouts. A scrollable Section scrolls its painted surface: its background and dividers stay put, its padding scrolls with the content, and inside a Stack it scrolls instead of growing. While its content overflows, the surface is a Tab stop and, with no `role`, a group named by the Section's `aria-label` (or a translated \"Content\"), so a pane of text scrolls from the keyboard. A Section without `isScrollable` renders as before. The name a scrolling LayoutContent, LayoutPanel, StackItem or Section gets by default (\"Content\") now loads no message formatter, so a page whose only translated text is that name, such as one with LayoutContent and StackItem, is about 3.3 KB gzip lighter; the name and its translations are unchanged. `StackItem` `minWidth` takes the same sizes as Stack's `width` and `maxWidth`: `size=\"fill\" minWidth={320}` grows into the free space but never shrinks below 320px, so the strip scrolls instead.",
+      "contributors": [
+        "AKnassa"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selectable-card-held-enter.md",
+      "sha256": "e0d33c3d44d5cc672b548269f29c638e491e5ca8b3f8d9fc299ee1f7f1b63b76",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "SelectableCard ignores the auto-repeat of a held Enter, so a held Enter is one press. A checkbox card no longer toggles on and off for as long as the key is down.",
+      "contributors": [
+        "dante01yoon"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-held-key-acts-once.md",
+      "sha256": "f68015e6a9ffabcfce918fa0b68892986046ddfca7b093c7c2e98b92f0b87c17",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "MultiSelector: Enter in the search field creates a typed option only on a new press. A repeat of an Enter that was pressed somewhere else used to create the option; now it creates nothing, as a held key's repeats do everywhere else in the menu.",
+      "contributors": [
+        "r1shabhsharma05"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-touch-search.md",
+      "sha256": "d02f334ec4756de9df5d1955ae2508bad10cc2d7ad2758412f094b944c15160b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Searchable Selector and MultiSelector touch sheets now open with focus on the panel instead of the search input. This lets people browse options without requesting the on-screen keyboard. Typing on a closed Selector trigger still opens and focuses search with the typed query. Desktop popovers continue to focus search when opened.",
+      "contributors": [
+        "korkt-kim"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/selector-trigger-text-own-direction.md",
+      "sha256": "8ddf0df0eacc7749c1b5b5fb5448b8a339ea131b87b551b6928cde425c2d7400",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On a right-to-left page, a Latin selected label in a Selector without `renderValue`, such as a product name that comes from data, keeps the order it was written in and is cut at its end: `iPhone 15 Pro Max 256GB` no longer shows as `… Pro Max 256GB`, and `C++` no longer reads `++C`. The same holds for a Latin placeholder string in a Selector, MultiSelector or ComplexSelector trigger and for a ComplexSelector's `triggerLabel` text. That text takes its own direction when it is in one script, and the trigger keeps the page's alignment.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/shared-option-highlight-listeners.md",
+      "sha256": "fc35dbdc0898a6cc1a64944829ec4800778133d2f7f7416ea247aa91b84ec805",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Option lists such as `Selector` and `Typeahead` share Core's input listeners while a keyboard move holds the highlight; a page handler that calls `stopPropagation()` on a pointer move or press on the window, or `stopImmediatePropagation()` on the document, no longer keeps the highlight held",
+      "contributors": [
+        "abhiramshaji-cyber"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/sidenav-selected-label-forced-colors.md",
+      "sha256": "f8d3833ec6800190c92cc9b97fde742115da1c62f765c90fd6a4839bfd35782a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "SideNavItem: the label of the selected item reads under forced colors in Chromium, on the `Highlight` fill, instead of vanishing into the text backplate. A selected TopNavItem in the mobile drawer gets the same fix when it shows its `label`; `children` that replace the label keep their own forced colors. Only the label opts out of the system colors; icons and an `endContent` Badge keep theirs. Fixes #15715.",
+      "contributors": [
+        "AndreRochaDev"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/slider-change-end-keyboard-rendered.md",
+      "sha256": "d9e7f65908e59f89ac61cabda5fb720052b034bb70566e336ff661fb563784b0",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Slider's `onChangeEnd` after a keyboard step (arrow, Page, Home or End) reports the value the owner renders when its answer to `onChange` changes the shown value, such as a clamp or snap to a new value, and keeps the Slider mounted and visible, as a pointer drag already does; a Slider the owner unmounts or remounts in `onChange` reports nothing for that step. When the shown value stays the same right after `onChange` (the owner rejects the step, clamps or snaps it back to the value it shows, or updates `value` later in a transition or after a promise), the step reports the value it emitted, as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/slider-forced-colors.md",
+      "sha256": "6806be4f37fdc33d20856372e29627354856491998303a9ce40479ccdab5501a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Slider`: the track, filled range, marks and thumb now show in forced colors, such as Windows contrast themes. Before, only its text and its keyboard focus ring did.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/slider-shortcut-chords.md",
+      "sha256": "9b2f0e8c082cec2f48321e050e9998367133839b152e76ead47b811974f98250",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`Slider` and the Table column resize handle leave shortcut chords to the browser: any key pressed with Command, Alt or Control, such as Command or Alt with ArrowLeft or ArrowRight (history navigation) or Control with Home or End, no longer steps the value or resizes the column and is not cancelled, so browser and app shortcuts still work while a thumb or handle has focus. Plain keys and Shift with an arrow act as before.",
+      "contributors": [
+        "r1shabhsharma05"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/stepper-disabled-bar-docs.md",
+      "sha256": "bd834fa3047f178f945cc2466605739f1db66f00da3d81252e4805131adb1f85",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Stepper: the spec and a source comment say a disabled step's progress bar carries `disabled` for themes, with no default paint.",
+      "contributors": [
+        "HelloOjasMutreja"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-column-header-groups.md",
+      "sha256": "5c4b6167fe4f0dec4a65abe26711a107129c08e193b522302d2da80fd7ede7fe",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "`useTableHeaderGroups` shows group headers above a data-driven Table's column headers from the columns' `headerGroups`, such as a \"Q1\" header over Jan, Feb and Mar. Each group header cell heads the columns it spans and follows hidden, moved, pinned and windowed columns.",
+      "contributors": [
+        "humbertovirtudes"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-header-groups-example.md",
+      "sha256": "11e8622e25f66ebcf3b6d6872199028e4d8a01e702bf9ec5aaef343d7797f13f",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "Add a live example block for `useTableHeaderGroups`: a sales table with Q1 and Q2 group headers over their months.",
+      "contributors": [
+        "humbertovirtudes"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-measured-row-heights.md",
+      "sha256": "695433469eb1f030fedc5fdf49b535e440ea3a832231953d58777995fccf07a3",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Table: `useTableRowsVirtualization` windows rows of different heights. `rowHeight` is now each row's minimum height and the estimate for rows that have not mounted; the Table measures each row when it mounts, so no row is clipped at `rowHeight` and one tall row no longer makes the Table render every row. Columns with a custom `renderCell`, the `useTableRowStatus` column and `textOverflow=\"wrap\"` stay windowed, where they rendered every row before. Their text wraps as it did, and windowed Tables without custom cells still truncate. A Table with custom cells that also passes `accessibility={tableAccessibilityGrid}` now windows its rows, so the grid module turns off and the table keeps its native Tab order. The hook's options are unchanged.",
+      "contributors": [
+        "bezabyte",
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-pinned-column-divider.md",
+      "sha256": "6dc3754cda0c1e27576bb4bd704e9e1cb66b2f8bacb483755d953503174fc8df",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Table: with column dividers (`dividers=\"grid\"` or `\"columns\"`), the divider beside a pinned column no longer lets the text of scrolled cells show through it as dots while the table scrolls sideways, in the header and in body rows.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/table-scroll-container.md",
+      "sha256": "b586482846a92650fcd877cdc8e0a7e2ded8d3ea63f4287645286aebdbfcb00c",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Table: the new `sticky` prop makes the header, and optionally a TableFooter, stick to whatever scrolls around the Table: the page, a pane, or the Table itself. (For a wide Table on a page, see below.) Pass it the capability `useTableSticky` returns, as in `const sticky = useTableSticky({isFooterSticky: true, headerOffset: 56}); <Table sticky={sticky} />`; a Table without it loads no sticky code. It works with data and with a Table built from parts; `useTableSticky` takes `isHeaderSticky` (default `true`), `isFooterSticky` (default `false`), `headerOffset` and `footerOffset` in pixels. A stuck header and footer have a solid surface: `--table-sticky-background` (the same as pinned columns), else the card color; a theme restyles them with `backgroundColor` on `table-header` and `table-footer`, and pinned header cells follow the header. A row brought into view by focus, `scrollIntoView` or a `#link` stops clear of the stuck header and footer. The CLI has a runnable example. With `sticky`, a Table that a Stack, flex or grid layout gives less height than its rows need scrolls its rows, with the header stuck inside it. Without `sticky`, Tables look and scroll as before, with one fix: a wide Table that a Stack, flex or grid layout already shrinks now scrolls the rows it used to cut off, with the same size and Tab stop.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": "`isScrollable={false}` makes the Table no scroll container, so the page or pane around it scrolls its rows and columns. With wide columns and `sticky`, the header stays stuck to the page in Chrome 156 and later; in Safari and Firefox it scrolls with the rows unless the Table has `isScrollable={false}` inside a scrolling pane, or sits in a Stack with a set height.\n\nIf your app has a sticky or fixed bar before a Table that uses `sticky`, give the bar a `z-index` of 1 or more, and pass its height as `headerOffset`.\n\nThanks to @bezabyte, whose page-sticky header proposal first asked for this."
+    },
+    {
+      "path": ".changeset/tap-keeps-pressed-control.md",
+      "sha256": "8cfc678a4f4dd728109dff210df0ca1721c80b19cf66ef6510b54c984f2f99d1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On a phone or tablet, a tap that began on a control's own box stays that control's when the control moves before the click and still gets the click. Since 0.7.34, a tap on Done in a List's reorder hint, made while the hint still followed its moved row, could turn on reorder mode for the row under the hint instead of ending it.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-build-iconless-base.md",
+      "sha256": "5ab6d21e24a4d66b959aa298969167d45a30c4a8231f54e9b42f7504f658a81c",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx theme build` no longer makes the built module import a package base theme that has no icons when the theme sets `icons` of its own, nor for `componentIcons` when the base has none. The app then loads only the theme's own.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-build-indicators.md",
+      "sha256": "9bf7889da0e35d79150cdd391c77ea73003ff70e3fd69671abb66bbb30561516",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx theme build` keeps a single theme's `indicators` in the built module, as it keeps `icons`. Indicators it cannot import, such as one defined in the theme file, are left out with a warning.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-build-runtime-variants.md",
+      "sha256": "5d485fddfb8cd5b1ebd134e2bbc50f3d8c6696d1cd88b60854312e8e1c1ffbdc",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Built themes now export their custom component prop values as `themeVariants`, beside the theme object, so `astryx component` can star them with a theme footnote (#5059). Each value is shown as the `prop:value` key it was declared with, so components with two extensible props, such as Banner `container` and `status`, say which prop accepts it. The export and `.variants.d.ts` use the same custom component prop values across root, `onDark`, and `onLight`, including custom Heading types. Only `.variants.d.ts` adds icon variant names to `IconVariantMap`. Built-in values and props without an augmentation point stay excluded. Every single-theme built module now exports `themeVariants` and declares it in its `.d.ts`; a theme without custom values exports an empty object, so a named import always resolves. A `--family` module exports none, and its type declarations name none.",
+      "contributors": [
+        "jiunshinn"
+      ],
+      "body": "[feat] `astryx --json component` and `component()` from `@astryxdesign/cli/api` carry `data.theme` on a detail or list result, and on each found detail row of a batch: the configured theme's `name`, its custom `values` by component and prop (the values the text marks with `*`), and `problem`, why a configured theme did not resolve, which the text prints as its `⚠ theme:` warning. It is null without a theme. Props, source, showcase, and blocks reads print no theme values and do not load the theme. A theme module that throws for another reason now fails the read with `ERR_THEME_LOAD` in JSON too, as in text."
+    },
+    {
+      "path": ".changeset/theme-no-fonts-fallback.md",
+      "sha256": "d5ecf127501c0891799e2642dec170c2b6a19d0d923d11a28288c1554421a715",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx theme add <slug> --no-fonts` records an intentional system-font fallback, leaves that theme's font stylesheet out of the generated module, and lets `astryx doctor` report the choice as passing. Later theme commands preserve the recorded choice; `theme remove <slug>` and then `theme add <slug>` load the fonts again (with `--package` when the theme comes from a package and another package or a local theme uses the same name; for the default theme beside others, `theme use` another theme first and `theme use <slug>` at the end). `--no-fonts` takes only a theme's name: with a shared theme (a folder, archive or URL), `--list`, or no name, it is refused, and a shared theme added under that name loads its fonts. A theme package whose module statically imports a stylesheet that loads its fonts refuses `--no-fonts` and names the package, and `astryx doctor` fails a recorded fallback whose theme module has come to import such a stylesheet. A CLI older than this one refuses a theme module that records the choice.",
+      "contributors": [
+        "bezabyte"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/theme-readmes-cli-bundle.md",
+      "sha256": "19bc19836dd3b45dc754bfbf67cefb494c3fb4fa1dc6841eaf92b94113ddcc77",
+      "packages": [
+        {
+          "name": "@astryxdesign/theme-butter",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-gothic",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-matcha",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-stone",
+          "bump": "patch"
+        },
+        {
+          "name": "@astryxdesign/theme-y2k",
+          "bump": "patch"
+        }
+      ],
+      "category": "docs",
+      "headline": "The Butter, Gothic, Matcha, Stone and Y2K READMEs say the CLI's theme bundle copies the theme's files when it is installed or packed, instead of asking you to keep a CLI copy in sync.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/token-chip-nested-in-card.md",
+      "sha256": "14886d8268ba7e851f7b9b1f93bac878e5c8b8fea87f82d8ce9cd758278ce54a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "A click on a clickable Token's icon or padding inside a ClickableCard, a clickable list row or a clickable table row now runs only the Token's action, as a click on its label already did; it no longer also runs the card's or row's action, and the card no longer shows a press for it.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/token-values-light-dark-and-color-mix.md",
+      "sha256": "26e3ea54a45014552f757355e24ece625a639dfd544ec0f46e43b39f43c23b7f",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`resolveThemeTokens`, `resolveThemeToken` and `useTheme().token()` resolve `light-dark()` and `color-mix()` in any letter case and `color-mix()` percentages written before the colour. They keep as written a `light-dark()` value with extra text or arguments, a `color-mix()` call with a third colour or a percentage outside 0–100% or written like `.%` or `1.2.3%`, and `color-mix(` text inside quotes or right after an ASCII letter, digit, `_` or `-`",
+      "contributors": [
+        "KRISHNA-MANOHAR123"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tooltip-before-input.md",
+      "sha256": "0c36d45e26dd8bacd4d05c66255f25e02feb59d9c62104883ef6ec62cf25fbc1",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "Tooltip, InfoTip, Button: a tooltip no longer opens on focus that arrives before anyone presses a key or a pointer, such as on the first control of a Dialog that is open when the page loads. It still opens on hover and on keyboard focus, and its text still describes the control. A text field's tooltip, a tooltip with `focusTrigger=\"always\"`, and the `disabledMessage` reason of a disabled form control, such as CheckboxInput, RadioList, SegmentedControl, Selector, Switch or Slider, open as before.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tooltip-shared-input-listeners.md",
+      "sha256": "e1feed4dcd25dee417c2d7bb4a44b53227abfd06530a2c8b5ff7538f5b52d0ec",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "`Tooltip`, `InfoTip` and `useTooltip` hear the end of a press on their trigger through Core's shared input listeners. When a page's own window handler calls `stopImmediatePropagation()` on that event, the tooltip still hears it if Core's shared listener was added first.",
+      "contributors": [
+        "arshgupta340"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/touch-band-disabled-unseen.md",
+      "sha256": "aa2facba630066932c6acbd8b929f562111824d656e89b3a74ffd851eff7e717",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "On a touch screen, a tap on a disabled Link, clickable Token or list row (`Item`) with an action beside a small Button no longer presses the Button. A disabled Link, clickable Token or list row with an action (`onClick`, `href` or a delegated control) now takes the pointer like other disabled controls: a click or tap on it runs nothing, including the app's own pointer and mouse handlers, and no longer reaches what is under or around it, so inside a clickable card, list row or table row it no longer runs that card's or row's action. A disabled row with no action is still part of the card or row around it. An enabled control an app puts inside a disabled list row, or at the end of a disabled Token, now takes a click or tap and runs its own action; before, the click went to whatever was under the disabled control. It already worked from the keyboard. A disabled clickable Token shows no hover or press. A disabled Link's `tooltip` now opens on hover and tap.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tree-focus-root-scoped-rows.md",
+      "sha256": "e498e4b3026c8e15cfe18e0962d5f22c6c36542d0eaec8938c86c41e532036c9",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`useTreeFocus`: when the item selector is scoped to the container, arrow keys move to the next or previous enabled row instead of jumping to the first or last row. With roving tabindex, focusing a control in an enabled row moves the Tab stop to that row. This fix covers trees in the page's own document, outside shadow roots.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/tree-held-activation-key.md",
+      "sha256": "5a34f186ec1108093126bd5c9ab83845c95184a9858193af5207b45cc043e42a",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "TreeList and useTreeFocus ignore the auto-repeat of a held Enter or Space, so a held key is one press. A parent row no longer expands and collapses, and a row's action no longer runs again, for as long as the key is down.",
+      "contributors": [
+        "popsiclelmlm"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/typeahead-and-tokenizer-add-a-controlled-api-to--l7mf.md",
+      "sha256": "4756dd6887ba82864d537462f44466317b9f47da881f2c9260346b0b34906295",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "feat",
+      "headline": "Typeahead, Tokenizer and BaseTypeahead take `defaultQuery`, and their `handleRef` gets `setQuery(text)`, so an app can start and change the typed text while the field keeps owning it. `setQuery` reports through `onChangeQuery` and never changes the selection (on Typeahead the text waits behind a selected value's Token and shows when the app clears the value; a clear by the person empties it); it moves focus only in Tokenizer's open sheet, to the search field, when its search removes the focused row: a focused, enabled field searches the text at once, and an unfocused field searches it on its next focus. Called inside `onChange`, it sets the text that stays after the pick. In Tokenizer's bottom sheet, the closed field shows the text after any tokens, in place of the placeholder, and the next open searches it; `handleRef.open()` now opens the sheet, and `close()` still does nothing there.",
+      "contributors": [
+        "mvanhorn"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/typeahead-query-docs-wording.md",
+      "sha256": "e2d9434575d0840d5a1320d3ba3af6d12a99236cad004313a841319402c3783b",
+      "packages": [
+        {
+          "name": "@astryxdesign/core",
+          "bump": "patch"
+        }
+      ],
+      "category": "chore",
+      "headline": "Internal: `Typeahead`'s `onChangeQuery` docs list a clear that empties the text among the changes it reports, and the bottom sheet's internal notes say it mounts from `handleRef.open()` as well as a press. Behavior is unchanged.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/upgrade-integration-not-installed.md",
+      "sha256": "136721eda1d56bed59afffc044b48712039c90c3dc61fb455eac03db589dcb14",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx upgrade --integration <package>` now exits 1 with `ERR_INVALID_ARGUMENT` before it changes any file when the package is not installed and the project is not already up to date. Before, the Core codemods rewrote the project first and the run stopped after them, leaving it half upgraded. Install the package, or leave out `--integration`, and run the upgrade again.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/upgrade-json-skipped-codemods.md",
+      "sha256": "7cbfa2e11464265ba8bef24a8591052bcae6a33a70979ee9cada17e1b83dabe3",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx upgrade --json` and `upgrade()` name each integration whose codemods were skipped, with the reason, in an optional `issues` list. The text output now prints the reason too, and no longer says the code is up to date after a skip. What runs and the exit code do not change.",
+      "contributors": [
+        "cixzhang"
+      ],
+      "body": ""
+    },
+    {
+      "path": ".changeset/upgrade-skip-codemod-unknown-name.md",
+      "sha256": "dc4b7e932e6417c1cfc4624b9da1f04391ff0312aa06f8eee4dd7a9f51c8f61d",
+      "packages": [
+        {
+          "name": "@astryxdesign/cli",
+          "bump": "patch"
+        }
+      ],
+      "category": "fix",
+      "headline": "`astryx upgrade --skip-codemod <name>` now stops with `ERR_UNKNOWN_CODEMOD` before it changes any file when the name is a likely typo of one of the upgrade's codemods and no codemod of another release, and names the codemod it probably means: \"`foo-bra` isn't a codemod in this upgrade. Did you mean `foo-bar`?\". Before, a misspelled name was ignored and the codemod it meant to hold back ran. Any other name that matches none of the upgrade's codemods, such as a codemod of another release, prints a warning and the run goes on as before. No name is checked while an integration's codemods cannot be read, because the config loads only after a Core codemod repairs it or the integration fails to load, or when the CLI is older than the installed Core. An empty name exits 1 with `ERR_INVALID_ARGUMENT`.",
+      "contributors": [
+        "abhiramshaji-cyber"
+      ],
+      "body": ""
+    }
+  ]
+}
