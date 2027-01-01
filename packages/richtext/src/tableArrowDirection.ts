@@ -29,10 +29,11 @@ import {
 } from 'lexical';
 
 /**
- * Whether the text at one edge reads right to left: the nearest character
- * with a direction, past punctuation and spaces, is a right-to-left letter.
- * A digit, Arabic-Indic ones included, or a left-to-right letter there leaves
- * the edge mixed, and a mixed edge keeps the table plugin's behavior.
+ * Whether the text at one edge reads in the table's right-to-left direction:
+ * the nearest letter is a right-to-left one, or the text has no letter or
+ * digit. A digit there, Arabic-Indic ones included, leaves the edge mixed, as
+ * a left-to-right letter does, and a mixed edge keeps the table plugin's
+ * behavior.
  */
 function edgeReadsRightToLeft(text: string, fromEnd: boolean): boolean {
   const characters = [...text];
@@ -40,12 +41,11 @@ function edgeReadsRightToLeft(text: string, fromEnd: boolean): boolean {
     if (/\p{N}/u.test(character)) {
       return false;
     }
-    const direction = getTextDirection(character);
-    if (direction != null) {
-      return direction === 'rtl';
+    if (/\p{L}/u.test(character)) {
+      return getTextDirection(character) === 'rtl';
     }
   }
-  return false;
+  return true;
 }
 
 /** Presses already handed on as the other key. */

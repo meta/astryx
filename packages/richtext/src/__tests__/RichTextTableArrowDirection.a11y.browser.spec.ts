@@ -212,15 +212,21 @@ test.describe('a right-to-left table with right-to-left text', () => {
     }
   });
 
-  test('punctuation at the edge of right-to-left text is part of the text', async ({
+  test('punctuation or emoji at the edge of right-to-left text, or a cell of punctuation only, is part of the text', async ({
     page,
   }) => {
-    // The nearest letter past the punctuation reads right to left, so the key
-    // that points into the text moves the caret into it.
+    // The nearest letter past the punctuation or emoji reads right to left, or
+    // the cell has no letter and takes the table's direction, so the key that
+    // points into the text moves the caret into it.
     for (const [text, at, key] of [
       ['אחראי.', 'end', 'ArrowRight'],
       ['מי אחראי?', 'end', 'ArrowRight'],
       ['(אחראי)', 'start', 'ArrowLeft'],
+      ['תודה 👍', 'end', 'ArrowRight'],
+      ['תודה ❤️', 'end', 'ArrowRight'],
+      ['👍 תודה', 'start', 'ArrowLeft'],
+      ['-', 'end', 'ArrowRight'],
+      ['-', 'start', 'ArrowLeft'],
     ] as const) {
       await caretAt(page, HEBREW[1], 'end');
       await page.keyboard.press('Shift+Home');
