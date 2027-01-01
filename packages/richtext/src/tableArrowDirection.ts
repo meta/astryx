@@ -49,9 +49,6 @@ function edgeReadsRightToLeft(text: string, fromEnd: boolean): boolean {
   return true;
 }
 
-/** Presses already handed on as the other key. */
-const handedOn = new WeakSet<KeyboardEvent>();
-
 /**
  * Turns an arrow press in a right-to-left table toward its own side. At the
  * text edge the key points into, it returns true without preventing the
@@ -62,6 +59,7 @@ function $turn(
   editor: LexicalEditor,
   event: KeyboardEvent,
   isLeft: boolean,
+  handedOn: WeakSet<KeyboardEvent>,
 ): boolean {
   const selection = $getSelection();
   // A press with Shift extends the selection; the table plugin keeps it.
@@ -100,14 +98,16 @@ export const TableArrowDirectionExtension: AnyLexicalExtensionArgument =
   defineExtension({
     name: '@astryxdesign/richtext/TableArrowDirection',
     register: editor => {
+      // Presses already handed on as the other key, per editor.
+      const handedOn = new WeakSet<KeyboardEvent>();
       const unregisterLeft = editor.registerCommand(
         KEY_ARROW_LEFT_COMMAND,
-        event => $turn(editor, event, true),
+        event => $turn(editor, event, true, handedOn),
         COMMAND_PRIORITY_CRITICAL,
       );
       const unregisterRight = editor.registerCommand(
         KEY_ARROW_RIGHT_COMMAND,
-        event => $turn(editor, event, false),
+        event => $turn(editor, event, false, handedOn),
         COMMAND_PRIORITY_CRITICAL,
       );
       return () => {
