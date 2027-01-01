@@ -19,6 +19,56 @@ describe('diffInlineRanges', () => {
     expect(changed(b, result.new)).toEqual(['quantity']);
   });
 
+  it.each([
+    [
+      'German',
+      'let größe = max + 1;',
+      'let größer = max + 1;',
+      'größe',
+      'größer',
+    ],
+    [
+      'Russian',
+      'return "Новый заказ";',
+      'return "Новая заказ";',
+      'Новый',
+      'Новая',
+    ],
+    // The accent is its own code point in decomposed text.
+    [
+      'decomposed French',
+      'le cafe\u0301 noir est',
+      'le cafe\u0301s noir est',
+      'cafe\u0301',
+      'cafe\u0301s',
+    ],
+    // A zero-width non-joiner sits inside the word.
+    [
+      'Persian',
+      'x = "او می\u200Cرود امروز"',
+      'x = "او می\u200Cروم امروز"',
+      'می\u200Cرود',
+      'می\u200Cروم',
+    ],
+  ])('reports whole changed words in %s', (_, a, b, oldWord, newWord) => {
+    const result = diffInlineRanges(a, b, 'word');
+    expect(changed(a, result.old)).toEqual([oldWord]);
+    expect(changed(b, result.new)).toEqual([newWord]);
+  });
+
+  it.each([
+    ['Chinese', '今天天气很好', '今天天气不好', '很', '不'],
+    ['Japanese', 'これはペンです', 'これはペンだす', 'で', 'だ'],
+    ['Thai', 'ฉันกินข้าว', 'ฉันกินข้าย', 'ว', 'ย'],
+  ])(
+    'reports only the changed characters in %s, which has no spaces between words',
+    (_, a, b, oldText, newText) => {
+      const result = diffInlineRanges(a, b, 'word');
+      expect(changed(a, result.old)).toEqual([oldText]);
+      expect(changed(b, result.new)).toEqual([newText]);
+    },
+  );
+
   it('marks nothing past 10,000 token edits, also when one side only adds', () => {
     const items = (count: number) =>
       Array.from({length: count}, (_, i) => i + 1).join(', ');
