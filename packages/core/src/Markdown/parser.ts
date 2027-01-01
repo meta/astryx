@@ -915,7 +915,6 @@ interface ListItemScope {
   readonly base: number;
   /** Where the item's content starts: past the marker and its spaces. */
   readonly content: number;
-  readonly ordered: boolean;
 }
 
 /**
@@ -936,67 +935,108 @@ function listItemScopeOf(line: string): ListItemScope | null {
   return {
     base: marker[1].length,
     content: spacesAfter >= 4 ? markerEnd : markerEnd + spacesAfter,
-    ordered: marker[2] !== '-' && marker[2] !== '*' && marker[2] !== '+',
   };
 }
 
 /** What a line does to the top-level code fence. */
 type TopLevelFenceEvent = 'open' | 'close' | 'inside' | null;
 
+/** An open list item, or an open blockquote when it has no `scope`. */
+interface OpenContainer {
+  readonly scope: ListItemScope | null;
+  /** The content read so far, without its markers and indentation. */
+  readonly content: string[];
+  /** Follows `content` as far as it was needed: most content never is. */
+  blocks: OpenBlocks | null;
+  blocksRead: number;
+}
+
+/** The blocks that the lines read so far leave open at the top level. */
+interface OpenBlocks {
+  /** Whether a code fence is open. */
+  readonly open: boolean;
+  /** Whether a paragraph is open, in the innermost open container. */
+  endsInParagraph(): boolean;
+  read(lines: ReadonlyArray<string>, index: number): TopLevelFenceEvent;
+}
+
 /**
  * Follows the code fences that open at the top level of a document, a line at
- * a time, as the block parser reads them. A fence indented into an open list
- * item belongs to that item, whose own parse reads it: it neither opens nor
+ * a time, as the block parser reads them. A fence in an open list item or
+ * blockquote belongs to it, whose own parse reads it: it neither opens nor
  * closes a top-level fence, so a list step's fence closed at the margin leaves
  * the margin line to open a fence of its own, as the full parse does. Scanners
  * that run outside the block parser — streaming settlement, link definitions,
  * display-math trimming — share it so they pair fences the same way.
  */
-function topLevelFences(): {
-  readonly open: boolean;
-  read(lines: ReadonlyArray<string>, index: number): TopLevelFenceEvent;
-} {
+function topLevelFences(depth = 0): OpenBlocks {
   let fence = '';
-  // The outermost open list item, and what it last read. After a blank line
-  // inside the item, the parser keeps only lines indented to its content.
-  let item: ListItemScope | null = null;
+  let container: OpenContainer | null = null;
+  // A list item that had a blank line keeps only lines indented to its
+  // content, whatever it ends in.
   let itemHadBlank = false;
-  let itemFence = '';
-  let itemEndsInParagraph = false;
-  // An open top-level paragraph, and whether it is a blockquote's.
-  let paragraphOpen = false;
-  let paragraphQuoted = false;
+  // The last block outside a container. A `tableHeader` is a paragraph until a
+  // separator follows it. `null` is a place where a link definition can start.
+  let leaf: 'paragraph' | 'tableHeader' | 'table' | 'other' | null = null;
 
-  const isHeadingOrBreak = (text: string) =>
-    /^ {0,3}#{1,6}(?:[ \t]|$)/.test(text) || isHorizontalRule(text);
+  const openContainer = (scope: ListItemScope | null, content: string) => {
+    container = {scope, content: [content], blocks: null, blocksRead: 0};
+    itemHadBlank = false;
+  };
 
-  /** Reads a line of the open item, without the item's indentation. */
-  const readItemLine = (text: string) => {
-    if (itemFence !== '') {
-      if (closesFence(text, itemFence)) {
-        itemFence = '';
+  const endsInParagraph = (): boolean => {
+    if (container == null) {
+      return leaf === 'paragraph' || leaf === 'tableHeader';
+    }
+    if (depth >= MAX_BLOCK_NESTING) {
+      return true;
+    }
+    const {content} = container;
+    const blocks = (container.blocks ??= topLevelFences(depth + 1));
+    for (; container.blocksRead < content.length; container.blocksRead++) {
+      blocks.read(content, container.blocksRead);
+    }
+    return blocks.endsInParagraph();
+  };
+
+  /** Reads a line of the open container, or returns false when it ends it. */
+  const readContainerLine = (
+    {scope, content}: OpenContainer,
+    lines: ReadonlyArray<string>,
+    index: number,
+  ): boolean => {
+    const line = lines[index];
+    if (scope == null) {
+      if (QUOTE_MARKER.test(line)) {
+        content.push(quotedContent(line));
+        return true;
       }
-      itemEndsInParagraph = false;
-      return;
+    } else {
+      const indent = getIndent(line);
+      if (itemHadBlank) {
+        return indent >= scope.content;
+      }
+      if (indent > scope.base) {
+        content.push(line.slice(Math.min(indent, scope.content)));
+        return true;
+      }
     }
-    const opening = FENCE_LINE.exec(text);
-    if (opening != null) {
-      itemFence = opening[2];
-      itemEndsInParagraph = false;
-      return;
+    // Only an open paragraph takes a line without the container's markers.
+    if (
+      !canContinueParagraphLazily(lines, index, scope != null) ||
+      !endsInParagraph()
+    ) {
+      return false;
     }
-    // A marker alone under paragraph text continues it; elsewhere it opens an
-    // empty nested item, which holds no paragraph.
-    itemEndsInParagraph =
-      text.trim() !== '' &&
-      !isHeadingOrBreak(text) &&
-      (itemEndsInParagraph || !EMPTY_ITEM_LINE.test(text));
+    content.push(scope == null ? line : line.trimStart());
+    return true;
   };
 
   return {
     get open() {
       return fence !== '';
     },
+    endsInParagraph,
     read(lines, index) {
       const line = lines[index];
       if (fence !== '') {
@@ -1007,58 +1047,60 @@ function topLevelFences(): {
         return 'inside';
       }
       if (line.trim() === '') {
-        itemHadBlank = item != null;
-        paragraphOpen = false;
+        // A blank line ends a blockquote, but not a list item.
+        if (container?.scope == null) {
+          container = null;
+        }
+        itemHadBlank = true;
+        leaf = null;
         return null;
       }
-      const indent = getIndent(line);
+      if (container != null) {
+        if (readContainerLine(container, lines, index)) {
+          return null;
+        }
+        container = null;
+        leaf = 'other';
+      }
+      if (leaf === 'tableHeader' && isTableSeparator(line)) {
+        leaf = 'table';
+        return null;
+      }
       if (
-        item != null &&
-        (itemHadBlank ? indent >= item.content : indent > item.base)
+        leaf === 'table'
+          ? line.includes('|')
+          : endsInParagraph() && !isBlockStart(line)
       ) {
-        readItemLine(line.slice(Math.min(indent, item.content)));
+        leaf = leaf === 'table' ? 'table' : 'paragraph';
+        return null;
+      }
+
+      const opening = FENCE_LINE.exec(line);
+      if (opening != null) {
+        fence = opening[2];
+        leaf = null;
+        return 'open';
+      }
+      if (QUOTE_MARKER.test(line)) {
+        openContainer(null, quotedContent(line));
         return null;
       }
       const scope = listItemScopeOf(line);
-      // A number other than 1 cannot interrupt an open paragraph, nor can a
-      // marker alone on its line, unless it ends a blockquote.
-      const opensItem =
-        !paragraphOpen ||
-        item != null ||
-        /^ {0,9}(?:[-*+]|0*1[.)]) /.test(line) ||
-        (paragraphQuoted && /^ {0,9}(?:[-*+]|0*1[.)])\r?$/.test(line));
-      if (scope != null && opensItem) {
-        item = scope;
-        itemHadBlank = false;
-        itemFence = '';
-        itemEndsInParagraph = false;
-        paragraphOpen = false;
-        readItemLine(line.slice(scope.content));
+      if (scope != null) {
+        openContainer(scope, line.slice(scope.content));
         return null;
-      }
-      const opening = FENCE_LINE.exec(line);
-      if (opening != null) {
-        item = null;
-        paragraphOpen = false;
-        fence = opening[2];
-        return 'open';
       }
       if (
-        item != null &&
-        !itemHadBlank &&
-        itemEndsInParagraph &&
-        canContinueParagraphLazily(lines, index)
+        /^ {0,3}#{1,6} /.test(line) ||
+        isHorizontalRule(line) ||
+        (leaf == null && matchLinkDefinition(line) != null)
       ) {
-        // A lazy continuation line of the item's paragraph.
-        return null;
+        leaf = null;
+      } else if (standaloneImageOf(line) != null) {
+        leaf = 'other';
+      } else {
+        leaf = line.includes('|') ? 'tableHeader' : 'paragraph';
       }
-      item = null;
-      const text = quotedContent(line);
-      paragraphQuoted =
-        QUOTE_MARKER.test(line) || (paragraphOpen && paragraphQuoted);
-      paragraphOpen =
-        !isHeadingOrBreak(text) &&
-        (paragraphOpen || !EMPTY_ITEM_LINE.test(text));
       return null;
     },
   };
@@ -3192,6 +3234,18 @@ function quotedContent(line: string): string {
   return line.replace(/^ {0,3}>[ \t]?/, '');
 }
 
+/** The image a line holds on its own, or null when its URL is unsafe. */
+function standaloneImageOf(line: string): {alt: string; url: string} | null {
+  const match = line.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
+  if (match == null || line.trim() !== match[0]) {
+    return null;
+  }
+  const url = normalizedMarkdownDestination(
+    decodeLinkDestination(inlineDestination(match[2])),
+  );
+  return isSafeMarkdownParserUrl(url) ? {alt: match[1], url} : null;
+}
+
 /**
  * Returns true when a line could start a new block — used to stop paragraph
  * continuation.  Every regex here uses bounded or single-class quantifiers
@@ -3880,21 +3934,12 @@ function parseMarkdownImpl(
     // --- Standalone image ---
     // An unsafe src falls through to the paragraph path and renders as
     // literal text, the same rule the inline image path applies.
-    const imageMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
-    const imageSrc = imageMatch
-      ? normalizedMarkdownDestination(
-          decodeLinkDestination(inlineDestination(imageMatch[2])),
-        )
-      : '';
-    if (
-      imageMatch &&
-      line.trim() === imageMatch[0] &&
-      isSafeMarkdownParserUrl(imageSrc)
-    ) {
+    const image = standaloneImageOf(line);
+    if (image != null) {
       pushBlock({
         type: 'image',
-        alt: imageAlt(imageMatch[1], opts, 'default'),
-        url: imageSrc,
+        alt: imageAlt(image.alt, opts, 'default'),
+        url: image.url,
       });
       index++;
       continue;

@@ -26,6 +26,26 @@ function blocks(markdown: string): string {
 const A = 'listItem[paragraph["a"]]';
 const B = 'listItem[paragraph["b"]]';
 
+/** Streams `markdown` a character at a time, and at once, to its full parse. */
+function expectStreamsToFullParse(markdown: string): void {
+  for (const sourceRanges of [false, true]) {
+    const full = parseMarkdown(markdown, {sourceRanges});
+    const state = createIncrementalState();
+    let streamed = parseMarkdownIncremental('', state, {sourceRanges});
+    for (let end = 1; end <= markdown.length; end++) {
+      streamed = parseMarkdownIncremental(markdown.slice(0, end), state, {
+        sourceRanges,
+      });
+    }
+    expect(streamed).toEqual(full);
+    expect(
+      parseMarkdownIncremental(markdown, createIncrementalState(), {
+        sourceRanges,
+      }),
+    ).toEqual(full);
+  }
+}
+
 describe('a list marker alone on its line opens an empty item (CommonMark 0.31 ยง5.2)', () => {
   it.each([
     ['between two bullets', '- a\n-\n- b', `list[${A}, listItem[], ${B}]`],
@@ -52,10 +72,11 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 ย
     expect(blocks(markdown).replaceAll('\\r', '')).toBe(expected);
   });
 
-  it('keeps the list after it in the same numbering', () => {
-    const [list, ...rest] = parseMarkdown('3. a\n4.\n5. b');
+  it('starts a numbered list at its number', () => {
+    const [list, ...rest] = parseMarkdown('3.\n4. b');
     expect(rest).toEqual([]);
     expect(list).toMatchObject({type: 'list', ordered: true, start: 3});
+    expect(list).toHaveProperty('items.length', 2);
   });
 
   it.each([
@@ -78,18 +99,38 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 ย
       '- a\n- -\nx\n  ```\n\nend\n',
     ],
     ['after a blockquote, holding a fence', '> a\n-\n  ```\n```\n\nend\n'],
+    [
+      'below a nested item, then text and a fence',
+      '- a\n  - b\n  -\nx\n  ```\n\nend\n',
+    ],
+    [
+      'below a nested number, then text and a fence',
+      '1. a\n   1. b\n   2.\nx\n   ```\n\nend\n',
+    ],
+    [
+      'below a blockquote in an item, then text and a fence',
+      '- a\n  > b\n  -\nx\n  ```\n\nend\n',
+    ],
+    [
+      'in a blockquote, then text, a marker and a fence',
+      '> - a\n> -\nx\n-\n  ```\n\nend\n',
+    ],
+    ['after a table, holding a fence', 'a|b\n-|-\n-\n  ```\n\nend\n'],
+    ['after an image, holding a fence', '![a](b.png)\n-\n  ```\n\nend\n'],
+    ['after a link definition, holding a fence', '[a]: /b\n-\n  ```\n\nend\n'],
   ])('streams empty items %s to the full parse', (_, markdown) => {
-    for (const sourceRanges of [false, true]) {
-      const state = createIncrementalState();
-      let streamed = parseMarkdownIncremental('', state, {sourceRanges});
-      for (let end = 1; end <= markdown.length; end++) {
-        streamed = parseMarkdownIncremental(markdown.slice(0, end), state, {
-          sourceRanges,
-        });
-      }
-      expect(streamed).toEqual(parseMarkdown(markdown, {sourceRanges}));
-    }
+    expectStreamsToFullParse(markdown);
   });
+
+  it.each([
+    ['under a blank quoted line', '> a\n>\nb\n-\n  ```\n\nend\n'],
+    ['under text after an empty quote', '>\nb\n-\n  ```\n\nend\n'],
+  ])(
+    'streams a marker in paragraph text %s to the full parse',
+    (_, markdown) => {
+      expectStreamsToFullParse(markdown);
+    },
+  );
 
   it.each([
     ['- a\n-', '- a'],
