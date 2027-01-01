@@ -17,6 +17,7 @@ verified_by:
     packages/richtext/src/markdownTable.test.tsx,
     packages/richtext/src/publicSurface.test.ts,
     packages/richtext/src/__tests__/RichTextEditorTablePluginAudit.a11y.chromium.spec.ts,
+    packages/richtext/src/__tests__/RichTextTableArrowDirection.a11y.browser.spec.ts,
   ]
 modules: []
 families: []
@@ -32,7 +33,10 @@ system_specs: [spec:AST-061/DEC-8, spec:AST-062]
 
 ```json
 {
-  "paths": ["packages/richtext/src/RichTextEditorTablePlugin.tsx"]
+  "paths": [
+    "packages/richtext/src/RichTextEditorTablePlugin.tsx",
+    "packages/richtext/src/tableArrowDirection.ts"
+  ]
 }
 ```
 
@@ -44,7 +48,7 @@ system_specs: [spec:AST-061/DEC-8, spec:AST-062]
 | Behavior                | The built-in table plugin of RichTextEditor and RichTextView. A table keeps its merged cells when a document opens and when a table is pasted; `hasCellMerge={false}` splits them into single cells.   |
 | End-user impact         | People read and edit tables with merged cells as they were made, and move between cells with the arrow keys.                                                                                           |
 | Builder impact          | None by default. A product that wants single cells passes `plugins={{table: <RichTextEditorTablePlugin hasCellMerge={false} />}}`.                                                                     |
-| Compatibility/readiness | Released export. Draft observational record of shipped behavior. FR4 gap: in a right-to-left table, at the edge of a right-to-left cell's text, an arrow key moves to the cell on the opposite side.   |
+| Compatibility/readiness | Released export. Draft observational record of shipped behavior.                                                                                                                                       |
 | Review checks           | Reject a plugin that renders an element, a table that splits merged cells by default, or `hasCellMerge={false}` that keeps them in RichTextView.                                                       |
 | Governing rules         | `spec:AST-061/DEC-8`; `spec:AST-062` FR3; `design:bidirectionality` DR6, DR11.                                                                                                                         |
 
@@ -109,12 +113,12 @@ Consumer migration instructions belong in consumer docs and release notes.
 Draft requirements identify their basis so observed code is not mistaken for an
 intentional decision. A `current` contract contains no unresolved rows.
 
-| ID  | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                     | Basis                               | Draft review state |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------ |
-| FR1 | RichTextEditor and RichTextView render this plugin as their built-in table plugin. A named `table` entry replaces it; an element that renders nothing turns tables off.                                                                                                                                                                                                                                                                 | `spec:AST-061/DEC-8`                | settled            |
-| FR2 | A table keeps its merged cells when a document opens and when a table is pasted. With `hasCellMerge={false}`, merged cells split into single cells at the same moments, in RichTextEditor and RichTextView alike.                                                                                                                                                                                                                       | `spec:AST-062` FR3                  | settled            |
-| FR3 | The plugin renders no element of its own, so it takes no base props and no `ref`.                                                                                                                                                                                                                                                                                                                                                       | `spec:AST-061/DEC-8`                | settled            |
-| FR4 | Where an arrow key moves the caret out of a cell whose text reads in the table's direction, it moves to the neighbouring cell on that key's side: ArrowLeft to the cell on the left, ArrowRight to the cell on the right, in both page directions. FR4 gap: in a right-to-left table, at the edge of such a cell's text an arrow key moves to the next or previous cell in reading order, so it moves to the cell on the opposite side. | `design:bidirectionality` DR6, DR11 | settled            |
+| ID  | Candidate invariant                                                                                                                                                                                                                                | Basis                               | Draft review state |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ------------------ |
+| FR1 | RichTextEditor and RichTextView render this plugin as their built-in table plugin. A named `table` entry replaces it; an element that renders nothing turns tables off.                                                                            | `spec:AST-061/DEC-8`                | settled            |
+| FR2 | A table keeps its merged cells when a document opens and when a table is pasted. With `hasCellMerge={false}`, merged cells split into single cells at the same moments, in RichTextEditor and RichTextView alike.                                  | `spec:AST-062` FR3                  | settled            |
+| FR3 | The plugin renders no element of its own, so it takes no base props and no `ref`.                                                                                                                                                                  | `spec:AST-061/DEC-8`                | settled            |
+| FR4 | Where an arrow key moves the caret out of a cell whose text reads in the table's direction, it moves to the neighbouring cell on that key's side: ArrowLeft to the cell on the left, ArrowRight to the cell on the right, in both page directions. | `design:bidirectionality` DR6, DR11 | settled            |
 
 ### Structure
 
@@ -172,14 +176,14 @@ No component-local design decision.
 
 ## Verification map
 
-| Contract | Verification                                                                                                                           | Representative states                                       | Mutation or failure expectation                                             | Audit section |
-| -------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- | ------------- |
-| FR1      | `RichTextEditor.namedPlugins.test.tsx` named-entry and view cases                                                                      | built-in, replaced, turned off                              | A built-in that stays after a `table` entry fails.                          | —             |
-| FR2      | `markdownTable.test.tsx` merged-cell cases (opened document, editor and view); `RichTextEditorTablePlugin.test.tsx` pasted-table cases | opened, pasted; default and `hasCellMerge={false}`          | Ignoring `hasCellMerge` fails the split cases.                              | —             |
-| FR3      | `publicSurface.test.ts`                                                                                                                | exports                                                     | A changed export list fails.                                                | —             |
-| FR4      | audit spec cells-ltr case; no committed check covers the gap                                                                           | left to right; right-to-left words in a right-to-left table | A left-to-right arrow that moves the wrong way fails cells-ltr.             | —             |
-| AR1      | audit spec wide-ltr case                                                                                                               | 390 px touch screen                                         | A caret that cannot reach the last column, or an unscrolled wrapper, fails. | —             |
-| AR2      | audit spec cells-ltr case                                                                                                              | caret in a cell                                             | Focus kept in the editor after Escape then Tab fails.                       | —             |
+| Contract | Verification                                                                                                                           | Representative states                                       | Mutation or failure expectation                                                             | Audit section |
+| -------- | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------- |
+| FR1      | `RichTextEditor.namedPlugins.test.tsx` named-entry and view cases                                                                      | built-in, replaced, turned off                              | A built-in that stays after a `table` entry fails.                                          | —             |
+| FR2      | `markdownTable.test.tsx` merged-cell cases (opened document, editor and view); `RichTextEditorTablePlugin.test.tsx` pasted-table cases | opened, pasted; default and `hasCellMerge={false}`          | Ignoring `hasCellMerge` fails the split cases.                                              | —             |
+| FR3      | `publicSurface.test.ts`                                                                                                                | exports                                                     | A changed export list fails.                                                                | —             |
+| FR4      | `RichTextTableArrowDirection.a11y.browser.spec.ts`; audit spec cells-ltr case                                                          | left to right; right-to-left words in a right-to-left table | An arrow that moves to the other side, in either direction, fails the arrow-direction spec. | —             |
+| AR1      | audit spec wide-ltr case                                                                                                               | 390 px touch screen                                         | A caret that cannot reach the last column, or an unscrolled wrapper, fails.                 | —             |
+| AR2      | audit spec cells-ltr case                                                                                                              | caret in a cell                                             | Focus kept in the editor after Escape then Tab fails.                                       | —             |
 
 ## Decision log
 
