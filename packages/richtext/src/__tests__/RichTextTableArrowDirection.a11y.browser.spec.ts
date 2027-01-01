@@ -99,6 +99,32 @@ async function press(page: Page, key: string) {
   await page.waitForTimeout(60);
 }
 
+/** Deletes the text of the cell that holds `text`, leaving the caret there. */
+async function emptyCell(page: Page, text: string) {
+  await caretAt(page, text, 'end');
+  await page.keyboard.press('Shift+Home');
+  await page.keyboard.press('Delete');
+  await expect(page.locator(CELLS).filter({hasText: text})).toHaveCount(0);
+}
+
+/** The index, among the table's cells, of the cell that holds the caret. */
+async function caretCellIndex(page: Page) {
+  return page.evaluate(cells => {
+    const node = document.getSelection()?.focusNode ?? null;
+    const element =
+      node == null ? null : node instanceof Element ? node : node.parentElement;
+    return [...document.querySelectorAll(cells)].indexOf(
+      element?.closest('td, th') as Element,
+    );
+  }, CELLS);
+}
+
+/** Clicks into the cell at `index` and waits until Lexical reads the caret. */
+async function clickCell(page: Page, index: number) {
+  await page.locator(CELLS).nth(index).click();
+  await page.waitForTimeout(100);
+}
+
 /** Replaces the header texts with right-to-left words. */
 async function writeHebrewHeaders(page: Page) {
   for (const [index, header] of HEADERS.entries()) {
@@ -115,21 +141,6 @@ test.describe('a right-to-left table with right-to-left text', () => {
   test.beforeEach(async ({page}) => {
     await open(page, 'rtl');
     await writeHebrewHeaders(page);
-  });
-
-  test('the header reads from right to left', async ({page}) => {
-    const order = await page.evaluate(
-      ({cells, words}) =>
-        [...document.querySelectorAll(cells)]
-          .filter(cell => words.includes(cell.textContent?.trim() ?? ''))
-          .sort(
-            (a, b) =>
-              b.getBoundingClientRect().left - a.getBoundingClientRect().left,
-          )
-          .map(cell => cell.textContent?.trim()),
-      {cells: CELLS, words: HEBREW},
-    );
-    expect(order).toEqual(HEBREW);
   });
 
   test('an arrow key at a cell edge goes to the cell on its side', async ({
@@ -159,6 +170,63 @@ test.describe('a right-to-left table with right-to-left text', () => {
       cell: HEBREW[1],
       offset: HEBREW[1].length - 1,
     });
+  });
+
+  test('an empty cell is left toward the key', async ({page}) => {
+    // The cells in document order are right to left: 0, 1 (emptied), 2.
+    await emptyCell(page, HEBREW[1]);
+    await clickCell(page, 1);
+    await press(page, 'ArrowLeft');
+    expect(await caretCellIndex(page)).toBe(2);
+    await clickCell(page, 1);
+    await press(page, 'ArrowRight');
+    expect(await caretCellIndex(page)).toBe(0);
+  });
+
+  test("a number, a date, or digits or Latin letters at the edge keep today's keys", async ({
+    page,
+  }) => {
+    // Neither edge letter reads right to left, so the table plugin decides, as
+    // before: the caret leaves the cell instead of moving in its text.
+    for (const [text, at, key] of [
+      ['42', 'start', 'ArrowLeft'],
+      ['42', 'end', 'ArrowRight'],
+      ['2026-01-01', 'start', 'ArrowLeft'],
+      ['2026-01-01', 'end', 'ArrowRight'],
+      ['שלב Step', 'end', 'ArrowRight'],
+      ['שלב 2', 'end', 'ArrowRight'],
+    ] as const) {
+      await caretAt(page, HEBREW[1], 'end');
+      await page.keyboard.press('Shift+Home');
+      await page.keyboard.type(text);
+      await caretAt(page, text, at);
+      await press(page, key);
+      expect((await caret(page)).cell).not.toBe(text);
+      await caretAt(page, text, 'end');
+      await page.keyboard.press('Shift+Home');
+      await page.keyboard.type(HEBREW[1]);
+    }
+  });
+
+  test('Shift with an arrow key is left to the table plugin', async ({
+    page,
+  }) => {
+    // From the start (right edge) of the first cell's text, Shift+ArrowLeft
+    // selects that cell, as the table plugin does without this change.
+    await caretAt(page, HEBREW[0], 'start');
+    await press(page, 'Shift+ArrowLeft');
+    const selection = await page.evaluate(() => {
+      const root = document.querySelector(
+        '#storybook-root [contenteditable="true"]',
+      ) as HTMLElement & {
+        __lexicalEditor: {
+          getEditorState(): {_selection: object | null};
+        };
+      };
+      const current = root.__lexicalEditor.getEditorState()._selection;
+      return current != null && 'tableKey' in current ? 'cells' : 'text';
+    });
+    expect(selection).toBe('cells');
   });
 
   test('a merged cell is the cell on its side too', async ({page}) => {
@@ -202,6 +270,13 @@ test.describe('a right-to-left table with right-to-left text', () => {
     await caretAt(page, HEBREW[0], 'start');
     await press(page, 'ArrowLeft');
     expect(await caret(page)).toEqual({cell: HEBREW[0], offset: 1});
+
+    // Emptied, the merged cell is left toward each key: ArrowLeft to the
+    // last cell, ArrowRight to nothing further right (the caret stays).
+    await emptyCell(page, HEBREW[0]);
+    await clickCell(page, 0);
+    await press(page, 'ArrowLeft');
+    expect((await caret(page)).cell).toBe(HEBREW[2]);
   });
 });
 

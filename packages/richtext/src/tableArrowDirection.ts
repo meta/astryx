@@ -2,114 +2,77 @@
 
 /**
  * @file tableArrowDirection.ts
- * @input Uses lexical (arrow-key commands, carets, selection,
- *   defineExtension) and @lexical/table (table cell and table nodes).
- * @output Exports TableArrowDirectionExtension: in a right-to-left table whose
- *   cell text reads right to left, ArrowLeft at the start of a cell's text and
- *   ArrowRight at its end move the caret into the text.
- * @position A dependency of the RichTextEditor extension. Lexical's table
- *   plugin reads ArrowLeft as backward and ArrowRight as forward in reading
- *   order. At the start of a right-to-left cell's text, which is its right
- *   edge, it takes ArrowLeft to the previous cell, on the right; at the end,
- *   ArrowRight to the next cell, on the left. This extension runs before it
- *   and lets the browser move the caret into the text, as the key points
- *   there. Leaving a cell toward a key's side already works, and cell text
- *   that reads in another direction than its table keeps Lexical's behavior.
+ * @input Uses lexical (arrow-key commands, selection, text direction,
+ *   defineExtension),
+ *   @lexical/selection ($isParentElementRTL, $isAtEdgeOfElement) and
+ *   @lexical/table (table cell nodes).
+ * @output Exports TableArrowDirectionExtension: in a right-to-left table,
+ *   ArrowLeft and ArrowRight move toward their own side at the edge of
+ *   right-to-left cell text and in an empty cell.
+ * @position A dependency of the RichTextEditor extension. It runs before
+ *   Lexical's table plugin, which reads the arrow keys in reading order.
  */
 
-import {$findTableNode, $isTableCellNode} from '@lexical/table';
+import {$isAtEdgeOfElement, $isParentElementRTL} from '@lexical/selection';
+import {$isTableCellNode} from '@lexical/table';
 import {
-  $caretFromPoint,
-  $extendCaretToRange,
   $findMatchingParent,
   $getSelection,
-  $isElementNode,
-  $isExtendableTextPointCaret,
   $isRangeSelection,
-  $isSiblingCaret,
   COMMAND_PRIORITY_CRITICAL,
+  getTextDirection,
   defineExtension,
   KEY_ARROW_LEFT_COMMAND,
   KEY_ARROW_RIGHT_COMMAND,
-  mergeRegister,
   type AnyLexicalExtensionArgument,
   type LexicalEditor,
-  type PointType,
 } from 'lexical';
 
-function readsRightToLeft(editor: LexicalEditor, key: string): boolean {
-  const element = editor.getElementByKey(key);
-  const view = element?.ownerDocument.defaultView;
-  return (
-    element != null &&
-    view != null &&
-    view.getComputedStyle(element).direction === 'rtl'
-  );
-}
+/** Presses already handed on as the other key. */
+const handedOn = new WeakSet<KeyboardEvent>();
 
 /**
- * Whether no text or inline node lies between `point` and the cell's `edge`:
- * the test the table plugin makes before it moves to another cell.
+ * Turns an arrow press in a right-to-left table toward its own side. At the
+ * text edge the key points into, it returns true without preventing the
+ * default, so the table plugin does not take the press and the browser moves
+ * the caret into the text.
  */
-function $isAtCellEdge(point: PointType, edge: 'start' | 'end'): boolean {
-  const initial = $caretFromPoint(
-    point,
-    edge === 'start' ? 'previous' : 'next',
-  );
-  if ($isExtendableTextPointCaret(initial)) {
-    return false;
-  }
-  let last = initial;
-  for (const next of $extendCaretToRange(initial).iterNodeCarets(
-    'shadowRoot',
-  )) {
-    if (!($isSiblingCaret(next) && $isElementNode(next.origin))) {
-      return false;
-    }
-    last = next;
-  }
-  return $isTableCellNode(last.getParentAtCaret());
-}
-
-/**
- * Keeps an arrow press that points into a right-to-left cell's text from the
- * table plugin. It returns true without preventing the default, so the
- * browser moves the caret by the key, as it does elsewhere in the text.
- */
-function $keepInRightToLeftText(
+function $turn(
   editor: LexicalEditor,
-  edge: 'start' | 'end',
+  event: KeyboardEvent,
+  isLeft: boolean,
 ): boolean {
   const selection = $getSelection();
-  if (!$isRangeSelection(selection)) {
+  // A press with Shift extends the selection; the table plugin keeps it.
+  if (event.shiftKey || handedOn.has(event) || !$isRangeSelection(selection)) {
     return false;
   }
-  const focus = selection.focus.getNode();
-  const cell = $findMatchingParent(focus, $isTableCellNode);
-  const table = cell == null ? null : $findTableNode(cell);
+  const cell = $findMatchingParent(selection.focus.getNode(), $isTableCellNode);
+  const element = cell && editor.getElementByKey(cell.getKey());
   if (
     cell == null ||
-    table == null ||
-    !readsRightToLeft(editor, table.getKey())
+    element == null ||
+    getComputedStyle(element).direction !== 'rtl'
   ) {
     return false;
   }
-  // Inside the cell, the text's own direction decides.
-  const block = $findMatchingParent(
-    focus,
-    node => $isElementNode(node) && !node.isInline(),
-  );
-  if (
-    block == null ||
-    block.is(cell) ||
-    !readsRightToLeft(editor, block.getKey())
-  ) {
-    return false;
+  if (cell.getTextContentSize() === 0) {
+    // The table plugin leaves an empty cell backward for ArrowLeft, which in a
+    // right-to-left table is to the right, so it gets the other key.
+    handedOn.add(event);
+    editor.dispatchCommand(
+      isLeft ? KEY_ARROW_RIGHT_COMMAND : KEY_ARROW_LEFT_COMMAND,
+      event,
+    );
+    return true;
   }
-  // An empty cell has no text to move into.
+  // Only where the letter at that edge reads right to left: a number, or an
+  // English word that ends the text, keeps the table plugin's behavior.
+  const text = cell.getTextContent().trim();
   return (
-    $isAtCellEdge(selection.focus, edge) &&
-    !$isAtCellEdge(selection.focus, edge === 'start' ? 'end' : 'start')
+    getTextDirection(isLeft ? text[0] : text[text.length - 1]) === 'rtl' &&
+    $isParentElementRTL(selection) &&
+    $isAtEdgeOfElement(selection.focus, cell, isLeft ? 'previous' : 'next')
   );
 }
 
@@ -118,17 +81,20 @@ function $keepInRightToLeftText(
 export const TableArrowDirectionExtension: AnyLexicalExtensionArgument =
   defineExtension({
     name: '@astryxdesign/richtext/TableArrowDirection',
-    register: editor =>
-      mergeRegister(
-        editor.registerCommand(
-          KEY_ARROW_LEFT_COMMAND,
-          () => $keepInRightToLeftText(editor, 'start'),
-          COMMAND_PRIORITY_CRITICAL,
-        ),
-        editor.registerCommand(
-          KEY_ARROW_RIGHT_COMMAND,
-          () => $keepInRightToLeftText(editor, 'end'),
-          COMMAND_PRIORITY_CRITICAL,
-        ),
-      ),
+    register: editor => {
+      const unregisterLeft = editor.registerCommand(
+        KEY_ARROW_LEFT_COMMAND,
+        event => $turn(editor, event, true),
+        COMMAND_PRIORITY_CRITICAL,
+      );
+      const unregisterRight = editor.registerCommand(
+        KEY_ARROW_RIGHT_COMMAND,
+        event => $turn(editor, event, false),
+        COMMAND_PRIORITY_CRITICAL,
+      );
+      return () => {
+        unregisterLeft();
+        unregisterRight();
+      };
+    },
   });
