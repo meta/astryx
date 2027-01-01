@@ -209,6 +209,55 @@ describe('TimeInput nativePicker', () => {
     expect(input).toHaveAttribute('aria-busy', 'true');
   });
 
+  it.each(['native', 'adaptive-native'] as const)(
+    'keeps the %s surface inert while explicitly loading',
+    presentation => {
+      stubPointer(true);
+      const onChange = vi.fn();
+      const onClick = vi.fn();
+      const props = {
+        label: 'Start time',
+        presentation,
+        value: '09:00' as ISOTimeString,
+        onChange,
+        onClick,
+        hasClear: true,
+      } as const;
+      const {rerender} = render(<TimeInput {...props} isLoading />);
+      const input = getNativeTimeInput();
+      const showPicker = vi.fn();
+      input.showPicker = showPicker;
+      const clock = screen.getByRole('button', {name: 'Open Start time'});
+
+      expect(input).toHaveAttribute('aria-disabled', 'true');
+      expect(input).toHaveAttribute('readonly');
+      expect(input).toHaveAttribute('aria-busy', 'true');
+      expect(clock).toHaveAttribute('aria-disabled', 'true');
+      expect(
+        screen.queryByRole('button', {name: 'Clear Start time'}),
+      ).toBeNull();
+
+      fireEvent.click(clock);
+      fireEvent.click(input);
+      fireEvent.change(input, {target: {value: '10:15'}});
+      expect(showPicker).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+      expect(onClick).not.toHaveBeenCalled();
+      expect(fireEvent.keyDown(input, {key: 'Enter'})).toBe(false);
+
+      rerender(<TimeInput {...props} isLoading={false} />);
+      expect(input).not.toHaveAttribute('aria-disabled');
+      expect(input).not.toHaveAttribute('readonly');
+      expect(input).not.toHaveAttribute('aria-busy');
+      expect(clock).not.toHaveAttribute('aria-disabled');
+      expect(
+        screen.getByRole('button', {name: 'Clear Start time'}),
+      ).toBeVisible();
+      fireEvent.change(input, {target: {value: '10:15'}});
+      expect(onChange).toHaveBeenCalledExactlyOnceWith('10:15');
+    },
+  );
+
   it('preserves grouped accessible names and descriptions', () => {
     stubPointer(true);
     render(

@@ -776,6 +776,8 @@ describe('TimeInput', () => {
     it.each([
       ['text-input', false, {isDisabled: true}],
       ['native', true, {isDisabled: true}],
+      ['native', true, {isLoading: true}],
+      ['adaptive-native', true, {isLoading: true}],
       ['bottom-sheet', true, {isDisabled: true}],
       ['bottom-sheet', true, {isLoading: true}],
     ] as const)(

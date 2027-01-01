@@ -560,6 +560,11 @@ function TimeField({
   const [, startTransition] = useTransition();
   const [optimisticValue, setOptimisticValue] = useOptimistic(value);
   const isBusy = isLoading || optimisticValue !== value;
+  // Explicit loading makes the native surface inert, like the sheet. A pending
+  // changeAction alone keeps the native picker enabled, and the typed surface
+  // keeps its editable busy behavior.
+  const isEffectivelyDisabled =
+    isDisabled || (usesNativeTimePicker && isLoading);
   // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), containerRef);
 
@@ -658,6 +663,9 @@ function TimeField({
   // Unified change handler that fires both onChange and changeAction
   const fireChange = useCallback(
     (newValue: ISOTimeString | undefined) => {
+      if (isEffectivelyDisabled) {
+        return;
+      }
       onChange?.(newValue);
       if (changeAction) {
         startTransition(async () => {
@@ -666,7 +674,13 @@ function TimeField({
         });
       }
     },
-    [onChange, changeAction, startTransition, setOptimisticValue],
+    [
+      isEffectivelyDisabled,
+      onChange,
+      changeAction,
+      startTransition,
+      setOptimisticValue,
+    ],
   );
 
   // Display value: pending input if typing, otherwise formatted value
@@ -712,7 +726,7 @@ function TimeField({
   // Handle keyboard navigation on input
   // Enter in a focused disabled field would submit a surrounding form (FR2).
   const preventDisabledEnter = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (isDisabled && e.key === 'Enter') {
+    if (isEffectivelyDisabled && e.key === 'Enter') {
       e.preventDefault();
     }
   };
@@ -790,6 +804,9 @@ function TimeField({
   // Handle clear button click
   const handleClear = useCallback(
     (e?: React.MouseEvent<HTMLButtonElement>) => {
+      if (isEffectivelyDisabled) {
+        return;
+      }
       fireChange(undefined);
       // Focusing a native time control reopens the OS picker on iOS.
       if (!usesNativeTimePicker) {
@@ -804,7 +821,7 @@ function TimeField({
         }
       }
     },
-    [fireChange, usesNativeTimePicker],
+    [fireChange, isEffectivelyDisabled, usesNativeTimePicker],
   );
 
   // Focus input when clicking anywhere on the wrapper (icons, padding, etc.)
@@ -812,7 +829,7 @@ function TimeField({
     useInputContainer({
       containerRef,
       inputRef,
-      disabled: isDisabled,
+      disabled: isEffectivelyDisabled,
     });
 
   const inputWrapper = (
@@ -879,7 +896,7 @@ function TimeField({
           min={min}
           max={max}
           hourFormat={hourFormat}
-          isEffectivelyDisabled={isDisabled}
+          isEffectivelyDisabled={isEffectivelyDisabled}
           isFocusableDisabled
           isEffectivelyRequired={isEffectivelyRequired}
           isBusy={isBusy}
@@ -895,7 +912,7 @@ function TimeField({
             onFocus: onFocusProp,
             onBlur: onBlurProp,
             onKeyDown: chainEventHandlers(preventDisabledEnter, onKeyDownProp),
-            onClick: isDisabled ? undefined : controlProps.onClick,
+            onClick: isEffectivelyDisabled ? undefined : controlProps.onClick,
           }}
         />
       ) : (
@@ -972,7 +989,7 @@ function TimeField({
         </>
       )}
       {isBusy && <Spinner size="sm" aria-hidden="true" />}
-      {hasClear && optimisticValue && !isDisabled && (
+      {hasClear && optimisticValue && !isEffectivelyDisabled && (
         <InputClearButton
           label={t('@astryx.timeInput.clearLabel', {label})}
           onClick={handleClear}
