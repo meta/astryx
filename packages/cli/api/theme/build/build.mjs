@@ -2700,20 +2700,42 @@ async function validateRegistryGraphs(/** @type {Array<{specifier: string, expor
  * stale or missing is left to the comparison of the outputs, which reports it.
  * @param {{outDir: string, modulesDir: string, writes: Array<{dest: string, content: string}>, check?: boolean}} compiled
  */
-async function checkFamilyRegistries(registries, aggregatePath, {outDir, modulesDir, writes, check}) {
+async function checkFamilyRegistries(
+  registries,
+  aggregatePath,
+  {outDir, modulesDir, writes, check},
+) {
   // A compiled copy this build does not write (a file of yours holds its
   // path) is not what the family module imports, so that registry is checked
   // from its source, as before.
   const written = new Set(writes.map(write => write.dest));
-  registries = registries.map(({compiledCopy, ...registry}) => (compiledCopy && written.has(compiledCopy) ? {...registry, compiledCopy} : registry));
+  registries = registries.map(({compiledCopy, ...registry}) =>
+    compiledCopy && written.has(compiledCopy)
+      ? {...registry, compiledCopy}
+      : registry,
+  );
   if (check) {
     // The committed copies are imported only when every module this build
     // compiles matches its committed copy: a copy imports the others.
-    const current = writes.every(write => path.relative(modulesDir, write.dest).startsWith('..') || (fs.existsSync(write.dest) && normalizeThemeBuildForCompare(fs.readFileSync(write.dest, 'utf8')) === normalizeThemeBuildForCompare(write.content)));
-    return validateRegistryGraphs(current ? registries : registries.filter(registry => !registry.compiledCopy), aggregatePath);
+    const current = writes.every(
+      write =>
+        path.relative(modulesDir, write.dest).startsWith('..') ||
+        (fs.existsSync(write.dest) &&
+          normalizeThemeBuildForCompare(fs.readFileSync(write.dest, 'utf8')) ===
+            normalizeThemeBuildForCompare(write.content)),
+    );
+    return validateRegistryGraphs(
+      current
+        ? registries
+        : registries.filter(registry => !registry.compiledCopy),
+      aggregatePath,
+    );
   }
-  if (!registries.some(registry => registry.compiledCopy)) return validateRegistryGraphs(registries, aggregatePath);
-  const checkDir = fs.mkdtempSync(path.join(outDir, `.${path.basename(modulesDir)}-check-`));
+  if (!registries.some(registry => registry.compiledCopy))
+    return validateRegistryGraphs(registries, aggregatePath);
+  const checkDir = fs.mkdtempSync(
+    path.join(outDir, `.${path.basename(modulesDir)}-check-`),
+  );
   /** @param {string} file */
   const inCheck = file => path.join(checkDir, path.relative(modulesDir, file));
   try {
@@ -2724,12 +2746,15 @@ async function checkFamilyRegistries(registries, aggregatePath, {outDir, modules
     }
     await validateRegistryGraphs(
       registries.map(registry =>
-        registry.compiledCopy ? {...registry, compiledCopy: inCheck(registry.compiledCopy)} : registry,
+        registry.compiledCopy
+          ? {...registry, compiledCopy: inCheck(registry.compiledCopy)}
+          : registry,
       ),
       aggregatePath,
     );
   } catch (error) {
-    if (error instanceof Error) error.message = error.message.split(checkDir).join(modulesDir);
+    if (error instanceof Error)
+      error.message = error.message.split(checkDir).join(modulesDir);
     throw error;
   } finally {
     fs.rmSync(checkDir, {recursive: true, force: true});
@@ -2737,7 +2762,8 @@ async function checkFamilyRegistries(registries, aggregatePath, {outDir, modules
 }
 /**
  * Resolve inherited source with exactly the loader's extension precedence.
- * This reads module locations only; icon discovery never executes a second load.
+ * This reads module locations only. Icon discovery loads a package base only to
+ * check whether it has icons.
  * @param {string} specifier
  * @param {string} fromFile
  * @returns {string}
@@ -3877,25 +3903,38 @@ function moduleAnswers(dir, specifier) {
 }
 
 /**
- * The icon and slot imports a single build's module carries, made to load
+ * The icon, slot and indicator imports a single build's module carries, made to load
  * anywhere ({@link selfContainedImports}), with the compiled modules to
  * write. An import --icons-specifier names is written as given.
  * @template {{imports: Array<{importPath: string, importedName: string, localName: string}>, iconsSpecifierImportPath?: string, iconsSpecifierLocalName?: string} | null} I
  * @template {{imports: Array<{importPath: string, importedName: string, localName: string}>} | null} C
+ * @template {{imports: Array<{importPath: string, importedName: string, localName: string}>} | null} N
  * @param {I} iconInfo
  * @param {C} componentIconInfo
+ * @param {N} indicatorInfo
  * @param {{sourceFile: string, outDir: string, modulesDir: string, cwd: string, header: (file: string) => string, iconsSpecifier?: string}} options
- * @returns {{iconInfo: I, componentIconInfo: C, writes: Array<{dest: string, content: string}>, warnings: string[]}}
+ * @returns {{iconInfo: I, componentIconInfo: C, indicatorInfo: N, writes: Array<{dest: string, content: string}>, warnings: string[]}}
  */
-function selfContainedInfos(iconInfo, componentIconInfo, options) {
+function selfContainedInfos(
+  iconInfo,
+  componentIconInfo,
+  indicatorInfo,
+  options,
+) {
   const icons = iconInfo?.imports ?? [];
   const slots = componentIconInfo?.imports ?? [];
+  const indicators = indicatorInfo?.imports ?? [];
   const {
     entries: [{bindings, renamed}],
     writes,
     kept,
   } = selfContainedImports(
-    [{sourceFile: options.sourceFile, bindings: [...icons, ...slots]}],
+    [
+      {
+        sourceFile: options.sourceFile,
+        bindings: [...icons, ...slots, ...indicators],
+      },
+    ],
     {
       outDir: options.outDir,
       modulesDir: options.modulesDir,
@@ -3926,7 +3965,13 @@ function selfContainedInfos(iconInfo, componentIconInfo, options) {
     componentIconInfo: /** @type {C} */ (
       componentIconInfo && {
         ...componentIconInfo,
-        imports: bindings.slice(icons.length),
+        imports: bindings.slice(icons.length, icons.length + slots.length),
+      }
+    ),
+    indicatorInfo: /** @type {N} */ (
+      indicatorInfo && {
+        ...indicatorInfo,
+        imports: bindings.slice(icons.length + slots.length),
       }
     ),
     writes,
@@ -5201,6 +5246,7 @@ async function themeBuildInternal(
         ? themeSource
         : fs.readFileSync(file, 'utf8'),
     resolveModule: resolveThemeModule,
+    loadModule: loadBuiltThemeModule,
     reservedNames: [...reservedNames(functionEntries), ...componentIconNames],
     functionEntries,
     rawInput: 'extends' in themeDef,
@@ -5213,6 +5259,8 @@ async function themeBuildInternal(
     : null;
   /** @type {import('./icon-imports.mjs').IconImports | null} */
   let componentIconInfo = null;
+  /** @type {import('./icon-imports.mjs').IconImports | null} */
+  let indicatorInfo = null;
 
   // A null part or style key: Core throws on it, so it is refused before
   // anything is written, at the line that gives it. A null value keeps its
@@ -5664,6 +5712,39 @@ async function themeBuildInternal(
           ...(iconInfo ? [iconInfo.exportName] : []),
         ],
       });
+    }
+
+    // An indicator is a component, so the module imports it as it does icons.
+    // One the source does not show how to import is left out with a warning.
+    if (
+      standaloneIcons &&
+      Object.keys(resolvedTheme.indicators ?? {}).length > 0
+    ) {
+      try {
+        indicatorInfo = await resolveIconImports(filePath, themeExportName, {
+          ...iconResolution,
+          field: 'indicators',
+          hasIcons: true,
+          functionEntries: false,
+          reservedNames: [
+            ...reservedNames(true),
+            ...componentIconNames,
+            ...[iconInfo, componentIconInfo].flatMap(info =>
+              info
+                ? [
+                    ...info.imports.map(binding => binding.localName),
+                    info.exportName,
+                  ]
+                : [],
+            ),
+          ],
+        });
+      } catch (error) {
+        if (!(error instanceof AstryxError)) throw error;
+        const w = `The built module leaves out the theme's indicators, so Core's own show. ${error.message}`;
+        warningMessages.push(w);
+        logger.warn(`  [warn] ${source}${w}`);
+      }
     }
 
     // Cores that predate adaptations can still resolve typography, color,
@@ -6143,41 +6224,69 @@ async function themeBuildInternal(
   const cssDtsContent =
     generatedHeader(headerSource, 'ts', buildCommand, versions) +
     'export {};\n';
-  // The theme's local modules the built module carries by import (an icon
-  // registry, a slot value, their helpers) are compiled to JavaScript in the
+  // The theme's local modules the built module carries by import (an icon or
+  // indicator registry, a slot value, their helpers) are compiled to JavaScript in the
   // build's own modules folder when they are TypeScript or JSX, and every
   // local import names its file: the module loads in any bundler and in
   // plain Node.
-  const local = handOff.prepareFamily
-    ? null
-    : selfContainedInfos(iconInfo, componentIconInfo, {
-        sourceFile: filePath,
-        outDir,
-        // Named after the module, which --out does not rename, so a rebuild
-        // to the theme's own name (as integration verify does) writes the
-        // same imports.
-        modulesDir: modulesFolder(outDir, baseName),
-        cwd,
-        header: file =>
-          generatedHeader(
-            headerPath(headerBase, file),
-            'js',
-            buildCommand,
-            versions,
-          ),
-        iconsSpecifier: options.iconsSpecifier,
-      });
+  const packageLocals = () =>
+    handOff.prepareFamily
+      ? null
+      : selfContainedInfos(iconInfo, componentIconInfo, indicatorInfo, {
+          sourceFile: filePath,
+          outDir,
+          // Named after the module, which --out does not rename, so a rebuild
+          // to the theme's own name (as integration verify does) writes the
+          // same imports.
+          modulesDir: modulesFolder(outDir, baseName),
+          cwd,
+          header: file =>
+            generatedHeader(
+              headerPath(headerBase, file),
+              'js',
+              buildCommand,
+              versions,
+            ),
+          iconsSpecifier: options.iconsSpecifier,
+        });
+  let local = packageLocals();
+  const buildsElsewhere = path.resolve(outDir) !== path.dirname(filePath);
+  /** Whether a relative import finds a module from the outputs' folder. @param {string} spec */
+  const isAnswered = spec =>
+    // A compiled module this build writes answers to its import.
+    local?.writes.some(
+      write => path.resolve(outDir, spec) === path.resolve(write.dest),
+    ) || moduleAnswers(outDir, spec);
+  // Indicators that would stop the module from loading are left out: a theme
+  // that built and loaded without them keeps doing so.
+  const unanswered = buildsElsewhere
+    ? local?.indicatorInfo?.imports.find(
+        ({importPath}) =>
+          /^\.\.?\//.test(importPath) && !isAnswered(importPath),
+      )
+    : undefined;
+  if (unanswered) {
+    const w = `The built module leaves out the theme's indicators, so Core's own show. The theme imports '${unanswered.importPath}', and nothing answers to it from ${path.relative(cwd, outDir) || '.'}/. Put that module there, or write it in TypeScript, which the build compiles.`;
+    warningMessages.push(w);
+    logger.warn(`  [warn] ${source}${w}`);
+    indicatorInfo = null;
+    local = packageLocals();
+  }
   // A family member's module is generated by themeBuildFamily, which carries
   // its registries and slot functions through the family's own imports.
   const jsContent = handOff.prepareFamily
     ? ''
     : generatedHeader(headerSource, 'js', buildCommand, versions) +
+      (local?.indicatorInfo?.imports ?? [])
+        .map(binding => importStatement(binding))
+        .join('') +
       generateBuiltModule(
         resolvedTheme || themeDef,
         local?.iconInfo ?? iconInfo,
         options.iconsSpecifier,
         {
           componentIconInfo: local?.componentIconInfo ?? componentIconInfo,
+          indicatorsExpression: indicatorInfo?.expression,
           variants: runtimeVariants,
           // The module's usage comment names the stylesheet this build
           // writes beside it, whatever --out names it.
@@ -6193,7 +6302,7 @@ async function themeBuildInternal(
   // spells it: an app can put the compiled module beside the outputs. With
   // the outputs in another folder (--out), one that nothing there answers to
   // is said, with the import that names the source's own file from there.
-  if (!handOff.prepareFamily && path.resolve(outDir) !== path.dirname(filePath))
+  if (!handOff.prepareFamily && buildsElsewhere)
     for (const spec of new Set(
       [
         ...((local?.iconInfo ?? iconInfo)?.imports ?? []),
@@ -6210,14 +6319,7 @@ async function themeBuildInternal(
         .map(binding => binding.importPath)
         .filter(spec => spec.startsWith('./') || spec.startsWith('../')),
     )) {
-      // A compiled module this build writes answers to its import.
-      if (
-        local?.writes.some(
-          write => path.resolve(outDir, spec) === path.resolve(write.dest),
-        ) ||
-        moduleAnswers(outDir, spec)
-      )
-        continue;
+      if (isAnswered(spec)) continue;
       const there = rebasedImport(spec, path.dirname(filePath), outDir);
       const registry = spec === iconInfo?.iconsSpecifierImportPath;
       const w = `${path.relative(cwd, jsPath)} imports '${spec}' as the theme source writes it, and nothing answers to it from ${path.relative(cwd, outDir) || '.'}/, so the built module does not load there: ${registry ? `give --icons-specifier '${there}' (the registry, from there)` : `the module is '${there}' from there`}, or put the compiled module there`;

@@ -54,6 +54,7 @@ import type {
 import {useCompactDefinition} from '../utils/touchPresentation';
 import * as stylex from '@stylexjs/stylex';
 import {devWarn} from '../utils/devWarning';
+import {hideRingBeforeInput} from '../utils/focusReturn';
 import {matchesMediaQuery, watchMediaQuery} from '../utils/coarsePointer';
 import {lazyLoadWhenIdle} from '../utils/lazySurface';
 import type {BaseProps} from '../BaseProps';
@@ -711,6 +712,7 @@ export function Popover({
         )[0];
       if (target != null) {
         target.focus({preventScroll: true});
+        hideRingBeforeInput(target);
         return;
       }
       // The scroll area is a tab stop only while its content overflows; it is
@@ -727,6 +729,7 @@ export function Popover({
         surface.tabIndex = -1;
       }
       surface.focus({preventScroll: true});
+      hideRingBeforeInput(surface);
     });
     return () => cancelAnimationFrame(frame);
   }, [isSheetOpen, isSheetPanelAttached]);

@@ -622,9 +622,9 @@ export function Token({
       <span
         ref={ref}
         onClick={isDisabled ? stopDisabledClick : handleContainerClick}
-        // A disabled chip is a pressable container, so a card or row around
-        // it shows no press for it.
-        {...(isDisabled ? {[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'} : null)}
+        // The chip is a pressable container, so a card or row around it
+        // neither runs nor shows a press for a click on the chip.
+        {...{[PRESSABLE_CONTAINER_ATTRIBUTE]: 'true'}}
         {...pressable}
         {...mergeProps(
           themeProps('token', {

@@ -44,6 +44,37 @@ describe('tokenize', () => {
     expect(letToken).toEqual({type: 'keyword', start: 0, end: 3});
   });
 
+  it('starts no HTML string at an apostrophe in text', () => {
+    const code =
+      "<p>Don't</p>\n<p>cafe\u0301's</p>\n<a href='x' id=\"y\">It's</a>";
+    const lines = code.split('\n');
+    const strings = tokenize(code, 'html').map((tokens, i) =>
+      tokens
+        .filter(t => t.type === 'string')
+        .map(t => lines[i].slice(t.start, t.end)),
+    );
+    expect(strings).toEqual([[], [], ["'x'", '"y"']]);
+  });
+
+  it.each(['<p>他说"你好！"然后走了。</p>'])(
+    'paints no HTML string for a quotation right after a letter in %s',
+    line => {
+      const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+      const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+      expect(painted).toContainEqual(['tag', '</p>']);
+      expect(painted.filter(([type]) => type === 'string')).toEqual([]);
+    },
+  );
+
+  it('ends a quotation that opens an HTML paragraph at its own quote', () => {
+    const line = '<p>"Stop!" he said.</p>';
+    const [tokens] = tokenize(`${line}\n<a href="/next">Next</a>`, 'html');
+    const painted = tokens.map(t => [t.type, line.slice(t.start, t.end)]);
+    expect(painted).toContainEqual(['string', '"Stop!"']);
+    expect(painted).toContainEqual(['tag', '</p>']);
+    expect(painted.filter(([type]) => type === 'string')).toHaveLength(1);
+  });
+
   it('omits default-type tokens (variable for JS)', () => {
     const code = 'const foo = bar;';
     const result = tokenize(code, 'typescript');
@@ -119,12 +150,67 @@ describe('tokenize', () => {
     expect(result[1]).toEqual([]); // empty line
   });
 
-  it('handles multi-line strings in Python', () => {
-    const code = 'x = """hello\nworld"""';
-    const result = tokenize(code, 'python');
-    // The multi-line string spans lines, but our line tokenizer works per-line
-    // so the first line gets the start of the string
-    expect(result.length).toBeGreaterThanOrEqual(1);
+  it.each([
+    ['ts', 'comment', '/**\n * Return "id" for this\n\n */\nlet a = 1;', 4],
+    ['ts', 'string', '`a\n  for ${b}\n`\nlet a = 1;', 3],
+    ['python', 'string', '"""Doc\n  for the class\n"""\na = 1', 3],
+    ['css', 'comment', '/* a\n color: red */\na { b: c; }', 2],
+    ['html', 'comment', '<!-- a\n <b> -->\n<i>x</i>', 2],
+    ['go', 'string', '`a\n for\n`\nvar a = 1', 3],
+  ])(
+    'paints every line of a multi-line %s %s',
+    async (language, type, code, painted) => {
+      const lines = code.split('\n');
+      const result = tokenize(code, language);
+      // An end past the line means the token goes on; paint stops at the line.
+      expect(
+        result
+          .slice(0, painted)
+          .map((tokens, i) =>
+            tokens.map(t => ({...t, end: Math.min(t.end, lines[i].length)})),
+          ),
+      ).toEqual(
+        lines
+          .slice(0, painted)
+          .map(line =>
+            line === '' ? [] : [{type, start: 0, end: line.length}],
+          ),
+      );
+      expect(result[painted].length).toBeGreaterThan(0);
+      expect(result[painted].some(t => t.type === type)).toBe(false);
+
+      expect(await tokenizeAsync(code, language)).toEqual(result);
+      const streamed: unknown[] = [];
+      await tokenizeStreaming(code, language, batch => streamed.push(...batch));
+      expect(streamed).toEqual(result);
+    },
+  );
+
+  it.each([
+    ["const a = url.replace(/\\/*$/, '');", 'string'],
+    ['const a = url.split(/[/*]/);', 'string'],
+    ['const a = s.replace(/`/g, "");', 'string'],
+    ['const a = (p) => /^\\/*$/.test(p);', 'string'],
+    ['  case /\\/*/:', 'string'],
+    ['                    /\\/*/.test(a);', 'string'],
+    ['<p>All of src/*.ts here</p>', null],
+    ['const a = b / c / d;', null],
+    ['  /></p>', null],
+    ['<p>{a} / {b} / {c}</p>', null],
+  ])('starts no multi-line token in %s', (line, regexType) => {
+    const next = 'const x = 1;';
+    const code = `${line}\n${next}\n/** doc */ const t = \`\`;`;
+    const [first, second] = tokenize(code, 'tsx');
+    expect(second).toEqual(tokenize(next, 'tsx')[0]);
+    expect(first.some(t => t.type === 'comment')).toBe(false);
+    const regex = first.find(t => t.type === 'string' && line[t.start] === '/');
+    expect(regex?.type ?? null).toBe(regexType);
+  });
+
+  it('keeps a plain quoted string on its line', () => {
+    expect(tokenize('x = "a\nfor\nb"', 'python')[1]).toEqual([
+      {type: 'keyword', start: 0, end: 3},
+    ]);
   });
 
   it('reads an unquoted CSS url() as a string, not a comment', () => {

@@ -27,7 +27,7 @@
  * imports no router; a router passes its route key (the navigation package's ScreenScroll does).
  */
 import React from 'react';
-import {Animated, findNodeHandle} from 'react-native';
+import {Animated, Platform, findNodeHandle} from 'react-native';
 import type {
   LayoutChangeEvent,
   NativeScrollEvent,
@@ -46,6 +46,7 @@ import {
   setChromeScrollReveal,
 } from '../internal/chromeScrollReveal';
 import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
+import {setRevealAbove, setRevealRoom} from '../internal/revealAbove';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -54,6 +55,9 @@ import {
 } from './internal/chromeScrollRest';
 
 export type ChromeScrollDirection = 'up' | 'down';
+
+/** How long a reveal waits for the content to take its added room before it scrolls anyway. */
+const REVEAL_ROOM_WAIT_MS = 250;
 
 export interface ChromeScrollState {
   /** The last direction the content moved past the slop; `up` before any scroll. */
@@ -793,6 +797,112 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
           }
           setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
         });
+      }),
+  );
+  // Room under the content while a surface covers the page's bottom (internal/revealAbove): Android's scroll view stops
+  // at the content's end, so a field near the end gets the missing length first. The screen's content padding draws it.
+  let room = 0;
+  const roomListeners = new Set<() => void>();
+  const setRoom = (next: number) => {
+    if (next !== room) {
+      room = next;
+      roomListeners.forEach(listener => listener());
+    }
+  };
+  setRevealRoom(source, {
+    get: () => room,
+    subscribe: listener => {
+      roomListeners.add(listener);
+      return () => {
+        roomListeners.delete(listener);
+      };
+    },
+    clear: () => setRoom(0),
+    ensure: shift =>
+      new Promise<void>(resolve => {
+        // iOS scrolls past the content's end (scrollToOverflowEnabled on the screen's scroll view).
+        const end = maxOffset();
+        const need = Math.ceil(readOffset() + shift - end);
+        if (Platform.OS !== 'android' || !Number.isFinite(end) || need <= 0) {
+          resolve();
+          return;
+        }
+        const grown = content + need;
+        let done = false;
+        const finish = () => {
+          if (done) {
+            return;
+          }
+          done = true;
+          clearTimeout(timer);
+          viewportListeners.delete(onViewport);
+          resolve();
+        };
+        // The content-size report can come before the native view has the new size, and a jump (no animation) would
+        // stop at the old end: the scroll waits two frames after the report.
+        const settle = () =>
+          requestAnimationFrame(() => requestAnimationFrame(finish));
+        const onViewport = (next: ChromeScrollViewport) => {
+          if (next.contentHeight >= grown - 0.5) {
+            viewportListeners.delete(onViewport);
+            settle();
+          }
+        };
+        viewportListeners.add(onViewport);
+        const timer = setTimeout(finish, REVEAL_ROOM_WAIT_MS);
+        setRoom(room + need);
+      }),
+  });
+  // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
+  setRevealAbove(
+    source,
+    (rect, line, animated, target, revealRoom) =>
+      new Promise<(() => void) | null>(resolve => {
+        const host = (
+          current === null ? null : (scrollHostOf(current) ?? current)
+        ) as {
+          measureInWindow?: (
+            callback: (x: number, y: number, w: number, h: number) => void,
+          ) => void;
+        } | null;
+        if (typeof host?.measureInWindow !== 'function') {
+          resolve(null);
+          return;
+        }
+        const measureHost = host.measureInWindow.bind(host);
+        const scroll = () =>
+          measureHost((_x, y, _width, height) => {
+            const shift = revealShift(rect, 0, y, Math.min(y + height, line));
+            if (shift <= 0) {
+              resolve(null);
+              return;
+            }
+            const before = readOffset();
+            void (revealRoom?.ensure(shift) ?? Promise.resolve()).then(() => {
+              if (!scrollTo(before + shift, animated)) {
+                revealRoom?.clear();
+                resolve(null);
+                return;
+              }
+              resolve(() => {
+                scrollTo(before, animated);
+                // The room goes once the page is back inside its own content.
+                setTimeout(
+                  () => revealRoom?.clear(),
+                  animated ? REVEAL_SETTLE_MS : 0,
+                );
+              });
+            });
+          });
+        if (target === undefined) {
+          scroll();
+          return;
+        }
+        try {
+          target.measureLayout(host, scroll, () => resolve(null));
+        } catch {
+          resolve(null);
+        }
       }),
   );
   return source;

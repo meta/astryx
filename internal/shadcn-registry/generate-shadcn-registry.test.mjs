@@ -1695,7 +1695,10 @@ describe('buildShadcnRegistry', () => {
     const block = items.find(item => item.name === 'showcase-button-variants');
     expect(block.files[0].content).toContain('stylex-inject');
     expect(block.files[0].content).not.toContain('stylex.create');
-    expect(block.files[0].target).toMatch(/\.jsx$/);
+    expect(block.files[0]).toMatchObject({
+      type: 'registry:file',
+      target: expect.stringMatching(/\.jsx$/),
+    });
     expect(block.files[0].content).not.toMatch(/:\s*[A-Z][A-Za-z]+/);
     expect(block.files).toHaveLength(3);
     expect(block.files[1]).toMatchObject({
@@ -1713,6 +1716,54 @@ describe('buildShadcnRegistry', () => {
     });
     expect(block.dependencies).toContain('@stylexjs/stylex@0.19.0');
   });
+
+  it.each([true, false])(
+    'installs precompiled page bytes and its receipt unchanged (tsx=%s)',
+    async tsx => {
+      const project = mkdtempSync(path.join(tmpdir(), 'astryx-shadcn-styled-'));
+      try {
+        writeConsumerProject(project, {tsx});
+        const [template] = fixture().templates;
+        const {items} = buildShadcnRegistry(
+          fixture({
+            templates: [
+              {
+                ...template,
+                source:
+                  '// Keep this consumer guidance.\n' +
+                  "'use client';\n\n" +
+                  "import * as stylex from '@stylexjs/stylex';\n" +
+                  "const styles = stylex.create({root: {width: '100%'}});\n" +
+                  'export default function Page() { return <div {...stylex.props(styles.root)} />; }\n',
+              },
+            ],
+          }),
+        );
+        const page = items.find(item => item.name === 'template-dashboard');
+        expect(page.files[0].target).toBe('app/astryx/dashboard/page.jsx');
+        expect(page.files[0].content).toContain(
+          '// Keep this consumer guidance.',
+        );
+        expect(page.files[0].content).toContain("'use client'");
+        const itemPath = path.join(project, 'page.json');
+        writeFileSync(itemPath, JSON.stringify(page));
+
+        await execFileAsync(
+          process.execPath,
+          [SHADCN_ENTRY, 'add', itemPath, '--yes'],
+          {cwd: project, timeout: 30_000, env: shadcnEnv(project)},
+        );
+
+        for (const {target, content} of page.files) {
+          expect(readFileSync(path.join(project, 'src', target), 'utf8')).toBe(
+            content,
+          );
+        }
+      } finally {
+        rmSync(project, {recursive: true, force: true});
+      }
+    },
+  );
 
   it('keeps Astryx metadata in raw JSON while standard clients can strip it', () => {
     const {items} = buildShadcnRegistry(fixture());

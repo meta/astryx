@@ -107,6 +107,7 @@ async function renderAfterAFittingButton(ui: ReactNode): Promise<void> {
 
 /** Focuses the cut Button from the keyboard and lets every tooltip appear. */
 async function focusCutButton(): Promise<HTMLElement[]> {
+  rtl.fireEvent.keyDown(document.body, {key: 'Tab'});
   rtl.act(() => {
     rtl.screen.getByRole('button', {name: LABEL}).focus();
   });

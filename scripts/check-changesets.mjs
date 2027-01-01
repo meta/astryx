@@ -231,7 +231,7 @@ function checkRepository(root) {
     if (!fs.existsSync(changelog)) continue;
     problems.push(
       ...validateChangelogTitle(
-        path.relative(root, changelog),
+        path.relative(root, changelog).split(path.sep).join('/'),
         pkg.name,
         fs.readFileSync(changelog, 'utf8'),
       ),

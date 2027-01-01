@@ -557,7 +557,7 @@ export function MediaPlayer({
   const handleFocus = (event: FocusEvent<HTMLDivElement>) => {
     holdControls(
       'focus',
-      readModality() === 'keyboard' && isFocusVisible(event.target),
+      readModality() !== 'pointer' && isFocusVisible(event.target),
     );
   };
 

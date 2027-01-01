@@ -242,6 +242,7 @@ import {
 } from '../Field/fieldParts';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {useLocale} from '../i18n';
 import {formatEditableNumber} from './numberParser';
 import {
@@ -665,7 +666,14 @@ function getSteppedValue({
     }
   } else {
     const stepPosition = (currentValue - stepBase) / effectiveStep;
-    const tolerance = Number.EPSILON * Math.max(1, Math.abs(stepPosition)) * 4;
+    // The subtraction keeps the rounding error of its operands, so the
+    // tolerance scales with the larger operand, not with their difference.
+    const largestOperand = Math.max(
+      effectiveStep,
+      Math.abs(currentValue),
+      Math.abs(stepBase),
+    );
+    const tolerance = (Number.EPSILON * largestOperand * 4) / effectiveStep;
     const nextStepPosition =
       direction === 1
         ? Math.floor(stepPosition + tolerance) + 1
@@ -1459,12 +1467,14 @@ export function NumberInput({
       {...fieldFrameProps}
       {...(inputGroup ? inputGroupItemProps : undefined)}
       {...mergeProps(
-        themeProps('number-input', {
-          size,
-          status: fieldStatus?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-          readonly: isReadOnly ? 'readonly' : null,
-        }),
+        withFieldBox(
+          themeProps('number-input', {
+            size,
+            status: fieldStatus?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+            readonly: isReadOnly ? 'readonly' : null,
+          }),
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

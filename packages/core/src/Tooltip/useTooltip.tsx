@@ -32,7 +32,11 @@ import {
   type RefObject,
 } from 'react';
 import {useCommittedRef, useCommittedRefInto} from '../hooks/useCommittedRef';
-import {holdMouseMoves, isMouseMove} from '../utils/inputStream';
+import {
+  holdMouseMoves,
+  isMouseMove,
+  subscribeInput,
+} from '../utils/inputStream';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {
   DESCRIPTION_SUFFIX,
@@ -851,10 +855,13 @@ function useTooltip(
         return false;
       }
       // Browsers mark a pointer's focus on a text field focus-visible, so
-      // after a pointer press only a text field opens the tooltip.
+      // after a pointer press only a text field opens the tooltip. Before any
+      // input, a trigger that opens on `always` does too.
+      const modality = getInteractionModality(target);
       if (
         !isTextField(target) &&
-        getInteractionModality(target) === 'pointer'
+        (modality === 'pointer' ||
+          (modality === 'none' && focusTrigger !== 'always'))
       ) {
         return false;
       }
@@ -933,13 +940,13 @@ function useTooltip(
       ) {
         isHoldFromPressRef.current = false;
       }
-      view.removeEventListener('pointerup', stop, true);
-      view.removeEventListener('pointercancel', stop, true);
+      stopRelease();
+      stopCancel();
       isTriggerPressedRef.current = false;
       stopPressTrackingRef.current = null;
     };
-    view.addEventListener('pointerup', stop, true);
-    view.addEventListener('pointercancel', stop, true);
+    const stopRelease = subscribeInput(view, 'pointerup', stop);
+    const stopCancel = subscribeInput(view, 'pointercancel', stop);
     stopPressTrackingRef.current = stop;
   }, []);
 

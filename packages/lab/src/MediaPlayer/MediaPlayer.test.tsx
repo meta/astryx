@@ -474,6 +474,37 @@ describe('VideoPlayer', () => {
     );
   });
 
+  it('holds the controls for focus that arrives before any input', () => {
+    // Core shares its last-input state on the document.
+    Object.assign(
+      Reflect.get(
+        document,
+        Symbol.for('@astryxdesign/core/interaction-modality/v2'),
+      ),
+      {modality: 'none'},
+    );
+    const matches = Element.prototype.matches;
+    vi.spyOn(Element.prototype, 'matches').mockImplementation(function (
+      this: Element,
+      selector: string,
+    ) {
+      return selector === ':focus-visible'
+        ? this === document.activeElement
+        : matches.call(this, selector);
+    });
+    const {player, video, container} = renderVideoPlayer();
+    fakePlayback(video, {duration: 60});
+    act(() => {
+      void video.play();
+    });
+    act(() => screen.getByRole('slider', {name: 'Seek'}).focus());
+    fireEvent.pointerLeave(player, {pointerType: 'mouse'});
+    expect(container.querySelector('[data-visible]')).toHaveAttribute(
+      'data-visible',
+      'true',
+    );
+  });
+
   it('keeps the controls visible while paused', () => {
     vi.useFakeTimers();
     const {video, container} = renderVideoPlayer();

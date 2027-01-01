@@ -1,6 +1,6 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
-import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -11,6 +11,28 @@ import {
   ProtectionSourceError,
 } from './file-protection.mjs';
 
+const fsMocks = vi.hoisted(() => ({
+  failAncestorRealpath: false,
+}));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    realpathSync(target, ...args) {
+      if (
+        fsMocks.failAncestorRealpath &&
+        String(target).includes('sub') &&
+        !String(target).includes('.hgignore')
+      ) {
+        const err = new Error('EACCES: permission denied, realpath');
+        err.code = 'EACCES';
+        throw err;
+      }
+      return actual.realpathSync(target, ...args);
+    },
+  };
+});
 let root;
 
 beforeEach(() => {
@@ -293,6 +315,33 @@ describe('hard boundaries and fail-closed parsing', () => {
       ProtectionSourceError,
     );
     expect(() => createFileProtectionResolver(root)).toThrow(/\.hgignore/);
+  });
+
+  it('wraps staged .hgignore ancestor realpathSync failures in ProtectionSourceError', () => {
+    fs.mkdirSync(path.join(root, 'sub'), {recursive: true});
+    const rootHgIgnore = path.join(root, '.hgignore');
+    const stagedInclude = path.join(root, 'sub', 'missing', '.hgignore');
+    const overrides = new Map([
+      [rootHgIgnore, 'include:sub/missing/.hgignore\n'],
+      [stagedInclude, 'syntax: glob\n*.log\n'],
+    ]);
+    fsMocks.failAncestorRealpath = true;
+    try {
+      let caught;
+      try {
+        createFileProtectionResolver(root, {overrides});
+      } catch (error) {
+        caught = error;
+      }
+      expect(caught).toBeInstanceOf(ProtectionSourceError);
+      expect(caught).toMatchObject({
+        code: 'ERR_CODEMOD_PROTECTION_SOURCE',
+        source: 'sub/missing/.hgignore',
+      });
+      expect(String(caught?.message ?? '')).toMatch(/EACCES|permission denied/i);
+    } finally {
+      fsMocks.failAncestorRealpath = false;
+    }
   });
 });
 

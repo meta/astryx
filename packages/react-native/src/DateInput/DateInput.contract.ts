@@ -7,6 +7,8 @@
 //   dateConstraints (array item: callback returns a value; only void callbacks are portable today)
 //   onEntryErrorChange (typed-entry rejection report: the field's typed text has no rejection kinds here yet)
 //   entryErrorBehavior (when a typed-entry rejection shows: the field has no rejection message of its own yet)
+//   calendar (a calendar system for typed dates and the native picker: React Native DateInput draws only the Astryx picker, whose months are Gregorian)
+//   nativePicker (core's legacy native-picker switch: React Native DateInput draws only the Astryx picker)
 //   width (CSS length)
 //   containerXstyle (web styling input)
 //   containerClassName (web styling input)
@@ -15,11 +17,7 @@
 //   controlClassName (web styling input)
 //   controlStyle (web styling input)
 // diverges from upstream:
-//   presentation (library default (drawn defaults): Astryx draws unless a theme (`native.presentation`, iOS Default) or the provider's `nativePresentation` opts in to native, so an omitted presentation is 'adaptive-bottom-sheet', not core's 'adaptive-native')
-//   nativePicker (core's legacy alias: unset has no value of its own (presentation decides: the library default, a theme's or the provider's opt-in), so the contract drops core's documented 'touch' default)
-//   calendar (presentation only: a calendar other than gregory or iso8601 keeps the Astryx surface (the native picker is Gregorian), and the Astryx surfaces draw Gregorian months; core also reads and writes typed dates in the calendar)
-//   pickerStyle (RN, iOS only: which UIDatePicker the native presentation opens from the Astryx field (the inline calendar or the wheels, in a native sheet); core has no prop for it and `presentation` is not overloaded)
-// library additions (core does not document them; offered on iOS and Android): pickerStyle
+//   presentation (no native surface: React Native DateInput draws only the Astryx picker, so 'native' and 'adaptive-native' are not offered, and an omitted presentation is 'adaptive-bottom-sheet', not core's 'adaptive-native'; a theme's or the provider's native presentation does not reach it)
 // type overrides:
 //   value (doc type replaced by `string`, DECISIONS A5)
 //   onChange (doc type replaced by `(value: string) => void`, DECISIONS A5)
@@ -27,6 +25,7 @@
 //   max (doc type replaced by `string`, DECISIONS A5)
 //   weekStartsOn (doc type replaced by `0 | 1 | 2 | 3 | 4 | 5 | 6`, DECISIONS A5)
 //   format (doc type replaced by `'date' | 'date_long' | 'date_weekday' | 'system_date'`, DECISIONS A5)
+//   presentation (doc type replaced by `'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet'`, DECISIONS A5)
 // checkContract warnings: none
 // forwarded handle: InputHandle on the control (DECISIONS A6)
 // Base props attach to the control.
@@ -76,35 +75,8 @@ export interface DateInputCoreProps extends AstryxSharedBaseProps {
   weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
   /** How the committed date value is displayed. Named values are reused from Timestamp's format vocabulary: 'date' shows 'Mar 21, 2026', 'date_long' shows 'March 21, 2026', 'date_weekday' shows 'Wed, Mar 21, 2026', 'system_date' shows '2026-03-21'. 'date', 'date_long', and 'date_weekday' write the date in the field's calendar; 'system_date' stays the Gregorian ISO date. A function receives the ISO value and returns a custom string; the field cannot re-commit text it cannot read back. Applies only to the committed value, never to text being typed. */
   format?: 'date' | 'date_long' | 'date_weekday' | 'system_date';
-  /** The calendar system of the field (values stay Gregorian ISO dates). Here it decides the presentation only: a calendar other than gregory or iso8601 never uses the native picker (the system picker is Gregorian) — 'native' and 'adaptive-native' show the popover when a mouse or trackpad is used and the bottom sheet on touch, and an explicit 'native' warns in development. The Astryx surfaces still draw Gregorian months (gap). Default: 'gregory'. */
-  calendar?:
-    | 'gregory'
-    | 'iso8601'
-    | 'buddhist'
-    | 'roc'
-    | 'japanese'
-    | 'persian'
-    | 'indian'
-    | 'hebrew'
-    | 'chinese'
-    | 'dangi'
-    | 'coptic'
-    | 'ethiopic'
-    | 'ethioaa'
-    | 'islamic-civil'
-    | 'islamic-tbla'
-    | 'islamic-umalqura';
-  /** Which surface draws the date picker. Unset: the library default 'adaptive-bottom-sheet' (Astryx's bottom-sheet calendar on touch, the popover on a fine pointer), unless a theme that prefers platform controls (`native.presentation`, iOS Default) or the provider's `nativePresentation` (`'all'`, `{DateInput: 'adaptive-native'}`) opts in to native. 'adaptive-native': the OS picker on touch where the platform host is present (iOS UIDatePicker, Android's Material date picker), else the bottom sheet; the popover on a fine pointer; 'native' always the OS picker (the Astryx surface with a development warning where no host is present); 'popover' and 'bottom-sheet' force that Astryx surface on every pointer. A native picker never shows weekStartsOn, numberOfMonths or a non-Gregorian calendar; those keep the Astryx surface. */
-  presentation?:
-    | 'popover'
-    | 'bottom-sheet'
-    | 'native'
-    | 'adaptive-bottom-sheet'
-    | 'adaptive-native';
-  /** Deprecated: use presentation ('touch' = 'adaptive-native', 'always' = 'native', 'never' = 'adaptive-bottom-sheet'). Unset: presentation's default (the library's 'adaptive-bottom-sheet', or native where a theme or the provider opts in). Presentation wins when both are set. */
-  nativePicker?: 'touch' | 'always' | 'never';
-  /** iOS only (ignored on Android): which UIDatePicker the native presentation (presentation 'native', or 'adaptive-native' with the platform host) opens. The Astryx field opens it in a native sheet with Cancel and Done: 'compact' (default) the inline calendar for a date or a date and time and the wheels for a time; 'inline' the inline calendar, or a time list for a time; 'wheels' the wheels. The field never shows the system's compact pill. */
-  pickerStyle?: 'compact' | 'inline' | 'wheels';
+  /** Which Astryx surface draws the date picker. 'adaptive-bottom-sheet' (default): the bottom-sheet calendar on touch, the popover once a mouse or trackpad is used on the field; 'popover' and 'bottom-sheet' force that surface on every pointer. React Native DateInput never shows the OS picker: a theme's `native.presentation` or the provider's `nativePresentation` does not change it. */
+  presentation?: 'popover' | 'bottom-sheet' | 'adaptive-bottom-sheet';
 }
 
 export const DATE_INPUT_CONTRACT: ContractData = {
@@ -157,49 +129,11 @@ export const DATE_INPUT_CONTRACT: ContractData = {
       values: ['date', 'date_long', 'date_weekday', 'system_date'],
       default: 'date_long',
     },
-    calendar: {
-      kind: 'enum',
-      required: false,
-      values: [
-        'gregory',
-        'iso8601',
-        'buddhist',
-        'roc',
-        'japanese',
-        'persian',
-        'indian',
-        'hebrew',
-        'chinese',
-        'dangi',
-        'coptic',
-        'ethiopic',
-        'ethioaa',
-        'islamic-civil',
-        'islamic-tbla',
-        'islamic-umalqura',
-      ],
-    },
     presentation: {
       kind: 'enum',
       required: false,
-      values: [
-        'popover',
-        'bottom-sheet',
-        'native',
-        'adaptive-bottom-sheet',
-        'adaptive-native',
-      ],
+      values: ['popover', 'bottom-sheet', 'adaptive-bottom-sheet'],
       default: 'adaptive-bottom-sheet',
-    },
-    nativePicker: {
-      kind: 'enum',
-      required: false,
-      values: ['touch', 'always', 'never'],
-    },
-    pickerStyle: {
-      kind: 'enum',
-      required: false,
-      values: ['compact', 'inline', 'wheels'],
     },
   },
   platforms: {ios: [], android: []},
@@ -209,6 +143,8 @@ export const DATE_INPUT_CONTRACT: ContractData = {
     'dateConstraints',
     'onEntryErrorChange',
     'entryErrorBehavior',
+    'calendar',
+    'nativePicker',
     'width',
     'containerXstyle',
     'containerClassName',
@@ -217,11 +153,14 @@ export const DATE_INPUT_CONTRACT: ContractData = {
     'controlClassName',
     'controlStyle',
   ],
-  divergesFromUpstream: [
+  divergesFromUpstream: ['presentation'],
+  typeOverrides: [
+    'value',
+    'onChange',
+    'min',
+    'max',
+    'weekStartsOn',
+    'format',
     'presentation',
-    'nativePicker',
-    'calendar',
-    'pickerStyle',
   ],
-  typeOverrides: ['value', 'onChange', 'min', 'max', 'weekStartsOn', 'format'],
 };

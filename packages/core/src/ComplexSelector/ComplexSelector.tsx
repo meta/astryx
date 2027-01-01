@@ -65,6 +65,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {
@@ -816,7 +817,9 @@ export function ComplexSelector<Value>({
     [changeAction, onChange, setOptimisticValue, startTransition],
   );
 
-  const triggerContent = triggerLabel ?? placeholder;
+  const triggerContent = isRenderable(triggerLabel)
+    ? triggerLabel
+    : placeholder;
 
   const startIconSlot = renderIconSlot(startIcon, {
     size: 'sm',
@@ -913,11 +916,14 @@ export function ComplexSelector<Value>({
         {...pressable}
         onClick={handleControlBoxClick}
         {...mergeProps(
-          themeProps('complex-selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-          }),
+          withFieldBox(
+            themeProps('complex-selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,
@@ -934,7 +940,7 @@ export function ComplexSelector<Value>({
             isDisabled && inputWrapperStyles.disabled,
             variant !== 'input' && isDisabled && styles.triggerGhostDisabled,
             isDisabled && styles.disabled,
-            triggerLabel == null && styles.placeholder,
+            !isRenderable(triggerLabel) && styles.placeholder,
             controlXstyle,
           ),
           controlClassName,

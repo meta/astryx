@@ -15,7 +15,7 @@ import {
 import {getCliInvocation} from '../../../foundation/env/package-manager.mjs';
 import {jsonOut} from '../../../foundation/response/json.mjs';
 import {emit, section, text, list, records, code, record} from '../formatters/index.mjs';
-import {cliError} from '../lib/cli-error.mjs';
+import {cliError, rejectEmptyArgument} from '../lib/cli-error.mjs';
 import {defineCommand} from '../lib/define-command.mjs';
 import {resultSet} from '../../../foundation/debug/index.mjs';
 import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
@@ -64,6 +64,9 @@ export function registerHook(program) {
        * @param {{list?: boolean, category?: string, params?: boolean}} options
        */
       async (name, options) => {
+      if (!options.list && !options.category) {
+        rejectEmptyArgument('name', name, 'astryx hook');
+      }
       const run = getCliInvocation();
       const zh = program.opts().zh || false;
       const lang = program.opts().lang || null;

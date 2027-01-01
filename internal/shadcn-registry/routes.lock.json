@@ -4261,6 +4261,11 @@
       "aliases": []
     },
     {
+      "name": "example-use-table-header-groups-quarters-over-months",
+      "path": "examples/use-table-header-groups/quarters-over-months",
+      "aliases": []
+    },
+    {
       "name": "example-use-table-infinite-scroll-load-more-products",
       "path": "examples/use-table-infinite-scroll/load-more-products",
       "aliases": []
@@ -4312,6 +4317,11 @@
     {
       "name": "example-use-table-sticky-columns-pinned-columns",
       "path": "examples/use-table-sticky-columns/pinned-columns",
+      "aliases": []
+    },
+    {
+      "name": "example-use-table-sticky-sticky-header",
+      "path": "examples/use-table-sticky/sticky-header",
       "aliases": []
     },
     {
@@ -4880,6 +4890,11 @@
       "aliases": []
     },
     {
+      "name": "hook-use-table-header-groups",
+      "path": "hooks/use-table-header-groups",
+      "aliases": []
+    },
+    {
       "name": "hook-use-table-infinite-scroll",
       "path": "hooks/use-table-infinite-scroll",
       "aliases": []
@@ -4927,6 +4942,11 @@
     {
       "name": "hook-use-table-sortable-state",
       "path": "hooks/use-table-sortable-state",
+      "aliases": []
+    },
+    {
+      "name": "hook-use-table-sticky",
+      "path": "hooks/use-table-sticky",
       "aliases": []
     },
     {

@@ -238,6 +238,41 @@ describe('useTreeFocus activation + typeahead', () => {
     expect(onActivate).toHaveBeenCalledTimes(2);
   });
 
+  it('a held Enter or Space activates once, and its repeats keep their default cancelled', () => {
+    const onActivate = vi.fn(() => true);
+    render(<Tree collapsed={FLAT} onActivate={onActivate} />);
+    const tree = screen.getByRole('tree');
+    screen.getByTestId('a').focus();
+
+    fireEvent.keyDown(tree, {key: 'Enter'});
+    const enterRepeat = fireEvent.keyDown(tree, {key: 'Enter', repeat: true});
+    fireEvent.keyDown(tree, {key: 'Enter', repeat: true});
+    expect(onActivate).toHaveBeenCalledTimes(1);
+
+    fireEvent.keyDown(tree, {key: ' '});
+    const spaceRepeat = fireEvent.keyDown(tree, {key: ' ', repeat: true});
+    expect(onActivate).toHaveBeenCalledTimes(2);
+    // A repeat still cancels its default, so a held Space does not scroll the page.
+    expect(enterRepeat).toBe(false);
+    expect(spaceRepeat).toBe(false);
+  });
+
+  it('a held Enter on a parent toggles it once', () => {
+    const COLLAPSED: Node[] = [
+      {id: 'p', label: 'Parent', level: 1, expanded: false},
+    ];
+    const EXPANDED: Node[] = [
+      {id: 'p', label: 'Parent', level: 1, expanded: true},
+      {id: 'c1', label: 'Child 1', level: 2},
+    ];
+    render(<Tree collapsed={COLLAPSED} expanded={EXPANDED} />);
+    const tree = screen.getByRole('tree');
+    screen.getByTestId('p').focus();
+    fireEvent.keyDown(tree, {key: 'Enter'});
+    fireEvent.keyDown(tree, {key: 'Enter', repeat: true});
+    expect(screen.getByTestId('c1')).toBeInTheDocument();
+  });
+
   it('Enter toggles expansion when onActivate does not handle it', () => {
     const COLLAPSED: Node[] = [
       {id: 'p', label: 'Parent', level: 1, expanded: false},

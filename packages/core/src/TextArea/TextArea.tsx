@@ -68,6 +68,7 @@ import {useAnnounce} from '../hooks/useAnnounce';
 import {useResolvedRequired} from '../hooks/useResolvedRequired';
 import {useSize} from '../SizeContext/SizeContext';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {characterCount} from '../utils/characters';
 import {
   textEntryTraitAttributes,
@@ -700,12 +701,15 @@ export function TextArea({
       onMouseDown={maxLength != null ? keepFocusOnStripPress : undefined}
       {...fieldFrameProps}
       {...mergeProps(
-        themeProps('text-area', {
-          size,
-          status: status?.type ?? null,
-          disabled: isDisabled ? 'disabled' : null,
-          readonly: isReadOnly ? 'readonly' : null,
-        }),
+        withFieldBox(
+          themeProps('text-area', {
+            size,
+            status: status?.type ?? null,
+            disabled: isDisabled ? 'disabled' : null,
+            readonly: isReadOnly ? 'readonly' : null,
+          }),
+          labelFieldHost == null,
+        ),
         stylex.props(
           inputWrapperStyles.base,
           inputWrapperStyles.textField,

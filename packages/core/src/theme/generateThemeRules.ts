@@ -1382,7 +1382,11 @@ function generateComponentRules(
     darkPageSides = new Set<MediaSide>(),
   }: ComponentRuleOptions = {},
 ): void {
-  for (const [component, rules] of Object.entries(components)) {
+  // `field-box` shares its element with each input's own target. Its rules come
+  // first, so an input's own rule wins at the same weight.
+  const {'field-box': fieldBox, ...targets} = components;
+  const ordered = fieldBox ? {'field-box': fieldBox, ...targets} : components;
+  for (const [component, rules] of Object.entries(ordered)) {
     for (const [key, styles] of Object.entries(rules)) {
       /**
        * Emit a style block on a selector: its declarations, then its
@@ -1708,6 +1712,7 @@ function expandComponentDeclarations(
   // - `vars`: emit internal CSS custom property declarations
   // - `expand: 'container'`: expand padding to container layout tokens
   // - `replaces: true`: emit only the var, dropping the source property
+  // - `under`: write the property as the fallback of a component's variable
   let finalProps = props;
   const derivedProps: [string, string][] = [];
   let containerExpanded = false;
@@ -1829,6 +1834,11 @@ function expandComponentDeclarations(
   if (replacedProps.size > 0) {
     finalProps = finalProps.filter(([p]) => !replacedProps.has(p));
   }
+
+  finalProps = finalProps.map(([prop, value]) => {
+    const under = getDerivedVars(component, prop).find(e => e.under)?.under;
+    return [prop, under ? `var(${under}, ${value})` : value];
+  });
 
   derivedProps.push(...cornerProps, ...sideProps);
   if (derivedProps.length > 0) {

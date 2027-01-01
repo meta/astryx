@@ -798,7 +798,16 @@
   {
     "component": "richtext/RichTextEditorSelectionToolbar",
     "storyId": "richtext-richtexteditor--with-selection-toolbar",
-    "dims": []
+    "dims": ["D2"],
+    "setup": {
+      "click": "[contenteditable=\"true\"]",
+      "type": "Ship the launch notes today.",
+      "press": "Shift+Home"
+    },
+    "selectors": {
+      "prev": "[role=\"toolbar\"][aria-label=\"Selected text\"] button[aria-label=\"Bold\"]",
+      "next": "[role=\"toolbar\"][aria-label=\"Selected text\"] button[aria-label=\"Link\"]"
+    }
   },
   {
     "component": "richtext/RichTextEditorTablePlugin",

@@ -22,6 +22,13 @@
  * Usage:
  *   node .github/scripts/visual-gate/gate.mjs check \
  *     --storybook-dir apps/storybook/dist --baseline .visual-baseline --out .visual-run
+ *
+ * `budget` takes a focused check's flags, plans it and captures nothing: exit
+ * 0 when the focused check runs, 3 when the pull request needs the whole plan
+ * instead (nothing in scope has a stable story, the plan is over budget, or a touched
+ * scope has nothing to capture yet),
+ * so the visual scout knows before `pr-visual` whether its shards are needed
+ * (spec:AST-030 FR13).
  */
 
 import * as fs from 'node:fs';
@@ -493,6 +500,28 @@ function stageReportImages({reportDir, keys, currentDir, baselinePath}) {
   }
 }
 
+/**
+ * Whether a focused plan is over its budget. The focused ceiling applies only
+ * to component-selected shots; the total, to every shot through maxShots.
+ *
+ * @param {number} totalShots
+ * @param {number} componentShotCount
+ * @returns {{measuredShots: number, budget: number, scope: string} | null}
+ */
+function focusedOverBudget(totalShots, componentShotCount) {
+  if (exceedsPrVisualShotLimit(componentShotCount, config.prVisualShotLimit)) {
+    return {
+      measuredShots: componentShotCount,
+      budget: config.prVisualShotLimit,
+      scope: `component-selected shots (${components.length} components touched)`,
+    };
+  }
+  if (totalShots > maxShots) {
+    return {measuredShots: totalShots, budget: maxShots, scope: 'shots'};
+  }
+  return null;
+}
+
 async function check() {
   const planned = await plan();
   const {stories, baselineAccount} = planned;
@@ -522,21 +551,9 @@ async function check() {
   // ceiling applies only to component-selected shots; theme-only matrices are
   // release evidence, not component review expansion. Broad unscoped plans use
   // the same configured ceiling through maxShots.
-  const componentOverBudget = exceedsPrVisualShotLimit(
-    componentShotCount,
-    config.prVisualShotLimit,
-  );
-  const totalOverBudget = shots.length > maxShots;
-  if (componentOverBudget || totalOverBudget) {
-    const measuredShots = componentOverBudget
-      ? componentShotCount
-      : shots.length;
-    const budget = componentOverBudget
-      ? config.prVisualShotLimit
-      : maxShots;
-    const scope = componentOverBudget
-      ? `component-selected shots (${components.length} components touched)`
-      : 'shots';
+  const overBudget = focusedOverBudget(shots.length, componentShotCount);
+  if (overBudget) {
+    const {measuredShots, budget, scope} = overBudget;
     const verdict = {
       version: 1,
       status: 'skipped',
@@ -800,6 +817,27 @@ async function main() {
       }
       return EXIT.clean;
     }
+    case 'budget': {
+      // The scout's question (spec:AST-030 FR13): does this focused check
+      // run, or does the pull request need the whole plan? It answers as
+      // check does, in check's order: a scope with no stable story exits 3
+      // inside plan(), an over-budget plan asks for the whole plan, and so
+      // does a touched scope with nothing to capture (runCapture).
+      const {shots, componentShotCount = 0} = await plan();
+      const overBudget = focusedOverBudget(shots.length, componentShotCount);
+      if (overBudget) {
+        console.log(
+          `${overBudget.measuredShots} ${overBudget.scope} exceeds the ${overBudget.budget}-shot budget; asking for the whole plan.`,
+        );
+        process.exit(BROADEN_EXIT_CODE);
+      }
+      if (shots.length === 0 && (components.length > 0 || dependents.length > 0)) {
+        console.log(emptyVisualPlanMessage(plannedScope()));
+        process.exit(BROADEN_EXIT_CODE);
+      }
+      console.log(`The focused check runs: ${shots.length} shots.`);
+      return EXIT.clean;
+    }
     case 'capture': {
       const {shots} = await plan();
       const {failures} = await runCapture(shots);
@@ -914,7 +952,7 @@ async function main() {
     }
     default:
       process.stderr.write(
-        'Usage: gate.mjs <flaky|plan|scout|capture|check|release|accept> [--storybook-dir dir] [--baseline dir] [--out dir] [--tiers a,b] [--sample n]\n',
+        'Usage: gate.mjs <flaky|plan|budget|scout|capture|check|release|accept> [--storybook-dir dir] [--baseline dir] [--out dir] [--tiers a,b] [--sample n]\n',
       );
       return EXIT.crashed;
   }

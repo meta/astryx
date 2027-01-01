@@ -88,6 +88,7 @@ import {
   getSelectableOptions,
 } from '../Selector/utils';
 import {useMultiComboboxInternal} from './hooks';
+import {takeMenuActivationKey} from '../DropdownMenu/menuItemRoles';
 import {getInputARIA, joinAriaIDs} from '../utils/inputAria';
 import {isImeKeyEvent} from '../utils/ime';
 import {mergeProps} from '../utils/mergeProps';
@@ -117,6 +118,7 @@ import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {SizeValue} from '../utils/types';
 import {useSize} from '../SizeContext/SizeContext';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
@@ -2130,9 +2132,11 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
             createQuery != null
           ) {
             // Nothing highlighted and the typed text matches no option:
-            // Enter mints it, as it does in Tokenizer.
-            e.preventDefault();
-            commitCreate(createQuery);
+            // Enter mints it, as it does in Tokenizer. A held Enter mints
+            // once; its auto-repeats create nothing.
+            if (takeMenuActivationKey(e)) {
+              commitCreate(createQuery);
+            }
             return;
           }
           // Arrow keys navigate options; Enter toggles; Escape closes.
@@ -2823,13 +2827,16 @@ export function MultiSelector<T extends MultiSelectorOptionType>({
         {...pressable}
         {...(inputGroup ? inputGroupItemProps : undefined)}
         {...mergeProps(
-          themeProps('multi-selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-            readonly: isEffectivelyReadOnly ? 'readonly' : null,
-          }),
+          withFieldBox(
+            themeProps('multi-selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+              disabled: isDisabled ? 'disabled' : null,
+              readonly: isEffectivelyReadOnly ? 'readonly' : null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,

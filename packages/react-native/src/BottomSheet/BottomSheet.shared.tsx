@@ -222,6 +222,7 @@ import {
   SheetTitleReportContext,
 } from '../internal/sheetTitle';
 import {OverMaterialContext} from '../internal/overMaterial';
+import {SheetTopReportContext} from '../internal/sheetTopReport';
 import {PageScrollCleared} from '../internal/pageScrollCleared';
 import {SheetFooterRow} from './internal/footerRow';
 import {reportUnknownProps} from '../../platform/src/warnings';
@@ -917,11 +918,24 @@ function DrawnBottomSheet({
     }, // eslint-disable-next-line react-hooks/exhaustive-deps -- runs when the sheet opens
     [open],
   );
+  // The opener keeps its field above the sheet's top (internal/sheetReveal).
+  const reportTop = React.useContext(SheetTopReportContext);
   React.useEffect(() => {
     if (open && isHidden !== true && (height !== 'hug' || measured > 0)) {
       reportVisibleHeight(key, visibleHeight);
+      reportTop?.(window.height - bottomRest - visibleHeight);
     }
-  }, [open, isHidden, height, measured, key, visibleHeight]);
+  }, [
+    open,
+    isHidden,
+    height,
+    measured,
+    key,
+    visibleHeight,
+    reportTop,
+    window.height,
+    bottomRest,
+  ]);
   const retainedPhase = retained?.phase;
   const retainedAligned = retained?.isAligned === true;
   const replacerEntered = retained?.isEntered === true;

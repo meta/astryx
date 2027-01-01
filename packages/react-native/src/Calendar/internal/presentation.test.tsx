@@ -3,8 +3,9 @@
 /**
  * The date family's presentation (core's vocabulary) on React Native, and the native pickers through the engine
  * double (test/nativeControls.tsx): the resolution matrix, the legacy `nativePicker`, the calendar rule and its
- * development warning, the host props each component hands the engine, value events and the haptic rule. Render-model
- * facts only; UIDatePicker and the Material pickers are the platform package's.
+ * development warning, the host props each component hands the engine, value events and the haptic rule. DateInput
+ * draws only the Astryx picker; the shared date field (NativeDatePickerField, mode date) is exercised directly.
+ * Render-model facts only; UIDatePicker and the Material pickers are the platform package's.
  */
 import React from 'react';
 import {Platform, StyleSheet} from 'react-native';
@@ -33,14 +34,20 @@ import type {NativePresentationPreference} from '../../platform/presentation/con
 import {
   DEFAULT_NATIVE_PRESENTATION,
   mergeNativePresentation,
+  withThemeDefault,
 } from '../../platform/presentation/state';
 import {resetPresentationWarnings} from '../../platform/presentation/usePresentation';
 import {InputGroup} from '../../InputGroup/InputGroup';
 import {useAstryx} from '../../theme/useAstryx';
 import {TimeInput} from '../../TimeInput/TimeInput';
+import {formatDate} from './intl';
+import {NativeDatePickerField} from './NativePickerField';
+import {DATE_TOGGLE_ICON} from '../../DateInput/DateInput.styles';
 import {
   nativeMinuteInterval,
   nativeTimeBounds,
+  drawnDateInputSurface,
+  namesDateInput,
   presentationFromNativePicker,
   resetDatePresentationWarnings,
   resolveDatePresentation,
@@ -97,6 +104,62 @@ const hostProps = (node: ReactTestInstance) =>
   node.props as Record<string, unknown> & {
     onChange: (...args: unknown[]) => void;
   };
+
+/**
+ * The shared native date field in date mode, wired as a single-date field would be (the field's words, the formatted
+ * date, the first day of the week). DateInput no longer opens it; the host stays shared with the date family.
+ */
+function DateField({
+  value = '2026-03-21',
+  onCommit = noop,
+  format = 'date',
+  pickerStyle = 'compact',
+  min,
+  max,
+  weekStartsOn = 0,
+  hasClear = false,
+  id,
+}: {
+  value?: string;
+  onCommit?: (value: string) => void;
+  format?: 'date' | 'date_long';
+  pickerStyle?: 'compact' | 'inline' | 'wheels';
+  min?: string;
+  max?: string;
+  weekStartsOn?: 0 | 1 | 2 | 3 | 4 | 5 | 6;
+  hasClear?: boolean;
+  id?: string;
+}) {
+  return (
+    <NativeDatePickerField
+      control="DateInput"
+      mode="date"
+      label="Due"
+      value={value}
+      onCommit={onCommit}
+      min={min}
+      max={max}
+      minuteInterval={1}
+      pickerStyle={pickerStyle}
+      displayValue={value ? formatDate(value, 'en-US', format) : ''}
+      placeholder="Select a date"
+      weekStartsOn={weekStartsOn}
+      size="md"
+      status={undefined}
+      statusVariant="attached"
+      isDisabled={false}
+      disabledMessage={undefined}
+      isLoading={false}
+      hasClear={hasClear}
+      icon={DATE_TOGGLE_ICON}
+      accessibilityLabel="Due"
+      accessibilityHint={undefined}
+      testID={id}
+      nativeID={id}
+      style={undefined}
+    />
+  );
+}
 
 /**
  * Installs the controls package double with every date control (`host`; one already installed by the test stays), or
@@ -360,13 +423,13 @@ describe('legacy nativePicker', () => {
     ).toBe('popover');
   });
 
-  it('components: DateInput nativePicker="never" draws the Astryx field even with a host; "always" the native picker', () => {
+  it('components: TimeInput nativePicker="never" keeps the typed field even with a host; "always" the native picker', () => {
     expect(
       pickers(
         withEngine(
-          <DateInput
-            label="Due"
-            value="2026-03-21"
+          <TimeInput
+            label="At"
+            value="08:00"
             onChange={noop}
             nativePicker="never"
           />,
@@ -376,52 +439,127 @@ describe('legacy nativePicker', () => {
     expect(
       pickers(
         withEngine(
-          <DateInput
-            label="Due"
-            value="2026-03-21"
+          <TimeInput
+            label="At"
+            value="08:00"
             onChange={noop}
             nativePicker="always"
           />,
         ).root,
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('DateInput draws only the Astryx picker', () => {
+  it('with the host under nativePresentation all, a native-preferring theme (iOS Default) or a JavaScript caller still passing a native value: the drawn field, no native picker, no warning', () => {
+    const all = withEngine(
+      <DateInput label="Due" value="2026-03-21" onChange={noop} />,
+    );
+    expect(pickers(all.root)).toHaveLength(0);
+    expect(fieldButtons(all.root, 'Due')).toHaveLength(1);
+    hosting(true);
+    const theme = renderWithTheme(
+      <DateInput label="Due" value="2026-03-21" onChange={noop} />,
+      {theme: 'iosDefault'},
+    );
+    expect(pickers(theme.root)).toHaveLength(0);
+    expect(fieldButtons(theme.root, 'Due')).toHaveLength(1);
+    const untyped = {presentation: 'native', pickerStyle: 'wheels'} as object;
+    const stale = withEngine(
+      <DateInput label="Due" value="2026-03-21" onChange={noop} {...untyped} />,
+    );
+    expect(pickers(stale.root)).toHaveLength(0);
+    expect(fieldButtons(stale.root, 'Due')).toHaveLength(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('a provider map naming DateInput draws the Astryx field and warns once in development; another control named in the map does not warn', () => {
+    const named = withEngine(
+      <DateInput label="Due" value="2026-03-21" onChange={noop} />,
+      {nativePresentation: {DateInput: 'adaptive-native'}},
+    );
+    expect(pickers(named.root)).toHaveLength(0);
+    expect(fieldButtons(named.root, 'Due')).toHaveLength(1);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]![0])).toBe(
+      'Astryx: DateInput always draws the Astryx picker; nativePresentation for DateInput is ignored.',
+    );
+    withEngine(<DateInput label="Due" value="2026-03-21" onChange={noop} />, {
+      nativePresentation: {DateInput: 'native'},
+    });
+    expect(warn).toHaveBeenCalledTimes(1);
+    resetDatePresentationWarnings();
+    warn.mockClear();
+    withEngine(<DateInput label="Due" value="2026-03-21" onChange={noop} />, {
+      nativePresentation: {TimeInput: 'adaptive-native'},
+    });
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('what names DateInput: a provider or theme map entry for it; not an all, a none or a map of other controls', () => {
     expect(
-      pickers(
-        withEngine(
-          <DateInput
-            label="Due"
-            value="2026-03-21"
-            onChange={noop}
-            nativePicker="always"
-            presentation="bottom-sheet"
-          />,
-        ).root,
+      namesDateInput(
+        mergeNativePresentation(DEFAULT_NATIVE_PRESENTATION, {
+          DateInput: 'adaptive-native',
+        }),
       ),
-    ).toHaveLength(0);
+    ).toBe(true);
+    expect(
+      namesDateInput(
+        withThemeDefault(DEFAULT_NATIVE_PRESENTATION, {
+          DateInput: 'adaptive-native',
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      namesDateInput(withThemeDefault(DEFAULT_NATIVE_PRESENTATION, 'all')),
+    ).toBe(false);
+    expect(
+      namesDateInput(
+        mergeNativePresentation(DEFAULT_NATIVE_PRESENTATION, 'all'),
+      ),
+    ).toBe(false);
+    expect(
+      namesDateInput(
+        mergeNativePresentation(DEFAULT_NATIVE_PRESENTATION, {
+          TimeInput: 'native',
+        }),
+      ),
+    ).toBe(false);
+  });
+
+  it('presentation forces a surface; adaptive and unset follow the pointer', () => {
+    expect(drawnDateInputSurface('popover', 'coarse')).toBe('popover');
+    expect(drawnDateInputSurface('bottom-sheet', 'fine')).toBe('bottom-sheet');
+    expect(drawnDateInputSurface('adaptive-bottom-sheet', 'coarse')).toBe(
+      'bottom-sheet',
+    );
+    expect(drawnDateInputSurface(undefined, 'fine')).toBe('popover');
   });
 });
 
 describe('the calendar rule and what the native picker cannot express', () => {
   it('a non-Gregorian calendar never uses the native picker; an explicit native warns once in development', () => {
     const tree = withEngine(
-      <DateInput
-        label="Due"
-        value="2026-03-21"
+      <DateTimeInput
+        label="Starts"
+        value="2026-03-21T08:00"
         onChange={noop}
         presentation="native"
         calendar="persian"
       />,
     );
     expect(pickers(tree.root)).toHaveLength(0);
-    expect(fieldButtons(tree.root, 'Due')).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Starts')).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toMatch(
-      /DateInput asked for presentation 'native'.*persian/,
+      /DateTimeInput asked for presentation 'native'.*persian/,
     );
     withEngine(
-      <DateInput
-        label="Due"
-        value="2026-03-21"
+      <DateTimeInput
+        label="Starts"
+        value="2026-03-21T08:00"
         onChange={noop}
         presentation="native"
         calendar="persian"
@@ -434,9 +572,9 @@ describe('the calendar rule and what the native picker cannot express', () => {
     expect(
       pickers(
         withEngine(
-          <DateInput
-            label="Due"
-            value="2026-03-21"
+          <DateTimeInput
+            label="Starts"
+            value="2026-03-21T08:00"
             onChange={noop}
             calendar="iso8601"
           />,
@@ -446,9 +584,9 @@ describe('the calendar rule and what the native picker cannot express', () => {
     expect(
       pickers(
         withEngine(
-          <DateInput
-            label="Due"
-            value="2026-03-21"
+          <DateTimeInput
+            label="Starts"
+            value="2026-03-21T08:00"
             onChange={noop}
             calendar="japanese"
           />,
@@ -640,18 +778,18 @@ describe('without the platform’s pickers (Jest, the web, no controls package):
 
   it('an explicit native warns once per control and draws the bottom sheet field', () => {
     const tree = withEngine(
-      <DateInput
-        label="Due"
-        value="2026-03-21"
+      <DateTimeInput
+        label="Starts"
+        value="2026-03-21T08:00"
         onChange={noop}
         presentation="native"
       />,
       {host: false},
     );
-    expect(fieldButtons(tree.root, 'Due')).toHaveLength(1);
+    expect(fieldButtons(tree.root, 'Starts')).toHaveLength(1);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(String(warn.mock.calls[0]![0])).toMatch(
-      /DateInput asked for presentation 'native'/,
+      /DateTimeInput asked for presentation 'native'/,
     );
   });
 });
@@ -709,17 +847,13 @@ describe('Astryx surfaces', () => {
 });
 
 describe('host props (core names and ISO values kept)', () => {
-  it('DateInput: mode date, ISO value and bounds, locale, first day, tint = accent, mode, compact by default, the field words', () => {
+  it('the shared date field: mode date, ISO value and bounds, locale, first day, tint = accent, mode, compact by default, the field words', () => {
     const tree = withEngine(
-      <DateInput
+      <DateField
         id="due"
-        label="Due"
-        value="2026-03-21"
-        onChange={noop}
         min="2026-01-01"
         max="2026-12-31"
         weekStartsOn={1}
-        format="date"
         hasClear
       />,
     );
@@ -748,21 +882,13 @@ describe('host props (core names and ISO values kept)', () => {
       },
     });
     expect(hostProps(picker!).accessibilityLabel).toMatch(/Due/);
-    expect(textInputs(tree.root)).toHaveLength(0);
   });
 
   it('pickerStyle reaches the picker; dark mode is the color scheme', () => {
     hosting(true);
-    const tree = renderWithTheme(
-      <DateInput
-        label="Due"
-        value=""
-        onChange={noop}
-        presentation="adaptive-native"
-        pickerStyle="inline"
-      />,
-      {mode: 'dark'},
-    );
+    const tree = renderWithTheme(<DateField value="" pickerStyle="inline" />, {
+      mode: 'dark',
+    });
     expect(hostProps(pickers(tree.root)[0]!)).toMatchObject({
       pickerStyle: 'inline',
       colorScheme: 'dark',
@@ -778,15 +904,7 @@ describe('host props (core names and ISO values kept)', () => {
     const schemeIn = (theme: 'gothic' | 'neutral', mode: 'light' | 'dark') =>
       hostProps(
         pickers(
-          renderWithTheme(
-            <DateInput
-              label="Due"
-              value=""
-              onChange={noop}
-              presentation="adaptive-native"
-            />,
-            {theme, mode},
-          ).root,
+          renderWithTheme(<DateField value="" />, {theme, mode}).root,
         )[0]!,
       ).colorScheme;
     withOS('ios', () => {
@@ -987,10 +1105,7 @@ describe('value events and the haptic rule', () => {
   it('a pick from a surface with no OS feedback commits and plays select once; the wheels (system feedback) play nothing', () => {
     const {played, Provider} = haptic();
     const onChange = jest.fn();
-    const tree = withEngine(
-      <DateInput label="Due" value="2026-03-21" onChange={onChange} />,
-      {Provider},
-    );
+    const tree = withEngine(<DateField onCommit={onChange} />, {Provider});
     act(() =>
       hostProps(pickers(tree.root)[0]!).onChange({
         value: '2026-04-02',
@@ -1012,10 +1127,9 @@ describe('value events and the haptic rule', () => {
   it('the same value does not call onChange again; clearing reports an empty string', () => {
     const {Provider} = haptic();
     const onChange = jest.fn();
-    const tree = withEngine(
-      <DateInput label="Due" value="2026-03-21" onChange={onChange} hasClear />,
-      {Provider},
-    );
+    const tree = withEngine(<DateField onCommit={onChange} hasClear />, {
+      Provider,
+    });
     act(() =>
       hostProps(pickers(tree.root)[0]!).onChange({
         value: '2026-03-21',
@@ -1057,15 +1171,7 @@ describe('value events and the haptic rule', () => {
   it('a picker that opens a dialog from the field (Android) gets the Astryx field: words, role button, open on press', () => {
     const {Provider, rec} = haptic();
     rec.state.rendersField = true;
-    const tree = withEngine(
-      <DateInput
-        label="Due"
-        value="2026-03-21"
-        onChange={noop}
-        format="date"
-      />,
-      {Provider},
-    );
+    const tree = withEngine(<DateField />, {Provider});
     const trigger = findAllByRole(tree.root, 'button').find(
       node => node.props.accessibilityLabel === 'Due',
     )!;
@@ -1081,10 +1187,7 @@ describe('value events and the haptic rule', () => {
     const {Provider, rec} = haptic();
     rec.state.rendersField = true;
     jest.useFakeTimers();
-    const tree = withEngine(
-      <DateInput id="due" label="Due" value="2026-03-21" onChange={noop} />,
-      {Provider},
-    );
+    const tree = withEngine(<DateField id="due" />, {Provider});
     const trigger = findAllByRole(tree.root, 'button').find(
       node => node.props.accessibilityLabel === 'Due',
     )!;
@@ -1134,7 +1237,9 @@ describe('drawn by default; native only under an opt-in', () => {
   it('a theme that prefers platform controls (iOS Default, native.presentation all) brings the native pickers; Neutral, Y2K and a pill theme do not', () => {
     hosting(true);
     const native = renderWithTheme(family, {theme: 'iosDefault'});
-    expect(pickers(native.root)).toHaveLength(3);
+    // DateInput draws only the Astryx picker; TimeInput and DateTimeInput take the native picker.
+    expect(pickers(native.root)).toHaveLength(2);
+    expect(fieldButtons(native.root, 'Due')).toHaveLength(1);
     expect(rangePickers(native.root)).toHaveLength(1);
     for (const theme of ['neutral', 'y2k', 'matcha'] as const) {
       const drawn = renderWithTheme(family, {theme});
@@ -1149,18 +1254,18 @@ describe('drawn by default; native only under an opt-in', () => {
     hosting(true);
     const only = renderWithTheme(
       <AstryxCapabilitiesProvider
-        nativePresentation={{DateInput: 'adaptive-native'}}>
+        nativePresentation={{TimeInput: 'adaptive-native'}}>
         {family}
       </AstryxCapabilitiesProvider>,
     );
     expect(pickers(only.root)).toHaveLength(1);
-    expect(hostProps(pickers(only.root)[0]!)).toMatchObject({mode: 'date'});
+    expect(hostProps(pickers(only.root)[0]!)).toMatchObject({mode: 'time'});
     const declined = renderWithTheme(
-      <DateInput
-        label="Due"
-        value="2026-03-21"
+      <TimeInput
+        label="At"
+        value="08:00"
         onChange={noop}
-        presentation="bottom-sheet"
+        presentation="text-input"
       />,
       {theme: 'iosDefault'},
     );
