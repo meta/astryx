@@ -949,6 +949,11 @@ interface OpenContainer {
   /** Follows `content` as far as it was needed: most content never is. */
   blocks: OpenBlocks | null;
   blocksRead: number;
+  /**
+   * Whether it took a line without its markers. Its paragraph then stays open
+   * for the next such line, whatever that line looks like on its own.
+   */
+  lazy: boolean;
 }
 
 /** The blocks that the lines read so far leave open at the top level. */
@@ -963,11 +968,11 @@ interface OpenBlocks {
 /**
  * Follows the code fences that open at the top level of a document, a line at
  * a time, as the block parser reads them. A fence in an open list item or
- * blockquote belongs to it, whose own parse reads it: it neither opens nor
- * closes a top-level fence, so a list step's fence closed at the margin leaves
- * the margin line to open a fence of its own, as the full parse does. Scanners
- * that run outside the block parser — streaming settlement, link definitions,
- * display-math trimming — share it so they pair fences the same way.
+ * blockquote belongs to that container. It neither opens nor closes a top-level
+ * fence. So after a list step's fence closes at the margin, the margin line can
+ * open a fence of its own, as in the full parse. Scanners that run outside the
+ * block parser — streaming settlement, link definitions, display-math trimming
+ * — share it so they pair fences the same way.
  */
 function topLevelFences(depth = 0): OpenBlocks {
   let fence = '';
@@ -980,7 +985,13 @@ function topLevelFences(depth = 0): OpenBlocks {
   let leaf: 'paragraph' | 'tableHeader' | 'table' | 'other' | null = null;
 
   const openContainer = (scope: ListItemScope | null, content: string) => {
-    container = {scope, content: [content], blocks: null, blocksRead: 0};
+    container = {
+      scope,
+      content: [content],
+      blocks: null,
+      blocksRead: 0,
+      lazy: false,
+    };
     itemHadBlank = false;
   };
 
@@ -1001,14 +1012,22 @@ function topLevelFences(depth = 0): OpenBlocks {
 
   /** Reads a line of the open container, or returns false when it ends it. */
   const readContainerLine = (
-    {scope, content}: OpenContainer,
+    open: OpenContainer,
     lines: ReadonlyArray<string>,
     index: number,
   ): boolean => {
+    const {scope, content} = open;
     const line = lines[index];
+    const pushOwn = (own: string) => {
+      content.push(own);
+      open.lazy &&= canContinueParagraphLazily(
+        [scope == null ? own : own.trimStart()],
+        0,
+      );
+    };
     if (scope == null) {
       if (QUOTE_MARKER.test(line)) {
-        content.push(quotedContent(line));
+        pushOwn(quotedContent(line));
         return true;
       }
     } else {
@@ -1017,17 +1036,18 @@ function topLevelFences(depth = 0): OpenBlocks {
         return indent >= scope.content;
       }
       if (indent > scope.base) {
-        content.push(line.slice(Math.min(indent, scope.content)));
+        pushOwn(line.slice(Math.min(indent, scope.content)));
         return true;
       }
     }
     // Only an open paragraph takes a line without the container's markers.
     if (
       !canContinueParagraphLazily(lines, index, scope != null) ||
-      !endsInParagraph()
+      !(open.lazy || endsInParagraph())
     ) {
       return false;
     }
+    open.lazy = true;
     content.push(scope == null ? line : line.trimStart());
     return true;
   };

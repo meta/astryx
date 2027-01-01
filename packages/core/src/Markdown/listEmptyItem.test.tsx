@@ -115,9 +115,16 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
       'in a blockquote, then text, a marker and a fence',
       '> - a\n> -\nx\n-\n  ```\n\nend\n',
     ],
-    ['after a table, holding a fence', 'a|b\n-|-\n-\n  ```\n\nend\n'],
-    ['after an image, holding a fence', '![a](b.png)\n-\n  ```\n\nend\n'],
-    ['after a link definition, holding a fence', '[a]: /b\n-\n  ```\n\nend\n'],
+    ['after a table, holding a fence', 'a|b\n-|-\n-\n  ```\n```\n\nend\n'],
+    ['after an image, holding a fence', '![a](b.png)\n-\n  ```\n```\n\nend\n'],
+    [
+      'after a link definition, holding a fence',
+      '[a]: /b\n-\n  ```\n```\n\nend\n',
+    ],
+    [
+      'after a blockquote that ends in a list, then a fence',
+      '> - a\n2.\n3.\n   ```\n\nend\n',
+    ],
   ])('streams empty items %s to the full parse', (_, markdown) => {
     expectStreamsToFullParse(markdown);
   });
@@ -125,6 +132,10 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
   it.each([
     ['under a blank quoted line', '> a\n>\nb\n-\n  ```\n\nend\n'],
     ['under text after an empty quote', '>\nb\n-\n  ```\n\nend\n'],
+    [
+      'under a fence indented as paragraph text after a quoted list',
+      '> - a\n    ```\n2. q\n   ```\n\nend\n',
+    ],
   ])(
     'streams a marker in paragraph text %s to the full parse',
     (_, markdown) => {
