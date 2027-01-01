@@ -812,7 +812,11 @@
   {
     "component": "richtext/RichTextEditorTablePlugin",
     "storyId": "richtext-richtexteditor--with-table",
-    "dims": []
+    "dims": ["D2"],
+    "selectors": {
+      "prev": "[contenteditable=\"true\"] th:first-child",
+      "next": "[contenteditable=\"true\"] th:last-child"
+    }
   },
   {
     "component": "richtext/RichTextEditorToolbar",

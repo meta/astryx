@@ -77,6 +77,7 @@ import {OnChangePlugin} from '@lexical/react/LexicalOnChangePlugin';
 // Where Lexical's TablePlugin was imported, so the bundle keeps its order.
 import {RichTextEditorTablePlugin} from './RichTextEditorTablePlugin';
 import {HorizontalRuleExtension} from '@lexical/extension';
+import {TableArrowDirectionExtension} from './tableArrowDirection';
 import {TextSemanticsExtension} from './textSemantics';
 import {refusedLinksExtension} from './markdownCharacterReferences';
 import {TableColumnFloorPlugin} from './internal/TableColumnFloorPlugin';
@@ -701,11 +702,13 @@ export const RichTextEditor = function RichTextEditor({
       nodes: editorNodes,
       // Horizontal rules select on click and show their selection. Struck
       // text is a deletion. A link that core Markdown refuses renders as its
-      // text.
+      // text. Arrow keys in a right-to-left table move to the cell on their
+      // side.
       dependencies: [
         HorizontalRuleExtension,
         TextSemanticsExtension,
         refusedLinksExtension(editorNodes),
+        TableArrowDirectionExtension,
       ],
       // `undefined` (not `null`) leaves Lexical's default initializer in place,
       // which seeds the empty document with one paragraph — what

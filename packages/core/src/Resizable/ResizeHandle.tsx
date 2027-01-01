@@ -26,6 +26,7 @@ import {
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {mergeProps, rtlStyles} from '../utils';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {isRenderable} from '../utils/isRenderable';
 import {
   endResizeAt,
   getCollapseControls,
@@ -747,7 +748,9 @@ export function ResizeHandle({
         {...grabHandlers}
       />
       {/* Pill grip indicator — themed via .astryx-resize-handle-pill */}
-      {children ?? (
+      {isRenderable(children) ? (
+        children
+      ) : (
         <div
           {...mergeProps(
             themeProps('resize-handle-pill'),

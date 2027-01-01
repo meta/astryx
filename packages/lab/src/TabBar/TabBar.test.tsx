@@ -726,3 +726,31 @@ describe('TabBar More tab', () => {
     expect(onChange).toHaveBeenCalledWith('settings');
   });
 });
+
+// architecture:react-component-runtime INV16: an empty selectedIcon keeps the
+// tab's icon, exactly as an omitted one does.
+describe('TabBar empty selectedIcon', () => {
+  it.each([
+    ['null', null],
+    ['false', false],
+    ['true', true],
+    ['an empty string', ''],
+  ] as const)('draws the icon on the selected tab for %s', (_, value) => {
+    render(
+      <TabBar value="home" onChange={() => {}} label="Sections">
+        <TabBarItem
+          value="home"
+          label="Home"
+          icon={<Glyph name="home" />}
+          selectedIcon={value}
+        />
+        <TabBarItem
+          value="library"
+          label="Library"
+          icon={<Glyph name="library" />}
+        />
+      </TabBar>,
+    );
+    expect(screen.getByTestId('icon-home')).toBeInTheDocument();
+  });
+});

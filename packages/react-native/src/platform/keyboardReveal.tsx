@@ -29,6 +29,7 @@ import type {
 import {keyboardFrame} from './keyboard';
 import {useMotion} from './useMotion';
 import {scrollHostOf} from '../../platform/src/nativeEvent';
+import {setRevealAbove} from '../internal/revealAbove';
 
 /** A rectangle in window coordinates: the platform's `Rect` (the safe-area module's, the same shape). */
 import type {Rect} from '../../platform/src/safeArea/types';
@@ -154,8 +155,8 @@ export function useRevealScroller({
   const ownScroll = React.useRef(onScroll);
   ownScroll.current = onScroll;
 
-  const scroller = React.useMemo<RevealScroller>(
-    () => ({
+  const scroller = React.useMemo<RevealScroller>(() => {
+    const made: RevealScroller = {
       reveal: (rect, below, target) =>
         new Promise<boolean>(resolve => {
           const view = scrollTarget(node.current);
@@ -197,9 +198,57 @@ export function useRevealScroller({
             resolve(false);
           }
         }),
-    }),
-    [],
-  );
+    };
+    // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back.
+    setRevealAbove(
+      made,
+      (rect, line, animated, target, room) =>
+        new Promise<(() => void) | null>(resolve => {
+          const view = scrollTarget(node.current);
+          if (view == null) {
+            resolve(null);
+            return;
+          }
+          const scroll = () =>
+            view.measureInWindow((_x, y, _width, height) => {
+              const shift = revealShift(
+                rect,
+                0,
+                y + settings.current.topInset,
+                Math.min(y + height, line),
+              );
+              if (shift <= 0) {
+                resolve(null);
+                return;
+              }
+              const before = offset.current;
+              // Android stops at the content's end: the screen's room comes first (internal/revealAbove).
+              void (room?.ensure(shift) ?? Promise.resolve()).then(() => {
+                view.scrollTo?.({y: before + shift, animated});
+                resolve(() => {
+                  view.scrollTo?.({y: before, animated});
+                  setTimeout(
+                    () => room?.clear(),
+                    animated ? REVEAL_SETTLE_MS : 0,
+                  );
+                });
+              });
+            });
+          if (target === undefined) {
+            scroll();
+            return;
+          }
+          try {
+            target.measureLayout(scrollHostOf(view) ?? view, scroll, () =>
+              resolve(null),
+            );
+          } catch {
+            resolve(null);
+          }
+        }),
+    );
+    return made;
+  }, []);
 
   const ref = React.useCallback<React.RefCallback<ScrollViewLike | null>>(
     instance => {

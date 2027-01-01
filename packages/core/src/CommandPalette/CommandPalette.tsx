@@ -551,18 +551,18 @@ export function CommandPalette<T extends SearchableItem = SearchableItem>({
           // take the hover-aware path so the initial highlight does not
           // scrollIntoView the surrounding page.
           if (isBootstrap && value != null && value !== '') {
-            const selectedIdx = items.findIndex(item => item.id === value);
+            // Indexes count the rendered order, which grouping can change. The
+            // closure's selectableItems may still be empty at commit time.
+            const orderedItems = buildSelectableItems(items);
+            const selectedIdx = orderedItems.findIndex(
+              item => item.value === value,
+            );
             if (selectedIdx >= 0) {
               if (isInline) {
-                // `items` is the fresh bootstrap result; the closure's
-                // selectableItems may still be empty at commit time.
-                const selectedItem = items[selectedIdx];
-                if (selectedItem) {
-                  combobox.onItemMouseEnter(
-                    {value: selectedItem.id},
-                    selectedIdx,
-                  );
-                }
+                combobox.onItemMouseEnter(
+                  orderedItems[selectedIdx],
+                  selectedIdx,
+                );
               } else {
                 combobox.setHighlightedIndex(selectedIdx);
               }

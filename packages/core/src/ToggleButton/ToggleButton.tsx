@@ -35,6 +35,7 @@ import {useToggleButtonGroup} from './ToggleButtonGroupContext';
 import type {BaseProps} from '../BaseProps';
 import {themeDataAttributes, themeProps} from '../utils/themeProps';
 import {mergeProps} from '../utils/mergeProps';
+import {isRenderable} from '../utils/isRenderable';
 import {useSize} from '../SizeContext/SizeContext';
 
 // =============================================================================
@@ -215,7 +216,8 @@ export interface ToggleButtonProps extends BaseProps<HTMLButtonElement> {
 
   /**
    * Optional visible content. When provided, rendered instead of `label`
-   * as the visible text.
+   * as the visible text. Empty children (`null`, `false`, `true`, `''`) show
+   * `label`, as omitted children do.
    */
   children?: ReactNode;
 
@@ -335,39 +337,33 @@ export function ToggleButton({
       : undefined;
 
   // isIconOnly prop is the source of truth for icon-only rendering.
-  const labelContent =
-    // eslint-disable-next-line @astryx/no-nullish-jsx-guard -- switching to isRenderable would show `label` for children of '', false or true, a visible change that needs a decision
-    children != null ? (
-      <span {...stylex.props(labelStyles.wrapper)}>
-        <span
-          {...stylex.props(
-            labelStyles.visible,
-            isPressed && labelStyles.pressed,
-          )}>
-          {children}
-        </span>
-        <span
-          {...stylex.props(labelStyles.widthReservation)}
-          aria-hidden="true">
-          {children}
-        </span>
+  const labelContent = isRenderable(children) ? (
+    <span {...stylex.props(labelStyles.wrapper)}>
+      <span
+        {...stylex.props(
+          labelStyles.visible,
+          isPressed && labelStyles.pressed,
+        )}>
+        {children}
       </span>
-    ) : !isIconOnly ? (
-      <span {...stylex.props(labelStyles.wrapper)}>
-        <span
-          {...stylex.props(
-            labelStyles.visible,
-            isPressed && labelStyles.pressed,
-          )}>
-          {label}
-        </span>
-        <span
-          {...stylex.props(labelStyles.widthReservation)}
-          aria-hidden="true">
-          {label}
-        </span>
+      <span {...stylex.props(labelStyles.widthReservation)} aria-hidden="true">
+        {children}
       </span>
-    ) : undefined;
+    </span>
+  ) : !isIconOnly ? (
+    <span {...stylex.props(labelStyles.wrapper)}>
+      <span
+        {...stylex.props(
+          labelStyles.visible,
+          isPressed && labelStyles.pressed,
+        )}>
+        {label}
+      </span>
+      <span {...stylex.props(labelStyles.widthReservation)} aria-hidden="true">
+        {label}
+      </span>
+    </span>
+  ) : undefined;
 
   // In a group, the group tracks only a toggle with a value. A toggle without
   // one keeps its own press. Outside a group, the toggle follows its parent.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **On a phone, a date field's bottom-sheet calendar never covers its field.** When `DateInput` (and the date of
+  `DateTimeInput`) opens its calendar in the bottom sheet and the sheet would cover the field, the screen's scroll view
+  moves the field up so it sits above the sheet's top, by only as much as needed, and moves back when the sheet closes. A
+  field the sheet leaves clear does not move the page. This works for `ScreenScroll` and for a scroll view given
+  `useScreenScrollProps`, only for a field inside that scroll view, without animation under Reduce Motion, and not for a
+  field inside a modal surface (a sheet or dialog over the page). No app change is needed.
 - **Removed: DateInput's native picker options. `DateInput` draws the Astryx picker on every platform.** Its
   `presentation` takes `'popover'`, `'bottom-sheet'` and `'adaptive-bottom-sheet'` (the default: the bottom-sheet
   calendar on touch, the popover once a mouse or trackpad is used on the field); `'native'` and `'adaptive-native'` are
