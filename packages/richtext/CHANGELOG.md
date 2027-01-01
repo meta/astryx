@@ -1,5 +1,25 @@
 # @astryxdesign/richtext
 
+# 0.7.37
+
+#### New Features
+
+- Themes can style the box of every input with one key, `field-box`, for example `'field-box': {base: {borderRadius: '4px'}}`. It covers the text, number, date, time, file, typeahead and tokenizer inputs, PowerSearch, RichTextEditor, and selectors with the `input` variant, and takes `size` and `status` rules. An input's own key, such as `text-input`, wins over an equally specific `field-box` rule. A focused input keeps its focus paint over a `field-box` border or shadow, also when the theme removes the border. In forced colors, a focused FileInput now takes the system highlight color, as other inputs do. Before, a theme had to name every input.
+
+#### Fixes
+
+- RichTextEditorSelectionToolbar and RichTextEditorToolbar: a format button pressed from the keyboard keeps focus on the button. Before, focus moved back to the text with the words still selected, so the next key replaced them. A pointer press on a button that does not already have keyboard focus still leaves focus in the text.
+- RichTextEditorLinkPopoverPlugin: Enter or Space on the popover's Edit button opens the link form with focus in its address field, as a click on Edit and Cmd/Ctrl+K do. Before, the key press closed the popover and focus left the editor.
+- RichTextEditor, RichTextView: in Safari, a table wider than the editor keeps its column widths and scrolls inside its wrapper, as in other browsers and core Markdown, instead of squeezing to the editor's width and breaking its words one letter per line.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.36
 
 ---
