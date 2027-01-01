@@ -1,5 +1,60 @@
 # @astryxdesign/cli
 
+# 0.7.37
+
+#### New Features
+
+- Themes can style the box of every input with one key, `field-box`, for example `'field-box': {base: {borderRadius: '4px'}}`. It covers the text, number, date, time, file, typeahead and tokenizer inputs, PowerSearch, RichTextEditor, and selectors with the `input` variant, and takes `size` and `status` rules. An input's own key, such as `text-input`, wins over an equally specific `field-box` rule. A focused input keeps its focus paint over a `field-box` border or shadow, also when the theme removes the border. In forced colors, a focused FileInput now takes the system highlight color, as other inputs do. Before, a theme had to name every input.
+- Table: `useTableRowsVirtualization` windows rows of different heights. `rowHeight` is now each row's minimum height and the estimate for rows that have not mounted; the Table measures each row when it mounts, so no row is clipped at `rowHeight` and one tall row no longer makes the Table render every row. Columns with a custom `renderCell`, the `useTableRowStatus` column and `textOverflow="wrap"` stay windowed, where they rendered every row before. Their text wraps as it did, and windowed Tables without custom cells still truncate. A Table with custom cells that also passes `accessibility={tableAccessibilityGrid}` now windows its rows, so the grid module turns off and the table keeps its native Tab order. The hook's options are unchanged.
+- Table: the new `sticky` prop makes the header, and optionally a TableFooter, stick to whatever scrolls around the Table: the page, a pane, or the Table itself. (For a wide Table on a page, see below.) Pass it the capability `useTableSticky` returns, as in `const sticky = useTableSticky({isFooterSticky: true, headerOffset: 56}); <Table sticky={sticky} />`; a Table without it loads no sticky code. It works with data and with a Table built from parts; `useTableSticky` takes `isHeaderSticky` (default `true`), `isFooterSticky` (default `false`), `headerOffset` and `footerOffset` in pixels. A stuck header and footer have a solid surface: `--table-sticky-background` (the same as pinned columns), else the card color; a theme restyles them with `backgroundColor` on `table-header` and `table-footer`, and pinned header cells follow the header. A row brought into view by focus, `scrollIntoView` or a `#link` stops clear of the stuck header and footer. The CLI has a runnable example. With `sticky`, a Table that a Stack, flex or grid layout gives less height than its rows need scrolls its rows, with the header stuck inside it. Without `sticky`, Tables look and scroll as before, with one fix: a wide Table that a Stack, flex or grid layout already shrinks now scrolls the rows it used to cut off, with the same size and Tab stop.
+  `isScrollable={false}` makes the Table no scroll container, so the page or pane around it scrolls its rows and columns. With wide columns and `sticky`, the header stays stuck to the page in Chrome 156 and later; in Safari and Firefox it scrolls with the rows unless the Table has `isScrollable={false}` inside a scrolling pane, or sits in a Stack with a set height.
+
+  If your app has a sticky or fixed bar before a Table that uses `sticky`, give the bar a `z-index` of 1 or more, and pass its height as `headerOffset`.
+
+  Thanks to @bezabyte, whose page-sticky header proposal first asked for this.
+
+#### Fixes
+
+- `astryx component ""`, `astryx hook ""` and `astryx docs ""` (or `astryx docs <topic> ""`) now exit 1 with `ERR_INVALID_ARGUMENT`, as `template`, `swizzle` and `discover` already do. Before, they read the empty string as an omitted argument, exited 0 and dropped the rest of the command. With `--list`, or a non-empty `--category` on `component` and `hook`, a lone empty name is still treated as omitted. To list, leave the name out; to read one entry, name it.
+- A staged .hgignore whose nearest existing folder cannot be resolved now stops the run with ERR_CODEMOD_PROTECTION_SOURCE, naming the source, instead of a raw file-system error.
+- --version --json now reads only root options before --, so a literal `--version` or `-V` after `--` (such as `astryx search --json -- --version`) no longer exits early with a version envelope, while `search --version --json` and `--base @astryxdesign/core --version --json` still return the version envelope.
+- `astryx theme build` no longer makes the built module import a package base theme that has no icons when the theme sets `icons` of its own, nor for `componentIcons` when the base has none. The app then loads only the theme's own.
+- `astryx theme build` keeps a single theme's `indicators` in the built module, as it keeps `icons`. Indicators it cannot import, such as one defined in the theme file, are left out with a warning.
+- Built themes now export their custom component prop values as `themeVariants`, beside the theme object, so `astryx component` can star them with a theme footnote (#5059). Each value is shown as the `prop:value` key it was declared with, so components with two extensible props, such as Banner `container` and `status`, say which prop accepts it. The export and `.variants.d.ts` use the same custom component prop values across root, `onDark`, and `onLight`, including custom Heading types. Only `.variants.d.ts` adds icon variant names to `IconVariantMap`. Built-in values and props without an augmentation point stay excluded. Every single-theme built module now exports `themeVariants` and declares it in its `.d.ts`; a theme without custom values exports an empty object, so a named import always resolves. A `--family` module exports none, and its type declarations name none.
+  [feat] `astryx --json component` and `component()` from `@astryxdesign/cli/api` carry `data.theme` on a detail or list result, and on each found detail row of a batch: the configured theme's `name`, its custom `values` by component and prop (the values the text marks with `*`), and `problem`, why a configured theme did not resolve, which the text prints as its `⚠ theme:` warning. It is null without a theme. Props, source, showcase, and blocks reads print no theme values and do not load the theme. A theme module that throws for another reason now fails the read with `ERR_THEME_LOAD` in JSON too, as in text.
+- `astryx theme add <slug> --no-fonts` records an intentional system-font fallback, leaves that theme's font stylesheet out of the generated module, and lets `astryx doctor` report the choice as passing. Later theme commands preserve the recorded choice; `theme remove <slug>` and then `theme add <slug>` load the fonts again (with `--package` when the theme comes from a package and another package or a local theme uses the same name; for the default theme beside others, `theme use` another theme first and `theme use <slug>` at the end). `--no-fonts` takes only a theme's name: with a shared theme (a folder, archive or URL), `--list`, or no name, it is refused, and a shared theme added under that name loads its fonts. A theme package whose module statically imports a stylesheet that loads its fonts refuses `--no-fonts` and names the package, and `astryx doctor` fails a recorded fallback whose theme module has come to import such a stylesheet. A CLI older than this one refuses a theme module that records the choice.
+- `astryx upgrade --integration <package>` now exits 1 with `ERR_INVALID_ARGUMENT` before it changes any file when the package is not installed and the project is not already up to date. Before, the Core codemods rewrote the project first and the run stopped after them, leaving it half upgraded. Install the package, or leave out `--integration`, and run the upgrade again.
+- `astryx upgrade --json` and `upgrade()` name each integration whose codemods were skipped, with the reason, in an optional `issues` list. The text output now prints the reason too, and no longer says the code is up to date after a skip. What runs and the exit code do not change.
+- `astryx upgrade --skip-codemod <name>` now stops with `ERR_UNKNOWN_CODEMOD` before it changes any file when the name is a likely typo of one of the upgrade's codemods and no codemod of another release, and names the codemod it probably means: "`foo-bra` isn't a codemod in this upgrade. Did you mean `foo-bar`?". Before, a misspelled name was ignored and the codemod it meant to hold back ran. Any other name that matches none of the upgrade's codemods, such as a codemod of another release, prints a warning and the run goes on as before. No name is checked while an integration's codemods cannot be read, because the config loads only after a Core codemod repairs it or the integration fails to load, or when the CLI is older than the installed Core. An empty name exits 1 with `ERR_INVALID_ARGUMENT`.
+
+#### Documentation
+
+- The agent guide's `Badge` line now matches the `Badge` doc: "Badge = a status (Active, Failed) or a category tag; dates, counts and durations are supporting text." It said "Badge = counts only." before.
+- `astryx docs principles` now says to reserve `Badge` for when a value represents a distinct state (Active, Failed) or a grouping tag (Engineering, Design), in the `Badge` doc's own words, with `StatusDot` or `Token` for a status repeated on every row. Before, it said counts and enumerated states.
+- The `Course Detail` page template adds a save toggle and share action, a teacher row, fact tiles, a preview-lessons dialog, a searchable syllabus, instructor credentials, a rating spread with review search, filter, sort and clamped cards, a next-course shelf, numbered single-open questions and a closing band; the course-includes list moves from the purchase rail to its own section.
+- The internationalization quick start explains what to do for a locale the browser has no date data for, such as Welsh, Irish or Scottish Gaelic in Chromium: load an `Intl` polyfill with the data of every locale the app shows, only where the browser lacks one of them or a date feature the polyfill checks.
+- Add a live example block for `useTableHeaderGroups`: a sales table with Q1 and Q2 group headers over their months.
+
+#### Other Changes
+
+- Internal: the CLI's bundled theme files are built when the package is packed instead of being kept in the repository, and they now sit under `assets/templates/__generated__/themes/` inside the package. Their contents are unchanged, and `astryx theme list`, `theme add` and `theme eject` behave as before. Nothing imports these files from outside the CLI.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @abhiramshaji-cyber
+- @bezabyte
+- @cixzhang
+- @dante01yoon
+- @humbertovirtudes
+- @jiunshinn
+- @mego1123
+- @muga-k
+- @SajanGhimire1
+
+---
+
 # 0.7.36
 
 #### Fixes

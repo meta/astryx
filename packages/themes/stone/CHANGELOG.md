@@ -1,5 +1,19 @@
 # @astryxdesign/theme-stone
 
+# 0.7.37
+
+#### Documentation
+
+- The Butter, Gothic, Matcha, Stone and Y2K READMEs say the CLI's theme bundle copies the theme's files when it is installed or packed, instead of asking you to keep a CLI copy in sync.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @cixzhang
+
+---
+
 # 0.7.36
 
 ---
