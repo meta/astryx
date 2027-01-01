@@ -121,6 +121,7 @@ test('a tooltip on the trigger does not take a pageOrder popover out of the Tab 
   const {trigger, gotIt, learnMore, before} = controls(page);
   const tooltip = page.getByRole('tooltip').filter({hasText: 'Opens the tip'});
   // Keyboard focus shows the trigger's tooltip before the tip opens.
+  await page.keyboard.press('Shift');
   await trigger.focus();
   await expect(tooltip).toBeVisible();
   await page.keyboard.press('Enter');
@@ -158,6 +159,7 @@ test('a cut label on the trigger does not take a pageOrder popover out of the Ta
   const {trigger, gotIt} = controls(page);
   const tooltip = page.getByRole('tooltip').filter({hasText: 'Show tip'});
   // The row cuts the label, so keyboard focus shows it in a tooltip.
+  await page.keyboard.press('Shift');
   await trigger.focus();
   await expect(tooltip).toBeVisible();
   await page.keyboard.press('Enter');

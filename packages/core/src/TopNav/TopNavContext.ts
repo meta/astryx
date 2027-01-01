@@ -45,7 +45,7 @@ TopNavMegaMenuCloseContext.displayName = 'TopNavMegaMenuCloseContext';
  * node, it reads the page's.
  */
 export function pickCloses(node: Element | null): boolean {
-  if (getInteractionModality(node) === 'keyboard') {
+  if (getInteractionModality(node) !== 'pointer') {
     return true;
   }
   const view =

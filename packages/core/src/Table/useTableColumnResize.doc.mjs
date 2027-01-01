@@ -13,13 +13,13 @@ export const docs = {
       name: 'columnWidths',
       type: 'Record<string, number>',
       description:
-        'Controlled pixel-width overrides keyed by column key. When a key is present it overrides the column\'s declared width.',
+        "Controlled pixel-width overrides keyed by column key. When a key is present it overrides the column's declared width.",
     },
     {
       name: 'onColumnResizeEnd',
       type: '(updates: Record<string, number>) => void',
       description:
-        'Called on pointerup after a drag, and on each ArrowLeft, ArrowRight, Home or End keypress (Arrow steps 10px, Shift+Arrow 50px; End only when maxWidth is finite). A cancelled drag (pointercancel) restores the widths and calls nothing. Receives the pixel widths of every resizable header column Table has rendered except the last of them, which flexes, whether or not they changed (with a columns virtualization capability, only the mounted columns); merge it into your columnWidths state. Here a resizable column is any header column your `columns` config does not mark `resizable: false`, including a column a plugin adds (selection, row index, row status, row expansion). When that leaves no column, it is not called.',
+        'Called on pointerup after a drag, and on each ArrowLeft, ArrowRight, Home or End keypress without Alt, Control or Meta (Arrow steps 10px, Shift+Arrow 50px; End only when maxWidth is finite). A cancelled drag (pointercancel) restores the widths and calls nothing. Receives the pixel widths of every resizable header column Table has rendered except the last of them, which flexes, whether or not they changed (with a columns virtualization capability, only the mounted columns); merge it into your columnWidths state. Here a resizable column is any header column your `columns` config does not mark `resizable: false`, including a column a plugin adds (selection, row index, row status, row expansion). When that leaves no column, it is not called.',
     },
     {
       name: 'minWidth',
@@ -51,13 +51,14 @@ export const docsZh = {
     {
       name: 'columnWidths',
       type: 'Record<string, number>',
-      description: '受控的像素宽度覆盖，按列键索引。存在某键时会覆盖该列声明的宽度。',
+      description:
+        '受控的像素宽度覆盖，按列键索引。存在某键时会覆盖该列声明的宽度。',
     },
     {
       name: 'onColumnResizeEnd',
       type: '(updates: Record<string, number>) => void',
       description:
-        '拖动后 pointerup 时调用，每次按下 ArrowLeft、ArrowRight、Home 或 End 时也会调用（方向键每步 10px，Shift+方向键 50px；仅当 maxWidth 为有限值时 End 才生效）。取消的拖动（pointercancel）会恢复宽度且不调用。接收 Table 已渲染的每个可调整表头列（最后一列自适应宽度，除外）的像素宽度，无论是否变化（使用列虚拟化能力时，只包括已挂载的列）——将其合并到你的 columnWidths 状态中。这里的可调整列是 `columns` 配置中未标记 `resizable: false` 的任意表头列，包括插件添加的列（选择、行号、行状态、行展开）。除最后一列外没有其他列时，不调用。',
+        '拖动后 pointerup 时调用，每次按下 ArrowLeft、ArrowRight、Home 或 End（不带 Alt、Control 或 Meta）时也会调用（方向键每步 10px，Shift+方向键 50px；仅当 maxWidth 为有限值时 End 才生效）。取消的拖动（pointercancel）会恢复宽度且不调用。接收 Table 已渲染的每个可调整表头列（最后一列自适应宽度，除外）的像素宽度，无论是否变化（使用列虚拟化能力时，只包括已挂载的列）——将其合并到你的 columnWidths 状态中。这里的可调整列是 `columns` 配置中未标记 `resizable: false` 的任意表头列，包括插件添加的列（选择、行号、行状态、行展开）。除最后一列外没有其他列时，不调用。',
     },
     {
       name: 'minWidth',
@@ -87,7 +88,7 @@ export const docsDense = {
   propDescriptions: {
     columnWidths: 'Controlled pixel-width overrides keyed by column key.',
     onColumnResizeEnd:
-      'Called on drag pointerup + each Arrow/Home/End key (10px, Shift 50px; End needs finite maxWidth); not on pointercancel. Receives px widths of every rendered resizable header column (any not marked resizable: false in columns, plugin-added ones included; only mounted ones under column virtualization) except last (flexes), changed or not; merge into state. None left → not called.',
+      'Called on drag pointerup + each Arrow/Home/End key without Alt/Ctrl/Meta (10px, Shift 50px; End needs finite maxWidth); not on pointercancel. Receives px widths of every rendered resizable header column (any not marked resizable: false in columns, plugin-added ones included; only mounted ones under column virtualization) except last (flexes), changed or not; merge into state. None left → not called.',
     minWidth: 'Global min column width (px) during resize.',
     maxWidth: 'Global max column width (px) during resize. Default Infinity.',
     columns:

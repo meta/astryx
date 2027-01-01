@@ -449,6 +449,31 @@ describe('useTableColumnResize', () => {
       });
     });
 
+    it('leaves shortcut chords to the browser instead of resizing', () => {
+      const onResize = vi.fn();
+      render(
+        <ResizeTable
+          columns={pixelColumns}
+          columnWidths={{name: 200}}
+          onColumnResizeEnd={onResize}
+        />,
+      );
+      const handle = getResizeHandles()[0];
+      handle.focus();
+
+      // Command or Alt with an arrow is history navigation and Control
+      // with Home belongs to the page: no resize, and the key is not
+      // cancelled, so the browser still gets it.
+      for (const chord of [
+        {key: 'ArrowLeft', metaKey: true},
+        {key: 'ArrowRight', altKey: true},
+        {key: 'Home', ctrlKey: true},
+      ]) {
+        expect(fireEvent.keyDown(handle, chord)).toBe(true);
+      }
+      expect(onResize).not.toHaveBeenCalled();
+    });
+
     it('multiple arrow presses accumulate', () => {
       const onResize = vi.fn();
       render(

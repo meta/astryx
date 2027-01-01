@@ -530,6 +530,39 @@ describe('Theme', () => {
     );
   });
 
+  it.each(['first', 'second'])(
+    'keeps the document theme when the %s of two independent roots unmounts',
+    removed => {
+      const first = render(
+        <Theme theme={testTheme} mode="light">
+          A
+        </Theme>,
+      );
+      const second = render(
+        <Theme theme={altTheme} mode="dark">
+          B
+        </Theme>,
+      );
+      const html = document.documentElement;
+      const removeFirst = removed === 'first';
+
+      (removeFirst ? first : second).unmount();
+      expect(html.getAttribute('data-astryx-theme')).toBe(
+        removeFirst ? 'alt' : 'test',
+      );
+      expect(html.getAttribute('data-theme')).toBe(
+        removeFirst ? 'dark' : 'light',
+      );
+      expect(html.getAttribute('data-astryx-scheme')).toBe(
+        removeFirst ? 'dark' : 'light',
+      );
+
+      (removeFirst ? second : first).unmount();
+      expect(html.hasAttribute('data-astryx-theme')).toBe(false);
+      expect(html.hasAttribute('data-theme')).toBe(false);
+    },
+  );
+
   it('removes data-astryx-theme from <html> when root provider unmounts', () => {
     const {unmount} = render(
       <Theme theme={testTheme} mode="light">

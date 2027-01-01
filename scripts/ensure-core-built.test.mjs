@@ -393,9 +393,9 @@ describe('the build marker', () => {
     );
     const steps = scripts.build.split('&&').map(step => step.trim());
     const at = name => steps.findIndex(step => step.includes(name));
-    expect(path.relative(REPO_ROOT, CORE_BUILD_MARKER)).toBe(
-      'packages/core/dist/astryx.css',
-    );
+    expect(
+      path.relative(REPO_ROOT, CORE_BUILD_MARKER).split(path.sep).join('/'),
+    ).toBe('packages/core/dist/astryx.css');
     expect(at('build:css')).toBeGreaterThan(at('build:esm'));
     expect(at('build:css')).toBeGreaterThan(at('tsc '));
     expect(at('build:css')).toBeGreaterThan(at('add-declaration-extensions'));

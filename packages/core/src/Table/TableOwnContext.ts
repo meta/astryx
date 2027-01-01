@@ -6,8 +6,7 @@
  * @file TableOwnContext.ts
  * @input Shared context
  * @output TableOwnContext: the Table's own name, for the scroll region that
- *   names itself after it, and whether it scrolls its own rows
- *   (`isScrollable`)
+ *   names itself after it, and whether it keeps that region (`isScrollable`)
  * @position Internal to Table; the package does not export it, so it adds
  *   nothing to the public table types
  */

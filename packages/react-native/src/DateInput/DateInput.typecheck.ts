@@ -35,18 +35,9 @@ export const accepted: DateInputProps[] = [
     id: 'd',
     isHidden: false,
   },
-  {
-    label: 'Due',
-    presentation: 'native',
-    pickerStyle: 'inline',
-    calendar: 'gregory',
-  },
-  {
-    label: 'Due',
-    presentation: 'adaptive-bottom-sheet',
-    nativePicker: 'never',
-    pickerStyle: 'wheels',
-  },
+  {label: 'Due', presentation: 'popover'},
+  {label: 'Due', presentation: 'bottom-sheet'},
+  {label: 'Due', presentation: 'adaptive-bottom-sheet'},
 ];
 
 export const rejected: DateInputProps[] = [
@@ -54,11 +45,20 @@ export const rejected: DateInputProps[] = [
   // @ts-expect-error text-input is TimeInput's alone (core PickerPresentation)
   {label: 'x', presentation: 'text-input'},
   // prettier-ignore
-  // @ts-expect-error pickerStyle is UIDatePicker's styles only
-  {label: 'x', pickerStyle: 'spinner'},
+  // @ts-expect-error DateInput draws only the Astryx picker: no native surface
+  {label: 'x', presentation: 'native'},
   // prettier-ignore
-  // @ts-expect-error calendar is core's CalendarSystem
-  {label: 'x', calendar: 'mayan'},
+  // @ts-expect-error DateInput draws only the Astryx picker: no native surface
+  {label: 'x', presentation: 'adaptive-native'},
+  // prettier-ignore
+  // @ts-expect-error not offered: DateInput draws only the Astryx picker
+  {label: 'x', nativePicker: 'never'},
+  // prettier-ignore
+  // @ts-expect-error not offered: DateInput draws only the Astryx picker
+  {label: 'x', pickerStyle: 'wheels'},
+  // prettier-ignore
+  // @ts-expect-error not offered: DateInput draws only the Astryx picker
+  {label: 'x', calendar: 'gregory'},
   // prettier-ignore
   // @ts-expect-error label is required
   {value: '2026-03-21', onChange},

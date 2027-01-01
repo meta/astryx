@@ -808,6 +808,12 @@ function ResizeHandle({
    */
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
+      // Only the key map acts, plain or with Shift. Other modified
+      // keys belong to the browser (history navigation, scrolling
+      // to the top or bottom) and to app shortcuts, so they pass through.
+      if (e.altKey || e.ctrlKey || e.metaKey) {
+        return;
+      }
       const handle = e.currentTarget;
       const th = handle.closest('th');
       if (!th) {

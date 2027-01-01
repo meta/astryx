@@ -23,7 +23,7 @@
 import {useRef, useState} from 'react';
 import type {RefObject} from 'react';
 import type {RGBA} from '../utils/color';
-import {parseColor, formatColor} from '../utils/color';
+import {parseColor} from '../utils/color';
 import {compositeOver} from '../theme/contrast';
 import {useThemeIdentity} from '../theme/useTheme';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
@@ -33,68 +33,90 @@ import {
   type MediaSidePicker,
 } from './mediaSide';
 
+/** Read a computed `color(srgb r g b / a)`, whose channels run from 0 to 1. */
+function parseSrgbFunction(value: string): RGBA | null {
+  const body = /^color\(srgb ([^)]+)\)$/.exec(value)?.[1];
+  if (body === undefined) {
+    return null;
+  }
+  // A missing channel is written `none` and paints as 0.
+  const [r, g, b, a = 1] = body.split(/[ /]+/).map(part => Number(part) || 0);
+  // A wide-gamut color can lie outside sRGB.
+  const channel = (value: number) => Math.min(Math.max(value, 0), 1) * 255;
+  return {r: channel(r), g: channel(g), b: channel(b), a};
+}
+
 /**
- * Resolve token references to the colors they paint, through a hidden probe.
+ * Resolve CSS colors to what they paint, through a hidden probe.
  * `getPropertyValue` returns a token's specified text, and Astryx tokens are
  * `light-dark(a, b)` pairs that resolve only in a real property. The probe
- * sets each token as `color` and reads the computed value. `display: none`
+ * sets each color as `color` and reads the computed value. `display: none`
  * keeps the probe out of layout, so this costs a style recalc and no reflow.
  */
 function resolvePaintedColors(
   host: HTMLElement,
-  tokens: ReadonlyArray<string>,
+  colors: ReadonlyArray<string>,
 ): (RGBA | null)[] {
   const probe = document.createElement('span');
   probe.style.display = 'none';
   host.appendChild(probe);
+  const compute = (color: string): string => {
+    probe.style.color = color;
+    return getComputedStyle(probe).color;
+  };
   try {
-    return tokens.map(token => {
-      probe.style.color = `var(${token})`;
-      return parseColor(getComputedStyle(probe).color);
-    });
+    // A computed color keeps its color space, so `oklch()` stays `oklch()` and
+    // parseColor cannot read it. A mix of the color with itself converts it.
+    return colors.map(
+      color =>
+        parseColor(color) ??
+        parseColor(compute(color)) ??
+        parseSrgbFunction(compute(`color-mix(in srgb, ${color}, ${color})`)),
+    );
   } finally {
     probe.remove();
   }
 }
 
 /**
- * The color actually behind an element: its own background if opaque,
- * otherwise its translucent layers composited down onto the first opaque
- * ancestor.
+ * The computed background colors behind an element, topmost first: its own,
+ * then each ancestor's down to the first opaque one.
  *
- * Returns null when the paint is not knowable from CSS:
- * - a `background-image` (gradient, photo, video poster) anywhere in the
- *   chain — its pixels need sampling, which is `useImageMode`'s job and
- *   needs CORS access the stylesheet cannot give us;
- * - no opaque layer at all, where the paint is the browser canvas.
+ * Returns null for a `background-image` (gradient, photo, video poster)
+ * anywhere in the chain. Its pixels need sampling, which is `useImageMode`'s
+ * job and needs CORS access the stylesheet cannot give us.
  */
-function resolveBackdrop(element: HTMLElement): RGBA | null {
-  const layers: RGBA[] = [];
+function readBackdropLayers(element: HTMLElement): string[] | null {
+  const layers: string[] = [];
   let node: HTMLElement | null = element;
 
   while (node !== null) {
-    const style = getComputedStyle(node);
-    if (style.backgroundImage !== 'none') {
+    const {backgroundColor, backgroundImage} = getComputedStyle(node);
+    if (backgroundImage !== 'none') {
       return null;
     }
-    const color = parseColor(style.backgroundColor);
-    if (color !== null && color.a > 0) {
-      layers.push(color);
-      if (color.a >= 1) {
-        break;
-      }
+    layers.push(backgroundColor);
+    // A computed color states its alpha only when it is not opaque: as
+    // `rgba()`, or after a slash in every newer syntax.
+    if (!/^rgba\(|\//.test(backgroundColor)) {
+      break;
     }
     node = node.parentElement;
   }
+  return layers;
+}
 
-  const base = layers.pop();
-  if (base === undefined || base.a < 1) {
-    return null;
-  }
-  // layers is now top-first; composite downward so the topmost lands last.
-  return layers.reduceRight(
-    (backdrop, layer) => compositeOver(layer, backdrop),
-    base,
+/**
+ * The color that the layers paint together, composited down onto the last.
+ * Returns null when the last layer is not opaque, where the paint is the
+ * browser canvas, or when a layer could not be read.
+ */
+function compositeLayers(layers: ReadonlyArray<RGBA | null>): RGBA | null {
+  const above = [...layers];
+  const base = above.pop() ?? null;
+  return above.reduceRight(
+    (backdrop, layer) => backdrop && layer && compositeOver(layer, backdrop),
+    base === null || base.a < 1 ? null : base,
   );
 }
 
@@ -144,47 +166,56 @@ function useMeasuredMediaMode(
   // color mode.
   const {theme, mode} = useThemeIdentity();
   const lastRef = useRef<{
-    background: string;
+    layers: string;
     theme: unknown;
     mode: string;
   } | null>(null);
 
-  // Syncs the media mode with the painted color behind the element.
-  // No dependency array. A surface color is a painted value, and it changes
-  // when a prop on some ancestor changes. No dependency that this hook can
-  // name catches that. So the measurement runs on each render, and it skips
-  // its expensive half when nothing moved (see the early return below).
+  // Effect: synchronizes the media mode with the painted color behind the
+  // element. Not a callback, ref callback or CSS because a surface color is a
+  // painted value, and it changes when a prop on some ancestor changes. No
+  // event or dependency that this hook can name catches that. So the
+  // measurement runs on each render, and it skips its expensive half when
+  // nothing moved (see the early return below).
   useIsomorphicLayoutEffect(() => {
     const surface = surfaceOf();
     if (!isEnabled || surface === null) {
       return;
     }
 
-    const background = resolveBackdrop(surface);
-    if (background === null) {
+    const layers = readBackdropLayers(surface);
+    if (layers === null) {
       return;
     }
 
     // The probe adds a node and forces another style resolution. Skip it when
     // neither the painted backdrop nor the theme moved, which is the usual
     // case.
-    const backgroundKey = formatColor(background);
+    const layersKey = layers.join();
     const last = lastRef.current;
     if (
       last !== null &&
-      last.background === backgroundKey &&
+      last.layers === layersKey &&
       last.theme === theme &&
       last.mode === mode
     ) {
       return;
     }
-    lastRef.current = {background: backgroundKey, theme, mode};
+    lastRef.current = {layers: layersKey, theme, mode};
 
-    const [ambient, onDark, onLight] = resolvePaintedColors(surface, [
-      '--color-text-primary',
-      '--color-on-dark',
-      '--color-on-light',
-    ]);
+    const [ambient, onDark, onLight, ...painted] = resolvePaintedColors(
+      surface,
+      [
+        'var(--color-text-primary)',
+        'var(--color-on-dark)',
+        'var(--color-on-light)',
+        ...layers,
+      ],
+    );
+    const background = compositeLayers(painted);
+    if (background === null) {
+      return;
+    }
     const next = pick(background, ambient, onDark, onLight);
     if (next === null) {
       return;

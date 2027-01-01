@@ -12,6 +12,7 @@
 import {createRef, type ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {describe, it, expect, vi, beforeAll, afterAll, afterEach} from 'vitest';
 import {render, screen, act, fireEvent, within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -632,6 +633,24 @@ describe('TopNavMegaMenu — keyboard (default mode)', () => {
     await user.keyboard('{Enter}');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     expect(trigger).toHaveFocus();
+  });
+
+  it('closes when a screen reader picks a link with no key or press sent', () => {
+    __resetInteractionModalityForTest();
+    render(
+      <TopNavMegaMenu
+        label="Products"
+        items={<TopNavMegaMenuItem title="Analytics" href="/analytics" />}
+      />,
+    );
+    const trigger = screen.getByRole('button', {name: 'Products'});
+    fireEvent.click(trigger, {detail: 0});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+
+    const link = screen.getByRole('link', {name: /Analytics/, hidden: true});
+    link.addEventListener('click', event => event.preventDefault());
+    fireEvent.click(link, {detail: 0});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('closes and returns focus to the trigger when a panel action is tapped', async () => {

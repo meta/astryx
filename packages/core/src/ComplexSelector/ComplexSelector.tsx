@@ -817,7 +817,9 @@ export function ComplexSelector<Value>({
     [changeAction, onChange, setOptimisticValue, startTransition],
   );
 
-  const triggerContent = triggerLabel ?? placeholder;
+  const triggerContent = isRenderable(triggerLabel)
+    ? triggerLabel
+    : placeholder;
 
   const startIconSlot = renderIconSlot(startIcon, {
     size: 'sm',
@@ -938,7 +940,7 @@ export function ComplexSelector<Value>({
             isDisabled && inputWrapperStyles.disabled,
             variant !== 'input' && isDisabled && styles.triggerGhostDisabled,
             isDisabled && styles.disabled,
-            triggerLabel == null && styles.placeholder,
+            !isRenderable(triggerLabel) && styles.placeholder,
             controlXstyle,
           ),
           controlClassName,

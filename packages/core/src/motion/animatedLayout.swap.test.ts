@@ -394,7 +394,7 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
   });
 
   it('copies only the visible part of a scroll container, scrolled as it was', () => {
-    const {handle, content} = setup();
+    const {handle, content, host} = setup();
     Object.defineProperty(content, 'scrollTop', {value: 40});
     Object.defineProperty(content, 'scrollLeft', {value: 30});
     Object.defineProperty(content, 'clientWidth', {value: 600});
@@ -402,13 +402,16 @@ describe('the in-place swap (spec:AST-105 FR8)', () => {
     const swap = holdLayoutSwap(handle, content, {isVisiblePart: true});
     expect(swap?.rect.width).toBe(600);
     expect(swap?.rect.height).toBe(300);
-    const inner = swap?.copy.firstElementChild as HTMLElement;
-    expect(inner.style.top).toBe('-40px');
-    expect(inner.style.left).toBe('-30px');
-    // The holder is the part inside the border: the copy carries none.
-    expect(inner.style.borderWidth).toBe('0px');
-    expect(inner.style.width).toBe('600px');
-    expect(inner.hasAttribute('role')).toBe(false);
+    const copy = swap!.copy;
+    playLayoutSwap(swap!, {host, copy: travel, incoming: []});
+    expect(copy.scrollTop).toBe(40);
+    expect(copy.scrollLeft).toBe(30);
+    // The copy is the part inside the border, so it carries none.
+    expect(copy.style.borderWidth).toBe('0px');
+    expect(copy.style.width).toBe('600px');
+    expect(copy.style.height).toBe('300px');
+    expect(copy.style.overflow).toBe('hidden');
+    expect(copy.hasAttribute('role')).toBe(false);
   });
 
   it('only cross-fades under Reduce Motion with a coarse pointer (design:reduced-motion DR2)', () => {

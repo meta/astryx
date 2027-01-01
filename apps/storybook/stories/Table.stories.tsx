@@ -18,9 +18,13 @@ import {
   useTableSelection,
   useTableStickyColumns,
   useTableHeaderGroups,
+  useTableSticky,
   tableAccessibilityGrid,
 } from '@astryxdesign/core/Table';
-import type {TableSortState} from '@astryxdesign/core/Table';
+import type {
+  TableSortState,
+  TableStickyCapability,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Card} from '@astryxdesign/core/Card';
 import {Section} from '@astryxdesign/core/Section';
@@ -1496,32 +1500,47 @@ const scrollableQuarterSales = Array.from({length: 48}, (_, index) => ({
 }));
 const scrollableQuarterColumns = quarterColumns.slice(0, 3);
 
+function ScrollableHeaderGroups({
+  args,
+  sticky,
+}: {
+  args: Story['args'];
+  sticky?: TableStickyCapability;
+}) {
+  const groups = useTableHeaderGroups<QuarterSales>();
+  return (
+    <VStack height={240} width={480}>
+      <Table
+        {...args}
+        aria-label="Scrollable sales by month"
+        data={scrollableQuarterSales}
+        columns={scrollableQuarterColumns}
+        idKey="id"
+        plugins={{groups}}
+        sticky={sticky}
+      />
+    </VStack>
+  );
+}
+
 /** The ungrouped Region column has a filler in the sticky header. */
 export const ColumnHeaderGroupsSticky: Story = {
   args: {isScrollable: true},
   render: function Render(args) {
-    const groups = useTableHeaderGroups<QuarterSales>();
-    return (
-      <VStack height={240} width={480}>
-        <Table
-          {...args}
-          aria-label="Scrollable sales by month"
-          data={scrollableQuarterSales}
-          columns={scrollableQuarterColumns}
-          idKey="id"
-          plugins={{groups}}
-        />
-      </VStack>
-    );
+    const sticky = useTableSticky();
+    return <ScrollableHeaderGroups args={args} sticky={sticky} />;
   },
 };
 
+/** Without `sticky` the header and its filler stay in flow. */
 export const ColumnHeaderGroupsScrollDisabled: Story = {
-  ...ColumnHeaderGroupsSticky,
   args: {isScrollable: false},
+  render: function Render(args) {
+    return <ScrollableHeaderGroups args={args} />;
+  },
 };
 
 export const ColumnHeaderGroupsScrollOmitted: Story = {
-  ...ColumnHeaderGroupsSticky,
+  ...ColumnHeaderGroupsScrollDisabled,
   args: {},
 };

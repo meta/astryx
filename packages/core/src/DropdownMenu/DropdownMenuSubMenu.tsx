@@ -91,6 +91,7 @@ import {
   focusVars,
 } from '../theme/tokens.stylex';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
+import {attemptFocus} from '../utils/focusReturn';
 import {isImeKeyEvent} from '../utils/ime';
 import {isRenderable} from '../utils/isRenderable';
 import {mergeProps} from '../utils/mergeProps';
@@ -205,7 +206,7 @@ const flyoutStyles = stylex.create({
     borderRadius: 'var(--_dropdown-menu-radius)',
     backgroundColor: colorVars['--color-background-popover'],
     boxShadow: shadowVars['--shadow-low'],
-    // Its forced-colors edge is surfaceEdgeStyles.edgeKeepingFocus.
+    // Its forced-colors edge is surfaceEdgeStyles.edgeWithFocusRing.
     opacity: 1,
     transitionProperty: 'opacity',
     transitionDuration: durationVars['--duration-fast'],
@@ -818,8 +819,8 @@ export function DropdownMenuSubMenu(
         // Synchronous by design — see the focus note in useMenuHover. A
         // still-loading flyout has no focusable item, so fall back to the
         // container: keyboard ownership must leave the parent list either way.
-        if (!focusFirst()) {
-          menuRef.current?.focus();
+        if (!focusFirst() && menuRef.current != null) {
+          attemptFocus(menuRef.current);
         }
       }
     },
@@ -847,8 +848,8 @@ export function DropdownMenuSubMenu(
         return;
       }
       layer.hide();
-      if (options?.focusTrigger !== false) {
-        triggerRef.current?.focus();
+      if (options?.focusTrigger !== false && triggerRef.current != null) {
+        attemptFocus(triggerRef.current);
       }
     },
     [activeDrillIn, isOnStack, onOpenChange, layer],
@@ -873,12 +874,12 @@ export function DropdownMenuSubMenu(
         ? (items.find(
             (item, index) =>
               index > 0 && item.getAttribute('aria-disabled') !== 'true',
-          ) ?? items[0])
-        : null;
+          ) ??
+          items.at(0) ??
+          menuRef.current)
+        : menuRef.current;
     if (target != null) {
-      target.focus({preventScroll: true});
-    } else {
-      menuRef.current?.focus({preventScroll: true});
+      attemptFocus(target, {preventScroll: true});
     }
   }, [isTopView, activeDrillIn?.host, getItems, menuRef]);
 
@@ -888,7 +889,9 @@ export function DropdownMenuSubMenu(
       return;
     }
     pendingTriggerFocusRef.current = false;
-    triggerRef.current?.focus({preventScroll: true});
+    if (triggerRef.current != null) {
+      attemptFocus(triggerRef.current, {preventScroll: true});
+    }
   }, [isOnStack]);
 
   // Single ref for the trigger row: store it for focus management AND wire it
@@ -927,8 +930,8 @@ export function DropdownMenuSubMenu(
       // Toggles, except for the click that follows a hover-open.
       if (isFlyoutOpen) {
         if (confirmHoverOpen()) {
-          if (!focusFirst()) {
-            menuRef.current?.focus();
+          if (!focusFirst() && menuRef.current != null) {
+            attemptFocus(menuRef.current);
           }
           return;
         }
@@ -1291,7 +1294,7 @@ export function DropdownMenuSubMenu(
   const handleMenuFocus = (event: React.FocusEvent<HTMLDivElement>) => {
     if (hasRegions && event.target === event.currentTarget) {
       setIsMenuKeyboardFocused(
-        getInteractionModality(event.currentTarget) === 'keyboard',
+        getInteractionModality(event.currentTarget) !== 'pointer',
       );
     }
   };
@@ -1476,7 +1479,7 @@ export function DropdownMenuSubMenu(
                     themeProps('dropdown-menu', {presentation: 'popover'}),
                     stylex.props(
                       flyoutStyles.menu,
-                      surfaceEdgeStyles.edgeKeepingFocus,
+                      surfaceEdgeStyles.edgeWithFocusRing,
                       hasOverflow
                         ? flyoutStyles.touchPanYPinchZoom
                         : flyoutStyles.touchPinchZoom,

@@ -1,0 +1,578 @@
+// Copyright (c) Meta Platforms, Inc. and affiliates.
+/**
+ * DateInput's bottom sheet never covers its field: when the sheet opens and reports its top, the page scrolls the field
+ * a margin above it, by the shortfall only, and scrolls back when the sheet closes. A field the sheet leaves clear does
+ * not move the page. It works through a ScreenScroll reveal provider and through the screen's chrome scroll source, and
+ * jumps under Reduce Motion. Render-model facts (layout events and measures are driven by hand).
+ */
+import React from 'react';
+import {Dimensions, Platform, ScrollView, StyleSheet, View} from 'react-native';
+import {ListGroupedPage} from '../List/groupedListMetrics';
+import {List} from '../List/List';
+import {ListItem} from '../List/ListItem';
+import {useScreenScrollProps} from '../navigation/chrome/screen';
+import {InsetsProvider} from '../platform/insets';
+import renderer, {act} from 'react-test-renderer';
+import type {ReactTestInstance, ReactTestRenderer} from 'react-test-renderer';
+import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
+import {themedElement} from '../../test/render';
+import {press} from '../../test/tree';
+import {REVEAL_MARGIN} from '../platform/keyboardReveal';
+import {
+  ChromeScrollProvider,
+  createChromeScroll,
+} from '../platform/chromeScroll';
+import {
+  RevealScrollerProvider,
+  useRevealScroller,
+} from '../platform/keyboardReveal';
+import {BottomSheet} from '../BottomSheet/BottomSheet';
+import {
+  PresentationHostProvider,
+  type PresentationHost,
+  type PresentationHostProps,
+} from '../platform/presentationHost';
+import {useRevealRoom} from '../internal/revealAbove';
+import {useSheetFieldReveal} from '../internal/sheetReveal';
+import type {SheetFieldReveal} from '../internal/sheetReveal';
+import {DateInput} from './DateInput';
+
+type Measure = (
+  callback: (x: number, y: number, width: number, height: number) => void,
+) => void;
+
+const {height: H, width: W} = Dimensions.get('window');
+const FIELD = {x: 16, width: 320, height: 40};
+const SHEET = 420;
+
+const trees: ReactTestRenderer[] = [];
+afterEach(() => {
+  act(() => {
+    for (const tree of trees.splice(0)) {
+      tree.unmount();
+    }
+  });
+  jest.useRealTimers();
+});
+
+/**
+ * Host measures: the field's press target at `fieldTop` (inside the page's scroll view), the stand-in scroll view as
+ * the whole window, everything else empty.
+ */
+function nodeMock(fieldTop: number, scrollTo: jest.Mock) {
+  return (element: {type: unknown; props: Record<string, unknown>}) => {
+    if (element.type === 'RCTFakeScrollView') {
+      return {
+        measureInWindow: ((callback: Parameters<Measure>[0]) =>
+          callback(0, 0, W, H)) as Measure,
+        scrollTo,
+      };
+    }
+    const isField =
+      element.props.accessibilityRole === 'button' &&
+      element.props.accessibilityLabel === 'Due';
+    const frame: [number, number, number, number] = isField
+      ? [FIELD.x, fieldTop, FIELD.width, FIELD.height]
+      : [0, 0, 0, 0];
+    return {
+      measureInWindow: ((callback: Parameters<Measure>[0]) =>
+        callback(...frame)) as Measure,
+      measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+        success(...frame),
+    };
+  };
+}
+
+/** ScreenScroll's provider: useRevealScroller on the page's scroll view, provided around its content. */
+function Screen({children}: {children: React.ReactNode}) {
+  const reveal = useRevealScroller();
+  return (
+    <RevealScrollerProvider value={reveal.scroller}>
+      {React.createElement('RCTFakeScrollView', reveal.scrollProps)}
+      {children}
+    </RevealScrollerProvider>
+  );
+}
+
+function mount(
+  node: React.ReactElement,
+  fieldTop: number,
+  scrollTo: jest.Mock,
+) {
+  let tree!: ReactTestRenderer;
+  act(() => {
+    tree = renderer.create(themedElement(node), {
+      createNodeMock: nodeMock(fieldTop, scrollTo) as never,
+    });
+  });
+  trees.push(tree);
+  return tree;
+}
+
+const field = (root: ReactTestInstance) =>
+  root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.accessibilityRole === 'button' &&
+      node.props.accessibilityLabel === 'Due',
+  )[0]!;
+
+/** The drawn sheet's panel (role dialog): its layout gives the hug sheet its height. */
+const panel = (root: ReactTestInstance) =>
+  root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.role === 'dialog' &&
+      typeof node.props.onLayout === 'function',
+  )[0];
+
+/** The press target's views (View instances): measured where the test puts the field, inside the page's scroll view. */
+function placeField(tree: ReactTestRenderer, fieldTop: number) {
+  const views = tree.root.findAll(
+    node =>
+      node.props.accessibilityLabel === 'Due' &&
+      node.props.accessibilityRole === 'button' &&
+      node.instance != null,
+  );
+  for (const node of views) {
+    const view = node.instance as {
+      measureInWindow: Measure;
+      measureLayout: (
+        relative: unknown,
+        success: Parameters<Measure>[0],
+      ) => void;
+    };
+    view.measureInWindow = callback =>
+      callback(FIELD.x, fieldTop, FIELD.width, FIELD.height);
+    view.measureLayout = (_relative, success) =>
+      success(FIELD.x, fieldTop, FIELD.width, FIELD.height);
+  }
+}
+
+function openSheet(tree: ReactTestRenderer, fieldTop: number) {
+  placeField(tree, fieldTop);
+  press(field(tree.root));
+  const sheet = panel(tree.root);
+  expect(sheet).toBeDefined();
+  act(() =>
+    sheet!.props.onLayout({
+      nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+    }),
+  );
+}
+
+const dateInput = (
+  <DateInput label="Due" value="2026-03-21" onChange={() => undefined} />
+);
+
+describe("DateInput's bottom sheet keeps its field in view", () => {
+  it('a field the sheet would cover: the page scrolls it above the sheet by the shortfall, and back on close', async () => {
+    const scrollTo = jest.fn();
+    const fieldTop = H - 120;
+    const tree = mount(<Screen>{dateInput}</Screen>, fieldTop, scrollTo);
+    openSheet(tree, fieldTop);
+    await act(async () => {});
+    const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: shortfall, animated: true});
+    // Close: the page scrolls back.
+    const sheet = tree.root.findAll(
+      node => (node.type as unknown) === 'Modal',
+    )[0]!;
+    act(() => sheet.props.onRequestClose());
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: true});
+  });
+
+  it('a field above the sheet: nothing scrolls, open or closed', async () => {
+    const scrollTo = jest.fn();
+    const tree = mount(<Screen>{dateInput}</Screen>, 120, scrollTo);
+    openSheet(tree, 120);
+    await act(async () => {});
+    expect(scrollTo).not.toHaveBeenCalled();
+    const sheet = tree.root.findAll(
+      node => (node.type as unknown) === 'Modal',
+    )[0]!;
+    act(() => sheet.props.onRequestClose());
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("a field in a modal sheet over the page: the page's scroll view does not move", async () => {
+    const scrollTo = jest.fn();
+    const fieldTop = H - 120;
+    const tree = mount(
+      <Screen>
+        <BottomSheet isOpen onOpenChange={() => undefined} label="Form">
+          {dateInput}
+        </BottomSheet>
+      </Screen>,
+      fieldTop,
+      scrollTo,
+    );
+    placeField(tree, fieldTop);
+    press(field(tree.root));
+    const sheets = tree.root.findAll(
+      node =>
+        typeof node.type === 'string' &&
+        node.props.role === 'dialog' &&
+        typeof node.props.onLayout === 'function',
+    );
+    for (const sheet of sheets) {
+      act(() =>
+        sheet.props.onLayout({
+          nativeEvent: {layout: {x: 0, y: H - SHEET, width: W, height: SHEET}},
+        }),
+      );
+    }
+    await act(async () => {});
+    expect(sheets.length).toBe(2);
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("the platform's native sheet (iOS): once UIKit has presented it, the page scrolls the field above the sheet's top (from its stop's height), and back on close", async () => {
+    const seen: PresentationHostProps[] = [];
+    function MockHost(props: PresentationHostProps): React.JSX.Element {
+      seen.push(props);
+      return <View testID="sheet-host">{props.children}</View>;
+    }
+    const host: PresentationHost = {
+      isAvailable: () => true,
+      supports: kind => kind === 'sheet',
+      component: MockHost,
+    };
+    const scrollTo = jest.fn();
+    const fieldTop = H - 120;
+    const tree = mount(
+      <PresentationHostProvider host={host}>
+        <Screen>{dateInput}</Screen>
+      </PresentationHostProvider>,
+      fieldTop,
+      scrollTo,
+    );
+    placeField(tree, fieldTop);
+    press(field(tree.root));
+    expect(scrollTo).not.toHaveBeenCalled();
+    act(() => seen[seen.length - 1]!.onPresented?.({}));
+    await act(async () => {});
+    // The sheet's top from its stop: the detent height above UIKit's floating gap (8 pt), never a measure inside the
+    // presented view (that reads the view's own frame).
+    const sheet = seen[seen.length - 1]!.sheet!;
+    const top = H - sheet.heights![sheet.selectedIndex ?? 0]! - 8;
+    const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - top;
+    expect(shortfall).toBeGreaterThan(0);
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: shortfall, animated: true});
+    act(() => seen[seen.length - 1]!.onUserDismiss({reason: 'swipe'}));
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: true});
+  });
+
+  it("the native sheet's content measures in its presented view (iOS: y 0 at the panel's top): a field above the sheet does not move", async () => {
+    const seen: PresentationHostProps[] = [];
+    function MockHost(props: PresentationHostProps): React.JSX.Element {
+      seen.push(props);
+      return <View testID="sheet-host">{props.children}</View>;
+    }
+    const host: PresentationHost = {
+      isAvailable: () => true,
+      supports: kind => kind === 'sheet',
+      component: MockHost,
+    };
+    const scrollTo = jest.fn();
+    const tree = mount(
+      <PresentationHostProvider host={host}>
+        <Screen>{dateInput}</Screen>
+      </PresentationHostProvider>,
+      0,
+      scrollTo,
+    );
+    press(field(tree.root));
+    // A field 40 dp above the sheet's top (the stop's height above UIKit's 8 pt floating gap).
+    const sheet = seen[seen.length - 1]!.sheet!;
+    const top = H - sheet.heights![sheet.selectedIndex ?? 0]! - 8;
+    placeField(tree, top - FIELD.height - 40);
+    // What a measure inside the presented sheet reads on iOS: the presented view's own frame, from y 0.
+    for (const node of tree.root.findAll(
+      each => each.props.role === 'dialog' && each.instance != null,
+    )) {
+      (node.instance as {measureInWindow: Measure}).measureInWindow =
+        callback => callback(0, 0, W - 16, SHEET);
+    }
+    act(() => seen[seen.length - 1]!.onPresented?.({}));
+    await act(async () => {});
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('a report that needs no scroll (the sheet before its final height) leaves the next report free: one scroll per opening, again after a close', async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const fieldTop = H - 120;
+      let reveal!: SheetFieldReveal;
+      let fieldView: {measureInWindow: Measure} | null = null;
+      function Opener() {
+        reveal = useSheetFieldReveal(() => fieldView as never);
+        return null;
+      }
+      mount(
+        <Screen>
+          <Opener />
+        </Screen>,
+        fieldTop,
+        scrollTo,
+      );
+      fieldView = {
+        measureInWindow: (callback: Parameters<Measure>[0]) =>
+          callback(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+        measureLayout: (_relative: unknown, success: Parameters<Measure>[0]) =>
+          success(FIELD.x, fieldTop, FIELD.width, FIELD.height),
+      } as never;
+      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      for (let round = 0; round < 2; round += 1) {
+        // First the stale top (near the window's bottom: nothing to do), then the real one, then the real one again.
+        await act(async () => reveal.onSheetTop(H - 10));
+        expect(scrollTo).toHaveBeenCalledTimes(round * 2);
+        await act(async () => reveal.onSheetTop(H - SHEET));
+        await act(async () => reveal.onSheetTop(H - SHEET));
+        expect(scrollTo).toHaveBeenCalledTimes(round * 2 + 1);
+        expect(scrollTo).toHaveBeenLastCalledWith({
+          y: shortfall,
+          animated: false,
+        });
+        act(() => reveal.onSheetClose());
+        expect(scrollTo).toHaveBeenCalledTimes(round * 2 + 2);
+        expect(scrollTo).toHaveBeenLastCalledWith({y: 0, animated: false});
+      }
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  it('Android, the last field of a short page: the screen adds room under its content, then the page scrolls the field above the sheet; on close it scrolls back and the room goes', async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    const os = Platform.OS;
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() =>
+        source.scrollViewRef({
+          measureInWindow: (callback: Parameters<Measure>[0]) =>
+            callback(0, 0, W, H),
+          scrollTo,
+        }),
+      );
+      // A short page: its content is exactly the viewport, so the scroll view cannot move at all.
+      act(() => {
+        source.boundsProps.onLayout({
+          nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
+        } as never);
+        source.boundsProps.onContentSizeChange(W, H);
+      });
+      const rooms: number[] = [];
+      // The screen's content padding: it draws the room, and the content grows by it.
+      function Content() {
+        const room = useRevealRoom(source);
+        rooms.push(room);
+        React.useEffect(() => {
+          source.boundsProps.onContentSizeChange(W, H + room);
+        }, [room]);
+        return null;
+      }
+      const fieldTop = H - 60;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          <Content />
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      await act(async () => {});
+      Object.defineProperty(Platform, 'OS', {
+        value: 'android',
+        configurable: true,
+      });
+      openSheet(tree, fieldTop);
+      // The content grows, then the reveal waits two frames for the native view to take the new size.
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      });
+      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      expect(rooms[rooms.length - 1]).toBe(Math.ceil(shortfall));
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({
+        y: shortfall,
+        animated: false,
+      });
+      const sheet = tree.root.findAll(
+        node => (node.type as unknown) === 'Modal',
+      )[0]!;
+      act(() => sheet.props.onRequestClose());
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+      expect(scrollTo).toHaveBeenCalledTimes(2);
+      expect(scrollTo.mock.calls[1]![0]).toMatchObject({y: 0});
+      expect(rooms[rooms.length - 1]).toBe(0);
+    } finally {
+      Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+
+  // The room is never compared away and never counted twice: the page computes its own bottom by its rule, then adds
+  // the room (internal/revealAbove). Each path: a 100 dp room on a short page, the field the page's last row.
+  for (const [label, bars, how] of [
+    ["a caller that copies the screen's content style", 48, 'flattened'],
+    ['a screen with no bottom bars', 0, 'spread'],
+    ['contentInsetAdjustmentBehavior="never"', 48, 'never'],
+  ] as const) {
+    it(`Android ListGroupedPage, ${label}: a 100 dp room adds 100 dp to the page's own bottom, the page scrolls by the full shortfall, and the bottom is back after close`, async () => {
+      const os = Platform.OS;
+      jest.useFakeTimers();
+      Object.defineProperty(Platform, 'OS', {
+        value: 'android',
+        configurable: true,
+      });
+      try {
+        const scrollTo = jest.fn();
+        const source = createChromeScroll();
+        // A short page: its content is exactly the viewport, so all of the move needs room.
+        act(() => {
+          source.boundsProps.onLayout({
+            nativeEvent: {layout: {x: 0, y: 0, width: W, height: H}},
+          } as never);
+          source.boundsProps.onContentSizeChange(W, H);
+        });
+        function Page() {
+          const screen = useScreenScrollProps();
+          return (
+            <ListGroupedPage
+              {...screen}
+              {...(how === 'flattened'
+                ? {
+                    // A copy of the screen's style, as a caller that adds its own keys makes.
+                    contentContainerStyle: {
+                      ...StyleSheet.flatten(screen.contentContainerStyle),
+                    },
+                  }
+                : null)}
+              {...(how === 'never'
+                ? {contentInsetAdjustmentBehavior: 'never' as const}
+                : null)}>
+              <List variant="insetGrouped" header="Trip">
+                <ListItem label="Hotel" />
+              </List>
+              {/* The page's last row. Jest's ScrollView stand-in gives a List no scroller context, so a List draws a
+                  scroll view of its own there; in an app it renders in flow inside the page. */}
+              {dateInput}
+            </ListGroupedPage>
+          );
+        }
+        const ROOM = 100;
+        const fieldTop = H - SHEET + ROOM - FIELD.height - REVEAL_MARGIN;
+        const tree = mount(
+          <InsetsProvider insets={{top: 24, right: 0, bottom: bars, left: 0}}>
+            <ChromeScrollProvider source={source}>
+              <Page />
+            </ChromeScrollProvider>
+          </InsetsProvider>,
+          fieldTop,
+          scrollTo,
+        );
+        // The page's ScrollView feeds the provided source through the screen props' ref; Jest's stand-in instance
+        // gets the page's frame and the scroll mock.
+        const host = tree.root.findAllByType(ScrollView)[0]!.instance as {
+          measureInWindow: Measure;
+          scrollTo: jest.Mock;
+        };
+        host.measureInWindow = callback => callback(0, 0, W, H);
+        host.scrollTo = scrollTo;
+        const pageBottom = () =>
+          Number(
+            (
+              StyleSheet.flatten(
+                tree.root.findAllByType(ScrollView)[0]!.props
+                  .contentContainerStyle,
+              ) as {paddingBottom?: number; paddingVertical?: number}
+            ).paddingBottom ??
+              (
+                StyleSheet.flatten(
+                  tree.root.findAllByType(ScrollView)[0]!.props
+                    .contentContainerStyle,
+                ) as {paddingVertical?: number}
+              ).paddingVertical ??
+              0,
+          );
+        const gap = Number(
+          (
+            StyleSheet.flatten(
+              tree.root.findAllByType(ScrollView)[0]!.props
+                .contentContainerStyle,
+            ) as {paddingVertical?: number}
+          ).paddingVertical ?? 0,
+        );
+        // The page's own bottom, by its rule: its section gap plus the bars, or (never) the screen's padding alone.
+        const own = how === 'never' ? bars : gap + bars;
+        expect(pageBottom()).toBe(own);
+        openSheet(tree, fieldTop);
+        // No content-size report in Jest: the reveal scrolls after its short wait.
+        for (let step = 0; step < 4; step += 1) {
+          await act(async () => {});
+          act(() => jest.advanceTimersByTime(100));
+        }
+        await act(async () => {});
+        expect(pageBottom()).toBe(own + ROOM);
+        expect(scrollTo).toHaveBeenCalledTimes(1);
+        expect(scrollTo.mock.calls[0]![0]).toMatchObject({y: ROOM});
+        const sheet = tree.root.findAll(
+          node => (node.type as unknown) === 'Modal',
+        )[0]!;
+        act(() => sheet.props.onRequestClose());
+        await act(async () => {});
+        act(() => jest.advanceTimersByTime(400));
+        await act(async () => {});
+        expect(scrollTo).toHaveBeenCalledTimes(2);
+        expect(scrollTo.mock.calls[1]![0]).toMatchObject({y: 0});
+        expect(pageBottom()).toBe(own);
+      } finally {
+        jest.useRealTimers();
+        Object.defineProperty(Platform, 'OS', {value: os, configurable: true});
+      }
+    });
+  }
+
+  it("a screen with no reveal provider: the screen's chrome scroll source scrolls; Reduce Motion jumps", async () => {
+    fakeAccessibilityInfo.set('reduceMotion', true);
+    try {
+      const scrollTo = jest.fn();
+      const source = createChromeScroll();
+      act(() =>
+        source.scrollViewRef({
+          measureInWindow: (callback: Parameters<Measure>[0]) =>
+            callback(0, 0, W, H),
+          scrollTo,
+        }),
+      );
+      const fieldTop = H - 120;
+      const tree = mount(
+        <ChromeScrollProvider source={source}>
+          {dateInput}
+        </ChromeScrollProvider>,
+        fieldTop,
+        scrollTo,
+      );
+      await act(async () => {});
+      openSheet(tree, fieldTop);
+      await act(async () => {});
+      const shortfall = fieldTop + FIELD.height + REVEAL_MARGIN - (H - SHEET);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo.mock.calls[0]![0]).toMatchObject({
+        y: shortfall,
+        animated: false,
+      });
+    } finally {
+      fakeAccessibilityInfo.set('reduceMotion', false);
+    }
+  });
+});

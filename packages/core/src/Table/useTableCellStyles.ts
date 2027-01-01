@@ -45,13 +45,6 @@ export const tableColumnDividerStyles = stylex.create({
   },
 });
 
-/** The opaque surface shared by cells in a sticky header section. */
-export const tableStickyHeaderBackgroundStyles = stylex.create({
-  cell: {
-    backgroundColor: `var(--table-sticky-background, ${colorVars['--color-background-card']})`,
-  },
-});
-
 // =============================================================================
 // Shared Style Builders
 // =============================================================================
