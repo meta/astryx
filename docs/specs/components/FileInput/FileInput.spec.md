@@ -30,9 +30,9 @@ system_specs: []
 ## Intent
 
 FileInput presents a labelled file-selection field in compact input or dropzone
-form. This contract records its current consumer anatomy, the rules it uses to
-check the files a person picks or drops, and separate theme ownership for the
-upload affordance that FileInput paints through Icon.
+form. This contract records its current consumer anatomy and the rules it uses to
+check the files a person picks or drops, and approves separate theme ownership
+for the upload affordance that FileInput paints through Icon.
 
 ## Compatibility and migration
 
@@ -58,6 +58,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - The visible file-selection surface and its input/dropzone mode.
 - Whether, where, and at what default size the upload affordance appears.
 - Reflecting FileInput's mode on its locally owned theme targets.
+- Which of the files a person picks or drops FileInput keeps, and the error
+  status it shows for the ones it rejects (FR8–FR11).
 - Marking its drop zone, whose click opens the file chooser for the touch press check. FileInput writes the private
   attribute `data-astryx-field-frame` only through its owner module,
   `packages/core/src/privateAttributes/fieldFrame.stylex.ts`
@@ -71,7 +73,8 @@ Consumer migration instructions belong in consumer docs and release notes.
 - Label, description, clear-control, and validation-message presentation — owned
   by `component:Field` and `component:FieldStatus`.
 - Loading-indicator presentation — owned by `component:Spinner`.
-- A prop other than `size` (FR7), a variant, an icon slot, or a custom property.
+- A new prop other than `size` (FR7), a variant, an icon slot, or a custom
+  property.
 
 ## Public concepts
 
@@ -94,12 +97,12 @@ reflects its `mode`, `size` and `status` axes.
 
 ### File checks
 
-| ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                                                                 | Review state                                          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------- |
-| FR8  | FileInput checks each file a person picks or drops against `accept`, a comma-separated list whose entries are trimmed and read in lower case. An extension (`.pdf`) matches the end of the file name in any case. A type group (`image/*`) matches the start of the file's type as the browser reports it. `*/*` and `*` match every file, one with no known type included. Any other entry matches the whole type in any case. With no `accept`, or an empty one, every file passes. | Current source (`validateFiles` in `FileInput.tsx`) and focused tests | Verified current behavior; owner direction 2027-01-01 |
-| FR9  | A file larger than `maxSize` bytes fails; a file of exactly `maxSize` bytes passes. The size check runs after the `accept` check.                                                                                                                                                                                                                                                                                                                                                     | Current source (`validateFiles` in `FileInput.tsx`) and focused tests | Verified current behavior; owner direction 2027-01-01 |
-| FR10 | `maxFiles` applies only with `isMultiple`, after the `accept` and `maxSize` checks: when more files pass than `maxFiles`, FileInput keeps the first `maxFiles` of them.                                                                                                                                                                                                                                                                                                               | Current source (`validateFiles` in `FileInput.tsx`) and focused tests | Verified current behavior; owner direction 2027-01-01 |
-| FR11 | One error status names each file that fails `accept` or `maxSize`, and states the limit when `maxFiles` drops files. The files that pass are kept: all of them with `isMultiple`, else the first. When no file passes, the selection clears. A `status` the app passes replaces the built-in message.                                                                                                                                                                                 | Current source (`validateFiles` in `FileInput.tsx`) and focused tests | Verified current behavior; owner direction 2027-01-01 |
+| ID   | Candidate invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Basis                                                                                                          | Review state                                          |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| FR8  | FileInput checks each file a person picks, or drops on a dropzone, against `accept`, a comma-separated list whose entries are trimmed and read in lower case. An extension (`.pdf`) matches the end of the file name in any case. A type group (`image/*`) matches the start of the file's type as the browser reports it. `*/*` and `*` match every file, one with no known type included. Any other entry matches the whole type in any case. With no `accept`, or an empty one, every file passes. | Current source (`validateFiles` in `FileInput.tsx`) and focused tests                                          | Verified current behavior; owner direction 2027-01-01 |
+| FR9  | A file larger than `maxSize` bytes fails; a file of exactly `maxSize` bytes passes. The size check runs after the `accept` check.                                                                                                                                                                                                                                                                                                                                                                     | Current source (`validateFiles` in `FileInput.tsx`) and focused tests                                          | Verified current behavior; owner direction 2027-01-01 |
+| FR10 | `maxFiles` applies only with `isMultiple`, after the `accept` and `maxSize` checks: when more files pass than `maxFiles`, FileInput keeps the first `maxFiles` of them.                                                                                                                                                                                                                                                                                                                               | Current source (`validateFiles` in `FileInput.tsx`) and focused tests                                          | Verified current behavior; owner direction 2027-01-01 |
+| FR11 | One error status names each file that fails `accept` or `maxSize`, and states the limit when `maxFiles` drops files. The files that pass are kept: with `isMultiple`, all of them up to `maxFiles` (FR10), else the first. When no file passes, the selection clears. A `status` the app passes replaces the built-in message.                                                                                                                                                                        | Current source (`validateFiles`, `handleFiles` and the `status` fallback in `FileInput.tsx`) and focused tests | Verified current behavior; owner direction 2027-01-01 |
 
 ### Allowed variation
 
@@ -208,11 +211,13 @@ target owns only this stable upload position and its existing mode distinction.
 | FR11                | `FileInput.test.tsx` "identifies every rejected file in one status message (WCAG 3.3.1)", "rejects files exceeding maxSize" and "presents the cleared value and aria-busy while a rejected pick runs changeAction"                                           | Some files fail; every file fails                     | A message that misses a failed file, a dropped passing file, or a selection kept after every file fails, fails.                                                                                                       | —                         |
 | Theming anatomy map | `scripts/check-knowledge.mjs`                                                                                                                                                                                                                                | Nine anatomy entries and two locally owned targets    | Missing, extra, prefixed, stale, or unclaimed current mappings fail validation.                                                                                                                                       | `audit:FileInput/anatomy` |
 
-No test covers: an exact-type entry, a capitalised entry, or spaces around
-an entry (FR8); a file of exactly `maxSize` bytes (FR9); `maxFiles` without
-`isMultiple`, or `maxFiles` after files fail `accept` or `maxSize` (FR10); the
-`maxFiles` limit in the error status, a single-file field that keeps the first
-passing file, and an app `status` that replaces the built-in message (FR11).
+No test covers: an exact-type entry, a capitalised entry, a file name in
+capitals, spaces around an entry, an empty `accept`, or a dropped file checked
+against `accept` (FR8); a file of exactly `maxSize` bytes, or one that fails
+both `accept` and `maxSize` (FR9); `maxFiles` without `isMultiple`, or
+`maxFiles` after files fail `accept` or `maxSize` (FR10); the `maxFiles` limit
+in the error status, a single-file field that keeps the first passing file, and
+an app `status` that replaces the built-in message (FR11).
 
 ## Decision log
 
