@@ -118,10 +118,11 @@ standard width map.
   and cannot change browser chrome or portal-wide theme identity. With several
   root providers, as in separate React roots, the one that applied last owns
   `<html>`, and when it unmounts the latest of the others to apply writes
-  `<html>` again (`component:Theme` FR4, DEC-2). Copies of Core that carry this
-  rule share one list of root providers per page; an older copy without it
-  still clears `<html>` when its root provider unmounts, and its `system` root
-  provider still takes `<html>` back when the page's scheme changes.
+  `<html>` again (`component:Theme` FR4, DEC-2). Copies of Core share one list
+  of root providers per page. A root provider from a copy that applies
+  again on every change of its inputs, the page's scheme included, owns
+  `<html>` after each such change; one from a copy without the shared list
+  clears `<html>` when it unmounts.
 - **INV3 — Detached consumers share one root-theme store.** A separate React
   root or fallback viewport reads root attributes and the theme registry through
   one internal store with one observer per document. A normal React portal keeps
