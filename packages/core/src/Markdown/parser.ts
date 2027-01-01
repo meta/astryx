@@ -819,7 +819,7 @@ function displayMathLineState(
 
 /** Match a complete `$$…$$` display-math block without consuming partial input. */
 function matchDisplayMathBlock(
-  lines: string[],
+  lines: ReadonlyArray<string>,
   lineIndex: number,
 ): DisplayMathMatch | null {
   const trimmed = lines[lineIndex].trim();
@@ -909,249 +909,145 @@ const NUMBERED_ITEM_LINE = /^ {0,9}\d+[.)](?: |\r?$)/;
 /** A list marker with at most spaces after it: an empty item. */
 const EMPTY_ITEM_LINE = /^ {0,9}(?:[-*+]|\d+[.)]) *\r?$/;
 
-/** Where a list item's lines sit: its marker's indentation and content. */
-interface ListItemScope {
-  /** The marker's indentation. */
-  readonly base: number;
-  /** Where the item's content starts: past the marker and its spaces. */
-  readonly content: number;
-}
-
-/**
- * The list item `line` opens, read as the block parser reads one: a bullet or
- * a number with `.` or `)` after up to nine spaces, then a space or the end of
- * the line. A thematic break opens no item.
- */
-function listItemScopeOf(line: string): ListItemScope | null {
-  if (isHorizontalRule(line)) {
-    return null;
-  }
-  const marker = /^( {0,9})([-*+]|\d+[.)])(?: |\r?$)/.exec(line);
-  if (marker == null) {
-    return null;
-  }
-  const markerEnd = marker[1].length + marker[2].length + 1;
-  const spacesAfter = getIndent(line.slice(markerEnd));
-  return {
-    base: marker[1].length,
-    content: spacesAfter >= 4 ? markerEnd : markerEnd + spacesAfter,
-  };
-}
-
 /** What a line does to the top-level code fence. */
 type TopLevelFenceEvent = 'open' | 'close' | 'inside' | null;
 
-/** An open list item, or an open blockquote when it has no `scope`. */
-interface OpenContainer {
-  readonly scope: ListItemScope | null;
-  /** The content read so far, without the quote or item markers. */
-  readonly content: string[];
-  /** The least indentation of the item's own lines, which its parse strips. */
-  indent: number;
-  /** The lines of `content` that came without the container's markers. */
-  readonly lazyLines: Set<number>;
-  /**
-   * Whether its paragraph is known to be open, because a line without the
-   * container's markers joined it. The next such line then joins it as well.
-   */
-  paragraphOpen: boolean;
-  /** Follows `content` as far as it was needed: most content never is. */
-  blocks: OpenBlocks | null;
-  blocksRead: number;
+/**
+ * Whether the line after `line` begins a new block, where a link definition
+ * can start: `line` is blank, a heading or a thematic break.
+ */
+function endsAtBlockBoundary(line: string): boolean {
+  return (
+    line.trim() === '' ||
+    /^ {0,3}#{1,6}(?: |\t|$)/.test(line) ||
+    isHorizontalRule(line)
+  );
 }
 
-/** The blocks that the lines read so far leave open at the top level. */
-interface OpenBlocks {
-  /** Whether a code fence is open. */
-  readonly open: boolean;
-  /** Whether a paragraph is open, in the innermost open container. */
-  endsInParagraph(): boolean;
-  read(lines: ReadonlyArray<string>, index: number): TopLevelFenceEvent;
+/**
+ * The line after the block that starts at `index`, for any block but a code
+ * fence. It reads the block with the same functions as the block parser.
+ */
+function blockEnd(
+  lines: ReadonlyArray<string>,
+  index: number,
+  opts: ResolvedOptions,
+): number {
+  const line = lines[index];
+  if (
+    line.trim() === '' ||
+    /^ {0,3}#{1,6} /.test(line) ||
+    isHorizontalRule(line) ||
+    standaloneImageOf(line) != null
+  ) {
+    return index + 1;
+  }
+  if (startsTable(lines, index)) {
+    return tableEnd(lines, index);
+  }
+  if (QUOTE_MARKER.test(line)) {
+    return index + readBlockquote(lines, index, opts).length;
+  }
+  if (BULLET_ITEM_LINE.test(line) || NUMBERED_ITEM_LINE.test(line)) {
+    return readList(lines, index, opts).nextIndex;
+  }
+  return paragraphEnd(lines, index, opts);
 }
 
 /**
  * Follows the code fences that open at the top level of a document, a line at
- * a time, as the block parser reads them. A fence in an open list item or
- * blockquote belongs to that container. It neither opens nor closes a top-level
- * fence. So after a list step's fence closes at the margin, the margin line can
- * open a fence of its own, as in the full parse. Scanners that run outside the
- * block parser — streaming settlement, link definitions, display-math trimming
- * — share it so they pair fences the same way.
+ * a time, as the block parser reads them between built-in blocks. A fence
+ * inside another block, such as a list item or a blockquote, belongs to that
+ * block. It neither opens nor closes a top-level fence. So after a list step's
+ * fence closes at the margin, the margin line can open a fence of its own, as
+ * in the full parse. Scanners that run outside the block parser — streaming
+ * settlement, link definitions, display-math trimming — share it so they pair
+ * fences the same way.
  */
-function topLevelFences(depth = 0): OpenBlocks {
+function topLevelFences(opts: ResolvedOptions): {
+  readonly open: boolean;
+  read(lines: ReadonlyArray<string>, index: number): TopLevelFenceEvent;
+  /** Passes the display math at `index`, whose lines the caller read itself. */
+  passMath(lines: ReadonlyArray<string>, index: number): void;
+} {
   let fence = '';
-  let container: OpenContainer | null = null;
-  // A list item that had a blank line keeps only lines indented to its
-  // content, whatever it ends in.
-  let itemHadBlank = false;
-  // The last block outside a container. `null` is a place where a link
-  // definition can start.
-  let leaf: 'paragraph' | 'table' | 'other' | null = null;
-  // Whether the last line started a block and has a `|`: a separator under it
-  // makes the two a table, even when the line looks like a quote or an item.
-  let headsTable = false;
+  // Only built-in blocks count, so plugins are not asked about their syntax.
+  const blockOpts = {...opts, plugins: undefined};
+  // The first line after the blocks read so far. Blocks are read only up to a
+  // line that could open a fence, so text without fences costs nothing more.
+  let next = 0;
+  let atBoundary = true;
 
-  const openContainer = (scope: ListItemScope | null, content: string) => {
-    container = {
-      scope,
-      content: [content],
-      indent: Infinity,
-      lazyLines: new Set(),
-      paragraphOpen: false,
-      blocks: null,
-      blocksRead: 0,
-    };
-    itemHadBlank = false;
-  };
-
-  const endsInParagraph = (): boolean => {
-    if (container == null) {
-      return leaf === 'paragraph';
-    }
-    if (depth >= MAX_BLOCK_NESTING) {
-      return true;
-    }
-    const {scope, content, lazyLines, indent} = container;
-    const source =
-      scope == null
-        ? content
-        : content.map((line, index) =>
-            index === 0 || lazyLines.has(index) ? line : line.slice(indent),
-          );
-    const blocks = (container.blocks ??= topLevelFences(depth + 1));
-    for (; container.blocksRead < source.length; container.blocksRead++) {
-      blocks.read(source, container.blocksRead);
-    }
-    return blocks.endsInParagraph();
-  };
-
-  /** Reads a line of the open container, or returns false when it ends it. */
-  const readContainerLine = (
-    open: OpenContainer,
-    lines: ReadonlyArray<string>,
-    index: number,
-  ): boolean => {
-    const {scope, content} = open;
-    const line = lines[index];
-    if (scope == null) {
-      if (QUOTE_MARKER.test(line)) {
-        const quoted = quotedContent(line);
-        content.push(quoted);
-        open.paragraphOpen &&= canContinueParagraphLazily([quoted], 0);
-        return true;
+  const readBlocksUpTo = (lines: ReadonlyArray<string>, index: number) => {
+    while (next < index) {
+      const line = lines[next];
+      if (opts.math && matchDisplayMathBlock(lines, next)?.endLine === next) {
+        next++;
+        atBoundary = true;
+        continue;
       }
-    } else {
-      const indent = getIndent(line);
-      if (itemHadBlank ? indent >= scope.content : indent > scope.base) {
-        if (indent < open.indent) {
-          // The lines above lose less of their indentation than they did.
-          open.indent = indent;
-          open.blocks = null;
-          open.blocksRead = 0;
-        }
-        content.push(line);
-        open.paragraphOpen &&= canContinueParagraphLazily(
-          [line.trimStart()],
-          0,
-        );
-        return true;
+      const definition = atBoundary ? matchLinkDefinition(line) : null;
+      if (definition != null) {
+        next = linkDefinitionEnd(lines, next, definition.hasTitle);
+        continue;
       }
-      if (itemHadBlank) {
-        return false;
-      }
+      next = blockEnd(lines, next, blockOpts);
+      atBoundary = endsAtBlockBoundary(lines[next - 1]);
     }
-    // Only an open paragraph takes a line without the container's markers.
-    if (
-      !canContinueParagraphLazily(lines, index, scope != null) ||
-      !(open.paragraphOpen || endsInParagraph())
-    ) {
-      return false;
-    }
-    open.paragraphOpen = true;
-    open.lazyLines.add(content.length);
-    content.push(scope == null ? line : line.trimStart());
-    return true;
   };
 
   return {
     get open() {
       return fence !== '';
     },
-    endsInParagraph,
     read(lines, index) {
       const line = lines[index];
       if (fence !== '') {
         if (closesFence(line, fence)) {
           fence = '';
+          next = index + 1;
+          atBoundary = true;
           return 'close';
         }
         return 'inside';
       }
-      const underHeader = headsTable;
-      headsTable = false;
-      if (line.trim() === '') {
-        // A blank line ends a blockquote, but not a list item.
-        if (container?.scope == null) {
-          container = null;
-        } else {
-          container.content.push('');
-        }
-        itemHadBlank = true;
-        leaf = null;
-        return null;
-      }
-      if (underHeader && isTableSeparator(line)) {
-        container = null;
-        leaf = 'table';
-        return null;
-      }
-      if (container != null) {
-        if (readContainerLine(container, lines, index)) {
-          return null;
-        }
-        container = null;
-        leaf = 'other';
-      }
-      if (
-        leaf === 'table'
-          ? line.includes('|')
-          : endsInParagraph() && !isBlockStart(line)
-      ) {
-        return null;
-      }
-
       const opening = FENCE_LINE.exec(line);
-      if (opening != null) {
-        fence = opening[2];
-        leaf = null;
-        return 'open';
-      }
-      if (QUOTE_MARKER.test(line)) {
-        headsTable = line.includes('|');
-        openContainer(null, quotedContent(line));
+      if (opening == null) {
         return null;
       }
-      const scope = listItemScopeOf(line);
-      if (scope != null) {
-        headsTable = line.includes('|');
-        openContainer(scope, line.slice(scope.content));
+      readBlocksUpTo(lines, index);
+      if (next > index) {
         return null;
       }
-      if (
-        /^ {0,3}#{1,6} /.test(line) ||
-        isHorizontalRule(line) ||
-        (leaf == null && matchLinkDefinition(line) != null)
-      ) {
-        leaf = null;
-      } else if (standaloneImageOf(line) != null) {
-        leaf = 'other';
-      } else {
-        headsTable = line.includes('|');
-        leaf = 'paragraph';
+      fence = opening[2];
+      return 'open';
+    },
+    passMath(lines, index) {
+      readBlocksUpTo(lines, index);
+      const math = matchDisplayMathBlock(lines, index);
+      // Math inside another block is passed with that block.
+      if (next === index && math != null) {
+        next = math.nextIndex;
+        atBoundary = true;
       }
-      return null;
     },
   };
+}
+
+/**
+ * The line after the link definition at `index`. A definition without a title
+ * absorbs a title on the following line (CommonMark).
+ */
+function linkDefinitionEnd(
+  lines: ReadonlyArray<string>,
+  index: number,
+  hasTitle: boolean,
+): number {
+  return !hasTitle &&
+    index + 1 < lines.length &&
+    LINK_TITLE_ONLY_RE.test(lines[index + 1])
+    ? index + 2
+    : index + 1;
 }
 
 /**
@@ -1174,7 +1070,7 @@ function topLevelFences(depth = 0): OpenBlocks {
  */
 function extractLinkDefinitions(
   input: string,
-  math = false,
+  opts: ResolvedOptions,
 ): {
   defs: ReadonlyMap<string, string>;
   cleaned: string;
@@ -1188,7 +1084,7 @@ function extractLinkDefinitions(
   const defs = new Map<string, string>();
   const keep = new Array<boolean>(lines.length).fill(true);
   let atBoundary = true;
-  const fences = topLevelFences();
+  const fences = topLevelFences(opts);
 
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index];
@@ -1197,11 +1093,12 @@ function extractLinkDefinitions(
       atBoundary = fences.read(lines, index) === 'close';
       continue;
     }
-    if (math) {
+    if (opts.math) {
       const displayMath = matchDisplayMathBlock(lines, index);
       if (displayMath != null) {
         // Math is opaque Markdown content: definition-shaped TeX must not leak
         // into the document-wide link-definition map.
+        fences.passMath(lines, index);
         index = displayMath.endLine;
         atBoundary = true;
         continue;
@@ -1211,34 +1108,20 @@ function extractLinkDefinitions(
       atBoundary = false;
       continue;
     }
-    if (line.trim() === '') {
-      atBoundary = true;
-      continue;
-    }
     if (atBoundary) {
       const def = matchLinkDefinition(line);
       if (def != null) {
         if (!defs.has(def.label)) {
           defs.set(def.label, def.destination);
         }
-        keep[index] = false;
-        // A title-less definition absorbs a title on the following line
-        // (CommonMark), which then also produces no output.
-        if (
-          !def.hasTitle &&
-          index + 1 < lines.length &&
-          LINK_TITLE_ONLY_RE.test(lines[index + 1])
-        ) {
-          keep[index + 1] = false;
-          index++;
-        }
+        const end = linkDefinitionEnd(lines, index, def.hasTitle);
+        keep.fill(false, index, end);
+        index = end - 1;
         // Consecutive definitions stay at a block boundary.
         continue;
       }
     }
-    // A heading or thematic break is a self-contained single-line block, so
-    // the next line begins a new block where a definition may appear.
-    atBoundary = /^ {0,3}#{1,6}(?: |\t|$)/.test(line) || isHorizontalRule(line);
+    atBoundary = endsAtBlockBoundary(line);
   }
 
   if (defs.size === 0) {
@@ -3282,7 +3165,7 @@ function quotedContent(line: string): string {
   return line.replace(/^ {0,3}>[ \t]?/, '');
 }
 
-/** The image a line holds on its own, or null when its URL is unsafe. */
+/** The image a line holds on its own, or null for other text or an unsafe URL. */
 function standaloneImageOf(line: string): {alt: string; url: string} | null {
   const match = line.match(/^!\[([^\]]*)\]\(([^)]+)\)/);
   if (match == null || line.trim() !== match[0]) {
@@ -3350,11 +3233,7 @@ function canContinueParagraphLazily(
   ) {
     return false;
   }
-  return !(
-    line.includes('|') &&
-    lineIndex + 1 < lines.length &&
-    isTableSeparator(lines[lineIndex + 1])
-  );
+  return !startsTable(lines, lineIndex);
 }
 
 function endsInParagraph(
@@ -3434,6 +3313,24 @@ function splitTableRow(line: string): string[] {
   return cells;
 }
 
+/** Whether a table starts at `index`: a line with a `|` above a separator. */
+function startsTable(lines: ReadonlyArray<string>, index: number): boolean {
+  return (
+    index + 1 < lines.length &&
+    lines[index].includes('|') &&
+    isTableSeparator(lines[index + 1])
+  );
+}
+
+/** The line after the table that starts at `index`. */
+function tableEnd(lines: ReadonlyArray<string>, index: number): number {
+  let end = index + 2;
+  while (end < lines.length && lines[end].includes('|')) {
+    end++;
+  }
+  return end;
+}
+
 function parseTable(
   lines: string[],
   lineIndex: number,
@@ -3460,12 +3357,8 @@ function parseTable(
     },
   );
   const rows: MarkdownAstTableRow<RuntimeExtensionNode>[] = [];
-  let rowIndex = lineIndex + 2;
-  while (
-    rowIndex < lines.length &&
-    lines[rowIndex].includes('|') &&
-    lines[rowIndex].trim() !== ''
-  ) {
+  const nextIndex = tableEnd(lines, lineIndex);
+  for (let rowIndex = lineIndex + 2; rowIndex < nextIndex; rowIndex++) {
     rows.push({
       type: 'tableRow',
       children: splitTableRow(lines[rowIndex]).map(cell => ({
@@ -3473,7 +3366,6 @@ function parseTable(
         children: parseInlineEntry(cell, opts, 'tableCell'),
       })),
     });
-    rowIndex++;
   }
   const header: MarkdownAstTableRow<RuntimeExtensionNode> = {
     type: 'tableRow',
@@ -3485,7 +3377,7 @@ function parseTable(
       align: alignments,
       children: [header, ...rows],
     },
-    nextIndex: rowIndex,
+    nextIndex,
   };
 }
 
@@ -3513,32 +3405,41 @@ function listItemSource(
     .join('\n')}`;
 }
 
-function parseList(
-  lines: string[],
+/** A list item's lines, before its content is parsed. */
+interface ListItemLines {
+  readonly checked: boolean | undefined;
+  /** The item's content, without its marker and indentation. */
+  readonly source: string;
+  /** The item's lines: from `start` up to, not including, `end`. */
+  readonly start: number;
+  readonly end: number;
+}
+
+/** The items of the list that starts at `startIndex`, and the line after it. */
+function readList(
+  lines: ReadonlyArray<string>,
   startIndex: number,
-  ordered: boolean,
   opts: ResolvedOptions,
-  interruptsLazyContinuation: (lineIndex: number) => boolean,
-  documentLineOf: ((line: number) => number) | null,
-): {node: MarkdownAstBlockContent<RuntimeExtensionNode>; nextIndex: number} {
-  const items: MarkdownAstListItem<RuntimeExtensionNode>[] = [];
+  interruptsLazyContinuation?: (lineIndex: number) => boolean,
+): {
+  items: ListItemLines[];
+  ordered: boolean;
+  loose: boolean;
+  /** The marker its items share: a bullet, or a number's delimiter. */
+  marker: string;
+  nextIndex: number;
+} {
+  const items: ListItemLines[] = [];
+  const ordered = NUMBERED_ITEM_LINE.test(lines[startIndex]);
   const baseIndent = getIndent(lines[startIndex]);
   // Ordered lists may use either '.' or ')' as the marker delimiter
   // (CommonMark 5.2). Capture which one this list starts with so its items
-  // must all share it — a change of delimiter starts a new list.
-  const orderedStart = ordered
-    ? lines[startIndex].match(/^ *(\d+)([.)])/)
-    : null;
-  const delim = orderedStart ? orderedStart[2] : '.';
-  const escDelim = `\\${delim}`;
-  // Bullet lists likewise keep the bullet they start with — `-`, `*`, or
+  // must all share it — a change of delimiter starts a new list. Bullet lists likewise keep the bullet they start with — `-`, `*`, or
   // `+` — and another bullet starts a new list (CommonMark 0.31 §5.3).
-  const bullet = ordered ? null : lines[startIndex].trimStart()[0];
-  const itemPattern = ordered
-    ? new RegExp(`^ {${baseIndent}}\\d+${escDelim}(?: |\\r?$)`)
-    : new RegExp(`^ {${baseIndent}}\\${bullet}(?: |\\r?$)`);
-
-  const start = orderedStart ? parseInt(orderedStart[1], 10) : undefined;
+  const marker = lines[startIndex][lines[startIndex].search(/[-*+.)]/)];
+  const itemPattern = new RegExp(
+    `^ {${baseIndent}}${ordered ? '\\d+' : ''}\\${marker}(?: |\\r?$)`,
+  );
 
   let loose = false;
   let index = startIndex;
@@ -3596,7 +3497,7 @@ function parseList(
       }
 
       if (
-        interruptsLazyContinuation(index) ||
+        interruptsLazyContinuation?.(index) ||
         !canContinueParagraphLazily(lines, index, true)
       ) {
         break;
@@ -3644,32 +3545,12 @@ function parseList(
       loose = true;
     }
 
-    const source = listItemSource(itemText, subLines, lazyLineIndexes);
-
-    if (documentLineOf == null) {
-      items.push({
-        type: 'listItem',
-        checked,
-        children: parseMarkdownImpl(source, nested(opts)),
-      });
-    } else {
-      // The item's source holds one line per line it consumed, from its
-      // marker line to its last content line, so its lines map back
-      // one-to-one; blank lines are consumed only before more content.
-      const origin: number[] = [];
-      for (let line = itemStart; line < index; line++) {
-        origin.push(documentLineOf(line));
-      }
-      items.push({
-        type: 'listItem',
-        checked,
-        children: parseMarkdownImpl(source, nestedAt(opts, origin)),
-        position: {
-          start: {line: origin[0] + 1},
-          end: {line: origin[origin.length - 1] + 1},
-        },
-      });
-    }
+    items.push({
+      checked,
+      source: listItemSource(itemText, subLines, lazyLineIndexes),
+      start: itemStart,
+      end: index,
+    });
 
     // CommonMark loose list: blank line(s) between items of the same style
     // and indent still form one list. Skip the blanks and continue if the
@@ -3687,16 +3568,125 @@ function parseList(
       index = lookahead;
     }
   }
+  return {items, ordered, loose, marker, nextIndex: index};
+}
+
+function parseList(
+  lines: ReadonlyArray<string>,
+  startIndex: number,
+  opts: ResolvedOptions,
+  interruptsLazyContinuation: (lineIndex: number) => boolean,
+  documentLineOf: ((line: number) => number) | null,
+): {node: MarkdownAstBlockContent<RuntimeExtensionNode>; nextIndex: number} {
+  const {items, ordered, loose, marker, nextIndex} = readList(
+    lines,
+    startIndex,
+    opts,
+    interruptsLazyContinuation,
+  );
   const node: MarkdownAstList<RuntimeExtensionNode> = {
     type: 'list',
     ordered,
-    start,
-    delimiter: ordered ? (delim as '.' | ')') : undefined,
+    start: ordered ? parseInt(lines[startIndex], 10) : undefined,
+    delimiter: ordered ? (marker as '.' | ')') : undefined,
     spread: loose || undefined,
-    children: items,
+    children: items.map(({checked, source, start, end}) => {
+      if (documentLineOf == null) {
+        return {
+          type: 'listItem',
+          checked,
+          children: parseMarkdownImpl(source, nested(opts)),
+        };
+      }
+      // The item's source holds one line per line it consumed, from its
+      // marker line to its last content line, so its lines map back
+      // one-to-one; blank lines are consumed only before more content.
+      const origin: number[] = [];
+      for (let line = start; line < end; line++) {
+        origin.push(documentLineOf(line));
+      }
+      return {
+        type: 'listItem',
+        checked,
+        children: parseMarkdownImpl(source, nestedAt(opts, origin)),
+        position: {
+          start: {line: origin[0] + 1},
+          end: {line: origin[origin.length - 1] + 1},
+        },
+      };
+    }),
   };
-  listMarkerShapes.set(node, `${baseIndent}:${ordered ? delim : bullet}`);
-  return {node, nextIndex: index};
+  listMarkerShapes.set(node, `${getIndent(lines[startIndex])}:${marker}`);
+  return {node, nextIndex};
+}
+
+/**
+ * The content of the blockquote that starts at `startIndex`, one line for each
+ * line it takes, without the quote markers.
+ */
+function readBlockquote(
+  lines: ReadonlyArray<string>,
+  startIndex: number,
+  opts: ResolvedOptions,
+  interruptsLazyContinuation?: (lineIndex: number) => boolean,
+): string[] {
+  const quoteLines: string[] = [];
+  let lazyParagraphOpen: boolean | undefined;
+  let index = startIndex;
+  while (index < lines.length) {
+    const quoteLine = lines[index];
+    if (QUOTE_MARKER.test(quoteLine)) {
+      const content = quotedContent(quoteLine);
+      quoteLines.push(content);
+      if (content.trim() === '') {
+        lazyParagraphOpen = false;
+      } else if (
+        lazyParagraphOpen === false ||
+        (lazyParagraphOpen === true &&
+          !canContinueParagraphLazily([content], 0))
+      ) {
+        lazyParagraphOpen = undefined;
+      }
+      index++;
+      continue;
+    }
+    if (
+      quoteLines[quoteLines.length - 1]?.trim() === '' ||
+      interruptsLazyContinuation?.(index) ||
+      !canContinueParagraphLazily(lines, index)
+    ) {
+      break;
+    }
+    if (lazyParagraphOpen === undefined) {
+      lazyParagraphOpen = sourceEndsInParagraph(quoteLines.join('\n'), opts);
+    }
+    if (!lazyParagraphOpen) {
+      break;
+    }
+    quoteLines.push(quoteLine);
+    index++;
+  }
+  return quoteLines;
+}
+
+/** The line after the paragraph that starts at `startIndex`. */
+function paragraphEnd(
+  lines: ReadonlyArray<string>,
+  startIndex: number,
+  opts: ResolvedOptions,
+  interruptsParagraph?: (lineIndex: number) => boolean,
+): number {
+  let index = startIndex + 1;
+  while (
+    index < lines.length &&
+    lines[index].trim() !== '' &&
+    !isBlockStart(lines[index]) &&
+    !(opts.math && matchDisplayMathBlock(lines, index) != null) &&
+    !interruptsParagraph?.(index)
+  ) {
+    index++;
+  }
+  return index;
 }
 
 // ---------------------------------------------------------------------------
@@ -3812,7 +3802,7 @@ function parseMarkdownImpl(
   // definitions win on conflict, matching CommonMark's first-definition-wins
   // in document order; locally-nested definitions still resolve within this
   // parse.
-  const {defs, cleaned, lineMap} = extractLinkDefinitions(input, baseOpts.math);
+  const {defs, cleaned, lineMap} = extractLinkDefinitions(input, baseOpts);
   const inherited = baseOpts.linkDefs;
   let linkDefs: ReadonlyMap<string, string> | undefined;
   if (defs.size === 0) {
@@ -3994,11 +3984,7 @@ function parseMarkdownImpl(
     }
 
     // --- Table (with or without leading pipe) ---
-    if (
-      index + 1 < lines.length &&
-      line.includes('|') &&
-      isTableSeparator(lines[index + 1])
-    ) {
+    if (startsTable(lines, index)) {
       const tableResult = parseTable(lines, index, opts);
       pushBlock(tableResult.node);
       index = tableResult.nextIndex;
@@ -4007,44 +3993,13 @@ function parseMarkdownImpl(
 
     // --- Blockquote ---
     if (QUOTE_MARKER.test(line)) {
-      const quoteLines: string[] = [];
-      let lazyParagraphOpen: boolean | undefined;
-      while (index < lines.length) {
-        const quoteLine = lines[index];
-        if (QUOTE_MARKER.test(quoteLine)) {
-          const content = quotedContent(quoteLine);
-          quoteLines.push(content);
-          if (content.trim() === '') {
-            lazyParagraphOpen = false;
-          } else if (
-            lazyParagraphOpen === false ||
-            (lazyParagraphOpen === true &&
-              !canContinueParagraphLazily([content], 0))
-          ) {
-            lazyParagraphOpen = undefined;
-          }
-          index++;
-          continue;
-        }
-        if (
-          quoteLines[quoteLines.length - 1]?.trim() === '' ||
-          interruptsWithBlockExtension(index) ||
-          !canContinueParagraphLazily(lines, index)
-        ) {
-          break;
-        }
-        if (lazyParagraphOpen === undefined) {
-          lazyParagraphOpen = sourceEndsInParagraph(
-            quoteLines.join('\n'),
-            opts,
-          );
-        }
-        if (!lazyParagraphOpen) {
-          break;
-        }
-        quoteLines.push(quoteLine);
-        index++;
-      }
+      const quoteLines = readBlockquote(
+        lines,
+        index,
+        opts,
+        interruptsWithBlockExtension,
+      );
+      index += quoteLines.length;
       pushBlock({
         type: 'blockquote',
         children: parseMarkdownImpl(
@@ -4063,27 +4018,11 @@ function parseMarkdownImpl(
       continue;
     }
 
-    // --- Unordered list ---
-    if (BULLET_ITEM_LINE.test(line)) {
+    // --- List ---
+    if (BULLET_ITEM_LINE.test(line) || NUMBERED_ITEM_LINE.test(line)) {
       const listResult = parseList(
         lines,
         index,
-        false,
-        opts,
-        interruptsWithBlockExtension,
-        documentLineOf,
-      );
-      pushBlock(listResult.node);
-      index = listResult.nextIndex;
-      continue;
-    }
-
-    // --- Ordered list ---
-    if (NUMBERED_ITEM_LINE.test(line)) {
-      const listResult = parseList(
-        lines,
-        index,
-        true,
         opts,
         interruptsWithBlockExtension,
         documentLineOf,
@@ -4139,26 +4078,12 @@ function parseMarkdownImpl(
     }
 
     // --- Paragraph ---
-    const paraLines: string[] = [line];
-    index++;
-    while (index < lines.length) {
-      const nextLine = lines[index];
-      if (
-        isBlockStart(nextLine) ||
-        (opts.math && matchDisplayMathBlock(lines, index) != null) ||
-        nextLine.trim() === ''
-      ) {
-        break;
-      }
-      if (interruptsWithBlockExtension(index)) {
-        break;
-      }
-      paraLines.push(nextLine);
-      index++;
-    }
+    const end = paragraphEnd(lines, index, opts, interruptsWithBlockExtension);
+    const text = lines.slice(index, end).join('\n');
+    index = end;
     pushBlock({
       type: 'paragraph',
-      children: parseInlineEntry(paraLines.join('\n'), opts),
+      children: parseInlineEntry(text, opts),
     });
   }
   if (blockStartLines != null) {
@@ -4374,7 +4299,10 @@ const incrementalCaches = new WeakMap<
 function makeIncrementalCache(
   state: IncrementalState<boolean>,
 ): IncrementalCache {
-  const {defs} = extractLinkDefinitions(state.settledText, state.math);
+  const {defs} = extractLinkDefinitions(
+    state.settledText,
+    makeResolvedOptions({math: state.math, isFinal: false}),
+  );
   const cache: IncrementalCache = {
     settledEnd: state.settledText.length,
     settledEndLine: undefined,
@@ -4448,15 +4376,16 @@ export function getIncrementalParseWork(
  */
 function findSettledBoundary(
   lines: string[],
-  math = false,
+  opts: ResolvedOptions,
 ): {
   boundary: number;
   openFence: boolean;
   openMath: boolean;
 } {
-  const fences = topLevelFences();
+  const fences = topLevelFences(opts);
   let mathContainer: DisplayMathContainer | null = null;
   let suppressMathUntilBoundary = false;
+  let mathStartLine = -1;
   let lastBoundary = -1;
   let boundaryBeforeFence = -1;
   let boundaryBeforeMath = -1;
@@ -4472,6 +4401,7 @@ function findSettledBoundary(
     if (mathContainer != null) {
       const state = displayMathLineState(line, mathContainer);
       if (state === 'close') {
+        fences.passMath(lines, mathStartLine);
         mathContainer = null;
         continue;
       }
@@ -4489,10 +4419,11 @@ function findSettledBoundary(
     // A standalone marker may belong to the top level, a blockquote, or one
     // list item; remember that container so its continuation marker closes the
     // same expression instead of opening a new one.
-    if (math && !suppressMathUntilBoundary) {
+    if (opts.math && !suppressMathUntilBoundary) {
       const container = displayMathContainer(line);
       if (container != null) {
         mathContainer = container;
+        mathStartLine = lineIndex;
         boundaryBeforeMath = lastBoundary;
         continue;
       }
@@ -4738,7 +4669,7 @@ export function trimStreamingArtifacts(
  * partial syntax like bare `-` bullets or incomplete table headers.
  *
  * Only trims the minimal set of clearly-incomplete patterns:
- * 1. Bare list markers (`- `, `1. `) with no content after them
+ * 1. Bare list markers (`-`, `1.`) with no content after them
  * 2. A lone table header line without its separator row
  * 3. Empty trailing lines
  *
@@ -4746,8 +4677,13 @@ export function trimStreamingArtifacts(
  * render immediately — no suppression.
  */
 function trimOpenDisplayMath(text: string): string {
+  if (!text.includes('$$')) {
+    return text;
+  }
   const lines = text.split('\n');
-  const fences = topLevelFences();
+  const fences = topLevelFences(
+    makeResolvedOptions({math: true, isFinal: false}),
+  );
   let mathContainer: DisplayMathContainer | null = null;
   let suppressMathUntilBoundary = false;
   let mathStartLine = -1;
@@ -4761,6 +4697,7 @@ function trimOpenDisplayMath(text: string): string {
     if (mathContainer != null) {
       const state = displayMathLineState(line, mathContainer);
       if (state === 'close') {
+        fences.passMath(lines, mathStartLine);
         mathContainer = null;
         mathStartLine = -1;
         continue;
@@ -5149,8 +5086,11 @@ export function parseMarkdownAstIncremental(
 function parseMarkdownIncrementalAstBlocks(
   input: string,
   state: IncrementalState<boolean>,
-  opts: ResolvedOptions,
+  callerOpts: ResolvedOptions,
 ): MarkdownAstBlockContent<RuntimeExtensionNode>[] {
+  // The fence scans and the parse probe the same nested content, so they share
+  // one record of it.
+  const opts: ResolvedOptions = {...callerOpts, nestedParses: {map: null}};
   const cache = incrementalCaches.get(state) ?? makeIncrementalCache(state);
   let reparseSettled = false;
 
@@ -5208,10 +5148,7 @@ function parseMarkdownIncrementalAstBlocks(
       : 0;
   const tailRaw = input.slice(oldSettledEnd);
   const tailLines = tailRaw.split('\n');
-  const {boundary, openFence, openMath} = findSettledBoundary(
-    tailLines,
-    opts.math,
-  );
+  const {boundary, openFence, openMath} = findSettledBoundary(tailLines, opts);
   const settledDelta =
     boundary >= 0 ? tailLines.slice(0, boundary).join('\n') : '';
   const nextSettledEnd = oldSettledEnd + settledDelta.length;
@@ -5223,7 +5160,7 @@ function parseMarkdownIncrementalAstBlocks(
   // blocks: document-global references may precede their footer definition.
   let definitionsChanged = false;
   if (settledDelta !== '') {
-    const {defs: deltaDefs} = extractLinkDefinitions(settledDelta, opts.math);
+    const {defs: deltaDefs} = extractLinkDefinitions(settledDelta, opts);
     for (const [label, destination] of deltaDefs) {
       if (!cache.settledLinkDefs.has(label)) {
         cache.settledLinkDefs.set(label, destination);
@@ -5233,10 +5170,7 @@ function parseMarkdownIncrementalAstBlocks(
       }
     }
   }
-  const {defs: tailLinkDefs} = extractLinkDefinitions(
-    unsettledInput,
-    opts.math,
-  );
+  const {defs: tailLinkDefs} = extractLinkDefinitions(unsettledInput, opts);
   if (
     !sameUnsettledDefinitions(
       cache.tailLinkDefs,

@@ -6,7 +6,9 @@ import {
   parseMarkdown,
   parseMarkdownAst,
   parseMarkdownIncremental,
+  trimStreamingArtifacts,
 } from './parser';
+import {createMarkdownPlugin} from './plugins/protocol';
 
 type Json = {type: string; value?: string; children?: Json[]};
 
@@ -26,23 +28,36 @@ function blocks(markdown: string): string {
 const A = 'listItem[paragraph["a"]]';
 const B = 'listItem[paragraph["b"]]';
 
+/** The blocks once `markdown` has streamed in pieces that end at `ends`. */
+function stream(
+  markdown: string,
+  ends: number[],
+  sourceRanges: boolean,
+  math: boolean,
+) {
+  const state = createIncrementalState();
+  const mathState = createIncrementalState<true>();
+  return ends
+    .map(end => markdown.slice(0, end))
+    .map(text =>
+      math
+        ? parseMarkdownIncremental(text, mathState, {sourceRanges, math})
+        : parseMarkdownIncremental(text, state, {sourceRanges}),
+    )
+    .at(-1);
+}
+
 /** Streams `markdown` a character at a time, and at once, to its full parse. */
-function expectStreamsToFullParse(markdown: string): void {
+function expectStreamsToFullParse(markdown: string, math = false): void {
+  const everyEnd = Array.from({length: markdown.length + 1}, (_, end) => end);
   for (const sourceRanges of [false, true]) {
-    const full = parseMarkdown(markdown, {sourceRanges});
-    const state = createIncrementalState();
-    let streamed = parseMarkdownIncremental('', state, {sourceRanges});
-    for (let end = 1; end <= markdown.length; end++) {
-      streamed = parseMarkdownIncremental(markdown.slice(0, end), state, {
-        sourceRanges,
-      });
-    }
-    expect(streamed).toEqual(full);
-    expect(
-      parseMarkdownIncremental(markdown, createIncrementalState(), {
-        sourceRanges,
-      }),
-    ).toEqual(full);
+    const full = math
+      ? parseMarkdown(markdown, {sourceRanges, math})
+      : parseMarkdown(markdown, {sourceRanges});
+    expect(stream(markdown, everyEnd, sourceRanges, math)).toEqual(full);
+    expect(stream(markdown, [markdown.length], sourceRanges, math)).toEqual(
+      full,
+    );
   }
 }
 
@@ -164,6 +179,15 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
       'after a nested quoted item with lines indented past its text',
       '> > 1. a\n>       ```\n>   b\n2. q\n   ```\n\nend\n',
     ],
+    [
+      'after a nested quote that ends in a blank line',
+      '> > a\n> >\n2. q\n   ```\n\nend\n',
+    ],
+    [
+      'after a nested quote that ends in a blank line, alone',
+      '> > a\n> >\n2.\n   ```\n\nend\n',
+    ],
+    ['under a number sign alone', '#\n-\n  ```\n\nend\n'],
   ])(
     'streams a marker in paragraph text %s to the full parse',
     (_, markdown) => {
@@ -171,8 +195,148 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
     },
   );
 
-  it('streams a fence under a table that starts like an item to the full parse', () => {
-    expectStreamsToFullParse('- a|b\n-|-\n  ```\n\nend\n');
+  it.each([
+    ['a table that starts like an item', '- a|b\n-|-\n  ```\n\nend\n'],
+    ['a marker after a heading', '# h\n-\n   ```\n```\n\nend\n'],
+    [
+      'a marker after an empty item and a line that looks like a definition',
+      '-\n[a]: /b\n-\n  ```\n\nend\n',
+    ],
+    [
+      'an item that looks like the head of a table',
+      '- a\n- b|c\n-|-\n  ```\n\nend\n',
+    ],
+    [
+      'an unindented line after an item that starts with a link definition',
+      '- [a]: /b\na\n  ```\n```\n\nend\n',
+    ],
+    [
+      'an unindented line after an item that starts with an image',
+      '- ![a](b.png)\na\n  ```\n```\n\nend\n',
+    ],
+    [
+      'an unindented line after a number that starts with a link definition',
+      '1. [a]: /b\na\n  ```\n```\n\nend\n',
+    ],
+    [
+      'a marker after a link definition with its title on the next line',
+      '[a]: /b\n"t"\n-\n   ```\n```\n\nend\n',
+    ],
+  ])('streams a fence under %s to the full parse', (_, markdown) => {
+    expectStreamsToFullParse(markdown);
+  });
+
+  it.each([
+    ['with a quote and a fence inside it', '$$\n> q\n```\n\n$$\n\nend\n'],
+    ['with an item inside it, above a fence', '$$\n- a\n$$\n  ```\n\nend\n'],
+    [
+      'on one line, above empty items and a fence',
+      '$$x$$\n2.\n-\n   ```\n```\n\nend\n',
+    ],
+    [
+      'on one line, above a link definition, a marker and a fence',
+      '$$x$$\n[a]: /b\n-\n   ```\n```\n\nend\n',
+    ],
+    [
+      'with nothing in it, above a marker and a fence',
+      '$$\n$$\n-\n  ```\n\nend\n',
+    ],
+  ])('streams display math %s to the full parse', (_, markdown) => {
+    expectStreamsToFullParse(markdown, true);
+  });
+
+  it.each([
+    [
+      'an item with display math and a fence',
+      '- a\n$$x$$\n  ```\n\n[z]: /q\n\n[z]\n',
+    ],
+    ['an item and its fence', '- [a]: /b\na\n  ```\n\n[z]: /q\n\n[z]\n'],
+    [
+      'text, display math, a definition, a number and its fence',
+      'a\n$$\nx\n$$\n[a]: /b\n2. q\n   ```\n\n[z]: /q\n\n[z]\n',
+    ],
+    [
+      'display math on one line, a definition, a marker and its fence',
+      '$$x$$\n[a]: /b\n-\n  ```\n\n[z]: /q\n\n[z]\n',
+    ],
+  ])('reads a link definition below %s', (_, markdown) => {
+    expect(parseMarkdown(markdown, {math: true}).at(-1)).toMatchObject({
+      type: 'paragraph',
+      children: [{type: 'link', href: '/q'}],
+    });
+  });
+
+  it('keeps an open fence below display math that holds an item', () => {
+    const text = '$$\n- a\n$$\n  ```\n$$\nx';
+    expect(trimStreamingArtifacts(text, {math: true})).toBe(text);
+  });
+
+  it('asks a plugin about quoted text above a fence only once', () => {
+    let calls = 0;
+    const plugin = createMarkdownPlugin({
+      name: 'mention',
+      apiVersion: 1,
+      parseKey: 'v1',
+      syntax: {
+        inline: [
+          {
+            startsWith: ['@'],
+            maxSpan: 20,
+            tokenize: () => {
+              calls++;
+              return {status: 'no-match'} as const;
+            },
+          },
+        ],
+      },
+      renderers: {token: {render: () => null, toText: () => ''}},
+    });
+    parseMarkdown('> # h\n> a @x\nb\n```\n```\n', {plugins: [plugin]});
+    expect(calls).toBe(1);
+  });
+
+  it('streams a fence under any three of these lines to the full parse', () => {
+    const lines = [
+      '',
+      'a',
+      '- a',
+      '-',
+      '2. q',
+      '2.',
+      '> a',
+      '>',
+      '> > a',
+      '> >',
+      '> -',
+      '> ```',
+      '  b',
+      '  -',
+      '  > b',
+      '  ```',
+      'x|y',
+      '-|-',
+      '#',
+      '- [a]: /b',
+      '- ![a](b.png)',
+    ];
+    const differing: string[] = [];
+    for (const first of lines) {
+      for (const second of lines) {
+        for (const third of lines) {
+          const markdown = `${first}\n${second}\n${third}\n   \`\`\`\n\nend\n`;
+          const streamed = parseMarkdownIncremental(
+            markdown,
+            createIncrementalState(),
+          );
+          if (
+            JSON.stringify(streamed) !== JSON.stringify(parseMarkdown(markdown))
+          ) {
+            differing.push(markdown);
+          }
+        }
+      }
+    }
+    expect(differing).toEqual([]);
   });
 
   it.each([
