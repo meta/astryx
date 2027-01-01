@@ -63,8 +63,8 @@ const UNSPACED = [
 ]
   .map(script => `\\p{Script_Extensions=${script}}`)
   .join('');
-// A word starts with a letter, digit, or underscore. Combining marks and
-// zero-width joiners only continue one, so an emoji's own never start a word.
+// Combining marks and zero-width joiners only continue a word. So a mark or
+// joiner inside an emoji sequence never starts one.
 const WORD_PATTERN = new RegExp(
   `(?![${UNSPACED}])[\\p{L}\\p{Nd}_]` +
     `(?:(?![${UNSPACED}])[\\p{L}\\p{M}\\p{Nd}_\\u200C\\u200D])*` +

@@ -58,7 +58,7 @@ describe('diffInlineRanges', () => {
 
   it.each([
     ['Chinese', '今天天气很好', '今天天气不好', '很', '不'],
-    ['Japanese', 'コーヒーを飲む', 'コーヒーを頼む', '飲', '頼'],
+    ['Japanese', 'これはペンです', 'これはペンだす', 'で', 'だ'],
     ['Thai', 'ฉันกินข้าว', 'ฉันกินข้าย', 'ว', 'ย'],
   ])(
     'reports only the changed characters in %s, which has no spaces between words',
