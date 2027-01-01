@@ -13,7 +13,6 @@
  * SYNC: When modified, update:
  * - /packages/richtext/src/index.ts (exports / barrel)
  * - /packages/richtext/src/RichTextEditorTablePlugin.doc.mjs (component docs)
- * - /packages/richtext/src/RichTextEditorTablePlugin.test.tsx (tests)
  * - /packages/richtext/src/RichTextEditor.namedPlugins.test.tsx (tests)
  */
 
