@@ -1186,6 +1186,46 @@ export function generateThemeRules(
     parts.push(`  :scope {\n    font-family: var(--font-family-body);\n  }`);
   }
 
+  // 1c. Color scheme. Core's stylesheet sets each wrapper's scheme. A build
+  // that lowers `light-dark()` sets its switches only where the theme's own
+  // stylesheet sets a scheme. So a scheme-dependent theme sets the wrapper's
+  // scheme again here. A system wrapper under a forced one follows the
+  // reader's preference. The forced ancestor must carry a theme name and must
+  // not be the page root. A host's own `data-theme` does not count. Generated
+  // status roles count as values the theme writes. A false match on text such
+  // as a comment only repeats the wrapper's scheme.
+  const adaptationAliases =
+    context != null
+      ? adaptationStatusRoleDefaults(context)
+      : rules.length > 0
+        ? generatedAdaptationStatusRoleDefaults(
+            theme.tokens,
+            theme.localTokens,
+            rules,
+            rootAliases,
+            generatedScopedRoles(theme),
+          )
+        : [];
+  if (
+    /light-dark\(/i.test(
+      JSON.stringify([
+        theme.tokens,
+        theme.localTokens,
+        theme.components,
+        rules,
+        rootAliases,
+        adaptationAliases,
+      ]),
+    )
+  ) {
+    const forced = `[${THEME_MODE_ATTR}="light"], [${THEME_MODE_ATTR}="dark"]`;
+    parts.push(
+      `  :scope[${THEME_MODE_ATTR}="light"] {\n    color-scheme: light;\n  }`,
+      `  :scope[${THEME_MODE_ATTR}="dark"] {\n    color-scheme: dark;\n  }`,
+      `  [data-${dataAttrNamespace}-theme]:not(:root):is(${forced}) :scope:not(${forced}) {\n    color-scheme: light dark;\n  }`,
+    );
+  }
+
   // 2. Component overrides: stable .astryx-* target classes combined with
   // reflected data-* selectors for visual props and runtime states. A rule
   // source passed in directly can still hold undefined. Read it as every

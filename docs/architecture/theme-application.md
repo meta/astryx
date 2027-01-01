@@ -98,7 +98,9 @@ toast shown with no Theme around its caller follows `<html>`. An in-place
 `uniqueID` overwrite takes the new toast's Theme when both toasts have one;
 between a toast with a Theme and one without, the card keeps drawing as it did:
 under its first Theme, or following `<html>`. A Theme in `system` mode resolves
-the toast's scheme against the page root.
+the toast's scheme against the page root, except a `system` Theme inside a root
+Theme that forces a mode, whose theme uses `light-dark()`: its toast follows
+the reader's preference, as that Theme does (INV3).
 
 `MediaTheme` marks a local surface as dark, light, automatically detected, or
 off. Compiled theme CSS uses that marker to switch surface tokens while keeping
@@ -122,7 +124,10 @@ standard width map.
   provider context. The fallback cannot recover a nested provider. One
   exception: a toast in the fallback toast viewport draws under the nearest
   Theme of the component that showed it, when one is present, and follows
-  that Theme while it is mounted. An in-place `uniqueID` overwrite between a
+  that Theme while it is mounted. When that Theme is a `system` Theme inside a
+  root Theme that forces a mode, and its theme uses `light-dark()`, the toast
+  follows the reader's preference, as that Theme does (`component:Theme` FR2,
+  `architecture:theme-compilation` INV25). An in-place `uniqueID` overwrite between a
   toast with a Theme and one without keeps the card's first drawing
   (`component:Toast` FR8).
 - **INV4 — Built themes are not compiled again.** A theme marked as built uses its

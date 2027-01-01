@@ -8,7 +8,8 @@
  *   sets no accent, in a built Storybook, in Chromium, with stylesheets served
  *   as built and as a CSS build that lowers `light-dark()` serves them
  * @output Real-engine proof that Core's color defaults inside a nested Theme
- *   follow that Theme's color mode where the build lowers `light-dark()`: a
+ *   follow that Theme's color mode where the build lowers `light-dark()`,
+ *   also where it lowers only the theme's stylesheet and keeps Core's: a
  *   Tooltip in the dark pane keeps 4.5:1 text, and a theme with no accent of
  *   its own draws a focus ring that contrasts with its surface and pairs
  *   Core's accent with Core's on-accent color; and that a theme's own token
@@ -63,7 +64,7 @@ function lower(css: string): string {
 const THEME_TEXT = 'rgb(1, 2, 3)';
 
 let storybook: StaticServer;
-let stories: Record<'matrix' | 'codeTheme' | 'partsOnly', string>;
+let stories: Record<'matrix' | 'codeTheme' | 'partsOnly' | 'schemes', string>;
 test.beforeAll(async () => {
   storybook = await serveStorybook(
     process.env.ASTRYX_STORYBOOK_DIR ?? DEFAULT_STORYBOOK_DIR,
@@ -83,6 +84,7 @@ test.beforeAll(async () => {
     matrix: find('listinput--theme-matrix'),
     codeTheme: find('codetheme--theme-with-syntax-defaults'),
     partsOnly: find('selector--indicator-space-popover-narrow-start'),
+    schemes: find('colorscheme--cases'),
   };
 });
 test.afterAll(async () => {
@@ -94,11 +96,19 @@ async function openStory(
   storyId: string,
   {
     lowered,
+    themeOnly = false,
     themeText = false,
     pageMode = 'light',
-  }: {lowered: boolean; themeText?: boolean; pageMode?: 'light' | 'dark'},
+  }: {
+    lowered: boolean;
+    themeOnly?: boolean;
+    themeText?: boolean;
+    pageMode?: 'light' | 'dark';
+  },
 ): Promise<void> {
-  if (lowered) {
+  // `themeOnly` keeps Core's stylesheet as shipped, as a Vite build does: it
+  // lowers the stylesheets it imports, but StyleX writes Core's separately.
+  if (lowered && !themeOnly) {
     await page.route('**/*.css', async route => {
       const response = await route.fetch();
       await route.fulfill({response, body: lower(await response.text())});
@@ -107,7 +117,10 @@ async function openStory(
   await page.goto(
     `${storybook.origin}/iframe.html?id=${storyId}&viewMode=story&globals=colorMode:${pageMode};astryxTheme:neutral`,
   );
-  await page.locator('#storybook-root button:visible').first().waitFor();
+  await page
+    .locator('#storybook-root :is(button, [data-probe]):visible')
+    .first()
+    .waitFor();
   if (lowered) {
     // Themes inject their rules at run time; lower those too, as a build
     // lowers a built theme's stylesheet. The page root's scheme comes from a
@@ -166,6 +179,47 @@ async function colors(
     }
     return {color: getComputedStyle(element).color, background};
   }, selector);
+}
+
+/** Each Theme wrapper's resolved colors, in document order. */
+async function paneColors(page: Page): Promise<string[][]> {
+  return page.evaluate(() =>
+    Array.from(document.querySelectorAll('[data-astryx-theme]'), pane => {
+      const probe = document.createElement('span');
+      pane.append(probe);
+      const values = [
+        'var(--color-text-primary)',
+        'var(--color-background-card)',
+        'var(--color-accent)',
+      ].map(value => {
+        probe.style.color = value;
+        return getComputedStyle(probe).color;
+      });
+      probe.remove();
+      return values;
+    }),
+  );
+}
+
+for (const [story, reader] of [
+  ['matrix', 'light'],
+  ['schemes', 'light'],
+  ['schemes', 'dark'],
+] as const) {
+  test(`where a build lowers only the theme's stylesheet, every Theme takes its own mode (${story}, a ${reader} reader)`, async ({
+    page,
+  }) => {
+    // The matrix holds a light, a dark and a light-in-dark Theme; the schemes
+    // story a system root, a forced light Theme, a system Theme inside it and
+    // a system Theme inside the system root.
+    await page.emulateMedia({colorScheme: reader});
+    await openStory(page, stories[story], {lowered: false});
+    const shipped = await paneColors(page);
+    expect(shipped.length).toBeGreaterThanOrEqual(3);
+    await page.unrouteAll();
+    await openStory(page, stories[story], {lowered: true, themeOnly: true});
+    expect(await paneColors(page)).toEqual(shipped);
+  });
 }
 
 for (const lowered of [false, true]) {

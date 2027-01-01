@@ -2504,6 +2504,66 @@ describe('canonical theme targets', () => {
   });
 });
 
+describe('color scheme rules for a build that lowers light-dark()', () => {
+  const RULES = [
+    ':scope[data-theme="light"] {\n    color-scheme: light;\n  }',
+    ':scope[data-theme="dark"] {\n    color-scheme: dark;\n  }',
+    '[data-astryx-theme]:not(:root):is([data-theme="light"], [data-theme="dark"]) :scope:not([data-theme="light"], [data-theme="dark"]) {\n    color-scheme: light dark;\n  }',
+  ];
+
+  it("writes each wrapper's color scheme for a theme whose values use light-dark()", () => {
+    const css = generateThemeRules(
+      defineTheme({
+        name: 'scheme-values',
+        tokens: {'--color-accent': ['#0a58ca', '#6ea8fe']},
+      }),
+    ).join('\n');
+    for (const rule of RULES) {
+      expect(css).toContain(rule);
+    }
+    // A root system wrapper keeps the page's scheme.
+    expect(css).not.toMatch(/:scope\s*\{\s*color-scheme/);
+  });
+
+  it('writes the color scheme for a theme whose light-dark() is only in a component override, written in capitals, or only in generated status roles', () => {
+    for (const theme of [
+      defineTheme({
+        name: 'scheme-component',
+        components: {
+          button: {base: {backgroundColor: 'light-dark(#ffffff, #000000)'}},
+        },
+      }),
+      defineTheme({
+        name: 'scheme-capitals',
+        tokens: {'--color-accent': 'LIGHT-DARK(#0a58ca, #6ea8fe)'},
+      }),
+      // Plain status fills, whose generated text and surface roles use
+      // light-dark().
+      defineTheme({
+        name: 'scheme-status',
+        tokens: {
+          '--color-success': '#1d873c',
+          '--color-error': '#c81e1e',
+          '--color-warning': '#b45309',
+          '--color-info': '#0a58ca',
+        },
+      }),
+    ]) {
+      const css = generateThemeRules(theme).join('\n');
+      for (const rule of RULES) {
+        expect(css).toContain(rule);
+      }
+    }
+  });
+
+  it('writes no color scheme for a theme whose values do not depend on the scheme', () => {
+    const css = generateThemeRules(
+      defineTheme({name: 'scheme-free', tokens: {'--radius-element': '4px'}}),
+    ).join('\n');
+    expect(css).not.toContain('color-scheme');
+  });
+});
+
 describe('data visualization tokens', () => {
   const scopeBlock = (theme: Parameters<typeof generateThemeRules>[0]) =>
     generateThemeRules(theme).find(r => r.includes(':scope'));

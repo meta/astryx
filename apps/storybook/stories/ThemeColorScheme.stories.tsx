@@ -7,13 +7,16 @@
  *   system Theme inside it, and a system Theme inside the system Theme; and a
  *   root Theme that forces dark, with a probe beside it on the page. Each
  *   probe's colour is `light-dark()`, so it names the scheme the probe
- *   resolves in, and the probe shows the mode `useTheme()` reports.
+ *   resolves in, and the probe shows the mode `useTheme()` reports; and a
+ *   system Theme inside a Theme that forces dark, which shows a toast.
  * @position Storybook evidence for Theme's color scheme. The ThemeColorScheme
  *   Chromium spec reads this story with the toolbar theme set to none, so the
  *   story's outer Theme is the page's root Theme.
  */
 
 import type {Meta, StoryObj} from '@storybook/react';
+import {Button} from '@astryxdesign/core/Button';
+import {useToast} from '@astryxdesign/core/Toast';
 import {Theme, useTheme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
 
@@ -66,5 +69,29 @@ export const ForcedRoot: Story = {
         <Probe name="forced-root" />
       </Theme>
     </>
+  ),
+};
+
+function ShowToast() {
+  const toast = useToast();
+  return (
+    <Button
+      label="Show toast"
+      onClick={() => toast({body: 'toast-under-dark'})}
+    />
+  );
+}
+
+export const ToastUnderForced: Story = {
+  name: 'Toast from a system Theme under a forced one',
+  tags: ['no-visual'],
+  render: () => (
+    <Theme theme={neutralTheme} mode="dark">
+      <Probe name="forced-dark" />
+      <Theme theme={neutralTheme} mode="system">
+        <Probe name="system-under-dark" />
+        <ShowToast />
+      </Theme>
+    </Theme>
   ),
 };
