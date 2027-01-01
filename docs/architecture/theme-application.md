@@ -120,7 +120,8 @@ standard width map.
   `<html>`, and when it unmounts the latest of the others to apply writes
   `<html>` again (`component:Theme` FR4, DEC-2). Copies of Core that carry this
   rule share one list of root providers per page; an older copy without it
-  still clears `<html>` when its root provider unmounts.
+  still clears `<html>` when its root provider unmounts, and its `system` root
+  provider still takes `<html>` back when the page's scheme changes.
 - **INV3 — Detached consumers share one root-theme store.** A separate React
   root or fallback viewport reads root attributes and the theme registry through
   one internal store with one observer per document. A normal React portal keeps
