@@ -291,8 +291,9 @@ Platform-specific details stay inside that compiler.
   mounts. So on a page that names no scheme, which draws light, once the
   root Theme has mounted the `@light` block applies for every reader and the
   `@dark` block for none. An outermost Theme with `isPageRoot={false}` names no
-  scheme, so where the page root draws in one scheme that no root Theme names,
-  its `system` blocks follow the reader's preference (`component:Theme` FR5). Under a Theme that forces a mode, a system root
+  scheme on `<html>`; in `system` mode it takes the one scheme the page draws
+  in as its own mode on its wrapper, so its blocks apply as under a forced
+  Theme (`component:Theme` FR5). Under a Theme that forces a mode, a system root
   follows the reader's preference. Inside the theme's media
   surfaces the nearest surface decides: a block applies where the closest
   media surface around the element is of its mode, so a light surface inside
