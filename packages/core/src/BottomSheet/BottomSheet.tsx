@@ -89,10 +89,11 @@ import {useModalOutlet} from '../Layer/modalOutlet';
 import {useLayerDismissal} from '../Layer/useLayerDismissal';
 import {useFocusRegionContainment} from '../hooks/useFocusTrap';
 import {
+  layerOpener,
+  noteFocusEnteringLayer,
   prepareFocusRepairOnRemoval,
   returnFocusForLastInput,
 } from '../utils/focusReturn';
-import {layerOpener, noteFocusEnteringLayer} from '../utils/focusReturn';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
   BottomSheetPanel,

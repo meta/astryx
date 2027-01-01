@@ -38,12 +38,12 @@ import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
 import {
   isLayerFocusStranded,
+  layerOpener,
   ownsFocus,
   prepareFocusReturnOnRemoval,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
-import {layerOpener} from '../utils/focusReturn';
 import {
   ancestorsAbove,
   focusedOutsideFrames,

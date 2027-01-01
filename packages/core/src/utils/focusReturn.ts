@@ -1068,10 +1068,6 @@ export function resetLayerFocusRecordsForTests(): void {
   openLayerRecords.clear();
 }
 
-// The opener a layer reads as it opens. It used to be a module of its own, so
-// that a page loading a layer lazily loaded it with that layer; it lives here so
-// the records that name this module name it too.
-
 // Where focus came from, per page and per layer. The page note names the
 // control that just lost focus to nothing, as a move into a frame does. It
 // holds until that focus move ends. The layer note names the element focus

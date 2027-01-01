@@ -90,19 +90,17 @@ import type {DialogVariantMap} from './index';
 import {focusOutlineProps} from '../utils/focusOutline.stylex';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {
+  attachLayerFocus,
   cancelLayerFocus,
   focusForLastInput,
   focusForLastInputTemporarily,
   isLayerFocusStranded,
+  layerOpener,
+  noteFocusEnteringLayer,
   restoreLayerFocus,
   revealReturnTarget,
   trackLayerFocus,
   type LayerFocusRecord,
-} from '../utils/focusReturn';
-import {
-  attachLayerFocus,
-  layerOpener,
-  noteFocusEnteringLayer,
 } from '../utils/focusReturn';
 import {ModalAnnounceProvider} from '../hooks/ModalAnnounceProvider';
 import {isHTMLElement} from '../utils/nodeType';
