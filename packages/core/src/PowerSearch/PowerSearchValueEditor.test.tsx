@@ -382,9 +382,10 @@ describe('DateRangeEditor', () => {
   });
 
   it('renders an absolute-to-now range without changing the filter', () => {
-    const nowSpy = vi
-      .spyOn(Date, 'now')
-      .mockReturnValue(Date.parse('2026-01-20T12:00:00Z'));
+    // The whole clock, not only Date.now: the trigger hides the year when the
+    // range falls in today's year, and reads today from new Date().
+    vi.useFakeTimers({toFake: ['Date']});
+    vi.setSystemTime(new Date('2026-01-20T12:00:00Z'));
     const onChange = vi.fn();
     try {
       render(
@@ -410,14 +411,15 @@ describe('DateRangeEditor', () => {
       ).toHaveTextContent('Jan 5 – Jan 20');
       expect(onChange).not.toHaveBeenCalled();
     } finally {
-      nowSpy.mockRestore();
+      vi.useRealTimers();
     }
   });
 
   it('renders a relative-to-now range without changing the filter', () => {
-    const nowSpy = vi
-      .spyOn(Date, 'now')
-      .mockReturnValue(Date.parse('2026-01-20T12:00:00Z'));
+    // The whole clock, not only Date.now: the trigger hides the year when the
+    // range falls in today's year, and reads today from new Date().
+    vi.useFakeTimers({toFake: ['Date']});
+    vi.setSystemTime(new Date('2026-01-20T12:00:00Z'));
     const onChange = vi.fn();
     try {
       render(
@@ -440,7 +442,7 @@ describe('DateRangeEditor', () => {
       ).toHaveTextContent('Jan 10 – Jan 20');
       expect(onChange).not.toHaveBeenCalled();
     } finally {
-      nowSpy.mockRestore();
+      vi.useRealTimers();
     }
   });
 });
