@@ -1,5 +1,130 @@
 # @astryxdesign/core
 
+# 0.7.37
+
+#### New Features
+
+- AlertDialog: on a compact window (the theme's compact definition: by default narrower than 768px or shorter than 500px), with a mouse as under a finger, the two actions share a row in equal halves, Cancel leading, when each label fits its half on one line. When one does not, they stack, the destructive action above Cancel. Before, a mouse stacked them at 640px and below even when both labels fit, and a landscape phone, a small tablet or a narrow desktop window used a trailing row. Right to left, Cancel leads on the right. CSS lays the actions out, so nothing measures them. Where the browser supports `reading-flow`, as Chrome does, Tab follows the screen. In Safari and Firefox, which do not support it yet, Tab reaches the destructive action before Cancel in a shared row; Cancel still takes focus when the alert opens.
+- DateTimeInput: `createISODateTimeString(value)` builds an `ISODateTimeString` from a string, such as a value loaded from storage or an API, without a cast. It returns `null` unless the trimmed input is `YYYY-MM-DDTHH:MM` or `YYYY-MM-DDTHH:MM:SS` with a date that exists in year 0001 or later and a time that `createISOTimeString` accepts: one- or two-digit time fields and an optional seconds fraction, which is dropped (`2026-01-28T9:5` gives `2026-01-28T09:05`). A time zone suffix is rejected, because the value is a wall-clock time. Before, the only way to get an `ISODateTimeString` from a string was `as ISODateTimeString`, which skips validation.
+- EmptyState's `description` takes a `ReactNode`, so its supporting text can include inline links or emphasis. Buttons and other controls still belong in `actions`. A string description renders as before.
+- Themes can style the box of every input with one key, `field-box`, for example `'field-box': {base: {borderRadius: '4px'}}`. It covers the text, number, date, time, file, typeahead and tokenizer inputs, PowerSearch, RichTextEditor, and selectors with the `input` variant, and takes `size` and `status` rules. An input's own key, such as `text-input`, wins over an equally specific `field-box` rule. A focused input keeps its focus paint over a `field-box` border or shadow, also when the theme removes the border. In forced colors, a focused FileInput now takes the system highlight color, as other inputs do. Before, a theme had to name every input.
+- Lightbox's `media` takes custom items, `{type: 'custom', content, label, caption?}`, beside images and videos in one gallery, and `useLightbox` takes the same items. The required `label` names a custom item for screen readers. Custom content keeps its own keys and drags, and it never zooms. A caller's `onKeyDown` now runs before Lightbox's arrow keys and `+`, `-` and `0`, so `preventDefault()` there skips Lightbox's shortcut; before, Lightbox's shortcut ran first. A mouse click or a finger's tap on a video whose caption holds an image now keeps the viewer open; before, it closed the viewer.
+- Section takes `isScrollable` and StackItem takes `minWidth`, for multi-pane layouts. A scrollable Section scrolls its painted surface: its background and dividers stay put, its padding scrolls with the content, and inside a Stack it scrolls instead of growing. While its content overflows, the surface is a Tab stop and, with no `role`, a group named by the Section's `aria-label` (or a translated "Content"), so a pane of text scrolls from the keyboard. A Section without `isScrollable` renders as before. The name a scrolling LayoutContent, LayoutPanel, StackItem or Section gets by default ("Content") now loads no message formatter, so a page whose only translated text is that name, such as one with LayoutContent and StackItem, is about 3.3 KB gzip lighter; the name and its translations are unchanged. `StackItem` `minWidth` takes the same sizes as Stack's `width` and `maxWidth`: `size="fill" minWidth={320}` grows into the free space but never shrinks below 320px, so the strip scrolls instead.
+- Searchable Selector and MultiSelector touch sheets now open with focus on the panel instead of the search input. This lets people browse options without requesting the on-screen keyboard. Typing on a closed Selector trigger still opens and focuses search with the typed query. Desktop popovers continue to focus search when opened.
+- `useTableHeaderGroups` shows group headers above a data-driven Table's column headers from the columns' `headerGroups`, such as a "Q1" header over Jan, Feb and Mar. Each group header cell heads the columns it spans and follows hidden, moved, pinned and windowed columns.
+- Table: `useTableRowsVirtualization` windows rows of different heights. `rowHeight` is now each row's minimum height and the estimate for rows that have not mounted; the Table measures each row when it mounts, so no row is clipped at `rowHeight` and one tall row no longer makes the Table render every row. Columns with a custom `renderCell`, the `useTableRowStatus` column and `textOverflow="wrap"` stay windowed, where they rendered every row before. Their text wraps as it did, and windowed Tables without custom cells still truncate. A Table with custom cells that also passes `accessibility={tableAccessibilityGrid}` now windows its rows, so the grid module turns off and the table keeps its native Tab order. The hook's options are unchanged.
+- Table: the new `sticky` prop makes the header, and optionally a TableFooter, stick to whatever scrolls around the Table: the page, a pane, or the Table itself. (For a wide Table on a page, see below.) Pass it the capability `useTableSticky` returns, as in `const sticky = useTableSticky({isFooterSticky: true, headerOffset: 56}); <Table sticky={sticky} />`; a Table without it loads no sticky code. It works with data and with a Table built from parts; `useTableSticky` takes `isHeaderSticky` (default `true`), `isFooterSticky` (default `false`), `headerOffset` and `footerOffset` in pixels. A stuck header and footer have a solid surface: `--table-sticky-background` (the same as pinned columns), else the card color; a theme restyles them with `backgroundColor` on `table-header` and `table-footer`, and pinned header cells follow the header. A row brought into view by focus, `scrollIntoView` or a `#link` stops clear of the stuck header and footer. The CLI has a runnable example. With `sticky`, a Table that a Stack, flex or grid layout gives less height than its rows need scrolls its rows, with the header stuck inside it. Without `sticky`, Tables look and scroll as before, with one fix: a wide Table that a Stack, flex or grid layout already shrinks now scrolls the rows it used to cut off, with the same size and Tab stop.
+  `isScrollable={false}` makes the Table no scroll container, so the page or pane around it scrolls its rows and columns. With wide columns and `sticky`, the header stays stuck to the page in Chrome 156 and later; in Safari and Firefox it scrolls with the rows unless the Table has `isScrollable={false}` inside a scrolling pane, or sits in a Stack with a set height.
+
+  If your app has a sticky or fixed bar before a Table that uses `sticky`, give the bar a `z-index` of 1 or more, and pass its height as `headerOffset`.
+
+  Thanks to @bezabyte, whose page-sticky header proposal first asked for this.
+
+- Typeahead, Tokenizer and BaseTypeahead take `defaultQuery`, and their `handleRef` gets `setQuery(text)`, so an app can start and change the typed text while the field keeps owning it. `setQuery` reports through `onChangeQuery` and never changes the selection (on Typeahead the text waits behind a selected value's Token and shows when the app clears the value; a clear by the person empties it); it moves focus only in Tokenizer's open sheet, to the search field, when its search removes the focused row: a focused, enabled field searches the text at once, and an unfocused field searches it on its next focus. Called inside `onChange`, it sets the text that stays after the pick. In Tokenizer's bottom sheet, the closed field shows the text after any tokens, in place of the placeholder, and the next open searches it; `handleRef.open()` now opens the sheet, and `close()` still does nothing there.
+
+#### Fixes
+
+- `AppShell`: while the side nav collapses or expands, the content that fades out keeps its layout. Content sized `height: 100%` no longer disappears from it, and a sticky header no longer shifts.
+- `Avatar`: initials are now 40% of the avatar's rendered box instead of 40% of the `size` prop, so a theme that resizes an avatar keeps them in proportion. Default sizes are unchanged. A theme can still set an exact size per tier with an `avatar-fallback` rule.
+- `Avatar` and `Thumbnail`: on a server-rendered page, an image that fails before React starts now gives way to its fallback (the `fallbackSrc` photo, initials, icon or placeholder), as an image that fails later does. It stayed a broken image before.
+- A Shift-click on a busy-only link-mode `Button` (loading or waiting on its `clickAction`, not `isInterruptible`) now keeps the browser's own Shift-click action for a link (a new window in Chrome, Edge and Firefox), like the new-tab click (Command-click on Apple platforms, Control-click elsewhere). The click still runs no `onClick` or `clickAction` and does not reach ancestor click handlers, and a plain click on the busy-only link stays cancelled.
+- `Button`: a loading button now hides a theme's `textShadow` with its label, so no ghost of the label shows behind the spinner.
+- `<Code color="inherit">` inside a `MediaTheme` surface, such as a Toast, now reads in every theme. The surface does not restyle the code chip, so inherited code text takes the chip's own primary text color, whatever the surrounding text's color is, instead of the surface's text, which drew dark text on a dark chip in Gothic.
+- `CodeBlock`: in CSS, SCSS and Less code, an unquoted `url(https://…)` is colored as a string. Before, everything after its `//` was colored as a comment.
+- `CodeBlock`: in Dockerfile code, a `#` inside a word, as in `repo.git#main`, no longer colors the rest of the line as a comment.
+- `CodeBlock`: in HTML, XML and SVG code, an apostrophe or quote right after a letter or digit, as in `Don't` or `5'10"`, no longer starts a string that colors the rest of the line.
+- `CodeBlock`: in JavaScript, TypeScript and JSX code, an apostrophe in JSX text no longer colors the rest of its line as a string when another apostrophe follows on a later line.
+- CodeBlock's collapse header and Lightbox's zoom target ignore the auto-repeat of a held Enter or Space, so a held key is one press. A held key no longer collapses and expands a CodeBlock, or zooms a Lightbox image in and out, for as long as it is down.
+- `CodeBlock`: in Markdown code, the items of a `*` bullet list are no longer colored as emphasis.
+- `CodeBlock`: in the built-in languages and the language modules, a block comment, a triple-quoted string such as a Python docstring, a template literal or a raw string that spans lines now keeps its color on every line. Before, only its first line did and the rest was colored as code. A plain quoted string that spans lines still colors only its first line, and in JavaScript and TypeScript a block comment that directly follows a word, such as `foo/* …`, and spans lines is no longer colored. In JavaScript and TypeScript, a regular expression at the start of a line, right after `(`, `[`, `,`, `{` or `;`, after one of the keywords `return`, `case`, `typeof`, `yield`, `await`, `void`, `delete`, `throw`, `in` and `of`, or after a space that follows `=`, `:`, `!`, `&&`, `||`, `?` or `=>` is now colored as a string, so a quote or `/*` inside it no longer colors what follows. In a diff, each row is still colored on its own, as before.
+- `CodeBlock`: in PHP code, an attribute such as `#[Route('/')]` is no longer colored as a comment.
+- `CodeBlock`: in Python code, a quote inside a triple-quoted f-string no longer ends the string's color.
+- `CodeBlock`: in YAML code, an apostrophe or quote inside an unquoted value, as in `don't`, no longer colors the rest of the line as a string, and a backslash no longer escapes the closing quote of a single-quoted value.
+- `parseRgb` and `parseColor` return `null` for malformed `rgb()`/`rgba()` strings and non-string input; `formatColor` clamps negative alpha to `0` and serializes alpha that rounds to `1` as `#RRGGBB`
+- CommandPalette opens with its `value` highlighted when the results are grouped. If grouping moved that command to another place in the list, the palette highlighted a different command, and Enter ran that one.
+- CommandPalette ignores the auto-repeat of a held Enter. When a palette opens with a result already highlighted, as it can with a `value`, an Enter still held from opening it no longer picks that result and closes the palette.
+- ChatComposerInput no longer sends the draft on the auto-repeat of a held Enter. Holding Enter a moment too long while picking a mention or command from the trigger menu picked the row and then sent the unfinished message. A new press of Enter still sends.
+- A cut label that is a single number in Arabic-Indic digits (Arabic, Persian or Urdu), such as `١٢٬٣٤٥٫٦٧` or `٢٠٢٦/١٢/٢٦`, keeps its first digits. Button, Badge, Token, SegmentedControl, Table headings and the other components that cut a label gave such a label right-to-left direction, so the ellipsis hid the start of the number. Uncut text, and a number with a sign such as `٤٥٪`, look as before.
+- DateInput: when an app narrows `min` or `max` under the bottom sheet's month, the heading moves to the nearest month in range with the grid, instead of naming a month the grid no longer shows. DateTimeInput's sheet already did this. Both sheets now keep that month when the range widens again. Before, DateTimeInput's sheet kept it only when the person had moved the month since the sheet opened, and otherwise went back to its opening month.
+- `useSpeechRecognition` and `useChatDictation` close the microphone when listening ends, or the component unmounts, before the microphone has opened, and when the volume meter cannot start. Before, a late microphone stream stayed open, and the browser's recording indicator stayed on, after dictation had ended.
+- Drawer: closing returns focus to the opener when a field with `hasAutoFocus` mounts as the drawer opens
+- DropdownMenu bottom sheets now open from the trigger with ArrowDown or ArrowUp, focusing the first or last enabled action respectively.
+- DropdownMenuSubMenu: under a finger, the drill-in "Back to …" row's touch target now grows toward 44 px where its neighbouring rows leave room. The row itself keeps its size.
+- `AvatarGroupOverflow` shows "+N" when its `children` are `false`, `true` or an empty string. `ComplexSelector` shows its placeholder when its `triggerLabel` is also one of these values. Before, the circle and the field were empty.
+- `FileInput` calls `changeAction` with `null` when a rejected pick clears the selected files. Before, only `onChange` heard about it, so an app that uploads through `changeAction` kept a file the field no longer showed.
+- Focus that Astryx moves before anyone presses a key or a pointer no longer draws the focus ring: the first control of a Dialog, AlertDialog, Popover, Lightbox, Drawer or DropdownMenu that opens then, and a trigger that focus returns to then, MobileNav's, DropdownMenu's and a ghost or secondary Selector's included. The first key without Meta, Alt or Control shows the ring where focus is, and Tab shows it on the next control.
+- `useLinkify` no longer links a `?`, `!`, `.`, `:`, `*`, `_` or `~` that ends a sentence after a URL, and it keeps one level of balanced parentheses inside the URL, such as `Mercury_(planet)`, as Markdown does; nested pairs, pairs that hold a comma, and full-width marks such as `。` are not handled. A URL that really ends in one of `?!.:*_~` now links without that character, and `https://` followed only by such characters stays plain text. Custom patterns match the same text, but a URL's new end can change which custom matches link: one that starts in a mark the URL used to end with now links on its own, and one that follows a `(...)` pair, such as `#123` in `https://example.com/a(b)#123`, is now part of the URL's link.
+- `MediaTheme` with `mode="auto"`, and `Toast`: a surface written in a newer color syntax, such as `oklch()` or `color-mix()`, is measured, so its text takes the side that reads. They measured the page behind the surface before, which could leave dark text on a dark panel or toast.
+- MobileNavToggle: `false`, `true` or an empty string as `children` keeps the menu icon. Before, the button had no icon.
+- `NumberInput` steps through every point of a decimal grid that starts at a non-zero `min`. With `min={5}` and `step={0.1}`, ArrowUp, the wheel and the increment stepper stopped at `5.1`, and the stepper showed as disabled; they now go on to `5.2`. Stepping down stalled the same way on other grids, such as at `10.3` with `min={10}`.
+- A multi-row `OverflowList` now counts the gap after a zero-width item when it packs rows, so an item that only fitted by ignoring that gap folds into the overflow indicator instead of wrapping past the last row.
+- `PowerSearch`: field-prefixed value suggestions now slice after leading whitespace and Unicode labels whose lowercase form changes length, instead of leaking characters from the field or operator prefix into the filter value or dropping matching enum suggestions.
+- Keep the document theme when one of several independent React roots using `Theme` unmounts.
+- `RadioList`'s `radio-list` and `CheckboxList`'s `checkbox-list` theme targets now reflect a disabled list as `data-disabled="disabled"`, so a theme can style a disabled list's group element. No shipped theme styles it, so nothing changes on screen.
+- SelectableCard ignores the auto-repeat of a held Enter, so a held Enter is one press. A checkbox card no longer toggles on and off for as long as the key is down.
+- MultiSelector: Enter in the search field creates a typed option only on a new press. A repeat of an Enter that was pressed somewhere else used to create the option; now it creates nothing, as a held key's repeats do everywhere else in the menu.
+- On a right-to-left page, a Latin selected label in a Selector without `renderValue`, such as a product name that comes from data, keeps the order it was written in and is cut at its end: `iPhone 15 Pro Max 256GB` no longer shows as `… Pro Max 256GB`, and `C++` no longer reads `++C`. The same holds for a Latin placeholder string in a Selector, MultiSelector or ComplexSelector trigger and for a ComplexSelector's `triggerLabel` text. That text takes its own direction when it is in one script, and the trigger keeps the page's alignment.
+- SideNavItem: the label of the selected item reads under forced colors in Chromium, on the `Highlight` fill, instead of vanishing into the text backplate. A selected TopNavItem in the mobile drawer gets the same fix when it shows its `label`; `children` that replace the label keep their own forced colors. Only the label opts out of the system colors; icons and an `endContent` Badge keep theirs. Fixes #15715.
+- Slider's `onChangeEnd` after a keyboard step (arrow, Page, Home or End) reports the value the owner renders when its answer to `onChange` changes the shown value, such as a clamp or snap to a new value, and keeps the Slider mounted and visible, as a pointer drag already does; a Slider the owner unmounts or remounts in `onChange` reports nothing for that step. When the shown value stays the same right after `onChange` (the owner rejects the step, clamps or snaps it back to the value it shows, or updates `value` later in a transition or after a promise), the step reports the value it emitted, as before.
+- `Slider`: the track, filled range, marks and thumb now show in forced colors, such as Windows contrast themes. Before, only its text and its keyboard focus ring did.
+- `Slider` and the Table column resize handle leave shortcut chords to the browser: any key pressed with Command, Alt or Control, such as Command or Alt with ArrowLeft or ArrowRight (history navigation) or Control with Home or End, no longer steps the value or resizes the column and is not cancelled, so browser and app shortcuts still work while a thumb or handle has focus. Plain keys and Shift with an arrow act as before.
+- Table: with column dividers (`dividers="grid"` or `"columns"`), the divider beside a pinned column no longer lets the text of scrolled cells show through it as dots while the table scrolls sideways, in the header and in body rows.
+- On a phone or tablet, a tap that began on a control's own box stays that control's when the control moves before the click and still gets the click. Since 0.7.34, a tap on Done in a List's reorder hint, made while the hint still followed its moved row, could turn on reorder mode for the row under the hint instead of ending it.
+- A click on a clickable Token's icon or padding inside a ClickableCard, a clickable list row or a clickable table row now runs only the Token's action, as a click on its label already did; it no longer also runs the card's or row's action, and the card no longer shows a press for it.
+- `resolveThemeTokens`, `resolveThemeToken` and `useTheme().token()` resolve `light-dark()` and `color-mix()` in any letter case and `color-mix()` percentages written before the colour. They keep as written a `light-dark()` value with extra text or arguments, a `color-mix()` call with a third colour or a percentage outside 0–100% or written like `.%` or `1.2.3%`, and `color-mix(` text inside quotes or right after an ASCII letter, digit, `_` or `-`
+- Tooltip, InfoTip, Button: a tooltip no longer opens on focus that arrives before anyone presses a key or a pointer, such as on the first control of a Dialog that is open when the page loads. It still opens on hover and on keyboard focus, and its text still describes the control. A text field's tooltip, a tooltip with `focusTrigger="always"`, and the `disabledMessage` reason of a disabled form control, such as CheckboxInput, RadioList, SegmentedControl, Selector, Switch or Slider, open as before.
+- On a touch screen, a tap on a disabled Link, clickable Token or list row (`Item`) with an action beside a small Button no longer presses the Button. A disabled Link, clickable Token or list row with an action (`onClick`, `href` or a delegated control) now takes the pointer like other disabled controls: a click or tap on it runs nothing, including the app's own pointer and mouse handlers, and no longer reaches what is under or around it, so inside a clickable card, list row or table row it no longer runs that card's or row's action. A disabled row with no action is still part of the card or row around it. An enabled control an app puts inside a disabled list row, or at the end of a disabled Token, now takes a click or tap and runs its own action; before, the click went to whatever was under the disabled control. It already worked from the keyboard. A disabled clickable Token shows no hover or press. A disabled Link's `tooltip` now opens on hover and tap.
+- `useTreeFocus`: when the item selector is scoped to the container, arrow keys move to the next or previous enabled row instead of jumping to the first or last row. With roving tabindex, focusing a control in an enabled row moves the Tab stop to that row. This fix covers trees in the page's own document, outside shadow roots.
+- TreeList and useTreeFocus ignore the auto-repeat of a held Enter or Space, so a held key is one press. A parent row no longer expands and collapses, and a row's action no longer runs again, for as long as the key is down.
+
+#### Documentation
+
+- Stepper: the spec and a source comment say a disabled step's progress bar carries `disabled` for themes, with no default paint.
+
+#### Other Changes
+
+- Internal: an internal entry carries Core's flat-tree helpers for a planned Charts change, in which a chart's tooltip selection that stays after a touch lifts ends on a scroll of a scroller around the chart. Apps import nothing new, and no component changes.
+- DropdownMenu shares Core's input listeners while a press holds its trigger as the invoker; behavior is unchanged
+- Internal: the reorder session in `@astryxdesign/core/internal/reorder` can take the rows it reorders, their places in a longer order that is not all mounted, and a step that fits the drag preview to its row's layout. A Lab collection that mounts only some rows then reports each move and announces each place in its full order. The entry is not part of the public API. List, ListInput and TransferList do not change.
+- Option lists such as `Selector` and `Typeahead` share Core's input listeners while a keyboard move holds the highlight; a page handler that calls `stopPropagation()` on a pointer move or press on the window, or `stopImmediatePropagation()` on the document, no longer keeps the highlight held
+- `Tooltip`, `InfoTip` and `useTooltip` hear the end of a press on their trigger through Core's shared input listeners. When a page's own window handler calls `stopImmediatePropagation()` on that event, the tooltip still hears it if Core's shared listener was added first.
+- Internal: `Typeahead`'s `onChangeQuery` docs list a clear that empties the text among the changes it reports, and the bottom sheet's internal notes say it mounts from `handleRef.open()` as well as a press. Behavior is unchanged.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @abhiramshaji-cyber
+- @ahmadmustafa02
+- @AKnassa
+- @AndreRochaDev
+- @arshgupta340
+- @bezabyte
+- @bstcoc
+- @cixzhang
+- @dante01yoon
+- @ejhammond
+- @Geervan
+- @HelloOjasMutreja
+- @humbertovirtudes
+- @itsdouges
+- @jiunshinn
+- @korkt-kim
+- @KRISHNA-MANOHAR123
+- @marie-lucas
+- @muga-k
+- @mvanhorn
+- @nachogris-mafer
+- @popsiclelmlm
+- @qaicore
+- @r1shabhsharma05
+- @rudycelekli
+- @sontoriyama
+- @vjeux
+- @xkjr
+
+---
+
 # 0.7.36
 
 #### New Features
