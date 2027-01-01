@@ -929,6 +929,28 @@ describe('TimeInput', () => {
       });
       expect(politeRegion()).not.toHaveTextContent('5:15 PM');
     });
+
+    it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])(
+      'leaves an arrow with %s to the text field',
+      modifier => {
+        const onChange = vi.fn();
+        render(
+          <TimeInput
+            label="Time"
+            value={'14:30' as ISOTimeString}
+            onChange={onChange}
+          />,
+        );
+        const input = screen.getByRole('textbox');
+
+        for (const key of ['ArrowUp', 'ArrowDown']) {
+          // true: not cancelled, so the caret and selection still move.
+          expect(fireEvent.keyDown(input, {key, [modifier]: true})).toBe(true);
+        }
+        expect(onChange).not.toHaveBeenCalled();
+        expect(input).toHaveValue('2:30 PM');
+      },
+    );
   });
 });
 

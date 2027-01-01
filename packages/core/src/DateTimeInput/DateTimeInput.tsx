@@ -1667,7 +1667,9 @@ function PointerDateTimeField({
         return;
       }
 
-      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      // A modified arrow moves the caret or selects text; it does not step.
+      const hasModifier = e.altKey || e.ctrlKey || e.metaKey || e.shiftKey;
+      if (!hasModifier && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
         e.preventDefault();
 
         let currentTime = valueParts.time;
