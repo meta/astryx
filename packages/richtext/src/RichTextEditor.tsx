@@ -363,7 +363,11 @@ export interface RichTextEditorRef {
   getHTML: () => string;
   /**
    * Access the underlying `LexicalEditor` instance for advanced use cases
-   * (custom commands, listeners, node transforms).
+   * (custom commands, listeners, node transforms). An update you run through
+   * it that changes the content or a format while focus is elsewhere moves
+   * focus into the editor, as it does in Lexical. To keep focus where it is,
+   * pass `{tag: SKIP_DOM_SELECTION_TAG}` from `lexical`;
+   * `SKIP_SELECTION_FOCUS_TAG` alone is not enough.
    */
   getEditor: () => LexicalEditor;
 }
