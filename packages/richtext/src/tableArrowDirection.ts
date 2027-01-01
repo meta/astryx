@@ -28,6 +28,26 @@ import {
   type LexicalEditor,
 } from 'lexical';
 
+/**
+ * Whether the text at one edge reads right to left: the nearest character
+ * with a direction, past punctuation and spaces, is a right-to-left letter.
+ * A digit, Arabic-Indic ones included, or a left-to-right letter there leaves
+ * the edge mixed, and a mixed edge keeps the table plugin's behavior.
+ */
+function edgeReadsRightToLeft(text: string, fromEnd: boolean): boolean {
+  const characters = [...text];
+  for (const character of fromEnd ? characters.reverse() : characters) {
+    if (/\p{N}/u.test(character)) {
+      return false;
+    }
+    const direction = getTextDirection(character);
+    if (direction != null) {
+      return direction === 'rtl';
+    }
+  }
+  return false;
+}
+
 /** Presses already handed on as the other key. */
 const handedOn = new WeakSet<KeyboardEvent>();
 
@@ -66,11 +86,8 @@ function $turn(
     );
     return true;
   }
-  // Only where the letter at that edge reads right to left: a number, or an
-  // English word that ends the text, keeps the table plugin's behavior.
-  const text = cell.getTextContent().trim();
   return (
-    getTextDirection(isLeft ? text[0] : text[text.length - 1]) === 'rtl' &&
+    edgeReadsRightToLeft(cell.getTextContent(), !isLeft) &&
     $isParentElementRTL(selection) &&
     $isAtEdgeOfElement(selection.focus, cell, isLeft ? 'previous' : 'next')
   );

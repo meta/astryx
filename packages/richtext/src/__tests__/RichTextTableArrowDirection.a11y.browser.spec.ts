@@ -183,7 +183,7 @@ test.describe('a right-to-left table with right-to-left text', () => {
     expect(await caretCellIndex(page)).toBe(0);
   });
 
-  test("a number, a date, or digits or Latin letters at the edge keep today's keys", async ({
+  test("a number, a date, or digits or Latin letters at the edge keep today's keys, Arabic-Indic digits included", async ({
     page,
   }) => {
     // Neither edge letter reads right to left, so the table plugin decides, as
@@ -195,6 +195,10 @@ test.describe('a right-to-left table with right-to-left text', () => {
       ['2026-01-01', 'end', 'ArrowRight'],
       ['שלב Step', 'end', 'ArrowRight'],
       ['שלב 2', 'end', 'ArrowRight'],
+      ['٤٢', 'start', 'ArrowLeft'],
+      ['٤٢', 'end', 'ArrowRight'],
+      ['الخطوة ٣٤', 'end', 'ArrowRight'],
+      ['۲۰۲۷', 'end', 'ArrowRight'],
     ] as const) {
       await caretAt(page, HEBREW[1], 'end');
       await page.keyboard.press('Shift+Home');
@@ -202,6 +206,28 @@ test.describe('a right-to-left table with right-to-left text', () => {
       await caretAt(page, text, at);
       await press(page, key);
       expect((await caret(page)).cell).not.toBe(text);
+      await caretAt(page, text, 'end');
+      await page.keyboard.press('Shift+Home');
+      await page.keyboard.type(HEBREW[1]);
+    }
+  });
+
+  test('punctuation at the edge of right-to-left text is part of the text', async ({
+    page,
+  }) => {
+    // The nearest letter past the punctuation reads right to left, so the key
+    // that points into the text moves the caret into it.
+    for (const [text, at, key] of [
+      ['אחראי.', 'end', 'ArrowRight'],
+      ['מי אחראי?', 'end', 'ArrowRight'],
+      ['(אחראי)', 'start', 'ArrowLeft'],
+    ] as const) {
+      await caretAt(page, HEBREW[1], 'end');
+      await page.keyboard.press('Shift+Home');
+      await page.keyboard.type(text);
+      await caretAt(page, text, at);
+      await press(page, key);
+      expect((await caret(page)).cell).toBe(text);
       await caretAt(page, text, 'end');
       await page.keyboard.press('Shift+Home');
       await page.keyboard.type(HEBREW[1]);
