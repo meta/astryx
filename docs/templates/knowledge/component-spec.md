@@ -1,6 +1,6 @@
 ---
 schema_version: 3
-template_version: 7
+template_version: 8
 kind: component
 id: component:<Name>
 authority: draft
@@ -65,8 +65,34 @@ Consumer migration instructions belong in consumer docs and release notes.
 
 ## Public concepts
 
+### Props
+
 <!--
-Concepts, not a prop table. Consumer syntax/defaults remain in <Name>.doc.mjs.
+The record decides the props; exported types and <Name>.doc.mjs follow
+(architecture:public-component-api INV34). Search existing props by role and type
+before writing a row. Use one basis:
+convention: <family rule, claim, or API conventions section>
+precedent: <component>.<prop>, with every difference
+new pattern: <DEC>, for an added prop; the DEC names the closest props found and
+why each does not fit
+no precedent: <closest prop, or none>, for a shipped prop, recorded as it is
+Whatever the basis, the prop follows the API rules of this component's families,
+then docs/contributing/api-conventions.md. The last two bases name the rule they
+follow. A shipped prop that breaks a rule adds: Gap: <rule and how>. An added prop
+breaks none.
+Needs: none, or needs from the list in spec:AST-082 FR21. Web-only and base props
+go in Web platform.
+When only some props are listed, end with: Not listed: `<prop>`, `<prop>`.
+-->
+
+| Prop     | Type     | Default                        | The caller decides                                  | Needs              | Basis                                                                 |
+| -------- | -------- | ------------------------------ | --------------------------------------------------- | ------------------ | --------------------------------------------------------------------- |
+| `<prop>` | `<type>` | `<default, none, or required>` | `<what the caller knows that the component cannot>` | `<none, or needs>` | `<convention, precedent, new pattern, or no precedent; then any Gap>` |
+
+### Concepts
+
+<!--
+Concepts that span props or have rules of their own. Props are listed above.
 Record only component-local semantic concepts, additions, and exceptions; inherit
 current family rules. When a public hook, plugin, utility, or subsystem has an
 independent contract, list its `module:<Name>/<PublicName>` record in `modules`
@@ -86,6 +112,40 @@ intentional decision. A `current` contract contains no unresolved rows.
 | ID  | Candidate invariant      | Basis                                                                         | Draft review state                     |
 | --- | ------------------------ | ----------------------------------------------------------------------------- | -------------------------------------- |
 | FR1 | `<The component MUST …>` | `<existing DEC, documented promise, standard, current behavior, or proposal>` | `<settled, verify, or human decision>` |
+
+### Structure
+
+<!--
+One row per anatomy part, in reading order (architecture:public-component-api
+INV35). Layout says what the part sizes, spaces, or places, never a style value.
+Each part's theme target is in Theming anatomy.
+-->
+
+| Part             | Inside                       | Present when                     | Layout it controls                            |
+| ---------------- | ---------------------------- | -------------------------------- | --------------------------------------------- |
+| `<anatomy part>` | `<containing part, or none>` | `<always, or the prop or state>` | `<what it sizes, spaces, or places, or none>` |
+
+### Platforms
+
+<!-- For a component offered or proposed on more than one platform (spec:AST-082 FR20); otherwise omit. PF1 states outcomes, never keys, elements, attributes, or platform APIs. Neither claim adds a rule. -->
+
+- **PF1 — Every platform.** Each delivers, in its own way:
+  - `<outcome a person or app gets>` (`<FR, AR, or ORD reference>`).
+- **PF2 — The web's own way.** `<The parts of the cited rules another platform need not copy.>`
+
+Unsorted: `<every FR, AR, and ORD neither claim cites, or none>`.
+
+### Web platform
+
+<!--
+Props only the web can honor, and its base props (spec:AST-082 FR21). Link the
+record that defines a base prop set; do not list the set. Another platform's
+section goes in its own record.
+-->
+
+| Props                                                                | Part they reach  | Basis or exception                                                    |
+| -------------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------- |
+| `<base props, ref, a styling set, or a web-only prop with its type>` | `<anatomy part>` | `<convention, precedent, new pattern, or no precedent; then any Gap>` |
 
 ### Allowed variation
 
@@ -201,5 +261,5 @@ Rejected: `<include only when the alternative is consequential and likely to rec
 
 ## Content boundary
 
-This file does not duplicate consumer prop tables/examples, current audit
+This file does not duplicate consumer usage or examples, current audit
 results, implementation steps, or family/system rules. It links to their owners.

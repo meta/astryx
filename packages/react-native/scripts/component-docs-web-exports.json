@@ -311,6 +311,7 @@
     "RadialSlice",
     "RadialTooltip",
     "Rating",
+    "RubyAnnotation",
     "SYNC_TOKENIZE_THRESHOLD",
     "SankeyChart",
     "SankeyGrid",

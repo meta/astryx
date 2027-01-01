@@ -52,6 +52,45 @@ and scroll chaining without inserting structure.
 
 ## Public API and concepts
 
+### Inputs
+
+<!-- prettier-ignore -->
+| Input | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `axis` | `'inline' \| 'block' \| 'both'` | required | Which logical axes may scroll | none | precedent: `ScrollableArea.axis`, whose default is `'block'` |
+| `keyboardAccess` | `{owner: 'content'}`, or `{owner: 'viewport' \| 'contentOrViewport', label: string, role?: 'group' \| 'region'}` | required | What a keyboard reaches to scroll, and its name | keyboard | no precedent: `ScrollableArea.label` and `ScrollableArea.role` name the viewport but do not choose its owner. Follows INV3 |
+| `overscroll` | `'allow' \| 'contain'` | `'allow'` | Whether scrolling past an edge moves what is around it | none | precedent: `ScrollableArea.overscroll`, same values and default |
+| `stickyContainment` | `'whenScrollable' \| 'always'` | `'whenScrollable'` | Whether sticky content stays inside while everything fits | none | precedent: `ScrollableArea.stickyContainment`, same values and default |
+
+`useScrollableAreaInternal` (not exported from any entry) is the same hook with
+two more options, both `false` by default, which only `component:Table` passes.
+`isBlockOverscrollAllowed` keeps `overscroll: 'contain'` to the inline axis.
+`isFittingBlockClipped` gives a block axis that fits `clip` instead of `hidden`
+while the inline axis scrolls, so that sticky content can stick to an outer
+scroller (`module:Table/useTableSticky` FR8). The Table can't set either from
+outside, because the hook owns the overflow and overscroll it writes (FR5, FR7).
+The public hook does not have them: they serve one component's scroll region,
+and what `isFittingBlockClipped` does differs between browsers.
+
+### Returns
+
+| Member             | Type                                                     | Meaning                                                                    |
+| ------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `getViewportProps` | `(props?) => props`, typed to the element                | The caller's props and ref, combined with what the scrolling element needs |
+| `getContentProps`  | `(props?) => props`, typed to the element                | The caller's props and ref, combined with what measures the content        |
+| `state`            | `{inline, block}`, each `{isScrollable, atStart, atEnd}` | Whether each axis scrolls now, and which edges it is at                    |
+
+Effects: listeners on the viewport and content; size observers on both; attribute
+observers on the viewport, the content, and each ancestor of the viewport; a
+content observer on the content; resize listeners on the window and its visual
+viewport; a font-loading listener on the document; the viewport's entry in the
+shared scroll-owner registry; and scrollbar sizes written on the viewport's style.
+With `contentOrViewport`, while an axis scrolls, it also listens for keys, presses
+and focus on the document and for blur on the window. All are removed when the
+elements detach or the component unmounts.
+
+### Concepts
+
 | Concept        | Closed values or states                                | Meaning                                 | Default                   | Owner                                     | Stability |
 | -------------- | ------------------------------------------------------ | --------------------------------------- | ------------------------- | ----------------------------------------- | --------- |
 | axis           | `inline`, `block`, `both`                              | requested logical scroll intent         | required                  | `spec:AST-025`                            | stable    |
@@ -145,5 +184,5 @@ None.
 
 ## Content boundary
 
-This file does not duplicate consumer signatures/examples, ScrollableArea's
+This file does not duplicate consumer usage or examples, ScrollableArea's
 structure/presentation, or Sticky's future API and positioning mechanism.

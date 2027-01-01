@@ -29,6 +29,7 @@ export const docs = {
     targets: [
       {className: 'astryx-field', visualProps: ['layout']},
       {className: 'astryx-field-label'},
+      {className: 'astryx-field-box', visualProps: ['size', 'status']},
       {className: 'astryx-field-status', visualProps: ['type', 'variant']},
       {
         className: 'astryx-input-status-icon',
@@ -43,6 +44,8 @@ export const docs = {
     ],
     derived: [
       {property: 'borderRadius', vars: ['--_field-radius']},
+      {property: 'borderColor', under: '--_field-focus-border'},
+      {property: 'boxShadow', under: '--_field-focus-ring'},
     ],
   },
   description: 'Low-level form field wrapper for custom controls that need a label, description, and optional/required indicators.',
@@ -191,6 +194,7 @@ export const docs = {
       {name: 'Ordinary description', required: false, description: 'Helper text under the label in the ordinary field layout.'},
       {name: 'Horizontal-label description', required: false, description: 'Helper text in the control column when FormLayout owns horizontal labels.'},
       {name: 'Control slot', required: true, description: 'A custom, native, or third-party control that does not already render a field shell.'},
+      {name: 'Input box', required: false, description: 'The painted box of an input composed in Field, with its border, fill, icons and end controls.'},
       {name: 'Status message', required: false, description: 'Inline validation feedback showing error, warning, or success with a message.'},
       {name: 'Input status icon', required: false, description: 'Shared status affordance used by Field-composed input controls.'},
       {name: 'Input clear button', required: false, description: 'Shared clear action used by Field-composed input controls.'},

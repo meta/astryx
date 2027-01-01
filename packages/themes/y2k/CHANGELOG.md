@@ -1,5 +1,9 @@
 # @astryxdesign/theme-y2k
 
+# 0.7.36
+
+---
+
 # 0.7.35
 
 ---

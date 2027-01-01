@@ -72,7 +72,7 @@ export interface UseLinkifyOptions {
 
 // URL pattern: matches http(s) URLs
 const URL_PATTERN: LinkifyPattern = {
-  pattern: /https?:\/\/[^\s<>'")\]},]+/g,
+  pattern: /https?:\/\/(?:\([^\s<>'"()\]},]*\)|[^\s<>'")\]},])+(?<![?!.:*_~])/g,
   href: match => match[0],
   isExternal: true,
 };

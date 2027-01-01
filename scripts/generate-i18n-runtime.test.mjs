@@ -16,6 +16,7 @@ import {
   renderRuntimeCatalogModule,
   watchRuntimeCatalogs,
 } from './generate-i18n-runtime.mjs';
+import {CHARTS_SRC_DIR, CORE_SRC_DIR} from './i18n-english-fallback.mjs';
 
 const REPO_ROOT = fileURLToPath(new URL('..', import.meta.url));
 const GENERATOR = fileURLToPath(
@@ -196,7 +197,7 @@ describe('locale source watcher', () => {
     ).toThrow('cannot contain spaces or shell metacharacters');
   });
 
-  it('runs the command only once its catalogs are current, then closes both watchers', async () => {
+  it('runs the command only once its catalogs are current, then closes every watcher', async () => {
     const events = [];
     const watch = () => ({close: () => events.push('close watcher')});
     const code = await watchRuntimeCatalogs(['tool', 'argument'], {
@@ -219,7 +220,52 @@ describe('locale source watcher', () => {
       'run tool argument',
       'close watcher',
       'close watcher',
+      'close watcher',
     ]);
+  });
+
+  it('regenerates for a shipped Core or Charts module edit, including one made during the first generation', async () => {
+    const sourceListeners = new Map();
+    const watch = (dir, optionsOrListener, listener) => {
+      if (listener !== undefined) sourceListeners.set(dir, listener);
+      return {close: () => {}};
+    };
+    expect(CHARTS_SRC_DIR).not.toBe(CORE_SRC_DIR);
+    const edit = (dir, file) => sourceListeners.get(dir)('change', file);
+    let generations = 0;
+    const counts = [];
+    const code = await watchRuntimeCatalogs(['tool'], {
+      generate: async () => {
+        generations += 1;
+        if (generations === 1) {
+          // A Charts edit lands while the first generation runs.
+          edit(CHARTS_SRC_DIR, 'Chart.tsx');
+        }
+      },
+      run: async () => {
+        await new Promise(resolve => setTimeout(resolve, 200));
+        counts.push(generations);
+        // Files that never ship, and files under the generated maps, do not
+        // change any map.
+        edit(CHARTS_SRC_DIR, 'Chart.test.tsx');
+        edit(CHARTS_SRC_DIR, 'i18n/generated-english/Chart.generated.ts');
+        await new Promise(resolve => setTimeout(resolve, 200));
+        counts.push(generations);
+        edit(CORE_SRC_DIR, path.join('Button', 'Button.tsx'));
+        await new Promise(resolve => setTimeout(resolve, 200));
+        counts.push(generations);
+        return 0;
+      },
+      watch,
+    });
+
+    expect([...sourceListeners.keys()].sort()).toEqual(
+      [CORE_SRC_DIR, CHARTS_SRC_DIR].sort(),
+    );
+    expect(code).toBe(0);
+    // A second pass for the racing Charts edit, none for the ignored files,
+    // and a third for the Core edit.
+    expect(counts).toEqual([2, 2, 3]);
   });
 
   it('runs the command through the forwarding runner by default and returns its exit code', async () => {

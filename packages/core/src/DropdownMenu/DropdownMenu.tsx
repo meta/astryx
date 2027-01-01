@@ -60,6 +60,7 @@ import {
   unclaimedMousePressInFlight,
 } from '../Layer/gestureCounter';
 import {isHTMLElement} from '../utils/nodeType';
+import {subscribeInput} from '../utils/inputStream';
 import {Button, type ButtonProps} from '../Button';
 import {Heading} from '../Heading';
 import {Icon} from '../Icon';
@@ -93,7 +94,11 @@ import {
 import type {MenuPressPointerType} from '../hooks/menuPressGesture';
 import {useTypeahead} from '../hooks/useTypeahead';
 import {useFocusReturnVisibility} from '../hooks/useFocusReturnVisibility';
-import {focusForLastInput, returnFocusForLastInput} from '../utils/focusReturn';
+import {
+  attemptFocus,
+  focusForLastInput,
+  returnFocusForLastInput,
+} from '../utils/focusReturn';
 import {PressGroupContext} from '../hooks/pressGroupContext';
 import {useMenuOverflow} from './useMenuOverflow';
 import {moveRegionsTab} from './menuRegionStops';
@@ -546,9 +551,16 @@ export type DropdownMenuProps =
  * />
  * ```
  */
+/**
+ * A bottom sheet's action rows: ListItem renders each row's action as a
+ * button or a link directly in its `li`, with the end content beside it.
+ */
+const SHEET_ROW_SELECTOR = 'li > button, li > a[href]';
+
 // When the consumer doesn't pass `button`, the default label is looked up
 // at render time so it respects the active InternationalizationProvider
 // locale.
+
 const DEFAULT_BUTTON_I18N_KEY = '@astryx.dropdownMenu.label' as const;
 
 /**
@@ -564,18 +576,24 @@ function holdInvokerThroughPress(
   if (control == null) {
     return;
   }
-  const doc = control.ownerDocument;
+  const view = control.ownerDocument.defaultView;
+  if (view == null) {
+    return;
+  }
   control.setAttribute('popovertarget', popoverId);
+  const stopPress: (() => void)[] = [];
   const onPressEnd = () => {
-    doc.removeEventListener('pointerup', onPressEnd, true);
-    doc.removeEventListener('pointercancel', onPressEnd, true);
+    for (const stop of stopPress) {
+      stop();
+    }
+    stopPress.length = 0;
     // Light dismiss runs as the pointerup default action after listeners.
-    doc.defaultView?.setTimeout(() => {
+    view.setTimeout(() => {
       control.removeAttribute('popovertarget');
     }, 0);
   };
-  doc.addEventListener('pointerup', onPressEnd, true);
-  doc.addEventListener('pointercancel', onPressEnd, true);
+  stopPress.push(subscribeInput(view, 'pointerup', onPressEnd));
+  stopPress.push(subscribeInput(view, 'pointercancel', onPressEnd));
 }
 
 /**
@@ -637,7 +655,18 @@ function DropdownMenuBottomSheet({
   const triggerId = useId();
   const sheetId = useId();
   const actionListRef = useRef<HTMLDivElement>(null);
+  // The sheet's action rows alone: a keyboard open focuses the first or the
+  // last enabled row, never a header or footer control.
+  const {
+    listRef: sheetRowListRef,
+    getItems: getSheetRows,
+    focusFirst: focusFirstSheetRow,
+    focusLast: focusLastSheetRow,
+  } = useInternalListFocus<HTMLUListElement>({
+    itemSelector: SHEET_ROW_SELECTOR,
+  });
   const openModalityRef = useRef<'keyboard' | 'pointer'>('pointer');
+  const focusLastOnOpenRef = useRef(false);
   const {
     isFocusRingSuppressed,
     onFocusReturnTargetFocus,
@@ -779,30 +808,30 @@ function DropdownMenuBottomSheet({
     if (!isOpen || openModalityRef.current !== 'keyboard') {
       return;
     }
-    const findFirstAction = () =>
-      actionListRef.current?.querySelector<HTMLElement>(
-        'button:not(:disabled), a[href]',
-      ) ?? null;
+    const hasRows = () => getSheetRows().length > 0;
+    const focusEdgeRow = () => {
+      const focusEdge = focusLastOnOpenRef.current
+        ? focusLastSheetRow
+        : focusFirstSheetRow;
+      focusLastOnOpenRef.current = false;
+      focusEdge();
+    };
     let observer: MutationObserver | null = null;
     let frame = requestAnimationFrame(() => {
-      const action = findFirstAction();
-      if (action != null) {
-        action.focus({preventScroll: true});
+      if (hasRows()) {
+        focusEdgeRow();
         return;
       }
       // The sheet loads on demand, so a keyboard open can arrive before its
       // rows exist. Wait for them, then focus a frame later so the sheet's
       // own open-focus has already run.
       observer = new MutationObserver(() => {
-        const loaded = findFirstAction();
-        if (loaded == null) {
+        if (!hasRows()) {
           return;
         }
         observer?.disconnect();
         observer = null;
-        frame = requestAnimationFrame(() => {
-          loaded.focus({preventScroll: true});
-        });
+        frame = requestAnimationFrame(focusEdgeRow);
       });
       observer.observe(document.body, {childList: true, subtree: true});
     });
@@ -811,8 +840,8 @@ function DropdownMenuBottomSheet({
       observer?.disconnect();
     };
     // Re-run only on open or a sub-menu change. A new `items` array from a
-    // parent render must not move focus.
-  }, [submenuKey, isOpen]);
+    // parent render must not move focus; the list-focus callbacks are stable.
+  }, [submenuKey, isOpen, getSheetRows, focusFirstSheetRow, focusLastSheetRow]);
 
   // Syncs DOM focus with the level the sheet shows: when the open depth
   // changes, focus moves to that level's heading after the frame that draws
@@ -841,12 +870,24 @@ function DropdownMenuBottomSheet({
     startSheetLoad();
   };
   const handleSheetTriggerKeyDown = (event: React.KeyboardEvent) => {
-    if (
-      event.key === 'ArrowDown' ||
-      event.key === 'Enter' ||
-      event.key === ' '
-    ) {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (event.currentTarget.matches(':disabled, [aria-disabled="true"]')) {
+        return;
+      }
+      event.preventDefault();
+      if (event.repeat) {
+        return;
+      }
       openModalityRef.current = 'keyboard';
+      focusLastOnOpenRef.current = event.key === 'ArrowUp';
+      if (!isOpen) {
+        setOpen(true);
+      }
+      return;
+    }
+    if (event.key === 'Enter' || event.key === ' ') {
+      openModalityRef.current = 'keyboard';
+      focusLastOnOpenRef.current = false;
     }
   };
   const handleSheetTriggerClick = (event: React.MouseEvent<HTMLElement>) => {
@@ -1008,6 +1049,7 @@ function DropdownMenuBottomSheet({
               <div {...stylex.props(bottomSheetStyles.region)}>{header}</div>
             )}
             <MenuBottomSheetActionList
+              listRef={sheetRowListRef}
               items={currentItems}
               onSelect={handleSelect}
               onOpenSubmenu={(item, title) => {
@@ -1481,7 +1523,7 @@ function DropdownMenuPopover({
         active !== list &&
         list?.contains(active) === true;
       if (!isRowLit && (isPointerOpen || !focusEnd())) {
-        list?.focus();
+        attemptFocus(list);
       }
       openModalityRef.current = 'keyboard';
     });
@@ -2122,7 +2164,7 @@ function DropdownMenuPopover({
               )?.(event);
               if (event.target === event.currentTarget) {
                 setIsMenuKeyboardFocused(
-                  getInteractionModality(event.currentTarget) === 'keyboard',
+                  getInteractionModality(event.currentTarget) !== 'pointer',
                 );
               }
             }}

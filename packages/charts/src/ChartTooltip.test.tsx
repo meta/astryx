@@ -18,8 +18,10 @@ import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {describe, it, expect, vi, type Mock} from 'vitest';
 import {render, act, within} from '@testing-library/react';
+import {useState} from 'react';
 import {renderToString} from 'react-dom/server';
-import {scaleLinear, scaleBand} from 'd3-scale';
+import {scaleLinear, scaleBand, type ScaleBand} from 'd3-scale';
+import {timeBarTint} from './timeBars';
 import {
   InternationalizationProvider,
   MediaTheme,
@@ -30,8 +32,12 @@ import {
 } from '@astryxdesign/core';
 import {ChartTooltip} from './ChartTooltip';
 import {useCalendarSystem} from '@astryxdesign/core/internal/calendar-system';
-import {ChartProvider, ChartValueTextContext} from './ChartContext';
-import {bar} from './marks/bar';
+import {
+  ChartProvider,
+  ChartThemeCornerContext,
+  ChartValueTextContext,
+} from './ChartContext';
+import {bar, cornerRadius} from './marks/bar';
 import {heatmapGL} from './marks/heatmapGL';
 import {line} from './marks/line';
 import {referenceLine} from './marks/referenceLine';
@@ -761,6 +767,82 @@ describe('ChartTooltip series without a value key', () => {
   );
 });
 
+describe('ChartTooltip on a chart that holds a heatmap', () => {
+  const heatmap = (valueKey = 'profit') =>
+    heatmapGL({
+      xKey: 'month',
+      yKey: 'month',
+      valueKey,
+      colorRange: ['#ffffff', '#000000'],
+    });
+  const salesBar = () => bar('sales', {label: 'Sales', color: '#ff0000'});
+  const salesLine = () => line('sales', {label: 'Sales', color: '#ff0000'});
+
+  /** Hovers Feb on a chart of `defs` and counts the markers drawn. */
+  function hoverChart(
+    defs: SeriesDef[],
+    overrides: Partial<ChartContext> = {},
+  ) {
+    const resolved = new Map<string, ResolvedPoint[]>();
+    defs.forEach((def, i) => {
+      def._uid = `${i}:${def.key}`;
+      resolved.set(def._uid, def.dataKeys.length ? SALES_POINTS : []);
+    });
+    const harness = makeHarness({resolved, ...overrides});
+    const {container} = renderTooltip(harness, {series: defs});
+    harness.dispatch({
+      x: SALES_POINTS[1].px,
+      y: 100,
+      nearest: {...SALES_POINTS[1], seriesKey: defs[0]._uid!},
+      active: false,
+    });
+    return {
+      crosshairs: container.querySelectorAll('line').length,
+      bands: container.querySelectorAll('rect').length,
+      dots: container.querySelectorAll('circle').length,
+    };
+  }
+
+  const none = {crosshairs: 0, bands: 0, dots: 0};
+
+  it('draws no marker on a chart with two heatmaps', () => {
+    expect(hoverChart([heatmap('profit'), heatmap('sales')])).toEqual(none);
+    expect(card().textContent).toBe('Feb');
+  });
+
+  it('draws no band beside a bar, and keeps the bar row', () => {
+    expect(hoverChart([salesBar(), heatmap()])).toEqual(none);
+    expect(card().textContent).toBe('FebSales7');
+  });
+
+  it('draws no crosshair and no hover dot beside a line', () => {
+    expect(hoverChart([salesLine(), heatmap()])).toEqual(none);
+    expect(card().textContent).toBe('FebSales7');
+  });
+
+  it('draws no marker for one heatmap on a continuous x scale', () => {
+    expect(
+      hoverChart([heatmap()], {
+        xScale: scaleLinear().domain([0, 2]).range([0, 500]),
+        data: DATA.map((d, i) => ({...d, month: i})),
+      }),
+    ).toEqual(none);
+  });
+
+  it('keeps the markers beside a custom series typed heatmapGL', () => {
+    const custom = makeSeries({
+      type: 'heatmapGL',
+      key: 'custom',
+      dataKeys: [],
+    });
+    expect(hoverChart([salesLine(), custom])).toEqual({
+      crosshairs: 1,
+      bands: 0,
+      dots: 1,
+    });
+  });
+});
+
 describe('ChartTooltip default layout', () => {
   it('shows the bare value for a chart with one series', () => {
     const harness = makeHarness();
@@ -865,9 +947,223 @@ describe('ChartTooltip hover indicators', () => {
     });
     harness.dispatch(hoverAt(1));
     expect(container.querySelector('line')).toBeNull();
-    const highlight = container.querySelector('rect')!;
+    const highlight = tintRect(container)!;
     expect(highlight).not.toBeNull();
     expect(Number(highlight.getAttribute('width'))).toBeGreaterThan(0);
+  });
+
+  it('reaches as far past a category band as a time-bar tint reaches past its group', () => {
+    const harness = makeHarness();
+    const {container} = renderTooltip(harness, {
+      series: [makeSeries({type: 'bar'})],
+    });
+    harness.dispatch(hoverAt(1));
+    const band = harness.ctx.xScale as ScaleBand<string>;
+    const left = band('Feb') ?? 0;
+    const expected = timeBarTint(
+      left + band.bandwidth() / 2,
+      band.bandwidth(),
+      [],
+      500,
+    );
+    const highlight = container.querySelector('rect')!;
+    expect(Number(highlight.getAttribute('x'))).toBeCloseTo(expected.x, 9);
+    expect(Number(highlight.getAttribute('width'))).toBeCloseTo(
+      expected.width,
+      9,
+    );
+  });
+});
+
+/** The drawn tint rectangle. */
+function tintRect(container: ParentNode) {
+  return container.querySelector('rect');
+}
+
+describe('ChartTooltip bar band paint', () => {
+  const barSeries = makeSeries({type: 'bar'});
+
+  /** The chart's theme corner once a bar series has read `innerRadius`. */
+  const cornerOf = (innerRadius: number) => ({
+    corner: (width: number, height: number) =>
+      cornerRadius(undefined, innerRadius, width, height),
+    report() {},
+  });
+
+  // The harness band scale: three categories on a 500 px plot with 0.2
+  // padding, a 156.25 px step and 125 px bands from x = 31.25.
+  function renderBand(
+    innerRadius: number,
+    overrides: Partial<ChartContext> = {},
+    index = 1,
+  ) {
+    const harness = makeHarness(overrides);
+    const {container} = render(
+      <ChartHarness ctx={harness.ctx}>
+        <svg ref={harness.ctx.svgRef}>
+          <g>
+            <ChartThemeCornerContext.Provider value={cornerOf(innerRadius)}>
+              <ChartTooltip series={[barSeries]} />
+            </ChartThemeCornerContext.Provider>
+          </g>
+        </svg>
+      </ChartHarness>,
+    );
+    harness.dispatch(hoverAt(index));
+    const band = tintRect(container)!;
+    expect(band).not.toBeNull();
+    const box = ['x', 'y', 'width', 'height', 'rx', 'ry'].map(name =>
+      Number(band.getAttribute(name)),
+    );
+    return {band, box};
+  }
+
+  it('paints the hover tint token at 6%, not the text color', () => {
+    const {band} = renderBand(6);
+    expect(band).not.toHaveAttribute('fill');
+    const style = getComputedStyle(band);
+    expect(style.getPropertyValue('fill')).toBe('var(--color-tint-hover)');
+    expect(style.getPropertyValue('opacity')).toBe('0.06');
+    expect(style.getPropertyValue('pointer-events')).toBe('none');
+  });
+
+  it('keeps the band bounds and rounds all four corners with the theme radius', () => {
+    // Feb: 187.5 − 8 to 312.5 + 8; 8 px above the plot under a 24 px margin.
+    expect(renderBand(6).box).toEqual([179.5, -8, 141, 208, 6, 6]);
+    expect(renderBand(4).box).toEqual([179.5, -8, 141, 208, 4, 4]);
+  });
+
+  it('draws square corners when the theme radius is 0', () => {
+    expect(renderBand(0).box).toEqual([179.5, -8, 141, 208, 0, 0]);
+  });
+
+  it('clips the band at the plot sides and keeps its radius', () => {
+    const edgeScale = scaleBand<string>()
+      .domain(['Jan', 'Feb', 'Mar'])
+      .range([0, 500])
+      .padding(0);
+    // Jan starts at 0, so the 8 px extension stops at the plot's left side.
+    const left = renderBand(6, {xScale: edgeScale}, 0).box;
+    expect(left[0]).toBe(0);
+    expect(left[2]).toBeCloseTo(500 / 3 + 8, 6);
+    expect(left.slice(4)).toEqual([6, 6]);
+    // Mar ends at 500, so the extension stops at the plot's right side.
+    const right = renderBand(6, {xScale: edgeScale}, 2).box;
+    expect(right[0]).toBeCloseTo((2 * 500) / 3 - 8, 6);
+    expect(right[0] + right[2]).toBeCloseTo(500, 6);
+  });
+
+  it('limits the extension above the plot by a small top margin', () => {
+    const {box} = renderBand(6, {
+      margin: {top: 4, right: 24, bottom: 32, left: 48},
+    });
+    expect(box.slice(1, 4)).toEqual([-4, 141, 204]);
+  });
+
+  it('draws the band with the theme corners in the hover update, and no other radius', () => {
+    const harness = makeHarness();
+    const {container} = render(
+      <ChartHarness ctx={harness.ctx}>
+        <svg ref={harness.ctx.svgRef}>
+          <g>
+            <ChartThemeCornerContext.Provider value={cornerOf(6)}>
+              <ChartTooltip series={[barSeries]} />
+            </ChartThemeCornerContext.Provider>
+          </g>
+        </svg>
+      </ChartHarness>,
+    );
+    const radii = new Set<string | null>();
+    const watcher = new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          for (const rect of (node as Element).querySelectorAll?.('rect') ??
+            []) {
+            radii.add(rect.getAttribute('rx'));
+          }
+          if ((node as Element).localName === 'rect') {
+            radii.add((node as Element).getAttribute('rx'));
+          }
+        }
+        if (record.attributeName === 'rx') {
+          radii.add(record.oldValue);
+        }
+      }
+    });
+    watcher.observe(container, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['rx'],
+      attributeOldValue: true,
+    });
+    harness.dispatch(hoverAt(0));
+    // The band is there in the same update as the hover.
+    expect(tintRect(container)).not.toBeNull();
+    harness.dispatch(hoverAt(1));
+    harness.dispatch(hoverAt(2));
+    for (const record of watcher.takeRecords()) {
+      if (record.attributeName === 'rx') {
+        radii.add(record.oldValue);
+      }
+    }
+    watcher.disconnect();
+    radii.add(tintRect(container)!.getAttribute('rx'));
+    radii.delete(null);
+    expect([...radii]).toEqual(['6']);
+  });
+
+  it('takes the new theme corners when the theme changes under a resting hover', () => {
+    // A bar series reports a new radius when its probe resizes; the band
+    // follows without another pointer move.
+    const harness = makeHarness();
+    // Chart passes the same series array while only the theme changes.
+    const series = [barSeries];
+    let setRadius: (radius: number) => void = () => {};
+    function Themed() {
+      const [radius, set] = useState(6);
+      setRadius = set;
+      return (
+        <ChartThemeCornerContext.Provider value={cornerOf(radius)}>
+          <ChartTooltip series={series} />
+        </ChartThemeCornerContext.Provider>
+      );
+    }
+    const {container} = render(
+      <ChartHarness ctx={harness.ctx}>
+        <svg ref={harness.ctx.svgRef}>
+          <g>
+            <Themed />
+          </g>
+        </svg>
+      </ChartHarness>,
+    );
+    harness.dispatch(hoverAt(1));
+    expect(tintRect(container)!.getAttribute('rx')).toBe('6');
+    act(() => setRadius(0));
+    expect(tintRect(container)!.getAttribute('rx')).toBe('0');
+    act(() => setRadius(12));
+    expect(tintRect(container)!.getAttribute('rx')).toBe('12');
+  });
+
+  it('draws a square band on a chart whose bars have not read the theme', () => {
+    const harness = makeHarness();
+    const {container} = renderTooltip(harness, {
+      series: [makeSeries({type: 'bar'})],
+    });
+    harness.dispatch(hoverAt(1));
+    expect(tintRect(container)!.getAttribute('rx')).toBe('0');
+  });
+
+  it('caps the radius at half of a narrow band', () => {
+    const narrow = scaleBand<string>()
+      .domain(['Jan', 'Feb', 'Mar'])
+      .range([0, 18])
+      .padding(0);
+    // Each band is 6 px wide. Feb (6 to 12) extends to 0 and 18: 18 px wide,
+    // so a 12 px theme radius caps at 9.
+    const {box} = renderBand(12, {xScale: narrow, width: 18});
+    expect(box).toEqual([0, -8, 18, 208, 9, 9]);
   });
 });
 

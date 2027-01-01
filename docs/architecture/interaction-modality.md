@@ -65,6 +65,7 @@ deciding_specs: [spec:AST-100/DEC-1, spec:AST-094/DEC-17, spec:AST-020/DEC-6]
     "focus-return": {
       "names": [
         "focusForLastInput",
+        "hideRingBeforeInput",
         "isFocusDetached",
         "useFocusReturnVisibility"
       ],
@@ -99,8 +100,15 @@ Astryx tracks the last input modality as one shared state:
 - a key press without Meta, Alt, or Control held sets `keyboard`;
 - a pointer press, including mouse, touch, or pen, sets `pointer`;
 - a key press with Meta, Alt, or Control held does not change modality; and
-- before any input, the state is `keyboard` so initial or restored focus remains
-  perceivable.
+- before any input, the state is `none`. A key press that came while no
+  component tracked input, such as before hydration, sets `keyboard`, even with
+  Meta, Alt, or Control held, because the browser's count does not record
+  modifiers.
+
+The focus indicator, and a tooltip that keyboard focus opens, ask whether the
+state is `keyboard`. Other behavior asks whether it is `pointer`: a screen
+reader can activate a control and move focus with no key press and no pointer
+press, so `none` can last.
 
 The same state records whether every key since the last pointer press typed
 into a text-entry field. Those keys still set `keyboard`; only a touch
@@ -109,10 +117,10 @@ key press for each typed character. The record reads text-entry fields in
 the page's own window only.
 
 Programmatic focus does not create a new modality. Its focus indicator follows
-the last input modality: it is hidden after pointer input and shown after
-keyboard input. Components use the browser's `:focus-visible` behavior together
-with the shared modality state where `:focus-visible` alone cannot distinguish
-the initiating input.
+the last input modality: it is hidden after pointer input and, where Astryx
+moves it, before any input (INV1), and shown after keyboard input. Components
+use the browser's `:focus-visible` behavior together with the shared modality
+state where `:focus-visible` alone cannot distinguish the initiating input.
 
 Modality answers **whether the shared focus indicator should be visible**.
 Component ownership answers **which element paints it**. The semantic focus
@@ -151,7 +159,15 @@ work.
 
 - **INV1 — Last input owns programmatic focus visibility.** Programmatic focus
   preserves the current modality. After pointer input it does not show the shared
-  focus indicator; after keyboard input it does. A wrapper whose content would
+  focus indicator; after keyboard input it does. Before any input it does not:
+  when Astryx moves focus into a layer that opens, or returns focus from one that
+  closes, the control shows no shared indicator until the first key press
+  without Meta, Alt, or Control held, or until focus moves to another element.
+  Hiding it moves no focus. A tooltip that keyboard focus opens stays closed on
+  that focus as well (`component:Tooltip` FR4). Two limits: a text-entry field, and a Selector or
+  MultiSelector drawn as an input, keeps its own focus treatment, and focus that
+  an app or the browser places keeps the browser's
+  answer. A wrapper whose content would
   cover a ring it draws, such as a masked scroller that is its own stacking
   context, draws the shared ring as the focus-owner overlay
   (`focusWithinOwnerOverlay` in `privateAttributes/focusOwner.stylex.ts`), keyed
@@ -281,7 +297,7 @@ work.
   first keydown acts, and the keydowns the keyboard repeats while it stays down
   do not act again. Arrow keys and typing still repeat. `family:buttons` FR13
   is the buttons family's form of this rule, and a pointer menu's rows and its
-  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in controls that draw their own native button outside Button and ToggleButton, such as Collapsible's trigger, List's reorder handle, Table's row-expansion, grouped-row and tree toggles, SideNavItem's collapse toggle, and Item's and ClickableCard's actions; and in these keydown handlers: SelectableCard (a checkbox card toggles), TreeList rows, CodeBlock's collapse header, Chat's tool-call rows and composer drawer toggle, Lightbox zoom, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
+  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in controls that draw their own native button outside Button and ToggleButton, such as Collapsible's trigger, List's reorder handle, Table's row-expansion, grouped-row and tree toggles, SideNavItem's collapse toggle, and Item's and ClickableCard's actions; and in these keydown handlers: Chat's tool-call rows and composer drawer toggle, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
 
 ## Allowed variation
 
@@ -374,7 +390,7 @@ review (`architecture:knowledge-contracts` change coupling step 6).
 
 `spec:AST-100/DEC-1` decides one release velocity per kind of surface (INV10),
 and `spec:AST-094/DEC-17` decides one press tracking for every action group
-(INV13). `spec:AST-020/DEC-6` decides one-axis tracking (INV14). The held-key rule (INV15) is the owner's decision of 2026-12-23. Otherwise no separate specification changes this record. The last-input rule was approved as
+(INV13). `spec:AST-020/DEC-6` decides one-axis tracking (INV14). The held-key rule (INV15) is the owner's decision of 2026-12-23. The rule before any input (INV1) is the decision of `cixzhang` of 2026-12-29. Otherwise no separate specification changes this record. The last-input rule was approved as
 a system architecture decision by `cixzhang` on 2026-08-30. Essential-action
 reachability, newer-intent precedence, and the evidence/scope guard were approved by
 `cixzhang` on 2026-09-10.
@@ -383,7 +399,7 @@ reachability, newer-intent precedence, and the evidence/scope guard were approve
 
 | Invariant  | Evidence                                                                                                                                                                                                                                                                                                                                   | Failure signal                                                                                                                                                                                                                                                                                              |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| INV1, INV2 | Programmatic-focus cases after keyboard and pointer input in representative component tests                                                                                                                                                                                                                                                | Programmatic focus invents a modality, or pointer history paints the keyboard indicator                                                                                                                                                                                                                     |
+| INV1, INV2 | Programmatic-focus cases after keyboard and pointer input in representative component tests; `ringBeforeInput.test.tsx` and the page-opened cases of `Dialog.a11y.browser.spec.ts` before any input                                                                                                                                        | Programmatic focus invents a modality, or pointer history paints the keyboard indicator; a layer that opens before any input rings, or shows no ring after the first key                                                                                                                                    |
 | INV3       | Direct-owner, wrapper-owner, replaceable-indicator, and nested-action cases, including a Token inside an Item and a control inside a card; `FocusRingOwner.a11y.chromium.spec.ts` covers the shared module in Selector and Thumbnail's Open, and `ChatComposerFocusRing.a11y.chromium.spec.ts` covers ChatComposer's editor and Send cases | No indicator, two indicators, replacement content that can opt out, or a component that writes the focus-owner attribute or selector itself                                                                                                                                                                 |
 | INV4       | Keyboard, mouse, touch, and pen browser paths where applicable; tap cases on an action trigger with a label tooltip and on a hint-only trigger under `touchTrigger="auto"`                                                                                                                                                                 | Hover-only behavior, sticky touch hover, unreachable action, a tap on an action trigger that opens its label tooltip, or hint-only information with no touch path                                                                                                                                           |
 | INV5       | Disabled, busy, and read-only DOM and activation assertions                                                                                                                                                                                                                                                                                | Inactive control reacts, eligible control loses focus, or state changes with modality                                                                                                                                                                                                                       |
@@ -396,7 +412,7 @@ reachability, newer-intent precedence, and the evidence/scope guard were approve
 | INV12      | Unit tests of native scroll's progress and real-browser proofs of its adopters                                                                                                                                                                                                                                                             | Progress routed through React state, a missing edge, travel under Reduce Motion, use where native scroll-driven animation is supported, or a public export fails                                                                                                                                            |
 | INV13      | Source boundary check over Core and each family member's pointer-stream tests                                                                                                                                                                                                                                                              | A member outside menus and Selector's and MultiSelector's options that tracks a held pointer across its actions with its own code, or a public export of the tracker, fails                                                                                                                                 |
 | INV14      | `actionGroupTracker.test.ts` one-axis cases and SegmentedControl's drift, past-the-end, cancel and Escape browser cases                                                                                                                                                                                                                    | A one-axis group that cancels a press on a drift off it, loses its end action past an end, or keeps its highlight after a cancel or Escape, fails                                                                                                                                                           |
-| INV15      | `Button.test.tsx` "cancels the auto-repeated keydowns and leaves the first one alone"; `MenuBottomSheetActionList.test.tsx` "a held Enter is one press"                                                                                                                                                                                    | Button; a bottom-sheet menu row                                                                                                                                                                                                                                                                             | A repeated keydown of a held activation key that acts again fails |
+| INV15      | `Button.test.tsx` "cancels the auto-repeated keydowns and leaves the first one alone"; `MenuBottomSheetActionList.test.tsx` "a held Enter is one press"; `SelectableCard.test.tsx` "toggles once for a held Enter, whose auto-repeat changes nothing"; `CodeBlock.test.tsx`, `Lightbox.test.tsx` and `TreeList.test.tsx` held-key cases    | A repeated keydown of a held activation key that acts again fails                                                                                                                                                                                                                                           |
 
 Real-browser evidence is required when the behavior depends on
 `:focus-visible`, pointer capability, touch or pen synthesis, rendered focus

@@ -17,6 +17,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import {Command} from 'commander';
 import {registerUpgrade} from './upgrade.mjs';
+import {upgrade} from '../../../api/upgrade/upgrade.mjs';
 import {isError} from '../../../api/json/parse.mjs';
 import {Project} from '../../../foundation/config/project.mjs';
 import {
@@ -484,6 +485,177 @@ describe('upgrade integration error policy (skip + warn)', () => {
     const out = fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8');
     expect(out).toContain('foo');
     expect(out).not.toContain('bar');
+  });
+});
+
+describe('upgrade reports skipped integration codemods', () => {
+  const dropFoo = `export default { type: 'code', title: 'Drop foo', transform: (file) => file.source.replace(/foo/g, 'bar') };\n`;
+  const broken = {
+    '0.2.0/drop-foo.mjs': dropFoo,
+    '0.2.0/helper.mjs': 'export const helper = 1;\n',
+  };
+  const args = ['upgrade', '--from', '0.1.0', '--path', 'src'];
+  const invalidCodemod = {
+    package: '@acme/widgets',
+    code: 'invalid_codemod',
+    severity: 'error',
+    message: expect.stringMatching(
+      /codemod 0\.2\.0\/helper .*expected object, received undefined/,
+    ),
+  };
+
+  /** Add a second configured integration beside @acme/widgets. */
+  function addIntegration(name, manifest) {
+    const dir = path.join(tmpDir, 'node_modules', ...name.split('/'));
+    fs.mkdirSync(path.join(dir, 'codemods', '0.2.0'), {recursive: true});
+    fs.writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({name, version: '1.0.0'}),
+    );
+    fs.writeFileSync(path.join(dir, 'astryx.integration.mjs'), manifest);
+    fs.writeFileSync(
+      path.join(dir, 'codemods', '0.2.0', 'drop-foo-too.mjs'),
+      dropFoo,
+    );
+    fs.writeFileSync(
+      path.join(tmpDir, 'astryx.config.mjs'),
+      `export default {integrations: ['@acme/widgets', '${name}']};\n`,
+    );
+  }
+
+  function readSource() {
+    return fs.readFileSync(path.join(tmpDir, 'src', 'index.ts'), 'utf-8');
+  }
+
+  it('names the integration and the reason in --json, and still succeeds', async () => {
+    scaffoldIntegration(broken);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson(['--json', ...args]);
+
+    expect(result.type).toBe('upgrade.run');
+    expect(result.data.issues).toEqual([invalidCodemod]);
+    expect(result.data.complete).toBe(true);
+    expect(exitCode ?? process.exitCode).toBeUndefined();
+    expect(errCalls).toEqual([]);
+  });
+
+  it('returns the same issues from upgrade()', async () => {
+    scaffoldIntegration(broken);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await upgrade({from: '0.1.0'}, {cwd: tmpDir});
+
+    expect(result.data.issues).toEqual([invalidCodemod]);
+  });
+
+  it('runs a healthy integration beside a broken one', async () => {
+    scaffoldIntegration(broken);
+    addIntegration('@acme/healthy', `export default {codemods: './codemods'};\n`);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson(['--json', ...args, '--apply']);
+
+    expect(result.data.issues).toEqual([invalidCodemod]);
+    expect(readSource()).toContain('bar');
+  });
+
+  it('reports a package that does not load', async () => {
+    scaffoldIntegration({});
+    addIntegration('@acme/unloadable', `throw new Error('boom');\n`);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson(['--json', ...args]);
+
+    expect(result.data.issues).toEqual([
+      {
+        package: '@acme/unloadable',
+        code: 'integration_error',
+        severity: 'error',
+        message: expect.stringContaining('boom'),
+      },
+    ]);
+  });
+
+  it('reports a package set aside for a provider conflict', async () => {
+    scaffoldIntegration({});
+    addIntegration(
+      '@acme/second',
+      `export default {providerId: '@acme/widgets', codemods: './codemods'};\n`,
+    );
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson(['--json', ...args]);
+
+    expect(result.data.issues).toEqual([
+      {
+        package: '@acme/second',
+        code: 'duplicate_provider',
+        severity: 'warning',
+        message: expect.stringContaining('both claim provider ID'),
+      },
+    ]);
+  });
+
+  it('reports them when no codemod is left in the range', async () => {
+    scaffoldIntegration({'99.0.1/helper.mjs': broken['0.2.0/helper.mjs']});
+    writeInstalledCore('99.0.1');
+    writeSource();
+
+    const result = await runJson(['--json', 'upgrade', '--from', '99.0.0']);
+
+    expect(result.data).toMatchObject({
+      status: 'no_codemods',
+      issues: [{package: '@acme/widgets', code: 'invalid_codemod'}],
+    });
+  });
+
+  it('keeps them on the receipt of a failed run', async () => {
+    scaffoldIntegration(broken);
+    addIntegration('@acme/healthy', `export default {codemods: './codemods'};\n`);
+    fs.writeFileSync(
+      path.join(tmpDir, 'astryx.config.mjs'),
+      `export default {integrations: ['@acme/widgets', '@acme/healthy'], hooks: {postCodemod: [{name: 'fail', buildCommand: () => ({command: process.execPath, args: ['-e', 'process.exit(1)']})}]}};\n`,
+    );
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson(['--json', ...args, '--apply']);
+
+    expect(result.code).toBe('ERR_CODEMOD_FAILED');
+    expect(result.receipt.issues).toEqual([invalidCodemod]);
+  });
+
+  it('prints the reason in text and does not say the code is up to date', async () => {
+    scaffoldIntegration(broken);
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    await createProgram().parseAsync(['node', 'astryx', ...args]);
+
+    expect(errCalls.join('\n')).toMatch(
+      /skipped the codemods of @acme\/widgets: .*expected object, received undefined/,
+    );
+    expect(logCalls.join('\n')).not.toMatch(/No changes needed/);
+    expect(logCalls.join('\n')).toMatch(/Dry run complete/);
+    expect(exitCode ?? process.exitCode).toBeUndefined();
+  });
+
+  it('adds nothing when no integration is skipped', async () => {
+    scaffoldIntegration({'0.2.0/drop-foo.mjs': dropFoo});
+    writeInstalledCore('0.2.0');
+    writeSource();
+
+    const result = await runJson(['--json', ...args]);
+    await createProgram().parseAsync(['node', 'astryx', ...args]);
+
+    expect(result.data).not.toHaveProperty('issues');
+    expect(errCalls.join('\n')).not.toMatch(/skipped the codemods/);
   });
 });
 

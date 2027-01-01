@@ -82,15 +82,9 @@ const styles = stylex.create({
       default: 0,
       '@media (pointer: coarse)': 1,
     },
-    marginInlineStart: {
-      default: 0,
-      '@media (pointer: coarse)': 'auto',
-    },
   },
 });
 
-// Matches the control sizes RadioList uses, so a radio reads the same in a
-// menu row as it does in a radio group.
 export interface DropdownMenuRadioItemProps extends Omit<
   BaseProps,
   'role' | 'aria-checked' | 'tabIndex'
@@ -167,7 +161,6 @@ export function DropdownMenuRadioItem({
     );
   }
   const menuSize = menuCtx?.menuSize ?? 'md';
-  const controlSize = menuSize === 'sm' ? 'sm' : 'md';
   const isChecked = groupCtx.value === value;
   const RadioControl = useIndicator('radio');
 
@@ -206,11 +199,11 @@ export function DropdownMenuRadioItem({
         // visible circle, and the indicator already owns its control size.
         <RadioControl
           state={isChecked ? 'checked' : 'unchecked'}
-          size={controlSize}
+          size="sm"
           isDisabled={isDisabled}
-          xstyle={[styles.marker, menuRowIndicatorFit[controlSize]]}
+          xstyle={[styles.marker, menuRowIndicatorFit.indicator]}
           {...themeProps('dropdown-menu-radio', {
-            size: controlSize,
+            size: 'sm',
             checked: isChecked ? 'checked' : null,
             disabled: isDisabled ? 'disabled' : null,
           })}

@@ -1735,6 +1735,30 @@ describe('TreeList', () => {
     expect(screen.getByText('Child 1')).toBeInTheDocument();
   });
 
+  it('a held Enter or Space runs a row action once', () => {
+    const onClick = vi.fn();
+    const items: TreeListItemData[] = [{id: 'a', label: 'Apple', onClick}];
+    render(<TreeList items={items} />);
+    const apple = screen.getByText('Apple').closest('li')!;
+    apple.focus();
+    fireEvent.keyDown(apple, {key: 'Enter'});
+    fireEvent.keyDown(apple, {key: 'Enter', repeat: true});
+    fireEvent.keyDown(apple, {key: 'Enter', repeat: true});
+    expect(onClick).toHaveBeenCalledTimes(1);
+    fireEvent.keyDown(apple, {key: ' '});
+    fireEvent.keyDown(apple, {key: ' ', repeat: true});
+    expect(onClick).toHaveBeenCalledTimes(2);
+  });
+
+  it('a held Enter expands a parent once', () => {
+    render(<TreeList items={collapsedParentItems} />);
+    const parent = screen.getByText('Parent').closest('li')!;
+    parent.focus();
+    fireEvent.keyDown(parent, {key: 'Enter'});
+    fireEvent.keyDown(parent, {key: 'Enter', repeat: true});
+    expect(parent).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('typeahead moves focus to the next item matching typed characters', async () => {
     const user = userEvent.setup();
     render(<TreeList items={flatItems} />);

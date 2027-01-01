@@ -543,7 +543,7 @@ const spinnerReveal = stylex.keyframes({
 
 const contentHide = stylex.keyframes({
   from: {color: 'inherit'},
-  to: {color: 'transparent'},
+  to: {color: 'transparent', textShadow: 'none'},
 });
 
 // Hold the loading swap for a short delay so a fast action (e.g. clickAction)
@@ -558,6 +558,7 @@ const loadingStyles = stylex.create({
   // foreground color, which the spinner inherits via shade="inherit".
   hiddenContent: {
     color: 'transparent',
+    textShadow: 'none',
   },
   // Delayed variant: keep content visible, then hide it in lockstep with the
   // spinner reveal once the delay elapses.
@@ -902,10 +903,11 @@ export function Button({
     // The ref guard dedupes fire-once actions. Interruptible callers skip it so
     // a re-click while pending starts a fresh action that interrupts the prior.
     if (buttonDisabled || (actionInFlightRef.current && !isInterruptible)) {
-      // A busy link blocks only activation. The platform's new-tab click keeps
-      // its browser default. The caller and the ancestors do not get the click.
+      // A busy link blocks only activation. The platform's new-tab click and
+      // a Shift-click keep their browser default. The caller and the
+      // ancestors do not get the click.
       const opensNewTab = isApplePlatform() ? e.metaKey : e.ctrlKey;
-      if (renderAsLink && opensNewTab) {
+      if (renderAsLink && (opensNewTab || e.shiftKey)) {
         e.stopPropagation();
         return;
       }

@@ -1332,6 +1332,13 @@
                 "available": true
               },
               {
+                "flag": "--no-fonts",
+                "description": "<text>",
+                "type": "boolean",
+                "negate": true,
+                "available": true
+              },
+              {
                 "flag": "--package <package>",
                 "description": "<text>",
                 "type": "string",
@@ -1348,6 +1355,7 @@
               "<text>"
             ],
             "examples": [
+              "<text>",
               "<text>",
               "<text>",
               "<text>"

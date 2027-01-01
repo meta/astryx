@@ -116,6 +116,38 @@ describe('CommandPalette', () => {
     expect(dialog).not.toHaveAttribute('open');
   });
 
+  it('ignores the auto-repeat of a held Enter and acts on a new press', async () => {
+    const onValueChange = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <CommandPalette
+        isOpen={true}
+        onOpenChange={onOpenChange}
+        onValueChange={onValueChange}
+        value="settings"
+        searchSource={simpleSource}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    // The current value is highlighted once the first results arrive. An Enter
+    // still held from opening the palette then repeats into a row ready to pick.
+    await waitFor(() =>
+      expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByText('Settings').closest('[role="option"]')?.id,
+      ),
+    );
+
+    // Still cancelled, so the repeat does not submit a form around the field.
+    expect(fireEvent.keyDown(input, {key: 'Enter', repeat: true})).toBe(false);
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(input, {key: 'Enter'});
+    expect(onValueChange).toHaveBeenCalledExactlyOnceWith('settings');
+    expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
+  });
+
   it('has correct aria-label', async () => {
     render(
       <CommandPalette
@@ -957,6 +989,46 @@ describe('CommandPalette', () => {
     expect(handleValueChange).toHaveBeenCalledWith('home');
     expect(handleOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it.each([
+    ['in a dialog', false],
+    ['inline', true],
+  ])(
+    'opens with its value highlighted when groups reorder the results, %s',
+    async (_, isInline) => {
+      const onValueChange = vi.fn();
+      // Rendered by group: Home, Settings, Save.
+      const interleavedSource = createStaticSource([
+        {id: 'home', label: 'Home', auxiliaryData: {group: 'Navigation'}},
+        {id: 'save', label: 'Save', auxiliaryData: {group: 'Actions'}},
+        {
+          id: 'settings',
+          label: 'Settings',
+          auxiliaryData: {group: 'Navigation'},
+        },
+      ]);
+      render(
+        <CommandPalette
+          isOpen={true}
+          isInline={isInline}
+          onOpenChange={() => {}}
+          onValueChange={onValueChange}
+          value="save"
+          searchSource={interleavedSource}
+        />,
+      );
+      const input = screen.getByRole('combobox');
+      await waitFor(() =>
+        expect(input).toHaveAttribute('aria-activedescendant'),
+      );
+      expect(input).toHaveAttribute(
+        'aria-activedescendant',
+        screen.getByText('Save').closest('[role="option"]')?.id,
+      );
+      fireEvent.keyDown(input, {key: 'Enter'});
+      expect(onValueChange).toHaveBeenCalledExactlyOnceWith('save');
+    },
+  );
 
   it('highlights on hover without scrolling and scrolls once per key (#6077)', async () => {
     // Hover must be handled by the root's delegated list handler (routed to

@@ -81,7 +81,7 @@ Consumers load the CSS once and switch themes by identity.
   theme-authored CSS needed by every selected member. For each member, every generated
   declaration and resulting computed style MUST match that member's complete standalone
   build across every supported theme surface. Completeness follows `spec:AST-066`: a
-  member contributes only its explicitly authored `--color-data-*` overrides; canonical
+  member contributes only its explicitly authored data-token overrides; canonical
   defaults come from the consuming StyleX data-variable group, outside theme build. A
   consumer MUST NOT load, order, or discover another family stylesheet.
 - **FR4 — Theme identity selects the correct cascade.** After `<key>.css` loads,

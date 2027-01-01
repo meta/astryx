@@ -819,6 +819,26 @@ describe('CheckboxList', () => {
     expect(row).toHaveStyle({marginTop: '4px'});
   });
 
+  it('reflects a disabled list on the checkbox-list target as data-disabled (FR2)', () => {
+    const {container, rerender} = render(
+      <CheckboxList label="Preferences" value={[]} onChange={() => {}}>
+        <CheckboxListItem label="Option A" value="a" />
+      </CheckboxList>,
+    );
+    const root = container.querySelector('.astryx-checkbox-list');
+    expect(root).not.toHaveAttribute('data-disabled');
+    rerender(
+      <CheckboxList
+        label="Preferences"
+        value={[]}
+        onChange={() => {}}
+        isDisabled>
+        <CheckboxListItem label="Option A" value="a" />
+      </CheckboxList>,
+    );
+    expect(root).toHaveAttribute('data-disabled', 'disabled');
+  });
+
   it('supports data-testid on CheckboxList', () => {
     render(
       <CheckboxList

@@ -29,6 +29,7 @@ import {
   useEffect,
   useRef,
   type Dispatch,
+  type FocusEvent,
   type RefObject,
   type SetStateAction,
 } from 'react';
@@ -37,9 +38,12 @@ import {holdEntranceInput} from '../Layer/holdEntranceInput';
 import {notifyTopLayerEntry} from '../Layer/modalOutlet';
 import {runPopoverOperation} from '../Layer/popoverOperations';
 import {
+  hideRingBeforeInput,
   isLayerFocusStranded,
   ownsFocus,
   prepareFocusReturnOnRemoval,
+  noteFocusSource,
+  takeLayerOpener,
   trackLayerFocus,
   type LayerFocusRecord,
 } from '../utils/focusReturn';
@@ -145,7 +149,9 @@ export function useDrawerDialogPresence({
   isOpen,
   isModal,
   setIsRendered,
-}: UseDrawerDialogPresenceOptions): void {
+}: UseDrawerDialogPresenceOptions): {
+  onFocusCapture: (event: FocusEvent<HTMLDialogElement>) => void;
+} {
   // Element focused when the drawer opened. A close that strands focus
   // returns focus to it.
   const triggerElementRef = useRef<HTMLElement | null>(null);
@@ -162,8 +168,10 @@ export function useDrawerDialogPresence({
 
     if (isOpen) {
       if (!isDrawerHostOpen(dialog, isModal)) {
-        triggerElementRef.current =
-          document.activeElement as HTMLElement | null;
+        const opener = takeLayerOpener(dialog);
+        if (opener !== undefined) {
+          triggerElementRef.current = opener;
+        }
         focusRecordRef.current?.stopListening();
         focusRecordRef.current = trackLayerFocus({
           getLayer: () => dialog,
@@ -177,6 +185,7 @@ export function useDrawerDialogPresence({
         // is visible, so it silently fails — honour data-autofocus instead (same
         // contract as Dialog).
         dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+        hideRingBeforeInput(dialog);
       }
       // Under a coarse primary pointer, a tap or a drag during the slide-in
       // reaches nothing. A non-modal drawer holds only its panel, so its page
@@ -199,6 +208,7 @@ export function useDrawerDialogPresence({
       const focusedOutside = isModal
         ? focusedOutsideFrames(frames, ancestors)
         : null;
+      const focusedBefore = dialog.ownerDocument.activeElement;
       const owesCloseEvent = hideDrawerHost(dialog, isModal);
       // flushSync, not a plain setState: React's default scheduling can land
       // the commit after the next paint, and that one frame is exactly the
@@ -220,6 +230,11 @@ export function useDrawerDialogPresence({
         triggerElementRef.current?.focus();
       } else if (focusedOutside != null && !ownsFocus(focusedOutside)) {
         focusedOutside.focus({preventScroll: true});
+      }
+      // The native close may already have returned focus. Focus that the close
+      // did not move is where the app put it.
+      if (dialog.ownerDocument.activeElement !== focusedBefore) {
+        hideRingBeforeInput(dialog);
       }
       triggerElementRef.current = null;
       // The synthetic popover close fires after the focus restore above,
@@ -260,6 +275,14 @@ export function useDrawerDialogPresence({
       returnFocusOnRemoval?.(triggerElementRef.current);
     };
   }, [dialogRef, isModal]);
+
+  return {
+    onFocusCapture: event => {
+      if (!isDrawerHostOpen(event.currentTarget, isModal)) {
+        noteFocusSource(event);
+      }
+    },
+  };
 }
 
 /**

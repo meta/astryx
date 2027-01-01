@@ -161,6 +161,15 @@ const EMPTY_EDITOR_STATE_JSON = JSON.stringify({
 
 const styles = stylex.create({
   wrapper: {
+    // Forced colors drop the focus ring, so this repeats the focus border over
+    // the border, which a `field-box` theme rule can remove, as Core's inputs do.
+    // No `none` default: an app's own `outline: none` would share its class and
+    // win over the forced-colors rule.
+    outline: {
+      default: null,
+      '@media (forced-colors: active)': '1px solid var(--_field-focus-border)',
+    },
+    outlineOffset: -1,
     // Establish a new container boundary so Toolbar's Section does not escape
     // padding inherited from an ancestor Section outside the editor field.
     '--container-padding-inline-start': '0px',
@@ -263,6 +272,17 @@ const styles = stylex.create({
     },
     boxShadow: {
       default: 'none',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
+    },
+    '--_field-focus-border': {
+      default: 'initial',
+      ':has([contenteditable][aria-disabled="true"]:focus-visible)': {
+        default: colorVars['--color-accent'],
+        '@media (forced-colors: active)': 'Highlight',
+      },
+    },
+    '--_field-focus-ring': {
+      default: 'initial',
       ':has([contenteditable][aria-disabled="true"]:focus-visible)': `inset 0px 0px 0px 2px ${colorVars['--color-accent-muted']}`,
     },
   },
@@ -632,6 +652,10 @@ export const RichTextEditor = function RichTextEditor({
   const labelID = useId();
   const descriptionID = useId();
   const statusMessageID = useId();
+  const ownThemeProps = themeProps('rich-text-editor', {
+    size,
+    status: status?.type ?? null,
+  });
   const placeholderID = useId();
   const counterID = useId();
   const tabEscapeHintID = useId();
@@ -743,10 +767,11 @@ export const RichTextEditor = function RichTextEditor({
       width={width}>
       <div
         {...mergeProps(
-          themeProps('rich-text-editor', {
-            size,
-            status: status?.type ?? null,
-          }),
+          {
+            ...ownThemeProps,
+            // Repeats Core's internal `withFieldBox`, which this package cannot import.
+            className: `${ownThemeProps.className} ${themeProps('field-box').className}`,
+          },
           stylex.props(
             inputWrapperStyles.base,
             inputWrapperStyles.textField,

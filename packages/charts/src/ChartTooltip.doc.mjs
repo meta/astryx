@@ -85,13 +85,13 @@ export const docs = {
         name: 'Hover indicator',
         required: false,
         description:
-          'Band highlight for bar series on a band scale, or a vertical crosshair otherwise.',
+          'Band highlight for bar series on a band scale, or a vertical crosshair otherwise. None on a chart that holds a series the built-in `heatmapGL` made.',
       },
       {
         name: 'Hover dot',
         required: false,
         description:
-          'Point marker for each eligible non-bar series at the hovered data index.',
+          'Point marker for each eligible non-bar series at the hovered data index. None on a chart that holds a series the built-in `heatmapGL` made.',
       },
     ],
   },
@@ -115,14 +115,14 @@ export const docs = {
       name: 'hoverIndicator',
       type: 'boolean',
       description:
-        'Marks the hovered x position in the grouped tooltip: a band highlight for bar series on a band scale, or a vertical crosshair for other series. In point mode (a dot-only chart hovered with a mouse or a pen) it draws nothing.',
+        'Marks the hovered x position in the grouped tooltip: a band highlight for bar series on a band scale, or a vertical crosshair for other series. In point mode (a dot-only chart hovered with a mouse or a pen) it draws nothing. On a chart that holds a series the built-in `heatmapGL` made, it draws nothing.',
       default: 'true',
     },
     {
       name: 'showHoverDots',
       type: 'boolean',
       description:
-        'Shows the highlight rings: a ring at each eligible non-bar series point at the hovered index, or, in point mode, the one ring at the picked dot.',
+        'Shows the highlight rings: a ring at each eligible non-bar series point at the hovered index, or, in point mode, the one ring at the picked dot. On a chart that holds a series the built-in `heatmapGL` made, it draws nothing.',
       default: 'true',
     },
     {
