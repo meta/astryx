@@ -589,7 +589,10 @@ layers use Layer rendering without joining Escape/platform dismissal.
 
 - **INV1 — Corrective portals preserve locality.** A context layer stays inline
   when safe and otherwise moves only outside the outermost unsafe ancestor
-  (see INV19 for renderer-managed DOM).
+  (see INV19 for renderer-managed DOM). The walk for that ancestor stops at a
+  native dialog and at the wrapper of a Theme that is not the page's root
+  (`component:Theme` FR5), so the layer stays inside that Theme and keeps its
+  theme.
 - **INV2 — Hosting and promotion are separate.** A React portal moves DOM. Native
   Popover or modal Dialog APIs control top-layer participation and modal
   boundaries.

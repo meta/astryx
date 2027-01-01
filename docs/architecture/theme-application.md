@@ -115,7 +115,10 @@ standard width map.
   and CSS scope. One exception: a theme's `reducedMotion: 'always'` also reaches
   every nested provider (`spec:AST-108` FR6).
 - **INV2 — Only root providers change `<html>`.** Nested providers stay local
-  and cannot change browser chrome or portal-wide theme identity. With several
+  and cannot change browser chrome or portal-wide theme identity. An outermost
+  provider that is not the page's root (`isPageRoot={false}`) stays local in
+  the same way and is not one of the page's root providers (`component:Theme`
+  FR5). With several
   root providers, as in separate React roots, the one that applied last owns
   `<html>`, and when it unmounts the latest of the others to apply writes
   `<html>` again (`component:Theme` FR4, DEC-2). A `system` root provider applies
