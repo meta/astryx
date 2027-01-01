@@ -821,6 +821,35 @@ describe('FileInput', () => {
       fireEvent.change(input, {target: {files: [file]}});
       expect(handleChange).toHaveBeenCalledWith(file);
     });
+
+    it.each([
+      ['*/*', 'image/png'],
+      ['*/*', ''],
+      ['*', 'image/png'],
+      ['*', ''],
+    ])(
+      'accepts any file when accept is %s (file type "%s")',
+      (accept, type) => {
+        const handleChange = vi.fn();
+        render(
+          <FileInput
+            label="Upload"
+            value={null}
+            onChange={handleChange}
+            accept={accept}
+          />,
+        );
+        const input = document.querySelector(
+          'input[type="file"]',
+        ) as HTMLInputElement;
+        const file = createFile('upload.bin', 100, type);
+        fireEvent.change(input, {target: {files: [file]}});
+        expect(handleChange).toHaveBeenCalledWith(file);
+        expect(
+          screen.queryByText(/is not an accepted file type/),
+        ).not.toBeInTheDocument();
+      },
+    );
   });
 
   describe('clear button', () => {
