@@ -76,6 +76,29 @@ async function openWithSelection(page: Page, story: string) {
     },
     {line: LINE, words: WORDS},
   );
+  // Lexical reads a selection that script sets on the asynchronous
+  // selectionchange event. An editor update that lands after a key has moved
+  // focus out puts focus back into the text, so wait until the editor's own
+  // selection holds the words before the first key.
+  await page.waitForFunction(words => {
+    const root = document.querySelector('[contenteditable="true"]') as
+      | (HTMLElement & {
+          __lexicalEditor?: {
+            getEditorState(): {
+              _selection: {getTextContent(): string} | null;
+              read<T>(callback: () => T): T;
+            };
+          };
+        })
+      | null;
+    const state = root?.__lexicalEditor?.getEditorState();
+    const selection = state?._selection;
+    return (
+      state != null &&
+      selection != null &&
+      state.read(() => selection.getTextContent()) === words
+    );
+  }, WORDS);
   return editor;
 }
 
