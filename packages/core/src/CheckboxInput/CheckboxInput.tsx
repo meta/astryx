@@ -447,6 +447,8 @@ export function CheckboxInput({
   const isIndeterminate = optimisticValue === 'indeterminate';
   const isChecked = optimisticValue === true;
 
+  const committedIndeterminateRef = useRef(isIndeterminate);
+
   // Sync the native indeterminate DOM property (can't be set via JSX
   // attribute). On a native checkbox this is the authoritative way to expose
   // the mixed state — a separate aria-checked="mixed" would be redundant and
@@ -454,6 +456,7 @@ export function CheckboxInput({
   const indeterminateRef = useCallback(
     (el: HTMLInputElement | null) => {
       if (el) {
+        committedIndeterminateRef.current = isIndeterminate;
         el.indeterminate = isIndeterminate;
       }
     },
@@ -567,7 +570,13 @@ export function CheckboxInput({
                 return;
               }
               const checked = e.target.checked;
-              onChange?.(checked, e);
+              try {
+                onChange?.(checked, e);
+              } finally {
+                // React restores `checked` when `value` stays mixed, not
+                // `indeterminate`.
+                e.target.indeterminate = committedIndeterminateRef.current;
+              }
               if (changeAction && !e.defaultPrevented) {
                 startTransition(async () => {
                   setOptimisticValue(checked);
