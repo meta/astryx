@@ -967,8 +967,12 @@ function blockEnd(
 function topLevelFences(opts: ResolvedOptions): {
   readonly open: boolean;
   read(lines: ReadonlyArray<string>, index: number): TopLevelFenceEvent;
-  /** Passes the display math at `index`, whose lines the caller read itself. */
-  passMath(lines: ReadonlyArray<string>, index: number): void;
+  /**
+   * Passes the display math at `index` and returns its last line. Returns
+   * `lines.length` while nothing closes a `$$` there, and null when the line
+   * belongs to another block.
+   */
+  passMath(lines: ReadonlyArray<string>, index: number): number | null;
 } {
   let fence = '';
   // Only built-in blocks count, so plugins are not asked about their syntax.
@@ -1025,11 +1029,16 @@ function topLevelFences(opts: ResolvedOptions): {
     passMath(lines, index) {
       readBlocksUpTo(lines, index);
       const math = matchDisplayMathBlock(lines, index);
-      // Math inside another block is passed with that block.
-      if (next === index && math != null) {
-        next = math.nextIndex;
-        atBoundary = true;
+      if (math == null) {
+        return lines[index].trim() === '$$' ? lines.length : null;
       }
+      // Math inside another block is passed with that block.
+      if (next !== index) {
+        return null;
+      }
+      next = math.nextIndex;
+      atBoundary = true;
+      return math.endLine;
     },
   };
 }
@@ -3434,8 +3443,9 @@ function readList(
   const baseIndent = getIndent(lines[startIndex]);
   // Ordered lists may use either '.' or ')' as the marker delimiter
   // (CommonMark 5.2). Capture which one this list starts with so its items
-  // must all share it — a change of delimiter starts a new list. Bullet lists likewise keep the bullet they start with — `-`, `*`, or
-  // `+` — and another bullet starts a new list (CommonMark 0.31 §5.3).
+  // must all share it — a change of delimiter starts a new list. Bullet
+  // lists likewise keep the bullet they start with — `-`, `*`, or `+` — and
+  // another bullet starts a new list (CommonMark 0.31 §5.3).
   const marker = lines[startIndex][lines[startIndex].search(/[-*+.)]/)];
   const itemPattern = new RegExp(
     `^ {${baseIndent}}${ordered ? '\\d+' : ''}\\${marker}(?: |\\r?$)`,
@@ -4389,6 +4399,7 @@ function findSettledBoundary(
   let lastBoundary = -1;
   let boundaryBeforeFence = -1;
   let boundaryBeforeMath = -1;
+  let boundaryBeforeOpenMath: number | null = null;
 
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++) {
     const line = lines[lineIndex];
@@ -4408,10 +4419,20 @@ function findSettledBoundary(
       if (state === 'inside') {
         continue;
       }
+      mathContainer = null;
+      // Top-level math runs to its closer, over quoted lines too.
+      const mathEnd = fences.passMath(lines, mathStartLine);
+      if (mathEnd != null && mathEnd < lines.length) {
+        lineIndex = mathEnd;
+        continue;
+      }
+      if (mathEnd != null) {
+        // A closer may still arrive, so nothing from the opener on is settled.
+        boundaryBeforeOpenMath ??= boundaryBeforeMath;
+      }
       // The list item or blockquote ended before a closer arrived. The parser
       // treats that unmatched opener literally, so resume ordinary boundary
       // detection on this first line outside the container.
-      mathContainer = null;
       suppressMathUntilBoundary = true;
     }
 
@@ -4449,11 +4470,13 @@ function findSettledBoundary(
   }
 
   return {
-    boundary: fences.open
-      ? boundaryBeforeFence
-      : mathContainer != null
-        ? boundaryBeforeMath
-        : lastBoundary,
+    boundary:
+      boundaryBeforeOpenMath ??
+      (fences.open
+        ? boundaryBeforeFence
+        : mathContainer != null
+          ? boundaryBeforeMath
+          : lastBoundary),
     openFence: fences.open,
     openMath: mathContainer != null,
   };
@@ -4706,7 +4729,12 @@ function trimOpenDisplayMath(text: string): string {
         continue;
       }
       mathContainer = null;
+      const mathEnd = fences.passMath(lines, mathStartLine);
       mathStartLine = -1;
+      if (mathEnd != null && mathEnd < lines.length) {
+        index = mathEnd;
+        continue;
+      }
       suppressMathUntilBoundary = true;
     }
 

@@ -241,6 +241,26 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
       'with nothing in it, above a marker and a fence',
       '$$\n$$\n-\n  ```\n\nend\n',
     ],
+    [
+      'with an item that holds a quote, above a fence',
+      '$$\n- b\n  > b\n$$\n  ```\nnpm test\n\nnpm run build\n  ```\n',
+    ],
+    [
+      'with a quoted line above an item, above a fence',
+      '$$\n> a\n- b\n$$\n  ```\nnpm test\n\nnpm run build\n  ```\n',
+    ],
+    [
+      'that closes right below a quoted line, above a fence',
+      '$$\n>\n$$\n- c\n   ```\n\n[z]\n',
+    ],
+    [
+      'with a quoted line and a blank line, below an item',
+      '- a\n\n$$\n> a\n\nb\n$$\n\nend\n',
+    ],
+    [
+      'with a quoted line and a blank line, under text',
+      'a\n$$\n> b\n\n$$\n\nend\n',
+    ],
   ])('streams display math %s to the full parse', (_, markdown) => {
     expectStreamsToFullParse(markdown, true);
   });
@@ -268,6 +288,11 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
 
   it('keeps an open fence below display math that holds an item', () => {
     const text = '$$\n- a\n$$\n  ```\n$$\nx';
+    expect(trimStreamingArtifacts(text, {math: true})).toBe(text);
+  });
+
+  it('keeps an open fence below display math that holds a quoted line', () => {
+    const text = '$$\n> a\n- b\n$$\n  ```\n$$\nx';
     expect(trimStreamingArtifacts(text, {math: true})).toBe(text);
   });
 
