@@ -101,7 +101,7 @@ deciding_specs: [spec:AST-038, spec:AST-059]
 
 This record describes the layer runtime shipped on current `main`, except
 INV14, INV15, and INV17, which state required ownership the runtime does
-not yet meet; Current gaps lists where it falls short. Other accepted but unimplemented
+not yet meet, and INV1's stop at a Theme with `isPageRoot={false}`; Current gaps lists where it falls short. Other accepted but unimplemented
 changes live in `spec:AST-003`; they are not current architecture.
 
 ## Purpose
@@ -590,10 +590,10 @@ layers use Layer rendering without joining Escape/platform dismissal.
 - **INV1 — Corrective portals preserve locality.** A context layer stays inline
   when safe and otherwise moves only outside the outermost unsafe ancestor
   (see INV19 for renderer-managed DOM). The walk for that ancestor stops at a
-  native dialog, and at the wrapper of a Theme that is not the page's root
-  (`component:Theme` FR5) unless a link, button, label or summary sits above
-  that wrapper; then the walk goes on and leaves that control, as for any
-  layer.
+  native dialog, and at the wrapper of an outermost Theme with
+  `isPageRoot={false}` (`component:Theme` FR5) unless a link, button, label or
+  summary sits above that wrapper; then the walk goes on and leaves that
+  control, as for any layer.
 - **INV2 — Hosting and promotion are separate.** A React portal moves DOM. Native
   Popover or modal Dialog APIs control top-layer participation and modal
   boundaries.
@@ -853,6 +853,9 @@ be updated only as that work ships.
 
 `spec:AST-003` does not cover INV21 or INV22; `spec:AST-059` DEC-9 and DEC-10
 govern them. It does not cover the INV7 gaps either.
+
+INV1 gap: the walk stops only at a native dialog; no Theme marks its wrapper
+as a stop yet (`component:Theme` FR5).
 
 INV11 gap: a StyleX build outside Core that resolves
 `Layer/layerViewportInset.stylex`, as a swizzled layer component imports it, to
