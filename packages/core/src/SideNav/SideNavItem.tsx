@@ -125,6 +125,21 @@ const styles = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
+  // A selected label opts out of forced colors. Under forced colors, Chromium
+  // paints a Canvas backplate behind text. HighlightText is often the Canvas
+  // color, so the label would vanish on the Highlight fill. The color is
+  // set too, so a disabled row's text color does not show through. Its
+  // twin is TopNavItem's `labelSelected`; change both together.
+  labelSelected: {
+    color: {
+      default: null,
+      '@media (forced-colors: active)': 'HighlightText',
+    },
+    forcedColorAdjust: {
+      default: null,
+      '@media (forced-colors: active)': 'none',
+    },
+  },
   endContent: {
     flexShrink: 0,
     display: 'flex',
@@ -881,7 +896,12 @@ export function SideNavItem({
           // `inherit` — see the collapsed path above.
           color: isSelected ? 'inherit' : isDisabled ? 'disabled' : 'secondary',
         })}
-      {!isCollapsed && <span {...stylex.props(styles.label)}>{label}</span>}
+      {!isCollapsed && (
+        <span
+          {...stylex.props(styles.label, isSelected && styles.labelSelected)}>
+          {label}
+        </span>
+      )}
       {!isCollapsed && isRenderable(endContent) && (
         <span {...stylex.props(styles.endContent)}>{endContent}</span>
       )}

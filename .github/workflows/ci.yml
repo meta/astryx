@@ -63,12 +63,11 @@ permissions: {}
 # dispatches keep longer limits; macOS-only `test-native-swift` keeps 30). Split
 # a job that nears the limit (shard, scope, cache); do not raise it.
 #
-# A git fetch can hang in actions/checkout. A shallow checkout therefore stops
-# after five minutes (four in a job of ten minutes), runs once more when its
-# first try failed, and the job stops with "checkout failed twice" when both
-# tries failed. A checkout in a job of eight minutes or less, and a
-# full-history checkout, keep one try: their jobs have no time for a second
-# (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
+# A git fetch can hang in actions/checkout, and a hung fetch never finishes by
+# itself. A shallow checkout therefore stops after two minutes (one in a job of
+# eight minutes or less), runs once more when its first try failed, and the job
+# stops with "checkout failed twice" when both tries failed. A full-history
+# checkout keeps one try (ci-checkout-timeout.test.mjs owns the bounds). Before a second try, a step
 # clears the folder the first try left, the workspace included
 # (CLEAR_FIRST_TRY, below). No step after a workspace clear reads what an
 # earlier step put in the workspace (ci-workspace-clear.test.mjs).
@@ -224,7 +223,7 @@ jobs:
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # scripts/lib brings the scripts/ files beside it too: the Node leg
@@ -248,7 +247,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -398,7 +397,7 @@ jobs:
       - name: Check out the admission action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # .github/scripts/lib brings the .github/scripts files beside it, the
@@ -414,7 +413,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -522,12 +521,36 @@ jobs:
       pull-requests: read
     steps:
       - name: Check out the superseded-runs action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
           path: .superseded-runs
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .superseded-runs || true
+
+      - name: Check out the superseded-runs action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/actions/superseded-runs
+          path: .superseded-runs
+          persist-credentials: false
+
+      - &stop-when-the-checkout-failed-twice-8
+        name: Stop when the checkout failed twice
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped' && steps.checkout_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Cancel runs for a superseded head
         uses: ./.superseded-runs/.github/actions/superseded-runs
@@ -877,8 +900,10 @@ jobs:
       held_reason: ${{ steps.caps.outputs.reason }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           # .github/scripts/lib brings the .github/scripts files beside it, the
           # ones the release-critical label check reads (run-labels.cjs and
@@ -889,6 +914,29 @@ jobs:
             .github/scripts/lib
           path: .test-scope
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # .github/scripts/lib brings the .github/scripts files beside it, the
+          # ones the release-critical label check reads (run-labels.cjs and
+          # review-signal-decision.cjs).
+          sparse-checkout: |
+            .github/actions/test-scope
+            .github/actions/heavy-caps
+            .github/scripts/lib
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this push's scope
         id: scope
@@ -944,7 +992,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -961,7 +1009,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -989,7 +1037,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &clear-workspace-after-checkout-2
@@ -1001,7 +1049,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -1141,7 +1189,7 @@ jobs:
         name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &clear-workspace-after-checkout
@@ -1154,7 +1202,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice
@@ -1233,7 +1281,7 @@ jobs:
         id: checkout
         if: env.WITHHELD == '' && (github.event_name == 'pull_request')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
@@ -1250,7 +1298,7 @@ jobs:
         id: checkout_again
         if: env.WITHHELD == '' && ((github.event_name == 'pull_request') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/superseded-runs
@@ -1374,7 +1422,7 @@ jobs:
         id: checkout_3
         if: steps.mode.outputs.mode == 'list'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1386,7 +1434,7 @@ jobs:
         id: checkout_3_again
         if: (steps.mode.outputs.mode == 'list') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1508,7 +1556,7 @@ jobs:
         id: checkout_2
         if: matrix.shard == 1 && steps.scope.outputs.spec_only == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1519,7 +1567,7 @@ jobs:
         id: checkout_2_again
         if: (matrix.shard == 1 && steps.scope.outputs.spec_only == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1562,7 +1610,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1576,7 +1624,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1708,7 +1756,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-3
@@ -1716,7 +1764,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -1781,7 +1829,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -1789,7 +1837,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - &stop-when-the-checkout-failed-twice-4
@@ -1925,7 +1973,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -1935,7 +1983,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2050,7 +2098,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2060,7 +2108,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2195,7 +2243,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2208,7 +2256,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2221,7 +2269,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2231,7 +2279,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2272,7 +2320,7 @@ jobs:
       - name: Check out the repository
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2282,7 +2330,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -2369,12 +2417,33 @@ jobs:
     steps:
       - &check-out-the-scope-action-3
         name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
           path: .test-scope
           persist-credentials: false
+
+      - &check-out-the-scope-action-3-clear
+        name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .test-scope || true
+
+      - &check-out-the-scope-action-3-second-try
+        name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: .github/actions/test-scope
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide whether native Swift changed
         id: scope
@@ -2424,7 +2493,7 @@ jobs:
         id: checkout
         if: needs.native-swift-runner.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2432,7 +2501,7 @@ jobs:
         id: checkout_again
         if: (needs.native-swift-runner.outputs.applies == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2491,6 +2560,12 @@ jobs:
       android: ${{ steps.android.outputs.applies == 'true' || steps.android.outputs.rn_only == 'true' && steps.android.outputs.touches == 'true' }}
     steps:
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide whether React Native changed
         id: js
         uses: ./.test-scope/.github/actions/test-scope
@@ -2544,7 +2619,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.js == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2552,7 +2627,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.js == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2595,7 +2670,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.ios == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2603,7 +2678,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.ios == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2647,7 +2722,7 @@ jobs:
         id: checkout
         if: needs.react-native-runner.outputs.android == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout
@@ -2655,7 +2730,7 @@ jobs:
         id: checkout_again
         if: (needs.react-native-runner.outputs.android == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -2765,12 +2840,31 @@ jobs:
       contents: read
     steps:
       - name: Check out the base
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 1
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - name: Check out the base (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
@@ -2903,7 +2997,7 @@ jobs:
         if: env.WITHHELD == ''
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2918,7 +3012,7 @@ jobs:
         id: checkout_2_again
         if: env.WITHHELD == '' && (steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/actions/test-scope
@@ -2957,7 +3051,7 @@ jobs:
         id: checkout_3
         if: env.WITHHELD == '' && (steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-3
@@ -2965,7 +3059,7 @@ jobs:
         id: checkout_3_again
         if: env.WITHHELD == '' && ((steps.scope.outputs.spec_only != 'true' || steps.scope.outputs.release_bump == 'true' || steps.scope.outputs.times_only == 'true' || steps.scope.outputs.docs_only == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped')
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -3098,8 +3192,10 @@ jobs:
       swizzle: ${{ steps.decide.outputs.swizzle }}
     steps:
       - name: Check out the decision script
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github/scripts/run-labels.cjs
@@ -3107,6 +3203,26 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .run-labels
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .run-labels || true
+
+      - name: Check out the decision script (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github/scripts/run-labels.cjs
+            .github/scripts/review-signal-decision.cjs
+          sparse-checkout-cone-mode: false
+          path: .run-labels
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide which suites run
         id: decide
@@ -3182,7 +3298,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # Component evidence artifacts are named for and reviewed at the PR
@@ -3199,7 +3315,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3833,7 +3949,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -3843,7 +3959,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4007,7 +4123,7 @@ jobs:
       - name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -4017,7 +4133,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
         continue-on-error: true
         with:
           fetch-depth: 2
@@ -4089,7 +4205,7 @@ jobs:
         name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4100,7 +4216,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4218,7 +4334,7 @@ jobs:
         name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4229,7 +4345,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4374,7 +4490,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.has_components == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4384,7 +4500,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.has_components == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 4
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4457,7 +4573,7 @@ jobs:
         id: checkout
         if: env.RUNS == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4467,7 +4583,7 @@ jobs:
         id: checkout_again
         if: (env.RUNS == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -4744,8 +4860,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -4756,12 +4873,16 @@ jobs:
       chromium: ${{ steps.matrix.outputs.chromium }}
       webkit: ${{ steps.matrix.outputs.webkit }}
       chromium_specs: ${{ steps.select-chromium.outputs.specs }}
+      # The one WebKit selection every WebKit leg plans from (a JSON list).
+      webkit_specs: ${{ steps.count-webkit.outputs.specs }}
       # Whether pr-firefox-hover runs (true when the scope cannot be decided).
       firefox: ${{ steps.scope-firefox.outputs.applies }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
           # spec, so the leg count reads the specs from this checkout's one
@@ -4783,6 +4904,38 @@ jobs:
           sparse-checkout-cone-mode: false
           path: .test-scope
           persist-credentials: false
+
+      - *check-out-the-scope-action-3-clear
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # The cone of the three folders, written out, plus every interaction
+          # spec, so the leg count reads the specs from this checkout's one
+          # fetch instead of one network fetch a spec.
+          sparse-checkout: |
+            /*
+            !/*/
+            /.github/
+            !/.github/*/
+            /.github/actions/
+            !/.github/actions/*/
+            /scripts/
+            !/scripts/*/
+            /.github/actions/test-scope/
+            /.github/scripts/
+            /scripts/lib/
+            *.interaction.browser.spec.ts
+            /packages/core/src/gestures/__tests__/browser/*.browser.spec.ts
+          sparse-checkout-cone-mode: false
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide the Chromium proofs' scope
         id: scope-chromium
@@ -4952,12 +5105,26 @@ jobs:
           if [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
+            # A motion change also runs the specs of the components whose code
+            # reaches it, which the import graph finds in the packages' sources.
+            ROOT=()
+            if [ -n "${CHANGED_FILES:-}" ] && grep -q '^packages/core/src/motion/' "$CHANGED_FILES" 2>/dev/null; then
+              mapfile -t SOURCES < <(grep -oE '^packages/[^/]+/src/' "$RUNNER_TEMP/interaction-legs/listed.txt" | sort -u)
+              if git -C .test-scope sparse-checkout add "${SOURCES[@]}"; then
+                ROOT=(--root .test-scope)
+              else
+                echo "::warning title=Motion specs not planned::The package sources could not be fetched, so a motion change runs only this lane's own paths here."
+              fi
+            fi
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
               --listed "$RUNNER_TEMP/interaction-legs/listed.txt" \
-              "${CHANGED[@]}" \
+              "${CHANGED[@]}" "${ROOT[@]}" \
               --shared "$WEBKIT_SHARED_PATHS" \
               -- "${SPEC_PATHS[@]}" > "$selected"
           fi
+          # Every WebKit leg plans from this one list, so the legs split the
+          # same proofs whatever each leg's own checkout could fetch.
+          printf 'specs=%s\n' "$(node -e 'console.log(JSON.stringify(require("node:fs").readFileSync(process.argv[1], "utf8").split("\n").filter(Boolean)))' "$selected")" >> "$GITHUB_OUTPUT"
           if [ ! -s "$selected" ]; then
             echo "No WebKit interaction proof covers this change: it touches no shared touch code, no interaction spec, and no component folder that holds one."
             printf 'count=0\nruns=false\nleg=%s\n' "1" >> "$GITHUB_OUTPUT"
@@ -5039,7 +5206,7 @@ jobs:
         name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
@@ -5069,7 +5236,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           # The cone of the three folders, written out, plus every interaction
@@ -5203,7 +5370,7 @@ jobs:
         id: checkout_3
         if: steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5214,7 +5381,7 @@ jobs:
         id: checkout_3_again
         if: (steps.scope.outputs.applies == 'true' && steps.legs.outputs.runs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5406,8 +5573,9 @@ jobs:
       # The weekly full WebKit run on main (webkit-weekly.yml).
       WEBKIT_WEEKLY: ${{ github.event_name == 'workflow_dispatch' && inputs.operation == 'webkit-weekly' }}
       # The specs a shared-code change runs. Besides them, a change runs each
-      # interaction spec it edits, and every interaction spec in a component
-      # folder whose code it changes (`playwright-legs.mjs select`).
+      # interaction spec it edits, every interaction spec in a component
+      # folder whose code it changes, and, for a motion change, every spec of
+      # a component whose code reaches it (`playwright-legs.mjs select`).
       WEBKIT_SPEC_PATHS: >-
         packages/core/src/gestures/
         packages/core/src/motion/__tests__/animatedLayout.interaction
@@ -5483,6 +5651,7 @@ jobs:
         env:
           CHANGED_FILES: ${{ steps.scope.outputs.changed_files_path }}
           LAB_SPECS: ${{ steps.scope.outputs.lab_specs_path }}
+          WEBKIT_SPECS: ${{ needs.interaction-legs.outputs.webkit_specs }}
         run: |
           if [ "${WEBKIT_ALL_SPECS:-}" = true ]; then SPEC_PATHS=(packages/ internal/); else read -ra SPEC_PATHS <<< "$WEBKIT_SPEC_PATHS"; fi
           # With every spec planned, the changed files add nothing. Leave them
@@ -5491,8 +5660,14 @@ jobs:
           if [ "${WEBKIT_ALL_SPECS:-}" = true ]; then CHANGED=(); fi
           git -C .test-scope ls-tree -r --name-only HEAD > "$RUNNER_TEMP/interaction-legs/listed.txt"
           selected="$RUNNER_TEMP/interaction-legs/selected.txt"
+          # Every leg plans the one selection interaction-legs made, so the
+          # legs split the same proofs. Without it (its count failed, or a
+          # workflow run without that output), each leg selects the lane's own
+          # paths as before; no leg fetches sources or reads the import graph.
+          if [ -n "${WEBKIT_SPECS:-}" ] && node -e 'for (const file of JSON.parse(process.env.WEBKIT_SPECS)) console.log(file)' > "$selected"; then
+            echo "WebKit selection from interaction-legs: $(wc -l < "$selected" | tr -d ' ') entries."
           # A Lab-only change runs only the interaction specs it edits.
-          if [ -n "${LAB_SPECS:-}" ]; then
+          elif [ -n "${LAB_SPECS:-}" ]; then
             cp "$LAB_SPECS" "$selected"
           else
             node "$RUNNER_TEMP/interaction-legs/.github/scripts/playwright-legs.mjs" select \
@@ -5673,7 +5848,7 @@ jobs:
         name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.sha }}
@@ -5685,7 +5860,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.sha }}
@@ -5833,7 +6008,7 @@ jobs:
       - name: Checkout
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5844,7 +6019,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -5975,7 +6150,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -5983,7 +6158,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.docsite_only != 'true' && steps.scope.outputs.spec_only != 'true' && steps.scope.outputs.tooling_only != 'true' && steps.scope.outputs.lab_only != 'true' && steps.scope.outputs.rn_only != 'true' && steps.part.outputs.run == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - name: Stop when the checkout failed twice
@@ -6062,7 +6237,7 @@ jobs:
         name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *clear-workspace-after-checkout-2
@@ -6071,7 +6246,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
 
       - *stop-when-the-checkout-failed-twice-6
@@ -6105,9 +6280,9 @@ jobs:
       # main's accepted pixel changes as its own.
       - name: Check out the head's visual baseline
         id: checkout_3
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6122,9 +6297,9 @@ jobs:
 
       - name: Check out the head's visual baseline (second try)
         id: checkout_3_again
-        if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
+        if: (steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6133,19 +6308,19 @@ jobs:
           persist-credentials: false
 
       - name: Stop when the checkout failed twice
-        if: (steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
+        if: (steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped' && steps.checkout_3_again.outcome != 'success'
         run: |
           echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
           exit 1
 
       - name: Setup Node and pnpm
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: ./.github/actions/setup
         with:
           install: 'false'
 
       - name: Download Storybook artifact
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/download-artifact@v8
         with:
           name: storybook-${{ needs.build-storybook.outputs.short_hash }}
@@ -6154,19 +6329,97 @@ jobs:
       # The artifact carries the themes and the Core dist they import, built
       # at this commit. If it is missing, the gate builds Core and the themes.
       - name: Download built themes and core
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
         continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: dists-${{ needs.build-storybook.outputs.short_hash }}
           path: packages
 
+      - name: Download analysis artifact
+        if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual != 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: pr-analysis
+
+      - name: Install dependencies
+        if: steps.visual-scope.outputs.has_stable_visual == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # Which visual plan this pull request runs: the focused check of its
+      # touched Core components and their reverse dependents, or the whole plan
+      # when the change is broad, its sources need full audits, nothing in its
+      # scope has a stable story, its touched components have nothing to
+      # capture yet, or the focused plan is over budget
+      # (spec:AST-030 FR13). The scout and pr-visual decide with this one step,
+      # so the scout shards run exactly when pr-visual needs the whole plan:
+      # pr-visual cannot scout every story itself inside its budget.
+      - &decide-the-visual-plan
+        name: Decide the visual plan
+        id: visual-plan
+        if: steps.visual-scope.outputs.has_stable_visual == 'true' && (github.event_name != 'pull_request' || needs.run-labels.outputs.visual == 'true')
+        env:
+          BROAD_STABLE_VISUAL: ${{ steps.visual-scope.outputs.broad_stable_visual }}
+          ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -eu
+          whole_plan() {
+            echo "The whole visual plan runs: $1"
+            printf 'command=release\nscope_args=\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          }
+          if [ "${{ github.event_name }}" != pull_request ]; then whole_plan 'not a pull request'; fi
+          if [ "$BROAD_STABLE_VISUAL" = true ]; then whole_plan 'a broad change'; fi
+          # Component names are not globally unique; use their package identity.
+          TOUCHED=$(jq -r '. as $root | [(.newComponents + .modifiedComponents)[] | select($root.componentStats[.].package == "@astryxdesign/core")] | unique | join(",")' analysis.json)
+          # Reverse dependents by folder: the folders of the components RTL
+          # audits (spec:AST-030 FR13).
+          DEPENDENTS=$(jq -r '[(.dependentComponentFolders // [])[] | select(startswith("core/")) | ltrimstr("core/")] | unique | join(",")' analysis.json)
+          THEMES=$(jq -r '(.changedStableThemes // []) | join(",")' analysis.json)
+          # Sources no build decided, or a full-suite change, audit the whole
+          # plan (spec:AST-030 FR13).
+          if [ "$(jq -r '.forceFullComponentAudits == true' analysis.json)" = true ]; then
+            whole_plan 'sources no build decided, or a full-suite change'
+          fi
+          echo "Stable Core components: ${TOUCHED:-none}"
+          echo "Stable Core reverse dependents: ${DEPENDENTS:-none}"
+          echo "Stable themes: ${THEMES:-none}"
+          # Only non-empty values go into the scope: the step output joins it with spaces, and the
+          # gate step's read drops an empty word, which would shift the next flag into its place.
+          COMPONENT_ARGS=()
+          if [ -n "$TOUCHED" ]; then COMPONENT_ARGS=(--components "$TOUCHED"); fi
+          DEPENDENT_ARGS=()
+          if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi
+          if [ -n "$TOUCHED$DEPENDENTS" ] && [ -n "$THEMES" ]; then
+            SCOPE_ARGS=(--tiers 'component,theme-matrix' ${COMPONENT_ARGS[@]+"${COMPONENT_ARGS[@]}"} ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --themes "$THEMES")
+          elif [ -n "$TOUCHED$DEPENDENTS" ]; then
+            SCOPE_ARGS=(--tiers component ${COMPONENT_ARGS[@]+"${COMPONENT_ARGS[@]}"} ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)
+          elif [ -n "$THEMES" ]; then
+            SCOPE_ARGS=(--tiers theme-matrix --themes "$THEMES")
+          else
+            whole_plan 'no touched component, reverse dependent or theme'
+          fi
+          set +e
+          node .github/scripts/visual-gate/gate.mjs budget \
+            --storybook-dir apps/storybook/dist \
+            --baseline .head-visual-baseline/.github/visual-baseline \
+            "${SCOPE_ARGS[@]}"
+          code=$?
+          set -e
+          case "$code" in
+            0) ;;
+            3) whole_plan 'the focused plan has no stable story or is over budget' ;;
+            *) exit "$code" ;;
+          esac
+          printf 'command=check\nscope_args=%s\n' "${SCOPE_ARGS[*]}" >> "$GITHUB_OUTPUT"
+
       - name: Install Playwright
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
-        run: pnpm install --frozen-lockfile && npx playwright install chromium
+        if: steps.visual-plan.outputs.command == 'release'
+        run: npx playwright install chromium
 
       - name: Scout this shard of the release plan
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-plan.outputs.command == 'release'
         run: |
           node .github/scripts/visual-gate/gate.mjs scout \
             --storybook-dir apps/storybook/dist \
@@ -6176,7 +6429,7 @@ jobs:
             --observations-out ".visual-scout/observations-${{ matrix.shard }}.json"
 
       - name: Upload scout shard
-        if: steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'
+        if: steps.visual-plan.outputs.command == 'release'
         uses: actions/upload-artifact@v7
         with:
           name: visual-scout-${{ needs.build-storybook.outputs.short_hash }}-${{ matrix.shard }}
@@ -6246,7 +6499,7 @@ jobs:
         id: checkout_3
         if: github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6259,7 +6512,7 @@ jobs:
         id: checkout_3_again
         if: (github.event_name == 'pull_request' && steps.visual-scope.outputs.has_stable_visual == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -6344,47 +6597,22 @@ jobs:
       # The reviewed baseline is versioned with the code so CI never depends on
       # mutable website storage. Baseline refreshes remain separate reviewable PRs.
 
+      # The same step the scout decided with (above): pr-visual runs the plan
+      # it names, with the scout's shards when it is the whole plan.
+      - *decide-the-visual-plan
+
       - name: Run the visual gate for the touched components
         id: visual
         if: (github.event_name == 'pull_request' && needs.run-labels.outputs.visual == 'true') && steps.visual-scope.outputs.has_stable_visual == 'true'
         env:
-          BROAD_STABLE_VISUAL: ${{ steps.visual-scope.outputs.broad_stable_visual }}
+          COMMAND: ${{ steps.visual-plan.outputs.command }}
+          SCOPE_ARGS_LINE: ${{ steps.visual-plan.outputs.scope_args }}
           ASTRYX_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           ASTRYX_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -eu
-          # Component names are not globally unique; use their package identity.
-          TOUCHED=$(jq -r '. as $root | [(.newComponents + .modifiedComponents)[] | select($root.componentStats[.].package == "@astryxdesign/core")] | unique | join(",")' analysis.json)
-          # Reverse dependents by folder: the folders of the components RTL
-          # audits (spec:AST-030 FR13).
-          DEPENDENTS=$(jq -r '[(.dependentComponentFolders // [])[] | select(startswith("core/")) | ltrimstr("core/")] | unique | join(",")' analysis.json)
-          COMPONENTS="$TOUCHED"
-          DEPENDENT_ARGS=()
-          if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi
-          THEMES=$(jq -r '(.changedStableThemes // []) | join(",")' analysis.json)
-          COMMAND=check
-          # Sources no build decided, or a full-suite change, audit the whole
-          # plan (spec:AST-030 FR13).
-          FORCE_FULL_AUDITS=$(jq -r '.forceFullComponentAudits == true' analysis.json)
-          if [ "$BROAD_STABLE_VISUAL" = 'true' ] || [ "$FORCE_FULL_AUDITS" = 'true' ]; then
-            COMMAND=release
-            SCOPE_ARGS=()
-          elif [ -n "$COMPONENTS$DEPENDENTS" ] && [ -n "$THEMES" ]; then
-            SCOPE_ARGS=(--tiers 'component,theme-matrix' --components "$COMPONENTS" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --themes "$THEMES")
-          elif [ -n "$COMPONENTS$DEPENDENTS" ]; then
-            SCOPE_ARGS=(--tiers component --components "$COMPONENTS" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)
-          elif [ -n "$THEMES" ]; then
-            SCOPE_ARGS=(--tiers theme-matrix --themes "$THEMES")
-          else
-            # Broad changes stay with this owner: the canonical full plan has
-            # no focused-component review ceiling and no deferred backup gate.
-            COMMAND=release
-            SCOPE_ARGS=()
-          fi
-
-          echo "Stable Core components: ${COMPONENTS:-none}"
-          echo "Stable Core reverse dependents: ${DEPENDENTS:-none}"
-          echo "Stable themes: ${THEMES:-none}"
+          SCOPE_ARGS=()
+          if [ -n "$SCOPE_ARGS_LINE" ]; then read -ra SCOPE_ARGS <<< "$SCOPE_ARGS_LINE"; fi
           OBS_ARGS=()
           if [ -d .visual-scout ]; then OBS_ARGS=(--observation-shards .visual-scout); fi
           run_gate() {
@@ -7032,9 +7260,34 @@ jobs:
       # the step reads the PR's file list and the base's trusted classifiers.
       # Outside a pull request every audit applies in full.
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - *decide-this-job-s-component-scope
       - uses: actions/checkout@v7
-        timeout-minutes: 3
+        id: checkout_2
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - uses: actions/checkout@v7
+        id: checkout_2_again
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        name: Checkout (second try)
+        timeout-minutes: 1
+        continue-on-error: true
+
+      - name: Stop when the checkout failed twice
+        if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Download applicable RTL shard reports
         if: (steps.scope.outputs.has_rtl_components == 'true' || steps.scope.outputs.has_rtl_harness == 'true' || steps.scope.outputs.force_full_component_audits == 'true')
@@ -7093,7 +7346,7 @@ jobs:
       - name: Checkout
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7103,7 +7356,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7115,7 +7368,7 @@ jobs:
       - name: Check out the head's accessibility baseline
         id: checkout_3
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -7134,7 +7387,7 @@ jobs:
         id: checkout_3_again
         if: steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha }}
@@ -7349,7 +7602,7 @@ jobs:
       - name: Check out the scope action
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7363,7 +7616,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -7407,7 +7660,7 @@ jobs:
         id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7417,7 +7670,7 @@ jobs:
         id: checkout_2_again
         if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           persist-credentials: false
@@ -7515,7 +7768,7 @@ jobs:
         id: checkout_3
         if: steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7526,7 +7779,7 @@ jobs:
         id: checkout_3_again
         if: (steps.touched.outputs.contract_owners != '' || steps.touched.outputs.contract_shared != '' || steps.specs.outputs.has_specs == 'true') && steps.checkout_3.outcome != 'success' && steps.checkout_3.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7634,14 +7887,33 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
       - name: Check out the scope action
+        id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github/actions/test-scope
             .github/scripts
           path: .test-scope
           persist-credentials: false
+
+      - *check-out-the-scope-action-3-clear
+
+      - name: Check out the scope action (second try)
+        id: checkout_again
+        if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github/actions/test-scope
+            .github/scripts
+          path: .test-scope
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-8
 
       - name: Decide this job's scope
         id: scope
@@ -7660,9 +7932,11 @@ jobs:
       # The merge commit's package and harness sources for the import graph,
       # its stories for the visits, and the visit map and recorded times.
       - name: Check out the merge commit's sources
+        id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           sparse-checkout: |
             .github
@@ -7672,6 +7946,33 @@ jobs:
             apps/storybook/stories
           path: .plan
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - .plan || true
+
+      - name: Check out the merge commit's sources (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          sparse-checkout: |
+            .github
+            scripts/lib
+            packages
+            internal
+            apps/storybook/stories
+          path: .plan
+          persist-credentials: false
+
+      - &stop-when-the-checkout-failed-twice-10
+        name: Stop when the checkout failed twice
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped' && steps.checkout_2_again.outcome != 'success'
+        run: |
+          echo "::error title=Checkout failed twice::checkout failed twice: neither try succeeded within its time bound; the two checkout steps above show why."
+          exit 1
 
       - name: Plan the release specs
         id: plan
@@ -7723,7 +8024,7 @@ jobs:
       - name: Check out the workflow's scripts
         id: checkout
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts
@@ -7735,7 +8036,7 @@ jobs:
         id: checkout_again
         if: steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: .github/scripts
@@ -7765,7 +8066,7 @@ jobs:
       - name: Check out the head that built the Storybook
         id: checkout_2
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7776,7 +8077,7 @@ jobs:
         id: checkout_2_again
         if: steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -7912,6 +8213,12 @@ jobs:
       complete: ${{ steps.plan.outputs.complete || 'true' }}
     steps:
       - *check-out-the-scope-action-3
+
+      - *check-out-the-scope-action-3-clear
+
+      - *check-out-the-scope-action-3-second-try
+
+      - *stop-when-the-checkout-failed-twice-8
       - name: Decide this job's scope
         id: scope
         uses: ./.test-scope/.github/actions/test-scope
@@ -7935,11 +8242,28 @@ jobs:
       # The planner, the primitive list, the import graph and the recorded
       # times all come from the merge commit.
       - name: Check out the planner
+        id: checkout_2
         if: steps.scope.outputs.applies == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 3
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           persist-credentials: false
+
+      - name: Clear the first try's folder
+        if: steps.checkout_2.outcome == 'failure'
+        run: bash -c "$CLEAR_FIRST_TRY" - . || true
+
+      - name: Check out the planner (second try)
+        id: checkout_2_again
+        if: (steps.scope.outputs.applies == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
+        uses: actions/checkout@v7
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+
+      - *stop-when-the-checkout-failed-twice-10
 
       # Without the list a changed primitive would go unseen and its
       # dependents' audits would not run.
@@ -8046,7 +8370,7 @@ jobs:
         id: checkout
         if: steps.leg.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -8060,7 +8384,7 @@ jobs:
         id: checkout_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout.outcome != 'success' && steps.checkout.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           sparse-checkout: |
@@ -8086,7 +8410,7 @@ jobs:
         id: checkout_2
         if: steps.leg.outputs.runs == 'true'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -8097,7 +8421,7 @@ jobs:
         id: checkout_2_again
         if: (steps.leg.outputs.runs == 'true') && steps.checkout_2.outcome != 'success' && steps.checkout_2.outcome != 'skipped'
         uses: actions/checkout@v7
-        timeout-minutes: 5
+        timeout-minutes: 2
         continue-on-error: true
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}

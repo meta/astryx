@@ -400,6 +400,8 @@ Edit `targets.json`, keeping it sorted by `component`, then `storyId`, so parall
   "setup": {
     "args": {"position": "start"}, // optional: drive Storybook args
     "click": "img", // optional: reveal the target after args settle
+    "type": "Some words", // optional: typed after the clicks
+    "press": "Shift+Home", // optional: key(s) pressed after typing, e.g. to select
   },
   "selectors": {
     "prev": "button[aria-label=\"Prev\"]", // D2

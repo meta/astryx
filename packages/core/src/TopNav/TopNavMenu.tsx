@@ -384,6 +384,7 @@ export function TopNavMenu({
   onClick: onClickProp,
   onMouseEnter: onMouseEnterProp,
   onMouseLeave: onMouseLeaveProp,
+  onKeyDown: onKeyDownProp,
   ...rest
 }: TopNavMenuProps) {
   if (process.env.NODE_ENV !== 'production' && !Array.isArray(items)) {
@@ -415,18 +416,24 @@ export function TopNavMenu({
     role: 'none',
   });
 
-  const {triggerProps, contentProps, menuRef, setTriggerEl, close} =
-    useMenuHover<HTMLDivElement>({
-      show: popover.show,
-      hide: popover.hide,
-      isOpen: popover.isOpen,
-      isEnabled: true,
-      showDelay: delay,
-      hideDelay,
-      // Trigger sits outside an auto popover; the invoker relationship exempts
-      // it from light dismiss.
-      popoverId: popover.id,
-    });
+  const {
+    triggerProps,
+    contentProps,
+    menuRef,
+    setTriggerEl,
+    close,
+    onTriggerKeyDown,
+  } = useMenuHover<HTMLDivElement>({
+    show: popover.show,
+    hide: popover.hide,
+    isOpen: popover.isOpen,
+    isEnabled: true,
+    showDelay: delay,
+    hideDelay,
+    // Trigger sits outside an auto popover; the invoker relationship exempts
+    // it from light dismiss.
+    popoverId: popover.id,
+  });
 
   const setTriggerRef = useMergedRefs<HTMLButtonElement>(
     triggerButtonRef,
@@ -519,6 +526,7 @@ export function TopNavMenu({
           ref={ref}
           type="button"
           {...rest}
+          onKeyDown={onKeyDownProp}
           onMouseEnter={onMouseEnterProp}
           onMouseLeave={onMouseLeaveProp}
           onClick={composeEventHandlers(onClickProp, () =>
@@ -609,6 +617,7 @@ export function TopNavMenu({
         {...popover.triggerProps}
         {...triggerProps}
         onClick={composeEventHandlers(onClickProp, triggerProps.onClick)}
+        onKeyDown={composeEventHandlers(onKeyDownProp, onTriggerKeyDown)}
         onMouseEnter={composeEventHandlers(
           onMouseEnterProp,
           triggerProps.onMouseEnter,

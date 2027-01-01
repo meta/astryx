@@ -6,9 +6,12 @@ import {
   Card,
   HStack,
   Table,
+  Text,
   VStack,
   pixel,
+  tableAccessibilityGrid,
   useTableColumnsVirtualization,
+  useTableHeaderGroups,
   useTableInfiniteScroll,
   useTableRowIndex,
   useTableRowsVirtualization,
@@ -108,8 +111,8 @@ function FallbackInCard() {
     rowHeight: 56,
     initialViewportHeight: 400,
   });
-  // Wrapped text is not fixed-height, so the Table renders every row, in a
-  // scroll area inside the Card's 400px.
+  // A caller's row offset turns windowing off, so the Table renders every
+  // row, in a scroll area inside the Card's 400px.
   return (
     <Card height={400}>
       <Table
@@ -120,7 +123,7 @@ function FallbackInCard() {
         ]}
         idKey="id"
         virtualization={virtualization}
-        textOverflow="wrap"
+        rowIndexStart={1}
       />
     </Card>
   );
@@ -146,7 +149,7 @@ function FallbackLoading({isInCard}: {isInCard: boolean}) {
     rowHeight: 56,
     initialViewportHeight: 400,
   });
-  // Wrapped text falls back to full rendering. The next page loads when the
+  // A row offset falls back to full rendering. The next page loads when the
   // Load more row reaches the browser viewport, inside the Card's scroll area
   // when there is one.
   const table = (
@@ -158,7 +161,7 @@ function FallbackLoading({isInCard}: {isInCard: boolean}) {
       ]}
       idKey="id"
       virtualization={virtualization}
-      textOverflow="wrap"
+      rowIndexStart={1}
       plugins={{loading}}
     />
   );
@@ -210,6 +213,52 @@ function ColumnWindowingExample() {
 }
 export const ColumnWindowing: StoryObj = {
   render: () => <ColumnWindowingExample />,
+};
+
+// Each block of ten metrics shares a group header; the name column has none.
+// The last block holds Metric 291 to Metric 299.
+function metricBlock(index: number) {
+  const first = Math.floor((index - 1) / 10) * 10 + 1;
+  const last = Math.min(first + 9, wideColumns.length - 1);
+  return {key: `block${first}`, header: `Metrics ${first}-${last}`};
+}
+const groupedColumns: TableColumn<WideRow>[] = wideColumns.map(
+  (column, index) =>
+    index === 0 ? column : {...column, headerGroups: [metricBlock(index)]},
+);
+
+function ColumnWindowingHeaderGroupsExample({
+  isGrid = false,
+}: {
+  isGrid?: boolean;
+}) {
+  const virtualization = useTableColumnsVirtualization({
+    initialViewportWidth: 900,
+  });
+  const sticky = useTableStickyColumns<WideRow>({startKeys: ['name']});
+  const groups = useTableHeaderGroups<WideRow>();
+  // The group header row keeps the column header row's spacers, so a group
+  // that scrolls partly out of view shows its header on its mounted part.
+  return (
+    <VStack width={900}>
+      <Table
+        aria-label="Account metrics"
+        data={wideRows}
+        columns={groupedColumns}
+        idKey="id"
+        plugins={{sticky, groups}}
+        virtualization={virtualization}
+        accessibility={isGrid ? tableAccessibilityGrid : undefined}
+        dividers="grid"
+      />
+    </VStack>
+  );
+}
+export const ColumnWindowingHeaderGroups: StoryObj = {
+  render: () => <ColumnWindowingHeaderGroupsExample />,
+};
+export const ColumnWindowingHeaderGroupsGrid: StoryObj = {
+  render: () => <ColumnWindowingHeaderGroupsExample isGrid />,
 };
 
 function ColumnWindowingFocusExample() {
@@ -328,4 +377,52 @@ function RowsAndColumnsExample() {
 }
 export const RowsAndColumnsWindowing: StoryObj = {
   render: () => <RowsAndColumnsExample />,
+};
+
+type TicketRow = {id: string; name: string; notes: string};
+const NOTE =
+  'The customer asked for a new delivery date and a copy of the invoice.';
+const tickets: TicketRow[] = Array.from({length: 2000}, (_, index) => ({
+  id: String(index),
+  name: `Ticket ${index + 1}`,
+  notes: Array.from({length: index % 5}, () => NOTE).join(' '),
+}));
+const ticketColumns: TableColumn<TicketRow>[] = [
+  {
+    key: 'name',
+    header: 'Ticket',
+    renderCell: row => (
+      <VStack>
+        <Text weight="bold">{row.name}</Text>
+        {Number(row.id) % 3 === 0 && <Text color="secondary">Waiting</Text>}
+      </VStack>
+    ),
+  },
+  {key: 'notes', header: 'Notes'},
+];
+function VariableHeightExample() {
+  const virtualization = useTableRowsVirtualization({
+    rowHeight: 56,
+    initialViewportHeight: 400,
+  });
+  const rowIndex = useTableRowIndex<TicketRow>();
+  // Each row is at least 56px tall and grows with its content.
+  return (
+    <VStack width={640} height={400}>
+      <Table
+        aria-label="Tickets"
+        data={tickets}
+        columns={ticketColumns}
+        idKey="id"
+        virtualization={virtualization}
+        textOverflow="wrap"
+        plugins={{rowIndex}}
+        dividers="grid"
+      />
+    </VStack>
+  );
+}
+/** Rows with custom cells and wrapped notes, each at its own height. */
+export const VariableHeightWindowing: StoryObj = {
+  render: () => <VariableHeightExample />,
 };

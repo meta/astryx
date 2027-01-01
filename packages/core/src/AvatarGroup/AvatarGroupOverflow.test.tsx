@@ -121,6 +121,23 @@ describe('AvatarGroupOverflow', () => {
     expect(screen.getByTestId('custom')).toBeInTheDocument();
   });
 
+  it.each([
+    ['null', null],
+    ['false', false],
+    ['true', true],
+    ["''", ''],
+  ])('shows the count when its children are %s', (_label, value) => {
+    render(
+      <AvatarGroup>
+        <Avatar name="Alice" />
+        <AvatarGroupOverflow count={5}>{value}</AvatarGroupOverflow>
+      </AvatarGroup>,
+    );
+
+    const overflow = screen.getByLabelText('5 more');
+    expect(overflow).toHaveTextContent('+5');
+  });
+
   it('works with sliced avatar list and server-side count', () => {
     const users = ['Alice', 'Bob', 'Charlie', 'Diana', 'Eve'];
     const serverTotal = 47;

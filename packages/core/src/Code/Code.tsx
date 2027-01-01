@@ -16,6 +16,7 @@
 
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
+import {mediaSurfaceMarker} from '../theme/mediaSurface.stylex';
 import {
   colorVars,
   spacingVars,
@@ -50,8 +51,14 @@ const colorStyles = stylex.create({
   secondary: {
     color: colorVars['--color-text-secondary'],
   },
+  // A media surface does not restyle the chip, so inherited text there takes
+  // the chip's own primary text, not the surface's.
   inherit: {
-    color: 'inherit',
+    color: {
+      default: 'inherit',
+      [stylex.when.ancestor('[data-astryx-media]', mediaSurfaceMarker)]:
+        colorVars['--color-text-primary'],
+    },
   },
 });
 

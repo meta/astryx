@@ -13,6 +13,10 @@
  * - /packages/cli/assets/templates/blocks/components/Card/ (showcase blocks)
  */
 
+import {
+  scrollHostMarker,
+  scrollHostProps,
+} from '../privateAttributes/scrollHost.stylex';
 import type {ReactNode} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import type {StyleXStyles} from '@stylexjs/stylex';
@@ -314,6 +318,7 @@ export function Card({
           variantStyles[variant],
           elevationStyles[elevation],
           hasFixedHeight && styles.scrollable,
+          hasFixedHeight && scrollHostMarker,
           // A dynamic style is a new object on each call. That object misses
           // StyleX's identity cache, and so does every style before it.
           isSized &&
@@ -345,6 +350,7 @@ export function Card({
         className,
         style,
       )}
+      {...(hasFixedHeight ? scrollHostProps : null)}
       {...props}>
       <LayoutContainerScope container="card">{children}</LayoutContainerScope>
     </div>

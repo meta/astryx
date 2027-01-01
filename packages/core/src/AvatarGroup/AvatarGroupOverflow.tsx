@@ -38,6 +38,7 @@ import {
   registerEnglishFallback,
   useComponentTranslator,
 } from '../i18n/useComponentTranslator';
+import {isRenderable} from '../utils/isRenderable';
 import english from '../i18n/generated-english/AvatarGroup/AvatarGroupOverflow.generated';
 
 registerEnglishFallback(english);
@@ -185,7 +186,7 @@ export function AvatarGroupOverflow({
   // fallback. A caller's aria-labelledby wins over both in the browser.
   const label =
     ariaLabel || t('@astryx.avatarGroup.overflow', {count: safeCount});
-  const content = children ?? `+${safeCount}`;
+  const content = isRenderable(children) ? children : `+${safeCount}`;
 
   if (onClick) {
     return (

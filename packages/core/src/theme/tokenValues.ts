@@ -17,6 +17,7 @@ import {tokenDefaults} from './tokenDefaults';
 import {
   findMatchingParen,
   resolveTokenReferences,
+  scanOutsideQuotes,
   splitTopLevelComma,
 } from './tokenReferences';
 
@@ -27,12 +28,19 @@ export type ResolvedThemeMode = 'light' | 'dark';
 function parseLightDark(value: string): [light: string, dark: string] | null {
   const trimmed = value.trim();
   const prefix = 'light-dark(';
-  if (!trimmed.startsWith(prefix) || !trimmed.endsWith(')')) {
+  if (
+    !/^light-dark\(/i.test(trimmed) ||
+    findMatchingParen(trimmed, prefix.length - 1) !== trimmed.length - 1
+  ) {
     return null;
   }
 
   const inner = trimmed.slice(prefix.length, -1);
-  return splitTopLevelComma(inner);
+  const split = splitTopLevelComma(inner);
+  if (split === null || splitTopLevelComma(split[1]) !== null) {
+    return null;
+  }
+  return split;
 }
 
 /**
@@ -71,19 +79,61 @@ export function resolveXDSTokenValue(
 // evaluate the CSS color functions used by the theme generator against those
 // values.
 
+const PERCENTAGE_TOKEN = '([+-]?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:e[+-]?\\d+)?)%';
+const TRAILING_PERCENTAGE = new RegExp(`\\s+${PERCENTAGE_TOKEN}$`, 'i');
+const LEADING_PERCENTAGE = new RegExp(`^${PERCENTAGE_TOKEN}\\s+`, 'i');
+
 /** Split a color-mix component into its color and optional percentage. */
 function parseMixComponent(
   part: string,
 ): {color: string; percentage: number | null} | null {
   const trimmed = part.trim();
-  const match = trimmed.match(/\s+([\d.]+)%$/);
-  if (match) {
-    return {
-      color: trimmed.slice(0, match.index).trim(),
-      percentage: parseFloat(match[1]),
-    };
+  const trailing = trimmed.match(TRAILING_PERCENTAGE);
+  if (trailing) {
+    const color = trimmed.slice(0, trailing.index).trim();
+    const percentage = Number(trailing[1]);
+    if (
+      color === '' ||
+      !Number.isFinite(percentage) ||
+      percentage < 0 ||
+      percentage > 100
+    ) {
+      return null;
+    }
+    return {color, percentage};
+  }
+  const leading = trimmed.match(LEADING_PERCENTAGE);
+  if (leading) {
+    const color = trimmed.slice(leading[0].length).trim();
+    const percentage = Number(leading[1]);
+    if (
+      color === '' ||
+      !Number.isFinite(percentage) ||
+      percentage < 0 ||
+      percentage > 100
+    ) {
+      return null;
+    }
+    return {color, percentage};
   }
   return {color: trimmed, percentage: null};
+}
+
+/** Index of the first standalone `color-mix(` call outside quoted strings, or -1. */
+function findColorMixCall(input: string): number {
+  const token = 'color-mix(';
+  let found = -1;
+  scanOutsideQuotes(input, i => {
+    if (
+      input.slice(i, i + token.length).toLowerCase() === token &&
+      (i === 0 || !/[a-zA-Z0-9_-]/.test(input[i - 1]))
+    ) {
+      found = i;
+      return true;
+    }
+    return false;
+  });
+  return found;
 }
 
 /**
@@ -96,7 +146,7 @@ function parseMixComponent(
  * original expression is preserved rather than guessed.
  */
 function evaluateColorMix(body: string): string | null {
-  const spaceMatch = body.match(/^in\s+([\w-]+)\s*,\s*(.+)$/s);
+  const spaceMatch = body.match(/^in\s+([\w-]+)\s*,\s*(.+)$/is);
   if (!spaceMatch) {
     return null;
   }
@@ -106,7 +156,7 @@ function evaluateColorMix(body: string): string | null {
   }
 
   const split = splitTopLevelComma(rest);
-  if (split === null) {
+  if (split === null || splitTopLevelComma(split[1]) !== null) {
     return null;
   }
   const first = parseMixComponent(split[0]);
@@ -138,7 +188,7 @@ function evaluateColorMix(body: string): string | null {
     p2 = 50;
   }
   const sum = p1 + p2;
-  if (sum <= 0) {
+  if (!Number.isFinite(sum) || sum <= 0) {
     return null;
   }
   const w1 = p1 / sum;
@@ -162,7 +212,7 @@ function evaluateColorMix(body: string): string | null {
 
 /** Evaluate every supported color function in an expression, innermost first. */
 export function evaluateColorFunctions(expr: string): string {
-  const idx = expr.indexOf('color-mix(');
+  const idx = findColorMixCall(expr);
   if (idx === -1) {
     return expr;
   }
@@ -173,7 +223,7 @@ export function evaluateColorFunctions(expr: string): string {
   }
   const body = evaluateColorFunctions(expr.slice(openIndex + 1, closeIndex));
   const evaluated = evaluateColorMix(body);
-  const replacement = evaluated ?? `color-mix(${body})`;
+  const replacement = evaluated ?? `${expr.slice(idx, openIndex + 1)}${body})`;
   return (
     expr.slice(0, idx) +
     replacement +

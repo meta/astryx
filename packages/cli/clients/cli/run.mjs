@@ -213,7 +213,7 @@ export async function runCli({cliRoot, argv, declinedProjectCli}) {
 
   // `--version --json` answers and exits without Commander, so it runs here —
   // after the handler exists, or the run would go unrecorded.
-  handleVersionJsonPreflight();
+  handleVersionJsonPreflight(process.argv.slice(2), program);
 
   try {
     await program.parseAsync(process.argv);

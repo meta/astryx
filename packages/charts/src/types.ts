@@ -102,7 +102,7 @@ export interface SeriesContext {
  * and how to render itself. The chart root just iterates and calls.
  *
  * A SeriesDef instance is single-use: the layout/render pass annotates it in
- * place (`_uid`, `_isTopOfStack`, `_resolvedColor`), so a given def must belong
+ * place (`_uid`, `_roundedEnds`, `_resolvedColor`), so a given def must belong
  * to exactly one <Chart>. Build a fresh series array per chart rather than
  * sharing the same mark objects across charts.
  */
@@ -124,8 +124,12 @@ export interface SeriesDef {
    * resolved map, React keys, and tooltip/hover lookups. Never set it yourself.
    */
   _uid?: string;
-  /** Whether this series is the topmost in its stack (set during layout) */
-  _isTopOfStack?: boolean;
+  /**
+   * For a stacked series, whether the segment at each datum index carries the
+   * stack's outer end, the one away from the baseline. Set during layout;
+   * absent for a series that does not stack.
+   */
+  _roundedEnds?: readonly boolean[];
   /** Static color for legend display. Undefined if color is dynamic (accessor function). */
   readonly color?: string;
   /**

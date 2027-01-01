@@ -76,8 +76,7 @@ node packages/cli/clients/cli/bin/astryx.mjs theme palette generate \
 
 Keep the standard copyright header on the committed TypeScript candidate,
 review the preview in both modes, remove `.tmp-y2k-palette-preview.html`, then
-run `pnpm generate:y2k-palette-refs`. Keep the theme package and CLI template
-copies synchronized.
+run `pnpm generate:y2k-palette-refs`. The CLI's theme bundle copies the package files at install and pack.
 
 ## Fonts
 

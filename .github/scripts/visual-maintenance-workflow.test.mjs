@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import {spawnSync} from 'node:child_process';
+import os from 'node:os';
 import path from 'node:path';
 
 import {describe, expect, it} from 'vitest';
@@ -221,19 +222,25 @@ describe('canonical capture and checked-in baseline separation', () => {
     expect(workflow.jobs).not.toHaveProperty('baseline-publication');
   });
 
-  it.each([
-    ['focused component', 'Button', '', 'false', 'check', 'pass'],
-    ['focused theme', '', 'stone', 'false', 'check', 'pass'],
-    ['mixed broad and component', 'Button', '', 'true', 'release', 'pass'],
-    ['broad without components', '', '', 'true', 'release', 'pass'],
-    ['over-budget focused plan', 'Button', '', 'false', 'check', 'skipped'],
-  ])(
-    'keeps %s in the canonical visual job',
-    (_label, components, themes, broad, command, status) => {
-      const script = step(
-        visual,
-        'Run the visual gate for the touched components',
-      ).run;
+  // The plan step runs before the gate, in the scout and in pr-visual alike,
+  // so an over-budget focused plan is the whole plan before the scout shards
+  // start (spec:AST-030 FR13; #15749 planned 284 shots for a 240 budget).
+  const decidePlan = ({
+    components,
+    themes,
+    broad,
+    planOnly,
+    force,
+    dependents = '',
+  }) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'visual-plan-'));
+    try {
+      const output = path.join(dir, 'output');
+      fs.writeFileSync(output, '');
+      const script = step(visual, 'Decide the visual plan').run.replaceAll(
+        '${{ github.event_name }}',
+        'pull_request',
+      );
       const result = spawnSync(
         'bash',
         [
@@ -243,9 +250,197 @@ describe('canonical capture and checked-in baseline separation', () => {
         case "$2" in
           *changedStableThemes*) printf '%s' "$TEST_THEMES" ;;
           *newComponents*) printf '%s' "$TEST_COMPONENTS" ;;
-          *) printf '%s' "$TEST_STATUS" ;;
+          *dependentComponentFolders*) printf '%s' "$TEST_DEPENDENTS" ;;
+          *forceFullComponentAudits*) printf '%s' "$TEST_FORCE" ;;
+          *) printf '' ;;
         esac
       }
+      node() {
+        printf 'plan-command:%s\\n' "$*"
+        return "$TEST_PLAN_ONLY"
+      }
+      ${script}
+    `,
+        ],
+        {
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: output,
+            TEST_COMPONENTS: components,
+            TEST_DEPENDENTS: dependents,
+            TEST_THEMES: themes,
+            TEST_FORCE: force,
+            TEST_PLAN_ONLY: String(planOnly),
+            BROAD_STABLE_VISUAL: broad,
+          },
+          encoding: 'utf8',
+        },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      const outputs = Object.fromEntries(
+        fs
+          .readFileSync(output, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map(line => [
+            line.slice(0, line.indexOf('=')),
+            line.slice(line.indexOf('=') + 1),
+          ]),
+      );
+      return {stdout: result.stdout, ...outputs};
+    } finally {
+      fs.rmSync(dir, {recursive: true, force: true});
+    }
+  };
+
+  // The scope the plan step decides reaches the gate unchanged. The step
+  // output is space-joined and the gate step's read drops an empty word, so an
+  // empty --components value would make --dependents the components value.
+  const gateArgs =
+    'release --storybook-dir apps/storybook/dist --baseline .head-visual-baseline/.github/visual-baseline --out .visual-run';
+  it.each([
+    [
+      'only reverse dependents (no touched component)',
+      {components: '', dependents: 'AppShell', planOnly: 0},
+      'check',
+      '--tiers component --dependents AppShell --no-scout',
+    ],
+    [
+      'one touched component',
+      {components: 'Tooltip', dependents: '', planOnly: 0},
+      'check',
+      '--tiers component --components Tooltip --no-scout',
+    ],
+    [
+      'an over-budget focused plan',
+      {
+        components: 'Button,Popover,Text,Tooltip',
+        dependents: 'AppShell,Avatar',
+        planOnly: 3,
+      },
+      'release',
+      '',
+    ],
+    [
+      'a scope with no stable story',
+      {components: 'NoStory', dependents: '', planOnly: 3},
+      'release',
+      '',
+    ],
+  ])(
+    'hands the gate the scope it decided: %s',
+    (_label, {components, dependents, planOnly}, command, scope) => {
+      const plan = decidePlan({
+        components,
+        dependents,
+        themes: '',
+        broad: 'false',
+        planOnly,
+        force: 'false',
+      });
+      expect(plan.command).toBe(command);
+      expect(plan.scope_args).toBe(scope);
+      // The budget question asked the gate about the same scope.
+      expect(plan.stdout).toContain(
+        `gate.mjs budget --storybook-dir apps/storybook/dist --baseline .head-visual-baseline/.github/visual-baseline ${scope || ''}`.trimEnd(),
+      );
+      const script = step(
+        visual,
+        'Run the visual gate for the touched components',
+      ).run;
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          `
+      jq() { printf 'pass'; }
+      node() { printf 'gate-argv:%s\\n' "$*"; }
+      ${script}
+    `,
+        ],
+        {
+          env: {
+            ...process.env,
+            COMMAND: plan.command,
+            SCOPE_ARGS_LINE: plan.scope_args,
+            GITHUB_STEP_SUMMARY: '/dev/null',
+          },
+          encoding: 'utf8',
+        },
+      );
+      expect(result.status, result.stderr).toBe(0);
+      const expected = `${gateArgs.replace(/^release/, command)}${scope ? ` ${scope}` : ''} --summary-output visual-summary.md`;
+      expect(result.stdout).toContain(
+        `gate-argv:.github/scripts/visual-gate/gate.mjs ${expected}`,
+      );
+    },
+  );
+
+  it.each([
+    ['focused component', 'Button', '', 'false', 0, 'false', 'check', 'pass'],
+    ['focused theme', '', 'stone', 'false', 0, 'false', 'check', 'pass'],
+    [
+      'mixed broad and component',
+      'Button',
+      '',
+      'true',
+      0,
+      'false',
+      'release',
+      'pass',
+    ],
+    ['broad without components', '', '', 'true', 0, 'false', 'release', 'pass'],
+    [
+      'sources that need full audits',
+      'Button',
+      '',
+      'false',
+      0,
+      'true',
+      'release',
+      'pass',
+    ],
+    [
+      'an over-budget focused plan',
+      'Button,Popover,Text,Tooltip',
+      '',
+      'false',
+      3,
+      'false',
+      'release',
+      'pass',
+    ],
+    [
+      'a focused plan the gate still skips',
+      'Button',
+      '',
+      'false',
+      0,
+      'false',
+      'check',
+      'skipped',
+    ],
+  ])(
+    'keeps %s in the canonical visual job',
+    (_label, components, themes, broad, planOnly, force, command, status) => {
+      const plan = decidePlan({components, themes, broad, planOnly, force});
+      expect(plan.command).toBe(command);
+      // Only a focused plan asks the gate; a broad or full-audit one does not.
+      if (broad === 'true' || force === 'true') {
+        expect(plan.stdout).not.toContain('plan-command:');
+      } else {
+        expect(plan.stdout).toContain('gate.mjs budget');
+      }
+      const script = step(
+        visual,
+        'Run the visual gate for the touched components',
+      ).run;
+      const result = spawnSync(
+        'bash',
+        [
+          '-c',
+          `
+      jq() { printf '%s' "$TEST_STATUS"; }
       node() {
         printf 'gate-command:%s\\n' "$2"
         if [ "$2" = 'release' ]; then TEST_STATUS=pass; fi
@@ -256,9 +451,8 @@ describe('canonical capture and checked-in baseline separation', () => {
         {
           env: {
             ...process.env,
-            TEST_COMPONENTS: components,
-            TEST_THEMES: themes,
-            BROAD_STABLE_VISUAL: broad,
+            COMMAND: plan.command,
+            SCOPE_ARGS_LINE: plan.scope_args,
             TEST_STATUS: status,
             GITHUB_STEP_SUMMARY: '/dev/null',
           },
@@ -267,6 +461,10 @@ describe('canonical capture and checked-in baseline separation', () => {
       );
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toContain(`gate-command:${command}`);
+      if (command === 'release') {
+        // The whole plan never starts with a focused check it would skip.
+        expect(result.stdout).not.toContain('gate-command:check');
+      }
       if (status === 'skipped') {
         expect(result.stdout).toContain('gate-command:release');
       }
@@ -306,7 +504,8 @@ describe('canonical capture and checked-in baseline separation', () => {
             ...process.env,
             TEST_CODE: String(code),
             TEST_STATUS: status,
-            BROAD_STABLE_VISUAL: 'false',
+            COMMAND: 'check',
+            SCOPE_ARGS_LINE: '--tiers component --components Button --no-scout',
             GITHUB_STEP_SUMMARY: '/dev/null',
           },
           encoding: 'utf8',

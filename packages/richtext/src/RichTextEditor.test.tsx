@@ -45,8 +45,10 @@ import {
   $createParagraphNode,
   $createTextNode,
   $isElementNode,
+  createEditor,
+  type ParagraphNode,
 } from 'lexical';
-import {HeadingNode} from '@lexical/rich-text';
+import {HeadingNode, registerRichText} from '@lexical/rich-text';
 import {TRANSFORMERS, $convertFromMarkdownString} from '@lexical/markdown';
 import {
   RichTextEditor,
@@ -58,7 +60,7 @@ import {
   markdownToEditorStateJSON,
   editorStateJSONToMarkdown,
 } from './markdownSerializers';
-import {RichTextEditorToolbar} from './RichTextEditorToolbar';
+import {formatSelection, RichTextEditorToolbar} from './RichTextEditorToolbar';
 import {registerIcons, resetIcons} from '@astryxdesign/core/Icon';
 import {EDGE_COMP_ATTR} from '@astryxdesign/core/Layout';
 import type {BaseProps} from '@astryxdesign/core';
@@ -350,6 +352,7 @@ describe('RichTextEditor', () => {
     expect([...(target?.visualProps ?? [])].sort()).toEqual(reflected);
     // The reflected values are the props, not stale defaults.
     expect(wrapper).toHaveAttribute('data-size', 'lg');
+    expect(wrapper).toHaveClass('astryx-field-box');
     expect(wrapper).toHaveAttribute('data-status', 'error');
   });
 
@@ -1585,6 +1588,174 @@ describe('RichTextEditorToolbar', () => {
       ),
     ).toBe(true);
     await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+  });
+
+  it('keeps focus on a format button pressed from the keyboard, so the next key does not replace the words', async () => {
+    const editor = await renderToolbarWithText('Ship the notes');
+    // Focus in the text with the words selected, as a person leaves it.
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          ($getRoot().getFirstChild() as ParagraphNode).select(0, 14);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    // A browser moves focus into the editable text when a selection is
+    // written there; jsdom does not, so the spy does it.
+    const write = Selection.prototype.setBaseAndExtent;
+    const spy = vi
+      .spyOn(Selection.prototype, 'setBaseAndExtent')
+      .mockImplementation(function (
+        this: Selection,
+        ...args: Parameters<Selection['setBaseAndExtent']>
+      ) {
+        write.apply(this, args);
+        const anchor = args[0];
+        const element =
+          anchor instanceof Element ? anchor : anchor.parentElement;
+        const host = element?.closest('[contenteditable="true"]');
+        if (host instanceof HTMLElement && document.activeElement !== host) {
+          host.focus({preventScroll: true});
+        }
+      });
+    try {
+      const bold = screen.getByRole('button', {name: 'Bold'});
+      act(() => bold.focus());
+      await act(async () => {
+        fireEvent.click(bold);
+      });
+      await act(async () => {});
+      expect(document.activeElement).toBe(bold);
+      await waitFor(() => expect(bold).toHaveAttribute('aria-pressed', 'true'));
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('keeps focus on a keyboard-pressed format button when the editor renders into another window', async () => {
+    // A same-origin frame has its own window, so its elements are not
+    // instances of this window's HTMLElement.
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const frameDocument = frame.contentDocument as Document;
+    const root = frameDocument.createElement('div');
+    root.contentEditable = 'true';
+    // jsdom focuses a contenteditable element only when it has a tab index.
+    root.tabIndex = 0;
+    const bold = frameDocument.createElement('button');
+    frameDocument.body.append(root, bold);
+    const editor = createEditor({
+      namespace: 'frame',
+      onError: error => {
+        throw error;
+      },
+    });
+    const unregister = registerRichText(editor);
+    editor.setRootElement(root);
+    // Focus in the text with the words selected, as a person leaves it.
+    root.focus();
+    editor.update(
+      () => {
+        const paragraph = $createParagraphNode();
+        paragraph.append($createTextNode('launch notes'));
+        $getRoot().clear().append(paragraph);
+        paragraph.select(0, 6);
+      },
+      {discrete: true},
+    );
+    try {
+      // The frame's elements are compared by tag: Vitest cannot print them.
+      expect(frameDocument.activeElement?.tagName).toBe('DIV');
+      // The person reaches the button from the keyboard.
+      fireEvent.keyDown(frameDocument.body, {key: 'Tab', code: 'Tab'});
+      bold.focus();
+      expect(bold.matches(':focus-visible')).toBe(true);
+      formatSelection(editor, 'bold');
+      // A browser moves focus into the text when the update writes the
+      // selection there; jsdom does not, so move it before the update ends.
+      root.focus();
+      await act(async () => {});
+      expect(frameDocument.activeElement?.tagName).toBe('BUTTON');
+      expect(
+        editor.getEditorState().read(() =>
+          $getRoot()
+            .getAllTextNodes()
+            .some(node => node.hasFormat('bold')),
+        ),
+      ).toBe(true);
+    } finally {
+      unregister();
+      editor.setRootElement(null);
+      frame.remove();
+    }
+  });
+
+  it('keeps focus on a keyboard-pressed format button when the editor renders inside a shadow root', async () => {
+    // Inside a shadow root, document.activeElement is the shadow host, not
+    // the focused button.
+    const host = document.createElement('div');
+    document.body.append(host);
+    const shadow = host.attachShadow({mode: 'open'});
+    const root = document.createElement('div');
+    root.contentEditable = 'true';
+    // jsdom focuses a contenteditable element only when it has a tab index.
+    root.tabIndex = 0;
+    const bold = document.createElement('button');
+    shadow.append(root, bold);
+    const editor = createEditor({
+      namespace: 'shadow',
+      onError: error => {
+        throw error;
+      },
+    });
+    const unregister = registerRichText(editor);
+    editor.setRootElement(root);
+    // Focus in the text with the words selected, as a person leaves it.
+    root.focus();
+    editor.update(
+      () => {
+        const paragraph = $createParagraphNode();
+        paragraph.append($createTextNode('launch notes'));
+        $getRoot().clear().append(paragraph);
+        paragraph.select(0, 6);
+      },
+      {discrete: true},
+    );
+    try {
+      expect(shadow.activeElement).toBe(root);
+      // The person reaches the button from the keyboard. A browser matches
+      // :focus-visible on it then; jsdom does not inside a shadow root, so
+      // the stub does.
+      const matches = bold.matches.bind(bold);
+      vi.spyOn(bold, 'matches').mockImplementation(
+        selector =>
+          (selector === ':focus-visible' && shadow.activeElement === bold) ||
+          matches(selector),
+      );
+      bold.focus();
+      expect(document.activeElement).toBe(host);
+      formatSelection(editor, 'bold');
+      // A browser moves focus into the text when the update writes the
+      // selection there; jsdom does not, so move it before the update ends.
+      root.focus();
+      await act(async () => {});
+      expect(shadow.activeElement).toBe(bold);
+      expect(
+        editor.getEditorState().read(() =>
+          $getRoot()
+            .getAllTextNodes()
+            .some(node => node.hasFormat('bold')),
+        ),
+      ).toBe(true);
+    } finally {
+      unregister();
+      editor.setRootElement(null);
+      host.remove();
+    }
   });
 
   it('makes the selected block a heading from the block-format selector', async () => {

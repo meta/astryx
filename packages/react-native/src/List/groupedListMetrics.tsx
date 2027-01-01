@@ -40,6 +40,8 @@ import {baseTargetProps} from '../internal/base';
 import {useItemStyles, type ItemDensity} from '../Item/Item.styles';
 import {isAndroid, isIOS} from '../platform/constants';
 import {useScrollContentBottomInset} from '../platform/internal/scrollContentBottom';
+import {useProvidedChromeScroll} from '../platform/chromeScroll';
+import {useRevealRoom} from '../internal/revealAbove';
 import {groupedBackground} from '../theme/contrast';
 import {useAstryx} from '../theme/useAstryx';
 import {GROUPED_WIDE_WINDOW, useListStyles} from './List.styles';
@@ -230,7 +232,8 @@ const STRIP_HORIZONTAL: ViewStyle = {
  * there on Android) counts as room the page already has: a number is compared, and the page pads the larger of that
  * number and its gap plus the room, never both; a non-numeric one (a percentage) stays as given, with no room added. A
  * `padding` shorthand does not set the page's bottom.
- * `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS.
+ * `contentInsetAdjustmentBehavior="never"` opts out on Android as it does on iOS. While a sheet over the page asks for
+ * room under the content (a date field's bottom sheet), that room is added on top of the page's bottom, never compared.
  */
 export function ListGroupedPage(
   props: ListGroupedPageProps,
@@ -264,13 +267,33 @@ export function ListGroupedPage(
     isAndroid() && rest.contentInsetAdjustmentBehavior !== 'never'
       ? scrollBottom
       : 0;
-  const yours = room > 0 ? contentBottom(contentContainerStyle) : undefined;
+  // The room a sheet over the page asks for while it is open (internal/revealAbove), read from the screen's chrome
+  // scroll source. A sheet asks for it only when this page's scroll view feeds that source, which it does through the
+  // screen's scroll props; their content style (useScreenScrollProps, useScreenContentStyle) carries the room in its
+  // bottom padding. So the page takes the room out of the caller's bottom, computes its own bottom by its rule, and adds
+  // the room last: never compared away, never counted twice.
+  const revealRoom = useRevealRoom(useProvidedChromeScroll());
+  const reveal = isAndroid() ? revealRoom : 0;
+  const given =
+    room > 0 || reveal > 0 ? contentBottom(contentContainerStyle) : undefined;
+  const carried = typeof given === 'number' && given >= reveal ? reveal : 0;
+  // A bottom that was only the room (a screen with no bottom bars) is no bottom of the caller's.
+  const yours =
+    typeof given === 'number'
+      ? carried > 0 && given === carried
+        ? undefined
+        : given - carried
+      : given;
   const pageBottom = Number(s.groupedPage.paddingVertical ?? 0);
   // A non-numeric bottom of the caller's (a percentage) stays as given: it cannot be compared with the room.
-  const bottomRoom: ViewStyle | null =
-    room > 0 && yours !== 'other'
-      ? {paddingBottom: Math.max(yours ?? pageBottom, pageBottom + room)}
-      : null;
+  let bottomRoom: ViewStyle | null = null;
+  if ((room > 0 || reveal > 0) && yours !== 'other') {
+    const own =
+      room > 0
+        ? Math.max(yours ?? pageBottom, pageBottom + room)
+        : (yours ?? pageBottom);
+    bottomRoom = {paddingBottom: own + reveal};
+  }
   return (
     <ScrollView
       {...KEYBOARD_PERSIST_TAPS}

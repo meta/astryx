@@ -95,8 +95,12 @@ import {
 import {useAccessibilityFocus} from '../../internal/a11y';
 import {OverMaterialContext} from '../../internal/overMaterial';
 import {PageScrollCleared} from '../../internal/pageScrollCleared';
+import {SheetTopReportContext} from '../../internal/sheetTopReport';
 import {useDismissedReport} from '../../internal/dismissedReport';
 import {SheetFooterRow} from './footerRow';
+
+/** The gap UIKit keeps between a floating (partial-height) sheet and the window's bottom, in points. */
+const NATIVE_SHEET_FLOATING_GAP = 8;
 
 export function NativeBottomSheet({
   host,
@@ -278,6 +282,18 @@ export function NativeBottomSheet({
   // The name heading goes when the content draws its own visible title (a bottom-sheet DropdownMenu): one heading. Its
   // content's visible title (reported below) takes screen-reader focus once the sheet is presented: UIKit would
   // otherwise pick the first element, Close, and VoiceOver would never say the sheet's name.
+  // The opener keeps its field above the sheet (internal/sheetReveal). The sheet's content lays out in the presented
+  // view, so a measure inside it reads that view's own frame, not the window: the top comes from the stop's height (the
+  // detent is the panel's height, measured from the window's bottom) and the gap UIKit keeps under a floating sheet.
+  // Reported once UIKit has presented the sheet, and again when it moves to another stop.
+  const reportTop = React.useContext(SheetTopReportContext);
+  const reportPanelTop = (index: number) => {
+    const visible = heights[index] ?? heights[0];
+    if (reportTop === null || visible === undefined || visible <= 0) {
+      return;
+    }
+    reportTop(window.height - visible - NATIVE_SHEET_FLOATING_GAP);
+  };
   const ownsTitle = React.useContext(SheetOwnTitleContext);
   const ownedTitle = React.useRef<HostInstance | null>(null);
   const reportTitle = React.useCallback((node: HostInstance | null) => {
@@ -346,6 +362,7 @@ export function NativeBottomSheet({
           opening.current = null;
           // Anchored surfaces inside measured their trigger while UIKit slid the sheet up: measure again now.
           anchorSettle.setEntered(true);
+          reportPanelTop(selectedIndex);
         }}
         {...(onDismissAttempt
           ? {
@@ -359,6 +376,7 @@ export function NativeBottomSheet({
           setStop(index);
           onDetentChange?.(index);
           anchorSettle.notify();
+          reportPanelTop(index);
         }}
         onUserDismiss={() => {
           dismissedReport.takenAway();

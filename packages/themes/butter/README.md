@@ -55,8 +55,7 @@ pnpm -F @astryxdesign/theme-butter exec astryx theme palette generate \
 
 Keep the standard copyright header on the committed TypeScript candidate, review
 the preview in both modes, remove `.tmp-butter-palette-preview.html`, then run
-`pnpm generate:butter-palette-refs`. Keep the theme package and CLI template
-copies synchronized.
+`pnpm generate:butter-palette-refs`. The CLI's theme bundle copies the package files at install and pack.
 
 ## Typography
 

@@ -246,9 +246,16 @@ export const docs = {
         'Additional keydown handler called before internal keyboard navigation. Call e.preventDefault() to skip internal handling.',
     },
     {
+      name: 'defaultQuery',
+      type: 'string',
+      description:
+        'The typed text the input starts with when no value is selected. Read once, when the input mounts; the first focus searches it. It takes precedence over an opening query a Core owner provides. Change the text later with handleRef.setQuery().',
+    },
+    {
       name: 'onChangeQuery',
       type: '(query: string) => void',
-      description: 'Callback fired when the search query text changes.',
+      description:
+        'Callback fired when the typed text changes: typing, a pick that empties it, and handleRef.setQuery().',
     },
     {
       name: 'onOpenChange',
@@ -265,7 +272,7 @@ export const docs = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes.',
+        'Imperative handle: open() opens the menu (a dialog at once; a listbox shows or loads its results) and close() closes it. There is no controlled open state; onOpenChange reports changes. setQuery(text) sets the typed text and reports it through onChangeQuery; it does not change the selection or move focus. A focused, enabled field searches the text at once; otherwise the next focus searches it, and an open list closes. Called from onChange, it sets the text that stays after the pick: the list stays closed and the next open searches the text, but a pick that keeps the focus list open searches it at once.',
     },
     {
       name: 'inputId',
@@ -422,9 +429,16 @@ export const docsZh = {
         '在内部键盘导航之前调用的附加 keydown 处理函数。调用 e.preventDefault() 可跳过内部处理。',
     },
     {
+      name: 'defaultQuery',
+      type: 'string',
+      description:
+        '未选中值时输入框初始的输入文本。仅在输入框挂载时读取一次；首次获得焦点时会搜索该文本。它优先于 Core 内部提供的初始查询。之后可用 handleRef.setQuery() 更改文本。',
+    },
+    {
       name: 'onChangeQuery',
       type: '(query: string) => void',
-      description: '搜索查询文本变更时触发的回调。',
+      description:
+        '输入文本变更时触发的回调：键入、选中结果后清空文本，以及 handleRef.setQuery()。',
     },
     {
       name: 'onOpenChange',
@@ -441,7 +455,7 @@ export const docsZh = {
       name: 'handleRef',
       type: 'React.Ref<BaseTypeaheadHandle>',
       description:
-        '命令式句柄：open() 打开菜单（dialog 立即打开；listbox 显示或加载结果），close() 关闭菜单。没有受控的打开状态；onOpenChange 报告变化。',
+        '命令式句柄：open() 打开菜单（dialog 立即打开；listbox 显示或加载结果），close() 关闭菜单。没有受控的打开状态；onOpenChange 报告变化。setQuery(text) 设置输入文本并通过 onChangeQuery 报告；它不会更改选中项或移动焦点。已获得焦点且已启用的字段会立即搜索该文本；否则在下次获得焦点时搜索。在 onChange 中调用时，它设置选中后保留的文本：列表保持关闭，下次打开时搜索该文本；但保持焦点列表打开的选中会立即搜索。',
     },
     {
       name: 'inputId',
@@ -511,7 +525,8 @@ export const docsDense = {
     ],
   },
   propDescriptions: {
-    searchSource: 'Data source w/ search+bootstrap methods. Static array: createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead (case-insensitive substring on label+keywords; bootstrap = all).',
+    searchSource:
+      'Data source w/ search+bootstrap methods. Static array: createStaticSource(items, {keywords?}) from @astryxdesign/core/Typeahead (case-insensitive substring on label+keywords; bootstrap = all).',
     value: 'Currently selected item.',
     onChange: 'Fired on selection change.',
     renderItem: 'Custom dropdown item render.',
@@ -535,11 +550,13 @@ export const docsDense = {
       'Legacy tabIndex alias; defined alias wins, otherwise native tabIndex passes through.',
     onKeyDown:
       'Keydown before internal nav. preventDefault() skips internal handling.',
-    onChangeQuery: 'Fired on query text change.',
+    defaultQuery:
+      'Initial typed text (no value selected). Read once at mount; first focus searches it. Wins over a Core opening query.',
+    onChangeQuery: 'Fired on typed text change, setQuery() included.',
     onOpenChange: 'Fired on dropdown open/close.',
     menu: "Menu content: {role:'listbox', render?({listbox,query,isBusy,isEmptySearch,close})} (info around the list; actions stay results) | {role:'dialog', label, render({query,close})} (takes focus; close returns focus to opener, else input). Astryx owns the layer. open() from onChange keeps it open across a role switch.",
     handleRef:
-      'Handle: open(), close(). No controlled isOpen; onOpenChange reports.',
+      'Handle: open(), close(), setQuery(text). No controlled isOpen; onOpenChange reports. setQuery: reports via onChangeQuery, no selection or focus change; focused, enabled field searches now, else next focus. In onChange: text kept after the pick, searched at next open.',
     inputId:
       'Legacy id alias; defined alias wins, otherwise native id passes through.',
     ariaDescribedBy:

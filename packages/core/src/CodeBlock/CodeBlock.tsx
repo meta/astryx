@@ -45,6 +45,8 @@ import type {DiffLineKind} from './tokenizer';
 import {
   tokenize,
   tokenizeAsync,
+  tokenizeRows,
+  tokenizeRowsAsync,
   splitDiffLines,
   flatTokensToLines,
   SYNC_TOKENIZE_THRESHOLD,
@@ -733,7 +735,8 @@ function isSafari(): boolean {
 function useTokenLines(
   code: string,
   languageProp: CodeLanguageInput,
-  customTokenizer?: CodeBlockProps['tokenizer'],
+  customTokenizer: CodeBlockProps['tokenizer'] | undefined,
+  carries: boolean,
 ): TokenLine[] {
   // Keep one language while it paints the same, so an inline
   // `createCodeLanguage({...})` — the form the `tokenizer` codemod writes —
@@ -763,8 +766,8 @@ function useTokenLines(
     ) {
       return null;
     }
-    return tokenize(code, language);
-  }, [code, language, customTokenizer]);
+    return (carries ? tokenize : tokenizeRows)(code, language);
+  }, [code, language, customTokenizer, carries]);
 
   // Synchronizes long code with a scheduler-yielding tokenize task: it starts
   // when the code, language, or tokenizer changes, and the
@@ -782,7 +785,7 @@ function useTokenLines(
 
     async function tokenizeLargeCode() {
       try {
-        const tokens = await tokenizeAsync(
+        const tokens = await (carries ? tokenizeAsync : tokenizeRowsAsync)(
           code,
           language,
           abortController.signal,
@@ -802,7 +805,7 @@ function useTokenLines(
     return () => {
       abortController.abort();
     };
-  }, [code, language, customTokenizer]);
+  }, [code, language, customTokenizer, carries]);
 
   if (syncTokens != null) {
     return syncTokens;
@@ -1118,10 +1121,13 @@ export function CodeBlock({
     () => (isDiff ? splitDiffLines(lines) : null),
     [isDiff, lines],
   );
+  // A diff row paints on its own: its neighbours may come from the other
+  // side, so nothing is carried from row to row.
   const tokenLines = useTokenLines(
     diff ? diff.content.join('\n') : code,
     language,
     customTokenizer,
+    diff == null,
   );
   const diffKinds = diff?.kinds ?? null;
   // File coordinates for the gutter and highlights. Values below 1 clamp to
@@ -1292,7 +1298,11 @@ export function CodeBlock({
             ? (e: React.KeyboardEvent) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  toggleCollapsed();
+                  // A held key is one press, so its auto-repeat does not
+                  // toggle again.
+                  if (!e.repeat) {
+                    toggleCollapsed();
+                  }
                 }
               }
             : undefined

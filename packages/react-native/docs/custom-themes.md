@@ -265,8 +265,9 @@ export function OutlinedCards(): React.JSX.Element {
   `SegmentedControl`, `Selector`, `Switch`, `Text`, `TextInput`, …); the type `ThemeComponentOverrides` accepts only
   those names.
 - **`when`.** A rule applies when every member equals the component's selection: `variant`, `size`, `status`, `type`,
-  and states as `'true'` / `'false'` (`selected`, `pressed`, `disabled`). `{}` matches every selection. Rules apply in
-  order, later wins.
+  and states as `'true'` / `'false'` (`selected`, `pressed`, `disabled`). `pressed` is a finger down, not a toggle's on
+  state. `{}` matches every selection. Rules apply in order, later wins. In development, a rule on a member its component
+  does not have warns once.
 - **Slots.** `root` (fill, border colour, width, style and radius, padding, minimum height, shadow, iOS corner curve),
   `text` (colour, family, weight, size), `icon` (colour), `track` (progress tracks), `scope` (a token patch the
   component's children inherit).

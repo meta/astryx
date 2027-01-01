@@ -187,6 +187,29 @@ describe('CodeDiff', () => {
     expect(container.querySelector('.astryx-token-keyword')).not.toBeNull();
   });
 
+  it('paints each row on its own when a hunk starts inside a docstring', () => {
+    const patch = [
+      '--- a/src/load.py',
+      '+++ b/src/load.py',
+      '@@ -3,7 +3,7 @@ def load(path):',
+      '     More.',
+      '     """',
+      '     data = open(path).read()',
+      '-    return data',
+      '+    return data.strip()',
+      ' ',
+      ' def save(path, text):',
+      '     """Save."""',
+      '',
+    ].join('\n');
+    const {container} = render(<CodeDiff source={{patch}} />);
+    const added = changedCodeCells(container, 'added')[0];
+    expect(added?.querySelector('.astryx-token-keyword')?.textContent).toBe(
+      'return',
+    );
+    expect(added?.querySelector('.astryx-token-string')).toBeNull();
+  });
+
   describe('language values (CodeBlock FR13)', () => {
     const keywords = (root: ParentNode) =>
       Array.from(root.querySelectorAll('.astryx-token-keyword')).map(

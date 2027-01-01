@@ -7,18 +7,21 @@
  * @output Checks that a bottom-sheet Popover requests its sheet at the
  *   trigger's first intent, never at rest: a mouse entering the trigger, a
  *   finger's pointer down, focus, or an open. Each case loads a new copy of
- *   Popover, so the cases pass in any order. It waits on the load, never on a
- *   clock.
+ *   Popover, so the cases pass in any order, and waits for each case's sheet
+ *   loads before the next case starts. It waits on the load, never on a clock.
  * @position Testing for Popover.tsx and lazyPopoverBottomSheet.ts
  */
 
 import {useRef, type RefObject} from 'react';
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {beforeEach, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type * as PopoverModule from './Popover';
 import type * as ButtonModule from '../Button/Button';
 
-const requests = vi.hoisted(() => ({sheet: 0}));
+const requests = vi.hoisted(() => ({
+  sheet: 0,
+  loads: [] as Promise<unknown>[],
+}));
 
 let Popover: typeof PopoverModule.Popover;
 let Button: typeof ButtonModule.Button;
@@ -28,7 +31,9 @@ beforeEach(async () => {
   vi.resetModules();
   vi.doMock('../BottomSheet/BottomSheet', async importOriginal => {
     requests.sheet += 1;
-    return importOriginal();
+    const load = importOriginal();
+    requests.loads.push(load);
+    return load;
   });
   ({Popover} = await import('./Popover'));
   ({Button} = await import('../Button/Button'));
@@ -40,6 +45,16 @@ beforeEach(async () => {
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
     this.removeAttribute('open');
   });
+});
+
+// A case passes as soon as the sheet's module is requested, while the module
+// can still be loading. The next case resets the modules and requests it
+// again; a load still running from the case before can answer that request
+// without the new mock, so the count stays 0. Each case waits for its own
+// sheet loads, and then for the module loads Vitest tracks, before it ends.
+afterEach(async () => {
+  await Promise.allSettled(requests.loads.splice(0));
+  await vi.dynamicImportSettled();
 });
 
 function renderPopover() {
