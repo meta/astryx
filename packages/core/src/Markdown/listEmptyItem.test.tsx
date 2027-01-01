@@ -125,6 +125,10 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
       'after a blockquote that ends in a list, then a fence',
       '> - a\n2.\n3.\n   ```\n\nend\n',
     ],
+    [
+      'after a quoted line that heads a table, holding a fence',
+      '> x|y\n-|-\na\n-\n  ```\n\nend\n',
+    ],
   ])('streams empty items %s to the full parse', (_, markdown) => {
     expectStreamsToFullParse(markdown);
   });
@@ -136,12 +140,40 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
       'under a fence indented as paragraph text after a quoted list',
       '> - a\n    ```\n2. q\n   ```\n\nend\n',
     ],
+    [
+      'after a quoted list and a blank quoted line',
+      '> - a\n>\nb\n-\n  ```\n\nend\n',
+    ],
+    [
+      'after a quoted item that ends in a code block',
+      '> - a\n>\n>   ```\n>   x\n>   ```\nc\n-\n  ```\n\nend\n',
+    ],
+    [
+      'after a code block that follows an unquoted line',
+      '> a\nx\n> ```\nb\n-\n  ```\n\nend\n',
+    ],
+    [
+      'after a code block in an item that follows an unindented line',
+      '- a\nx\n  ```\nb\n-\n  ```\n\nend\n',
+    ],
+    [
+      'after a quoted item with a line that is not indented',
+      '> 2. q\n> x\n3) c\n   ```\n\nend\n',
+    ],
+    [
+      'after a nested quoted item with lines indented past its text',
+      '> > 1. a\n>       ```\n>   b\n2. q\n   ```\n\nend\n',
+    ],
   ])(
     'streams a marker in paragraph text %s to the full parse',
     (_, markdown) => {
       expectStreamsToFullParse(markdown);
     },
   );
+
+  it('streams a fence under a table that starts like an item to the full parse', () => {
+    expectStreamsToFullParse('- a|b\n-|-\n  ```\n\nend\n');
+  });
 
   it.each([
     ['- a\n-', '- a'],

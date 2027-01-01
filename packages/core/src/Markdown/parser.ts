@@ -944,16 +944,20 @@ type TopLevelFenceEvent = 'open' | 'close' | 'inside' | null;
 /** An open list item, or an open blockquote when it has no `scope`. */
 interface OpenContainer {
   readonly scope: ListItemScope | null;
-  /** The content read so far, without its markers and indentation. */
+  /** The content read so far, without the quote or item markers. */
   readonly content: string[];
+  /** The least indentation of the item's own lines, which its parse strips. */
+  indent: number;
+  /** The lines of `content` that came without the container's markers. */
+  readonly lazyLines: Set<number>;
+  /**
+   * Whether its paragraph is known to be open, because a line without the
+   * container's markers joined it. The next such line then joins it as well.
+   */
+  paragraphOpen: boolean;
   /** Follows `content` as far as it was needed: most content never is. */
   blocks: OpenBlocks | null;
   blocksRead: number;
-  /**
-   * Whether it took a line without its markers. Its paragraph then stays open
-   * for the next such line, whatever that line looks like on its own.
-   */
-  lazy: boolean;
 }
 
 /** The blocks that the lines read so far leave open at the top level. */
@@ -980,32 +984,43 @@ function topLevelFences(depth = 0): OpenBlocks {
   // A list item that had a blank line keeps only lines indented to its
   // content, whatever it ends in.
   let itemHadBlank = false;
-  // The last block outside a container. A `tableHeader` is a paragraph until a
-  // separator follows it. `null` is a place where a link definition can start.
-  let leaf: 'paragraph' | 'tableHeader' | 'table' | 'other' | null = null;
+  // The last block outside a container. `null` is a place where a link
+  // definition can start.
+  let leaf: 'paragraph' | 'table' | 'other' | null = null;
+  // Whether the last line started a block and has a `|`: a separator under it
+  // makes the two a table, even when the line looks like a quote or an item.
+  let headsTable = false;
 
   const openContainer = (scope: ListItemScope | null, content: string) => {
     container = {
       scope,
       content: [content],
+      indent: Infinity,
+      lazyLines: new Set(),
+      paragraphOpen: false,
       blocks: null,
       blocksRead: 0,
-      lazy: false,
     };
     itemHadBlank = false;
   };
 
   const endsInParagraph = (): boolean => {
     if (container == null) {
-      return leaf === 'paragraph' || leaf === 'tableHeader';
+      return leaf === 'paragraph';
     }
     if (depth >= MAX_BLOCK_NESTING) {
       return true;
     }
-    const {content} = container;
+    const {scope, content, lazyLines, indent} = container;
+    const source =
+      scope == null
+        ? content
+        : content.map((line, index) =>
+            index === 0 || lazyLines.has(index) ? line : line.slice(indent),
+          );
     const blocks = (container.blocks ??= topLevelFences(depth + 1));
-    for (; container.blocksRead < content.length; container.blocksRead++) {
-      blocks.read(content, container.blocksRead);
+    for (; container.blocksRead < source.length; container.blocksRead++) {
+      blocks.read(source, container.blocksRead);
     }
     return blocks.endsInParagraph();
   };
@@ -1018,36 +1033,42 @@ function topLevelFences(depth = 0): OpenBlocks {
   ): boolean => {
     const {scope, content} = open;
     const line = lines[index];
-    const pushOwn = (own: string) => {
-      content.push(own);
-      open.lazy &&= canContinueParagraphLazily(
-        [scope == null ? own : own.trimStart()],
-        0,
-      );
-    };
     if (scope == null) {
       if (QUOTE_MARKER.test(line)) {
-        pushOwn(quotedContent(line));
+        const quoted = quotedContent(line);
+        content.push(quoted);
+        open.paragraphOpen &&= canContinueParagraphLazily([quoted], 0);
         return true;
       }
     } else {
       const indent = getIndent(line);
-      if (itemHadBlank) {
-        return indent >= scope.content;
-      }
-      if (indent > scope.base) {
-        pushOwn(line.slice(Math.min(indent, scope.content)));
+      if (itemHadBlank ? indent >= scope.content : indent > scope.base) {
+        if (indent < open.indent) {
+          // The lines above lose less of their indentation than they did.
+          open.indent = indent;
+          open.blocks = null;
+          open.blocksRead = 0;
+        }
+        content.push(line);
+        open.paragraphOpen &&= canContinueParagraphLazily(
+          [line.trimStart()],
+          0,
+        );
         return true;
+      }
+      if (itemHadBlank) {
+        return false;
       }
     }
     // Only an open paragraph takes a line without the container's markers.
     if (
       !canContinueParagraphLazily(lines, index, scope != null) ||
-      !(open.lazy || endsInParagraph())
+      !(open.paragraphOpen || endsInParagraph())
     ) {
       return false;
     }
-    open.lazy = true;
+    open.paragraphOpen = true;
+    open.lazyLines.add(content.length);
     content.push(scope == null ? line : line.trimStart());
     return true;
   };
@@ -1066,13 +1087,22 @@ function topLevelFences(depth = 0): OpenBlocks {
         }
         return 'inside';
       }
+      const underHeader = headsTable;
+      headsTable = false;
       if (line.trim() === '') {
         // A blank line ends a blockquote, but not a list item.
         if (container?.scope == null) {
           container = null;
+        } else {
+          container.content.push('');
         }
         itemHadBlank = true;
         leaf = null;
+        return null;
+      }
+      if (underHeader && isTableSeparator(line)) {
+        container = null;
+        leaf = 'table';
         return null;
       }
       if (container != null) {
@@ -1082,16 +1112,11 @@ function topLevelFences(depth = 0): OpenBlocks {
         container = null;
         leaf = 'other';
       }
-      if (leaf === 'tableHeader' && isTableSeparator(line)) {
-        leaf = 'table';
-        return null;
-      }
       if (
         leaf === 'table'
           ? line.includes('|')
           : endsInParagraph() && !isBlockStart(line)
       ) {
-        leaf = leaf === 'table' ? 'table' : 'paragraph';
         return null;
       }
 
@@ -1102,11 +1127,13 @@ function topLevelFences(depth = 0): OpenBlocks {
         return 'open';
       }
       if (QUOTE_MARKER.test(line)) {
+        headsTable = line.includes('|');
         openContainer(null, quotedContent(line));
         return null;
       }
       const scope = listItemScopeOf(line);
       if (scope != null) {
+        headsTable = line.includes('|');
         openContainer(scope, line.slice(scope.content));
         return null;
       }
@@ -1119,7 +1146,8 @@ function topLevelFences(depth = 0): OpenBlocks {
       } else if (standaloneImageOf(line) != null) {
         leaf = 'other';
       } else {
-        leaf = line.includes('|') ? 'tableHeader' : 'paragraph';
+        headsTable = line.includes('|');
+        leaf = 'paragraph';
       }
       return null;
     },
