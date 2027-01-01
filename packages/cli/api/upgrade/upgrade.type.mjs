@@ -145,6 +145,15 @@
  */
 
 /**
+ * Why an integration's codemods did not run, in the integration issue format.
+ * @typedef {import('../../foundation/integrations/issue').AstryxIntegrationIssue & {package: string}} SkippedIntegrationIssue
+ *   `package` is the integration, as `integrations` names it. `code` is
+ *   `invalid_codemod` (one of its codemods does not load, so none of them
+ *   run), `integration_error` (the package itself does not load), or
+ *   `duplicate_provider` (another package claims its provider ID).
+ */
+
+/**
  * astryx --json upgrade [--apply]
  * @typedef {object} UpgradeRunResponse
  * @property {'upgrade.run'} type
@@ -167,6 +176,7 @@
  * @property {number} [data.transformsApplied] Total codemod changes. A code or config codemod counts once for each file it changed, so one file changed by four of them counts four times; a project codemod counts once, however many files it writes.
  * @property {Array<{file: string, codemod: string, error: string}>} [data.errors] Per-codemod errors, when any codemod failed. On the receipt a failed run's error carries, also a post-codemod hook failure (`codemod: 'post-codemod-hook'`) or the error that stopped the run after codemods wrote files. A returned `ERR_CODEMOD_PROTECTED` result lists them too when a protected file wins over them: a post-codemod hook failure, or an `astryx.config` that fails validation (`{file: '.', codemod: 'config', error}`). Each `file` is relative to the folder the command ran in.
  * @property {CliBehindCore} [data.cliBehindCore] Present only when the installed Core is newer than this CLI: codemods for the releases after `cliBehindCore.cliVersion` did not run.
+ * @property {SkippedIntegrationIssue[]} [data.issues] Present only when an integration's codemods were skipped: one entry per integration, with the reason. Every other codemod still ran, and `complete` and the exit code do not change.
  */
 
 /**
@@ -195,11 +205,12 @@
  *
  * `no_codemods` and `config_fixable` carry `cliBehindCore` when the installed
  * Core is newer than this CLI; `no_codemods` then means only that this CLI has
- * no codemods for the range.
+ * no codemods for the range. `no_codemods` carries `issues` when an
+ * integration's codemods were skipped.
  *
  * @typedef {object} UpgradeStatusResponse
  * @property {'upgrade.status'} type
- * @property {{status: 'up_to_date', from: string, to: string, agentDocs: AgentDocsSummary, registryCompositions?: RegistryCompositionSummary} | {status: 'no_codemods', from: string, to: string, agentDocs: AgentDocsSummary, registryCompositions?: RegistryCompositionSummary, cliBehindCore?: CliBehindCore} | {status: 'config_fixable', from: string, to: string, configError: string, configCodemods: string[], suggestedCommand: string, message: string, note: string, agentDocs: AgentDocsSummary, cliBehindCore?: CliBehindCore}} data
+ * @property {{status: 'up_to_date', from: string, to: string, agentDocs: AgentDocsSummary, registryCompositions?: RegistryCompositionSummary} | {status: 'no_codemods', from: string, to: string, agentDocs: AgentDocsSummary, registryCompositions?: RegistryCompositionSummary, cliBehindCore?: CliBehindCore, issues?: SkippedIntegrationIssue[]} | {status: 'config_fixable', from: string, to: string, configError: string, configCodemods: string[], suggestedCommand: string, message: string, note: string, agentDocs: AgentDocsSummary, cliBehindCore?: CliBehindCore}} data
  */
 
 /**

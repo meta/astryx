@@ -63,3 +63,31 @@ export const ChartPointModeContext =
     null,
   );
 ChartPointModeContext.displayName = 'ChartPointModeContext';
+
+export interface ChartThemeCornerValue {
+  /** The theme radius that `corner` applies; undefined until a bar reads it. */
+  readonly radius?: number;
+  /**
+   * The bars' theme corner for a box of this size, once a bar series has read
+   * the theme's inner radius; undefined until then.
+   */
+  readonly corner: ((width: number, height: number) => number) | undefined;
+  /** Called by a bar series with each theme radius it reads, and its rule. */
+  readonly report: (
+    radius: number,
+    corner: (width: number, height: number) => number,
+  ) => void;
+}
+
+/**
+ * The bars' theme corner, for the tooltip's hover band, which reads no probe
+ * of its own. A bar series reports each radius it reads; only the consumers
+ * re-render, and only when the radius changes. Package-private.
+ */
+export const ChartThemeCornerContext =
+  createSharedContext<ChartThemeCornerValue | null>(
+    'ChartThemeCornerContext',
+    1,
+    null,
+  );
+ChartThemeCornerContext.displayName = 'ChartThemeCornerContext';

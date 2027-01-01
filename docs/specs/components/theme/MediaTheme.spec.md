@@ -73,6 +73,13 @@ Consumer migration instructions belong in consumer docs and release notes.
   application, used by MediaTheme and Toast. It applies one side's
   surface marker, dark-page side and text color, and measures nothing. It is
   internal and not exported.
+- The StyleX marker that `MediaThemeSurface`'s element carries
+  (`theme/mediaSurface.stylex.ts`,
+  internal to Core and not exported), which inline code reads: inline code
+  inside a media surface styles itself for it with `stylex.when.ancestor`
+  (`component:Code` FR2). It
+  is scoped to the surface, so no other `stylex.when` style inside the
+  surface reacts to the surface's own hover, focus or press.
 
 **Does not own / non-goals**
 

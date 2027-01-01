@@ -9,13 +9,15 @@
 
 export type LibraryId = 'lucide' | 'heroicons' | 'phosphor';
 
-export const LIBRARY_LABEL: Readonly<Record<LibraryId, string>> = {
+/** A library on screen: one of the page, or the files that a person added. */
+export type ShownLibraryId = LibraryId | 'uploaded';
+
+export const LIBRARY_LABEL: Readonly<Record<ShownLibraryId, string>> = {
   lucide: 'Lucide',
   heroicons: 'Heroicons',
   phosphor: 'Phosphor',
+  uploaded: 'Uploaded',
 };
-
-export const LIBRARY_IDS = Object.keys(LIBRARY_LABEL) as LibraryId[];
 
 /** The stroke width that each library is drawn with, on the 24 unit grid. */
 export const STROKE_WIDTH: Readonly<Record<LibraryId, number>> = {
@@ -23,6 +25,8 @@ export const STROKE_WIDTH: Readonly<Record<LibraryId, number>> = {
   heroicons: 1.5,
   phosphor: 1.5,
 };
+
+export const LIBRARY_IDS = Object.keys(STROKE_WIDTH) as LibraryId[];
 
 /** The packed models, relative to this folder. libraries.ts imports the same files. */
 export const MODEL_FILES: Readonly<Record<LibraryId, string>> = {
@@ -81,4 +85,26 @@ export function translateName(
   to: LibraryId,
 ): string {
   return SAME_ICON.find(entry => entry[from] === name)?.[to] ?? name;
+}
+
+/** The icon of `names` that is nearest in meaning to an icon of `from`. */
+export function sameIcon(
+  name: string,
+  from: ShownLibraryId,
+  to: ShownLibraryId,
+  names: readonly string[],
+): string {
+  // Uploaded icons can have the names of any library.
+  const known = SAME_ICON.find(entry =>
+    from === 'uploaded'
+      ? Object.values(entry).includes(name)
+      : entry[from] === name,
+  );
+  const same = !known
+    ? []
+    : to === 'uploaded'
+      ? Object.values(known)
+      : [known[to]];
+  const wanted = [...same, name, FALLBACK_ICON];
+  return wanted.find(option => names.includes(option)) ?? names[0];
 }

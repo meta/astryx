@@ -1,5 +1,49 @@
 # @astryxdesign/core
 
+# 0.7.36
+
+#### New Features
+
+- NumberInput: add family-aligned `isLoading` and `changeAction` support (#5941)
+  `NumberInput` now exposes the input-field family's `isLoading` and `changeAction` concepts.
+
+#### Fixes
+
+- Typeahead and Tokenizer: when React renders the whole document, as in a Next.js App Router app, one click on a field that is still focused reopens its list after Escape; it took a second click before. A click elsewhere on the page no longer opens a list that a missed click left waiting. A list that opens during a press on the field now opens when the press is released, and a cancelled press opens nothing.
+- In pointer menus, checkbox and radio rows use the 20px indicator at every menu size, in the space a 16px row icon takes, so labels after an icon or an indicator start on one edge, whatever else the menu holds. Icon rows keep their place. In `md` and `lg` menus the indicator is 20px instead of 24px. A checkbox or radio row that also has its own icon starts its label further in. Under a coarse pointer the indicator stays at the row's end.
+- Markdown: a table column that declares `:---` says so
+  A column written `| :--- |` wrote no alignment on a cell that reads in its table's direction, so that cell rendered exactly like an undeclared one. It looks right in isolation, because a cell already starts at the inline start — but `text-align` inherits, so the column follows whatever the table is nested in. Rendered inside a centered block, a table whose first column explicitly declares `:---` centers it, and there is nothing in the markdown that says it should.
+
+  A declared alignment is now always written out, `start` included. Only the `:---` case changes, and only where something around the table had already moved the default.
+
+- Menus that open on hover (SideNavHeading, TopNavHeading, TopNavMenu, TopNavMegaMenu, DropdownMenuSubMenu and a collapsed SideNavItem) stay closed when a scroll or layout change puts the trigger under a mouse that has not moved. The first move over the trigger opens the menu as a hover does, the same as Tooltip. A pen that hovers is handled like a mouse. ArrowDown, Enter, a click and a touch open the menu as before.
+- ArrowDown on a navigation menu's button now opens the menu and moves focus to its first enabled item, as Enter does: SideNavHeading (expanded and collapsed), TopNavHeading and TopNavMenu. Escape closes it and returns focus to the button. On SideNavHeading and TopNavMenu, a caller's own `onKeyDown` still runs. TabMenu is unchanged: in a TabList's default navigation pattern, ArrowDown already moves between its tabs.
+- In a toolbar, arrow keys no longer select a segment; press Space or Enter. The same holds for Pagination's page dots, and Home and End select nothing there either; a click still selects. Toolbar: the arrow keys now move through a nested SegmentedControl, TabList, ButtonGroup, or Pagination's dots and on to the toolbar's other controls: at the nested control's first and last item it no longer wraps on the toolbar's arrow keys, and leaves the key to the toolbar. Before, in a horizontal toolbar the arrow keys stayed inside the nested control, so the toolbar's other controls could not be reached from the keyboard; in a vertical toolbar they already moved through a SegmentedControl or Pagination's dots, selecting each segment or page on the way. Outside a toolbar, and in a popover or dialog a toolbar opens, these controls wrap and select as before. `useListFocus` yields the edge key the same way for any list in a `role="toolbar"`'s row other than a nested toolbar; the element with `role="toolbar"` is expected to handle its own arrow keys.
+
+#### Other Changes
+
+- Internal: two catalog messages for a planned Charts change, in which a heatmap without a label is named "Heatmap", or "Heatmap 1", "Heatmap 2" on a chart with several, in its hidden table and data summary. No component reads them yet, and nothing changes on screen.
+- Internal: five catalog messages for a planned Charts change, in which a large chart's screen-reader summary stands in for its hidden data table and each small heatmap gets its own table. No component reads them yet, and nothing changes on screen.
+- Internal: the internal component-translator entry's header names Charts among the packages lint lets import it. Apps import nothing new, and no component changes.
+- Internal: an internal entry carries the translator and English registration that Core components use, so Astryx's own packages can register the English of only the keys they name instead of the whole catalog. Apps import nothing new, and no component changes.
+- The internal calendar-system entry also gives Charts Core's cached date-time formatter, so Charts' time-axis labels share Core's cache instead of keeping their own. Nothing an app sees changes; the entry is internal and outside the public API.
+- Internal: an internal entry carries Layer's outside-press watch for a planned Charts change, in which a chart's tooltip selection that stays after a touch lifts ends on a press outside the plot. Apps import nothing new, and no component changes.
+
+#### Contributors
+
+Thanks to everyone who contributed to this release:
+
+- @Alif416
+- @ashsajal1
+- @bezabyte
+- @jiunshinn
+- @kyu-rong
+- @lexs
+- @marie-lucas
+- @rheatkhs
+
+---
+
 # 0.7.35
 
 #### New Features

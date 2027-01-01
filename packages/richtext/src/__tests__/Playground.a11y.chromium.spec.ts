@@ -122,6 +122,38 @@ test('every readout reports the editor beside it, and follows it as it is typed 
   expect(errors).toEqual([]);
 });
 
+test('selecting text in the playground opens the formatting toolbar', async ({
+  page,
+}) => {
+  const errors = await openStory(page);
+  const editor = page.locator(EDITOR);
+  const toolbar = page.getByRole('toolbar', {name: 'Selected text'});
+  const heading = editor.getByRole('heading', {
+    name: 'Release notes',
+    exact: true,
+  });
+  const selectHeadingWord = () => heading.dblclick({position: {x: 10, y: 16}});
+  const selectedText = () =>
+    page.evaluate(() => window.getSelection()?.toString());
+  await expect(toolbar).toBeHidden();
+
+  await selectHeadingWord();
+  await expect.poll(selectedText).toBe('Release');
+  await expect(toolbar).toBeVisible();
+  await expect(editor).toBeFocused();
+  await page.keyboard.press('Alt+F10');
+  await expect(toolbar.getByRole('button', {name: 'Bold'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor).toBeFocused();
+  await expect.poll(selectedText).toBe('Release');
+
+  await toggle(page, 'Read-only').click();
+  await expect(editor).toHaveAttribute('contenteditable', 'false');
+  await selectHeadingWord();
+  await expect(toolbar).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test('switching a feature leaves one live editor behind', async ({page}) => {
   const errors = await openStory(page);
   for (const label of [
@@ -208,14 +240,14 @@ test("the endContent controls disable with the editor, like the toolbar's own", 
   expect(errors).toEqual([]);
 });
 
-test('the shortcut table lists Cmd/Ctrl+K only while the toolbar registers it', async ({
+test('the shortcut table follows the static toolbar link button', async ({
   page,
 }) => {
   const errors = await openStory(page);
   const linkShortcut = settings(page).getByText('Insert or edit a link');
   await expect(linkShortcut).toBeVisible();
 
-  // The toolbar registers that key, and only while its link button is on.
+  // The row describes the static button; a selection can still offer the shortcut.
   await toggle(page, 'Link button').click();
   await expect(linkShortcut).toHaveCount(0);
   await toggle(page, 'Link button').click();
@@ -296,7 +328,10 @@ const IMAGE = '[data-playground-editor] [data-playground-image] img';
 
 /** Inserts the dialog's default sample image into the one editor. */
 async function insertSampleImage(page: Page): Promise<void> {
-  await page.locator(EDITOR).click();
+  // Focus, not a pointer click: the caret goes to the end by key, and the
+  // setup does not wait on a pointer event that a busy page can leave
+  // unacknowledged.
+  await page.locator(EDITOR).focus();
   await page.keyboard.press('ControlOrMeta+End');
   await $insertFromDialog(page);
 }
@@ -308,7 +343,7 @@ async function insertSampleImage(page: Page): Promise<void> {
  * provider says, and its handle would be on the right.
  */
 async function insertSampleImageIntoHebrew(page: Page): Promise<void> {
-  await page.locator(EDITOR).click();
+  await page.locator(EDITOR).focus();
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.press('Enter');
   await page.keyboard.type('\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd');

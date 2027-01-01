@@ -393,6 +393,27 @@ describe('interactionModality', () => {
     });
   });
 
+  it.each([
+    ['keyboard', new KeyboardEvent('keydown', {key: 'Shift'})],
+    ['pointer', new Event('pointerdown')],
+  ] as const)(
+    'reads none until the first input sets %s, and a shortcut chord sets nothing',
+    async (modality, input) => {
+      const targetDocument = document.implementation.createHTMLDocument();
+      vi.stubGlobal('document', targetDocument);
+      const tracker = await loadTracker();
+      tracker.__startInteractionModalityTrackingForTest();
+      targetDocument.dispatchEvent(
+        new KeyboardEvent('keydown', {key: 'c', ctrlKey: true}),
+      );
+      expect(tracker.getInteractionModality()).toBe('none');
+
+      targetDocument.dispatchEvent(input);
+
+      expect(tracker.getInteractionModality()).toBe(modality);
+    },
+  );
+
   describe('text entry since the last pointer press', () => {
     async function trackIn(targetDocument: Document) {
       vi.stubGlobal('document', targetDocument);
@@ -545,11 +566,30 @@ describe('interactionModality', () => {
     });
   });
 
-  it('uses the keyboard-safe default without a document', async () => {
+  it('counts a key that came while nothing listened, before or after the first read', async () => {
+    for (const isReadFirst of [false, true]) {
+      const targetDocument = document.implementation.createHTMLDocument();
+      vi.stubGlobal('document', targetDocument);
+      const eventCounts = new Map([['keydown', 0]]);
+      vi.spyOn(targetDocument, 'defaultView', 'get').mockReturnValue({
+        performance: {eventCounts},
+      } as unknown as Window & typeof globalThis);
+      const tracker = await loadTracker();
+      if (isReadFirst) {
+        expect(tracker.getInteractionModality()).toBe('none');
+      }
+
+      eventCounts.set('keydown', 1);
+
+      expect(tracker.getInteractionModality()).toBe('keyboard');
+    }
+  });
+
+  it('uses the no-input default without a document', async () => {
     vi.stubGlobal('document', undefined);
     const serverModule = await loadTracker();
 
-    expect(serverModule.getInteractionModality()).toBe('keyboard');
+    expect(serverModule.getInteractionModality()).toBe('none');
     expect(() =>
       serverModule.__startInteractionModalityTrackingForTest()(),
     ).not.toThrow();

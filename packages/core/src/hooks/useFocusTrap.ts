@@ -19,6 +19,7 @@
 
 import {useCallback, useEffect, useRef} from 'react';
 import {
+  attemptFocus,
   cancelLayerFocus,
   moveFocusOutOfHiddenLayer,
   prepareFocusRepairOnRemoval,
@@ -157,18 +158,6 @@ export function precedes(a: Node, b: Node): boolean {
   return (
     (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
   );
-}
-
-/**
- * Attempt to focus an element. Returns true if focus was successful.
- */
-function attemptFocus(element: HTMLElement): boolean {
-  try {
-    element.focus();
-  } catch {
-    // Some elements may throw on focus
-  }
-  return element.ownerDocument.activeElement === element;
 }
 
 /**

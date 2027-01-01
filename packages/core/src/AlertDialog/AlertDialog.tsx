@@ -28,6 +28,7 @@ import {Layout} from '../Layout/Layout';
 import {LayoutContent} from '../Layout/LayoutContent';
 import {LayoutFooter} from '../Layout/LayoutFooter';
 import {Stack} from '../Stack/Stack';
+import {spacingVars} from '../theme/tokens.stylex';
 import {
   colorStyles,
   defaultWeightByTypeStyles,
@@ -40,7 +41,6 @@ import type {ButtonVariant} from '../Button';
 import type {BaseProps} from '../BaseProps';
 import {mergeProps} from '../utils/mergeProps';
 import {themeProps} from '../utils/themeProps';
-import {useMediaQuery} from '../hooks/useMediaQuery';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {useTouchPresentation} from '../utils/touchPresentation';
 import {
@@ -58,8 +58,6 @@ import {alertController} from '../motion/uikit/alert';
 import {useAlertMotion} from './useAlertMotion';
 
 registerEnglishFallback(english);
-
-const SMALL_SCREEN_QUERY = '(max-width: 640px)';
 
 /** iOS's alert is 320 px wide on a phone, in every theme. */
 const PHONE_WIDTH = 320;
@@ -85,8 +83,24 @@ const styles = stylex.create({
     maxWidth: '100%',
     minWidth: 0,
   },
-  stackedAction: {
-    width: '100%',
+  // On a compact window, under every pointer, the action comes first in the
+  // DOM and the row reverses it, so Cancel leads. The row wraps when one label
+  // is wider than its half, and the action then sits above Cancel. Where the
+  // browser supports it, tab and reading order follow the screen.
+  compactRow: {
+    flexDirection: 'row-reverse',
+    flexWrap: 'wrap',
+    alignItems: 'stretch',
+    readingFlow: 'flex-visual',
+  },
+  // Half the row, or the label's width when it is wider, up to the whole row.
+  // The automatic minimum keeps the label whole. The maximum caps it at the row.
+  compactAction: {
+    flexGrow: 1,
+    flexShrink: 0,
+    flexBasis: `calc((100% - ${spacingVars['--spacing-2']}) / 2)`,
+    minWidth: 'auto',
+    maxWidth: '100%',
   },
 });
 
@@ -209,11 +223,6 @@ export function AlertDialog({
   const cancelLabel = cancelLabelFromProps ?? t('@astryx.alertDialog.cancel');
   const titleId = useId();
   const descriptionId = useId();
-  // Width stays delegated to Dialog: this query exists only so AlertDialog can
-  // keep narrow visual, DOM, and tab order aligned for its destructive/cancel
-  // semantics without coupling action order to pointer or hover capability.
-  const isSmallScreen = useMediaQuery(SMALL_SCREEN_QUERY);
-
   // Only under the touch presentation does a press slide across the
   // actions, and does the alert scale in and fade out. A desktop press stays
   // the native button's, and a mouse keeps the theme's entrance.
@@ -258,10 +267,7 @@ export function AlertDialog({
     isEnabled: isTracking,
   });
 
-  const buttonActionStyle = [
-    styles.action,
-    isSmallScreen && styles.stackedAction,
-  ];
+  const buttonActionStyle = [styles.action, isCompact && styles.compactAction];
   const cancelButton = (
     <Button
       key="cancel"
@@ -348,14 +354,19 @@ export function AlertDialog({
                 actions have component-specific meaning here. */}
             <Stack
               ref={actionsRef}
-              xstyle={isTracking && styles.trackingRow}
-              direction={isSmallScreen ? 'vertical' : 'horizontal'}
+              xstyle={[
+                isTracking && styles.trackingRow,
+                isCompact && styles.compactRow,
+              ]}
+              direction="horizontal"
               gap={2}
-              hAlign={isSmallScreen ? 'stretch' : 'end'}
-              wrap={isSmallScreen ? 'nowrap' : 'wrap'}>
+              hAlign={isCompact ? 'stretch' : 'end'}
+              wrap="wrap">
               <PressGroupContext
                 value={isTracking ? GROUP_PRESS_POINTERS : null}>
-                {isSmallScreen
+                {/* The action leads the DOM where the layout can put it above
+                    Cancel. */}
+                {isCompact
                   ? [actionButton, cancelButton]
                   : [cancelButton, actionButton]}
               </PressGroupContext>

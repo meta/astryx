@@ -63,6 +63,30 @@ describe('EmptyState', () => {
     expect(screen.getByText('Try adjusting your search.').tagName).toBe('DIV');
   });
 
+  it('renders a description that holds an inline link and emphasis', () => {
+    render(
+      <EmptyState
+        title="No results"
+        description={
+          <>
+            Try <em>other</em> words, or{' '}
+            <a href="/help">read the search tips</a>.
+          </>
+        }
+      />,
+    );
+    const link = screen.getByRole('link', {name: 'read the search tips'});
+    expect(link).toHaveAttribute('href', '/help');
+    const description = link.closest('.astryx-empty-state-description');
+    expect(description).not.toBeNull();
+    expect(description).toHaveTextContent(
+      'Try other words, or read the search tips.',
+    );
+    expect(description?.querySelector('em')).toHaveTextContent('other');
+    link.focus();
+    expect(document.activeElement).toBe(link);
+  });
+
   it('does not render description when not provided', () => {
     render(<EmptyState title="No results" />);
     expect(screen.queryByText('Try adjusting your search.')).toBeNull();

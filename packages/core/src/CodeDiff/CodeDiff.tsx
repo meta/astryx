@@ -40,7 +40,7 @@ import {
 } from '../CodeBlock/grammar';
 import {ensureHighlightStyles} from '../CodeBlock/highlightStyles';
 import {
-  tokenize,
+  tokenizeRows,
   type SyntaxToken,
   type TokenLine,
 } from '../CodeBlock/tokenizer';
@@ -542,9 +542,7 @@ function findAnnotatedHunks(
 
 /**
  * Tokenize a run of hunk lines with its old and new side each as continuous
- * text. Constructs that span lines (block comments, template strings) then
- * keep their paint within the run. Each line gets the tokens of the side it
- * renders from.
+ * text. Each line gets the tokens of the side it renders from.
  */
 function tokenizeRun(
   lines: ReadonlyArray<DiffLine>,
@@ -558,8 +556,11 @@ function tokenizeRun(
       .filter(line => line.kind !== kind)
       .map(line => line.content)
       .join('\n');
-  const oldTokens = tokenize(sideText('added'), language);
-  const newTokens = tokenize(sideText('removed'), language);
+  // A hunk can start inside a docstring or template literal, so nothing is
+  // carried from row to row: each row paints on its own, as CodeBlock's diff
+  // layer does.
+  const oldTokens = tokenizeRows(sideText('added'), language);
+  const newTokens = tokenizeRows(sideText('removed'), language);
   let oldIndex = 0;
   let newIndex = 0;
   return lines.map(line => {

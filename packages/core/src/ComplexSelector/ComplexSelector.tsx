@@ -65,6 +65,7 @@ import {interactionOverlayStyles} from '../utils/interactionOverlay.stylex';
 import {usePressFeedback} from '../hooks/usePressFeedback';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {layerViewportInset} from '../Layer/layerViewportInset.stylex';
 import type {FieldStatusPlacement} from '../Field/fieldStatusPlacement';
 import {
@@ -74,6 +75,7 @@ import {
 import english from '../i18n/generated-english/ComplexSelector/ComplexSelector.generated';
 import {devPropError} from '../utils/devWarning';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
+import {cutText} from '../utils/textDirection';
 
 // Bundlers replace this value at build time. The declaration lets a product
 // without Node's types type-check this file.
@@ -122,6 +124,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // A button centres its text. The trigger text matches this alignment
+    // (`match-parent`) when it takes its own direction, so it stays at the
+    // page's start edge.
+    textAlign: 'start',
     gap: spacingVars['--spacing-2'],
     flexGrow: 1,
     flexShrink: 1,
@@ -811,7 +817,9 @@ export function ComplexSelector<Value>({
     [changeAction, onChange, setOptimisticValue, startTransition],
   );
 
-  const triggerContent = triggerLabel ?? placeholder;
+  const triggerContent = isRenderable(triggerLabel)
+    ? triggerLabel
+    : placeholder;
 
   const startIconSlot = renderIconSlot(startIcon, {
     size: 'sm',
@@ -908,11 +916,14 @@ export function ComplexSelector<Value>({
         {...pressable}
         onClick={handleControlBoxClick}
         {...mergeProps(
-          themeProps('complex-selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-          }),
+          withFieldBox(
+            themeProps('complex-selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,
@@ -929,7 +940,7 @@ export function ComplexSelector<Value>({
             isDisabled && inputWrapperStyles.disabled,
             variant !== 'input' && isDisabled && styles.triggerGhostDisabled,
             isDisabled && styles.disabled,
-            triggerLabel == null && styles.placeholder,
+            !isRenderable(triggerLabel) && styles.placeholder,
             controlXstyle,
           ),
           controlClassName,
@@ -970,11 +981,9 @@ export function ComplexSelector<Value>({
           onClick={isDisabled ? swallowDisabledPress : handleTriggerButtonClick}
           onKeyDown={handleTriggerButtonKeyDown}
           {...stylex.props(styles.trigger)}>
-          <span {...stylex.props(styles.triggerText)}>
-            <InteractiveHostContext value={true}>
-              {triggerContent}
-            </InteractiveHostContext>
-          </span>
+          <InteractiveHostContext value={true}>
+            {cutText(triggerContent, styles.triggerText)}
+          </InteractiveHostContext>
         </button>
         {isBusy && <Spinner size="sm" aria-hidden="true" />}
         {isRenderable(statusTip) &&

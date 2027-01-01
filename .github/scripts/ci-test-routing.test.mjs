@@ -991,20 +991,27 @@ describe('scoped browser audits (spec:AST-030 FR9, FR13)', () => {
   });
 
   it('hands the visual gate the folder-level reverse dependents RTL audits, and the whole plan when analysis or the gate asks for it', () => {
-    const visual = stepNamed('Run the visual gate for the touched components');
-    expect(visual.run).toContain(
+    const plan = stepNamed('Decide the visual plan');
+    expect(plan.run).toContain(
       `DEPENDENTS=$(jq -r '[(.dependentComponentFolders // [])[] | select(startswith("core/")) | ltrimstr("core/")] | unique | join(",")' analysis.json)`,
     );
-    expect(visual.run).toContain(
+    expect(plan.run).toContain(
       'if [ -n "$DEPENDENTS" ]; then DEPENDENT_ARGS=(--dependents "$DEPENDENTS"); fi',
     );
-    expect(visual.run).toContain(
-      'SCOPE_ARGS=(--tiers component --components "$COMPONENTS" ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)',
+    expect(plan.run).toContain(
+      'SCOPE_ARGS=(--tiers component ${COMPONENT_ARGS[@]+"${COMPONENT_ARGS[@]}"} ${DEPENDENT_ARGS[@]+"${DEPENDENT_ARGS[@]}"} --no-scout)',
     );
-    expect(visual.run).toContain(
-      "FORCE_FULL_AUDITS=$(jq -r '.forceFullComponentAudits == true' analysis.json)",
+    expect(plan.run).toContain(
+      `if [ "$(jq -r '.forceFullComponentAudits == true' analysis.json)" = true ]; then`,
     );
-    expect(visual.run).toContain('[ "$FORCE_FULL_AUDITS" = \'true\' ]');
+    // An over-budget or storyless focused plan is the whole plan, decided
+    // before the scout, so its shards run (spec:AST-030 FR13).
+    expect(plan.run).toContain(
+      'node .github/scripts/visual-gate/gate.mjs budget',
+    );
+    expect(plan.run).toMatch(/3\) whole_plan /);
+    const visual = stepNamed('Run the visual gate for the touched components');
+    expect(visual.env.COMMAND).toBe('${{ steps.visual-plan.outputs.command }}');
     // The gate's broaden exit runs the whole plan instead of skipping.
     expect(visual.run).toMatch(
       /if \[ "\$code" = 3 \]; then[\s\S]*?COMMAND=release\s+SCOPE_ARGS=\(\)\s+run_gate/,
@@ -1012,10 +1019,11 @@ describe('scoped browser audits (spec:AST-030 FR9, FR13)', () => {
   });
 
   it("scopes the stable visual plan from the PR's own files", () => {
-    const visual = stepNamed('Run the visual gate for the touched components');
-    expect(visual.env.BROAD_STABLE_VISUAL).toBe(
+    const plan = stepNamed('Decide the visual plan');
+    expect(plan.env.BROAD_STABLE_VISUAL).toBe(
       '${{ steps.visual-scope.outputs.broad_stable_visual }}',
     );
+    const visual = stepNamed('Run the visual gate for the touched components');
     expect(visual.if).toContain(
       "steps.visual-scope.outputs.has_stable_visual == 'true'",
     );
@@ -1060,8 +1068,21 @@ describe('heavy lanes outside their component scope (spec:AST-030 FR9)', () => {
       step => step.name === 'Setup Node and pnpm',
     );
     expect(scout.if).toBe(
-      "steps.visual-scope.outputs.has_stable_visual == 'true' && steps.visual-scope.outputs.broad_stable_visual == 'true'",
+      "steps.visual-scope.outputs.has_stable_visual == 'true'",
     );
+    // The scout installs a browser and scouts only for the whole plan.
+    for (const name of [
+      'Install Playwright',
+      'Scout this shard of the release plan',
+      'Upload scout shard',
+    ]) {
+      const step = workflow.jobs['visual-scout'].steps.find(
+        candidate => candidate.name === name,
+      );
+      expect(step.if, name).toBe(
+        "steps.visual-plan.outputs.command == 'release'",
+      );
+    }
     for (const name of ['Setup Node and pnpm', 'Install Playwright']) {
       const step = workflow.jobs['pr-visual'].steps.find(
         candidate => candidate.name === name,

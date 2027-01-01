@@ -33,6 +33,7 @@ import {
   fieldBoxProps,
   fieldEditorProps,
 } from '../privateAttributes/focusOwner.stylex';
+import {fieldBoxStyles} from '../Field/fieldBox';
 import {
   Tokenizer,
   type TokenizerHandle,
@@ -89,6 +90,7 @@ import {formatDateRange, formatFilterValueForRender} from './formatFilterValue';
 import {NestedEditor, PowerSearchEditPopover} from './PowerSearchEditPopover';
 import {PowerSearchValueEditor} from './PowerSearchValueEditor';
 import {resolveOperatorLabel} from './resolveOperatorLabel';
+import {mergeProps} from '../utils/mergeProps';
 import {pickDataAttributes, themeProps} from '../utils/themeProps';
 import {useLocale} from '../i18n/useLocale';
 import {useCalendarSystem} from '../i18n/useCalendarSystem';
@@ -1680,18 +1682,22 @@ export function PowerSearch({
             onFocus={handleTriggerFocusWithin}
             onBlur={handleTriggerBlurWithin}
             aria-disabled={isDisabled ? true : undefined}
-            {...stylex.props(
-              inputWrapperStyles.base,
-              inputWrapperStyles.textField,
-              sheetTriggerStyles.wrapper,
-              filters.length > 0 && sheetTriggerStyles.wrapperWithTokens,
-              sheetTriggerSizeStyles[size],
-              isDisabled && inputWrapperStyles.disabled,
-              status && inputStatusBorderStyles[status.type],
-              status &&
-                !isDisabled &&
-                inputStatusHoverShadowStyles[status.type],
-              status && inputStatusFocusWithinStyles[status.type],
+            {...mergeProps(
+              themeProps('field-box', {size, status: status?.type}),
+              stylex.props(
+                inputWrapperStyles.base,
+                inputWrapperStyles.textField,
+                fieldBoxStyles.focusEdge,
+                sheetTriggerStyles.wrapper,
+                filters.length > 0 && sheetTriggerStyles.wrapperWithTokens,
+                sheetTriggerSizeStyles[size],
+                isDisabled && inputWrapperStyles.disabled,
+                status && inputStatusBorderStyles[status.type],
+                status &&
+                  !isDisabled &&
+                  inputStatusHoverShadowStyles[status.type],
+                status && inputStatusFocusWithinStyles[status.type],
+              ),
             )}>
             {/* The trigger's name is the label plus everything visible here:
                 the placeholder, or the tokens, so speech input can say what

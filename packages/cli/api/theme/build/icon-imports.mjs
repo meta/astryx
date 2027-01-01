@@ -1,12 +1,13 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 /**
- * Resolve importable icon registries, or component icon slot maps, for the
- * selected theme export.
+ * Resolve importable icon registries, component icon slot maps, or indicator
+ * registries for the selected theme export.
  *
- * @input Loaded theme export identity, the theme field to carry (`icons` or
- *   `componentIcons`), plus the caller's source reader and the theme loader's
- *   resolver (this module performs no environment access).
+ * @input Loaded theme export identity, the theme field to carry (`icons`,
+ *   `componentIcons` or `indicators`), plus the caller's source reader, the
+ *   theme loader's resolver and its module loader (this module performs no
+ *   environment access of its own).
  * @output Import bindings and an expression preserving inherited values.
  * @position Private theme-build packaging helper; never evaluates authored source.
  */
@@ -32,11 +33,12 @@ import {ERROR_CODES} from '../../../foundation/response/error-codes.mjs';
  * `entries` marks a package theme read for its entries: its public field
  * (node-valued `icons`, or the static `componentIcons` view) merged with the
  * `__` field that holds its functions, if any. `object` is an inline
- * `componentIcons` object: each slot is a static value or an imported one.
+ * `componentIcons` or `indicators` object: each entry is a static value or an
+ * imported one.
  * @typedef {{json: unknown} | {ref: RegistryReference} | {object: Array<[string, SlotData]>}} SlotData
  * A `merge` with `theme` set merges a theme's own values over its base's;
  * any other merge is a spread inside one object.
- * @typedef {{kind: 'registry', ref: RegistryReference, preferredName: string, override?: boolean, entries?: boolean} | {kind: 'merge', base: RegistryPlan, own: RegistryPlan, theme?: boolean} | {kind: 'object', entries: Array<[string, SlotData]>}} RegistryPlan
+ * @typedef {{kind: 'registry', ref: RegistryReference, preferredName: string, override?: boolean, entries?: boolean, isPackageTheme?: boolean} | {kind: 'merge', base: RegistryPlan, own: RegistryPlan, theme?: boolean} | {kind: 'object', entries: Array<[string, SlotData]>}} RegistryPlan
  */
 
 /** Marks a node that is not a static JSON value. */
@@ -113,6 +115,16 @@ function registryFailure(name, reason = '', field = 'icons') {
       ERROR_CODES.ERR_THEME_INVALID,
     );
   }
+  if (field === 'indicators') {
+    const value = name ? `\`indicators: ${name}\`` : 'indicators';
+    return new AstryxError(
+      `Theme sets ${value} but the build cannot carry it. ` +
+        (reason ? `${reason} ` : '') +
+        'Set indicators to a registry imported from its own module, or to an object of imported components.',
+      undefined,
+      ERROR_CODES.ERR_THEME_INVALID,
+    );
+  }
   const registry = name ? `\`icons: ${name}\`` : 'an icon registry';
   return new AstryxError(
     `Theme sets ${registry} but no import for the registry was found. ` +
@@ -141,9 +153,12 @@ function registryFailure(name, reason = '', field = 'icons') {
  * slots merge over its base's through `mergeName`, which skips an
  * `undefined` slot as `defineTheme` does.
  *
+ * With `field: 'indicators'`, an inline object may name imported components,
+ * and a theme's entries spread over its base's, as in `defineTheme`.
+ *
  * @param {string} filePath
  * @param {string | undefined} exportName
- * @param {{hasIcons: boolean, functionEntries?: boolean, field?: 'icons' | 'componentIcons', mergeName?: string, readSource: (filename: string) => string, resolveModule: (specifier: string, fromFile: string) => string | Promise<string>, reservedNames?: string[], rawInput?: boolean}} options
+ * @param {{hasIcons: boolean, functionEntries?: boolean, field?: 'icons' | 'componentIcons' | 'indicators', mergeName?: string, readSource: (filename: string) => string, resolveModule: (specifier: string, fromFile: string) => string | Promise<string>, loadModule?: (filename: string) => Promise<Record<string, any>>, reservedNames?: string[], rawInput?: boolean}} options
  * @returns {Promise<IconImports | null>}
  */
 export async function resolveIconImports(
@@ -156,13 +171,20 @@ export async function resolveIconImports(
     mergeName = 'mergeComponentIcons',
     readSource,
     resolveModule,
+    loadModule,
     reservedNames = [],
     rawInput = false,
   },
 ) {
   const entriesField = `__${field}`;
   const staticSlots = field === 'componentIcons';
-  const defaultName = staticSlots ? 'themeComponentIcons' : 'themeIcons';
+  const inlineEntries = field !== 'icons';
+  const defaultName = {
+    icons: 'themeIcons',
+    componentIcons: 'themeComponentIcons',
+    indicators: 'themeIndicators',
+  }[field];
+  const carried = field === 'icons' ? 'icon registry' : field;
   /** @param {string} [name] @param {string} [reason] @returns {never} */
   const invalidRegistry = (name, reason) => registryError(name, reason, field);
   /**
@@ -173,7 +195,7 @@ export async function resolveIconImports(
    */
   const untraceableTheme = node => {
     throw new AstryxError(
-      `The build carries a theme's ${field === 'icons' ? 'icon registry' : 'componentIcons'} from the source that writes it, and follows a theme only through its name, an import of it, or defineTheme({...}); here a theme is written as ${node?.type === 'CallExpression' ? 'a call to a helper' : node?.type === 'ConditionalExpression' ? 'a conditional' : 'an expression'}, which it cannot follow. Write each theme as defineTheme({...}), and the theme it extends by its name (extends: neutralTheme).`,
+      `The build carries a theme's ${carried} from the source that writes it, and follows a theme only through its name, an import of it, or defineTheme({...}); here a theme is written as ${node?.type === 'CallExpression' ? 'a call to a helper' : node?.type === 'ConditionalExpression' ? 'a conditional' : 'an expression'}, which it cannot follow. Write each theme as defineTheme({...}), and the theme it extends by its name (extends: neutralTheme).`,
       undefined,
       ERROR_CODES.ERR_THEME_INVALID,
     );
@@ -391,7 +413,7 @@ export async function resolveIconImports(
     const mutated = module.mutated.has(name);
     if (role === 'theme' && (mutated || binding?.kind === 'unsupported'))
       throw new AstryxError(
-        `The build carries a theme's ${field === 'icons' ? 'icon registry' : 'componentIcons'} from the source that writes it, and follows a theme through a binding only while it keeps the value it was declared with; ${name} ${mutated ? 'is assigned again, or passed to code that may change it' : 'is declared without a value'}. Declare it once with its theme (export const ${name} = defineTheme({...})).`,
+        `The build carries a theme's ${carried} from the source that writes it, and follows a theme through a binding only while it keeps the value it was declared with; ${name} ${mutated ? 'is assigned again, or passed to code that may change it' : 'is declared without a value'}. Declare it once with its theme (export const ${name} = defineTheme({...})).`,
         undefined,
         ERROR_CODES.ERR_THEME_INVALID,
       );
@@ -485,12 +507,49 @@ export async function resolveIconImports(
     // `__icons`. Read both only when the built theme needs its functions, so
     // a theme without them keeps its existing output.
     return functionEntries
-      ? {kind: 'registry', ref, preferredName: defaultName, entries: true}
+      ? {
+          kind: 'registry',
+          ref,
+          preferredName: defaultName,
+          entries: true,
+          isPackageTheme: true,
+        }
       : {
           kind: 'registry',
           ref: {...ref, members: [...ref.members, field]},
           preferredName: defaultName,
+          isPackageTheme: true,
         };
+  }
+
+  /**
+   * Whether a base plan has entries to merge: false only for a base read
+   * through its export (a package theme, or a built theme module for
+   * componentIcons) that loads and has none. One that cannot be loaded keeps
+   * its import.
+   * @param {RegistryPlan} plan
+   */
+  async function hasEntries(plan) {
+    if (!loadModule || plan.kind !== 'registry' || !plan.isPackageTheme)
+      return true;
+    const {binding, module} = plan.ref;
+    const members = plan.entries
+      ? plan.ref.members
+      : plan.ref.members.slice(0, -1);
+    try {
+      const loaded = await loadModule(
+        await resolveModule(binding.source, module.filename),
+      );
+      const base = [
+        ...(binding.importedName === '*' ? [] : [binding.importedName]),
+        ...members,
+      ].reduce((value, key) => value[key], /** @type {any} */ (loaded));
+      return [base[field], base[entriesField]].some(
+        entries => Object.keys(entries ?? {}).length > 0,
+      );
+    } catch {
+      return true;
+    }
   }
 
   /** @param {any} module @param {string} name @param {boolean} [rejectOpaque] @returns {Promise<RegistryPlan | null>} */
@@ -589,7 +648,7 @@ export async function resolveIconImports(
             ref.binding.importedName === '*' && ref.members.length === 1,
         };
     }
-    if (staticSlots && node?.type === 'ObjectExpression')
+    if (inlineEntries && node?.type === 'ObjectExpression')
       return slotObject(module, node);
     // Spreads merge in order. An object adding no entries, such as `{}`, is no
     // local registry: a child keeps its inherited icons and a root emits none.
@@ -715,14 +774,14 @@ export async function resolveIconImports(
     invalidRegistry(
       undefined,
       isLocalFunction(module, node)
-        ? `The slot function for "${slot}" is defined in the theme file.`
+        ? `The ${staticSlots ? 'slot function' : 'indicator'} for "${slot}" is defined in the theme file.`
         : `The value for "${slot}" is neither a static value nor an imported binding.`,
     );
   }
 
   /**
-   * An inline `componentIcons` object. Spreads and own slots apply in source
-   * order, as in the object itself.
+   * An inline `componentIcons` or `indicators` object. Spreads and own entries
+   * apply in source order, as in the object itself.
    * @param {any} module @param {any} node @returns {Promise<RegistryPlan | null>}
    */
   async function slotObject(module, node) {
@@ -874,14 +933,17 @@ export async function resolveIconImports(
     // A built module keeps its functions in `__icons` (or `__componentIcons`)
     // beside the public view; those entries are the values to carry.
     const iconField = config.get(entriesField) ?? config.get(field);
-    const base = baseField
-      ? await theme(baseField.module, baseField.node)
-      : null;
+    let base = baseField ? await theme(baseField.module, baseField.node) : null;
     const own = iconField
       ? 'plan' in iconField
         ? iconField.plan
         : await registry(iconField.module, iconField.node)
       : null;
+    if (base && own && !(await hasEntries(base))) {
+      // The registry's export keeps the name it has over any base.
+      if (!staticSlots) return {...own, preferredName: defaultName};
+      base = null;
+    }
     // A root's own slot values pass through the theme merge too, so an
     // `undefined` slot is dropped as `defineTheme` drops it.
     if (staticSlots && own && !base)

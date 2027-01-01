@@ -217,7 +217,8 @@ function itemLabelText(item: HTMLElement, matchLabelledBy: boolean): string {
  *   leaf → no-op
  * - ArrowLeft: expanded parent → collapse; otherwise → move to parent treeitem
  * - Home / End: first / last visible treeitem
- * - Enter / Space: activate (`onActivate`), falling back to expansion toggle
+ * - Enter / Space: activate (`onActivate`), falling back to expansion toggle.
+ *   A held key activates once; its auto-repeats do not activate again.
  * - Printable characters: typeahead to the next matching treeitem
  *
  * The hook is DOM-query based (reads aria-expanded/aria-level and data-*
@@ -277,6 +278,19 @@ export type UseTreeFocusInternalReturn<T extends HTMLElement = HTMLElement> =
      */
     takeTabStop: (item: HTMLElement) => void;
   };
+
+/** The last owner in root query order is the innermost one. */
+function findFocusOwnerIndex(
+  items: ReadonlyArray<HTMLElement>,
+  target: Node | null,
+): number {
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (items[index].contains(target)) {
+      return index;
+    }
+  }
+  return -1;
+}
 
 /**
  * The implementation behind {@link useTreeFocus}. Not exported from the
@@ -496,12 +510,7 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
         return;
       }
 
-      const active = document.activeElement;
-      // Resolve the item that owns focus: the nearest `itemSelector` ancestor
-      // of the active element (never an outer item that merely contains it).
-      const activeItem =
-        active instanceof Element ? active.closest(itemSelector) : null;
-      const currentIndex = items.findIndex(item => item === activeItem);
+      const currentIndex = findFocusOwnerIndex(items, document.activeElement);
       const current = currentIndex >= 0 ? items[currentIndex] : undefined;
 
       if (
@@ -601,6 +610,10 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
             break;
           }
           e.preventDefault();
+          // A held key is one press: its auto-repeats do not act again.
+          if (e.repeat) {
+            break;
+          }
           const id = idOf(current);
           const handled = onActivate ? onActivate(current, id) === true : false;
           if (!handled && current.getAttribute('aria-expanded') != null) {
@@ -616,7 +629,6 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
     },
     [
       getItems,
-      itemSelector,
       typeahead,
       runTypeahead,
       focusEnabledFrom,
@@ -642,27 +654,15 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
       if (!hasRovingTabIndex) {
         return;
       }
-      const owner =
-        e.target instanceof Element ? e.target.closest(itemSelector) : null;
       const items = getItems();
-      if (
-        owner instanceof HTMLElement &&
-        items.includes(owner) &&
-        !itemDisabled(owner)
-      ) {
+      const owner = items[findFocusOwnerIndex(items, e.target)];
+      if (owner != null && !itemDisabled(owner)) {
         moveTabStop(items, owner);
       } else {
         syncTabStops();
       }
     },
-    [
-      hasRovingTabIndex,
-      itemSelector,
-      getItems,
-      itemDisabled,
-      moveTabStop,
-      syncTabStops,
-    ],
+    [hasRovingTabIndex, getItems, itemDisabled, moveTabStop, syncTabStops],
   );
 
   const takeTabStop = useCallback(

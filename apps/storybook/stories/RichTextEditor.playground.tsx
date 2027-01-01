@@ -2,7 +2,7 @@
 
 /**
  * @file RichTextEditor.playground.tsx
- * @input Uses RichTextEditor with its toolbar, autolink plugin, Markdown
+ * @input Uses RichTextEditor with its toolbars, autolink plugin, Markdown
  *   serializers and plugin adapter; the Storybook demo Markdown plugins; the
  *   playground image plugin (RichTextEditor.imagePlugin.tsx); the
  *   Markdown parity fixture; Lexical's table and horizontal-rule commands; and
@@ -51,6 +51,7 @@ import {
   markdownToEditorStateJSON,
   RichTextEditor,
   RichTextEditorAutoLinkPlugin,
+  RichTextEditorSelectionToolbar,
   RichTextEditorToolbar,
   RichTextExtensionError,
   RichTextView,
@@ -485,9 +486,8 @@ const OUTPUT_TABS: ReadonlyArray<{value: OutputTab; label: string}> = [
  * The shortcuts this surface actually answers. Bold, italic and underline are
  * Lexical core's own key handling, and history, task checking and indentation
  * come from plugins the editor always renders — so those rows are true however
- * the switches stand. Cmd/Ctrl+K is registered by `RichTextEditorToolbar`, and
- * only while its link button is on, so that row is marked and listed only then:
- * a shortcut table that lists a dead key teaches the wrong thing.
+ * the switches stand. The Cmd/Ctrl+K row follows the static toolbar's link
+ * button. The selection toolbar can also answer that key over selected text.
  */
 const SHORTCUTS: ReadonlyArray<{
   keys: string;
@@ -759,6 +759,9 @@ export function RichTextEditorPlayground() {
                   extras: (
                     <>
                       {hasAutoLink && <RichTextEditorAutoLinkPlugin />}
+                      <RichTextEditorSelectionToolbar
+                        hasNewTabLinks={hasNewTabLinks}
+                      />
                       {hasImages && (
                         <>
                           <RichTextImagesPlugin />
@@ -922,10 +925,9 @@ export function RichTextEditorPlayground() {
             <Switch
               size="sm"
               label="Links open in a new tab"
+              description="Applies to links added with either toolbar"
               value={hasNewTabLinks}
               onChange={setHasNewTabLinks}
-              isDisabled={!hasToolbar || !hasLink}
-              disabledMessage="Turn the toolbar's link button on first."
             />
             <Switch
               size="sm"

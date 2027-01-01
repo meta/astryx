@@ -450,7 +450,10 @@ describe('callbacks and audio context as last committed', () => {
     const discardedContext = contextNamed('discarded');
     Object.defineProperty(navigator, 'mediaDevices', {
       configurable: true,
-      value: {getUserMedia: async () => ({}) as MediaStream},
+      value: {
+        getUserMedia: async () =>
+          ({getTracks: () => []}) as unknown as MediaStream,
+      },
     });
     function Recognizer({
       onStart,

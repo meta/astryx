@@ -81,6 +81,7 @@ import {
 } from '../privateAttributes/reducedMotion.stylex';
 import {setRootScheme} from '../privateAttributes/scheme';
 import {createSharedContext} from '../utils/sharedContext';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * Theme provider props
@@ -351,6 +352,13 @@ function useThemeStyleInjection(theme: DefinedTheme | null): void {
 // Root color-scheme sync
 // =============================================================================
 
+// Independent React roots (even in separate bundles) write to the same <html>.
+// When a root leaves, restore the last theme applied by a remaining root.
+const rootThemes = sharedWeakMap<HTMLElement, (() => void)[]>(
+  'theme/theme/root-themes',
+  1,
+);
+
 /**
  * Hook to sync theme attributes to document.documentElement for the root provider.
  * Skipped for nested Theme instances.
@@ -389,33 +397,54 @@ function useRootThemeSync(
       return;
     }
 
-    if (mode === 'light' || mode === 'dark') {
-      document.documentElement.setAttribute('data-theme', mode);
-    } else {
-      // system — remove attribute, let reset.css default apply
-      document.documentElement.removeAttribute('data-theme');
-    }
+    const html = document.documentElement;
+    const apply = () => {
+      if (mode === 'light' || mode === 'dark') {
+        html.setAttribute('data-theme', mode);
+      } else {
+        // system — remove attribute, let reset.css default apply
+        html.removeAttribute('data-theme');
+      }
 
-    // Sync theme name so @scope rules reach portals/fallback viewports.
-    if (themeName == null) {
-      document.documentElement.removeAttribute(dataAttr('theme'));
-    } else {
-      document.documentElement.setAttribute(dataAttr('theme'), themeName);
+      // Sync theme name so @scope rules reach portals/fallback viewports.
+      if (themeName == null) {
+        html.removeAttribute(dataAttr('theme'));
+      } else {
+        html.setAttribute(dataAttr('theme'), themeName);
+      }
+      setRootScheme(html, scheme);
+      setRootReducedMotionMark(html, reducesMotion);
+      if (reducesMotion) {
+        html.style.setProperty(REDUCED_MOTION_PROPERTY, '1');
+      } else {
+        html.style.removeProperty(REDUCED_MOTION_PROPERTY);
+      }
+    };
+    let roots = rootThemes.get(html);
+    if (roots == null) {
+      roots = [];
+      rootThemes.set(html, roots);
     }
-    setRootScheme(document.documentElement, scheme);
-    setRootReducedMotionMark(document.documentElement, reducesMotion);
-    if (reducesMotion) {
-      document.documentElement.style.setProperty(REDUCED_MOTION_PROPERTY, '1');
-    } else {
-      document.documentElement.style.removeProperty(REDUCED_MOTION_PROPERTY);
-    }
+    roots.push(apply);
+    apply();
 
     return () => {
-      document.documentElement.removeAttribute('data-theme');
-      document.documentElement.removeAttribute(dataAttr('theme'));
-      setRootScheme(document.documentElement, null);
-      setRootReducedMotionMark(document.documentElement, false);
-      document.documentElement.style.removeProperty(REDUCED_MOTION_PROPERTY);
+      const index = roots.indexOf(apply);
+      roots.splice(index, 1);
+      if (index < roots.length) {
+        return; // A later root still owns the document.
+      }
+      const previous = roots.at(-1);
+      if (previous != null) {
+        previous();
+        return;
+      }
+      rootThemes.delete(html);
+      html.removeAttribute('data-theme');
+      html.removeAttribute(dataAttr('theme'));
+      setRootScheme(html, null);
+      setRootReducedMotionMark(html, false);
+      html.style.removeProperty(REDUCED_MOTION_PROPERTY);
     };
   }, [isNested, mode, themeName, reducesMotion, scheme]);
 }

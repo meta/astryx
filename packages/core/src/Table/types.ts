@@ -117,6 +117,18 @@ export type TableVerticalAlign = 'middle' | 'top' | 'bottom';
 // =============================================================================
 
 /**
+ * A group of columns, shown in a header row above their column headers.
+ * Adjacent columns that list the same key, under the same outer groups,
+ * share one group header cell.
+ */
+export interface TableColumnHeaderGroup {
+  /** Identifies the group within its header row. */
+  key: string;
+  /** The group label. */
+  header: ReactNode;
+}
+
+/**
  * Column definition for data-driven table rendering.
  *
  * @template T - The row data type
@@ -235,6 +247,21 @@ export interface TableColumn<T extends Record<string, unknown>> {
    * ```
    */
   renderCell?: (item: T) => ReactNode;
+  /**
+   * The groups above this column, from the outermost to the innermost. With
+   * the `useTableHeaderGroups` plugin, Table adds one header row for each
+   * level above the column headers. Adjacent columns that list the same key
+   * at a level, under the same outer groups, share one group header cell. The
+   * innermost group sits directly above the column header.
+   *
+   * @example
+   * ```
+   * const q1 = {key: 'q1', header: 'Q1'};
+   * { key: 'jan', header: 'Jan', headerGroups: [q1] }
+   * { key: 'feb', header: 'Feb', headerGroups: [q1] }
+   * ```
+   */
+  headerGroups?: ReadonlyArray<TableColumnHeaderGroup>;
 }
 
 // =============================================================================
@@ -454,7 +481,10 @@ export interface TableRenderContext {
   readonly rowModel: 'flat' | 'tree' | 'grouped' | 'detail' | 'custom';
   /** The number of product rows in the complete `data` input. */
   readonly logicalRowCount: number;
-  /** The number of header rows: 1 when Table renders a header, else 0. */
+  /**
+   * The number of header rows: the column header row and any group header
+   * rows above it, or 0 when Table renders no header.
+   */
   readonly headerRowCount: number;
   /** The scroll container around the `<table>`. Its reference is stable. */
   readonly viewport: React.RefObject<HTMLDivElement | null>;
@@ -506,7 +536,10 @@ export interface TableRowContext {
   readonly logicalIndex: number;
   /** The number of product rows in the complete `data` input. */
   readonly logicalRowCount: number;
-  /** The number of header rows: 1 when Table renders a header, else 0. */
+  /**
+   * The number of header rows: the column header row and any group header
+   * rows above it, or 0 when Table renders no header.
+   */
   readonly headerRowCount: number;
   /** The table's render context. */
   readonly render: TableRenderContext;
@@ -771,16 +804,16 @@ export interface BaseTableProps<
    * Header cells follow the same mode: under `'wrap'` a long heading wraps in
    * a data-driven table, and in children mode its column grows to fit it.
    *
-   * - `'wrap'` (default when the table is not windowed and has no columns
-   *   virtualization capability) — text wraps and the row grows taller
+   * - `'wrap'` — text wraps and the row grows taller
    * - `'truncate'` — text is clipped with an ellipsis; default-rendered cells
    *   show a tooltip on hover when truncated
    *
    * Only affects cells using the default renderer (no `renderCell`).
    * Cells with `renderCell` control their own overflow behavior.
    *
-   * @default 'wrap', or 'truncate' when the table is windowed or has a columns
-   *   virtualization capability
+   * @default 'wrap', or 'truncate' when the table is windowed and no column
+   *   has a `renderCell` other than the row-number and selection columns, or
+   *   when it has a columns virtualization capability
    */
   textOverflow?: 'wrap' | 'truncate';
   /**

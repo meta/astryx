@@ -2143,6 +2143,129 @@ describe('NumberInput stepping', () => {
     expect(onChange).toHaveBeenLastCalledWith(0.2);
   });
 
+  describe('on a decimal grid that starts at min', () => {
+    it.each(stepInteractions.filter(([name]) => name !== 'keyboard'))(
+      'moves one point via the %s',
+      (_name, interact) => {
+        const onChange = vi.fn();
+        render(
+          <NumberInput
+            label="Amount"
+            value={5.1}
+            onChange={onChange}
+            min={5}
+            step={0.1}
+            hasNumberSteppers
+          />,
+        );
+
+        interact(screen.getByRole('spinbutton'), 'up');
+
+        expect(onChange.mock.calls).toEqual([[5.2]]);
+      },
+    );
+
+    it.each([
+      {min: 0, step: 0.1, decimals: 1},
+      {min: 5, step: 0.1, decimals: 1},
+      {min: 10, step: 0.01, decimals: 2},
+      {min: 100, step: 0.25, decimals: 2},
+      {min: -5, step: 0.1, decimals: 1},
+      {min: 1000, step: 0.001, decimals: 3},
+      {min: 1e6, step: 0.1, decimals: 1},
+    ])(
+      'visits every point up from min $min and back with step $step',
+      ({min, step, decimals}) => {
+        const visited: number[] = [];
+        function ControlledNumberInput() {
+          const [value, setValue] = useState(min);
+          return (
+            <NumberInput
+              label="Amount"
+              value={value}
+              onChange={next => {
+                visited.push(next);
+                setValue(next);
+              }}
+              min={min}
+              step={step}
+              hasNumberSteppers
+            />
+          );
+        }
+        render(<ControlledNumberInput />);
+        const input = screen.getByRole('spinbutton');
+        const increment = screen.getByRole('button', {
+          name: 'Increment Amount',
+        });
+        const decrement = screen.getByRole('button', {
+          name: 'Decrement Amount',
+        });
+        const points = Array.from({length: 13}, (_, index) =>
+          Number((min + index * step).toFixed(decimals)),
+        );
+
+        for (let press = 0; press < 12; press++) {
+          expect(increment).not.toHaveAttribute('aria-disabled');
+          fireEvent.keyDown(input, {key: 'ArrowUp'});
+        }
+        for (let press = 0; press < 12; press++) {
+          expect(decrement).not.toHaveAttribute('aria-disabled');
+          fireEvent.keyDown(input, {key: 'ArrowDown'});
+        }
+
+        expect(visited).toEqual([
+          ...points.slice(1),
+          ...points.slice(0, -1).reverse(),
+        ]);
+        expect(decrement).toHaveAttribute('aria-disabled', 'true');
+      },
+    );
+
+    it.each([
+      {min: 5, step: 0.1, value: 5.15, up: 5.2, down: 5.1},
+      {min: 1e6, step: 0.1, value: 1000000.19, up: 1000000.2, down: 1000000.1},
+    ])(
+      'aligns off-grid $value to the neighboring point with min $min and step $step',
+      ({min, step, value, up, down}) => {
+        const onChange = vi.fn();
+        render(
+          <NumberInput
+            label="Amount"
+            value={value}
+            onChange={onChange}
+            min={min}
+            step={step}
+          />,
+        );
+        const input = screen.getByRole('spinbutton');
+
+        fireEvent.keyDown(input, {key: 'ArrowUp'});
+        fireEvent.keyDown(input, {key: 'ArrowDown'});
+
+        expect(onChange.mock.calls).toEqual([[up], [down]]);
+      },
+    );
+  });
+
+  it('steps from a value that carries floating-point noise as from its grid point', () => {
+    const onChange = vi.fn();
+    render(
+      <NumberInput
+        label="Amount"
+        value={0.1 + 0.2}
+        onChange={onChange}
+        step={0.1}
+      />,
+    );
+    const input = screen.getByRole('spinbutton');
+
+    fireEvent.keyDown(input, {key: 'ArrowUp'});
+    fireEvent.keyDown(input, {key: 'ArrowDown'});
+
+    expect(onChange.mock.calls).toEqual([[0.4], [0.2]]);
+  });
+
   it('starts an empty value at the relevant boundary', () => {
     const onChange = vi.fn();
     const {rerender} = render(
@@ -3235,5 +3358,371 @@ describe('NumberInput stepper padding coupling', () => {
     const css = generateThemeTestCSS(theme);
     expect(css).toContain('--_field-radius: 2px');
     expect(css).toContain('border-radius: 2px');
+  });
+});
+
+// =============================================================================
+// Family-aligned isLoading + changeAction (input-field family FR5/FR6)
+// =============================================================================
+
+describe('NumberInput changeAction and isLoading', () => {
+  function createDeferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>(r => {
+      resolve = r;
+    });
+    return {promise, resolve};
+  }
+
+  function DeferredOwner({
+    initialValue,
+    onSave,
+    hasClear,
+  }: {
+    initialValue: number | null;
+    onSave: (value: number | null) => Promise<void>;
+    hasClear?: true;
+  }) {
+    const [value, setValue] = useState<number | null>(initialValue);
+    const handleSave = async (next: number | null) => {
+      await onSave(next);
+      setValue(next);
+    };
+    if (hasClear) {
+      return (
+        <NumberInput
+          label="Seats"
+          value={value}
+          hasClear
+          hasNumberSteppers
+          onChange={() => {}}
+          changeAction={handleSave}
+        />
+      );
+    }
+    return (
+      <NumberInput
+        label="Seats"
+        value={value ?? 0}
+        hasNumberSteppers
+        onChange={() => {}}
+        changeAction={handleSave}
+      />
+    );
+  }
+
+  it('shows a spinner and aria-busy when isLoading is true', () => {
+    render(
+      <NumberInput label="Amount" value={42} onChange={vi.fn()} isLoading />,
+    );
+    const input = screen.getByRole('spinbutton');
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(document.querySelector('.astryx-spinner')).toBeInTheDocument();
+  });
+
+  it('does not show spinner or aria-busy when value is NaN at rest', () => {
+    render(<NumberInput label="Amount" value={NaN} onChange={vi.fn()} />);
+    const input = screen.getByRole('spinbutton');
+    expect(input).not.toHaveAttribute('aria-busy');
+    expect(document.querySelector('.astryx-spinner')).toBeNull();
+  });
+
+  it('runs changeAction after onChange for typed input on blur', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={1}
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(input, {target: {value: '15'}});
+    fireEvent.blur(input);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(15);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(15);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange for typed input on Enter', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={1}
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(input, {target: {value: '25'}});
+    fireEvent.keyDown(input, {key: 'Enter'});
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(25);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(25);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange on stepper buttons', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={5}
+        hasNumberSteppers
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const incrementButton = screen.getByLabelText(/increment/i);
+    fireEvent.click(incrementButton);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(6);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(6);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange on clear button with null', async () => {
+    const calls: string[] = [];
+    const onChange = vi.fn(() => calls.push('onChange'));
+    const changeAction = vi.fn(async () => {
+      calls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={5}
+        hasClear
+        onChange={onChange}
+        changeAction={changeAction}
+      />,
+    );
+
+    const clearButton = screen.getByLabelText(/clear/i);
+    fireEvent.click(clearButton);
+
+    expect(onChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(changeAction).toHaveBeenCalledExactlyOnceWith(null);
+    expect(calls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('runs changeAction after onChange when held stepper is released', async () => {
+    vi.useFakeTimers();
+    try {
+      const calls: string[] = [];
+      const onChange = vi.fn(() => calls.push('onChange'));
+      const changeAction = vi.fn(async () => {
+        calls.push('changeAction');
+      });
+
+      render(
+        <NumberInput
+          label="Amount"
+          value={5}
+          hasNumberSteppers
+          onChange={onChange}
+          changeAction={changeAction}
+        />,
+      );
+
+      const increment = screen.getByLabelText(/increment/i);
+      const mousePress = {button: 0, pointerId: 1, pointerType: 'mouse'};
+
+      fireEvent.pointerDown(increment, mousePress);
+      act(() => {
+        vi.advanceTimersByTime(500 + 250);
+      });
+      fireEvent.pointerUp(increment, mousePress);
+
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(7);
+      expect(changeAction).toHaveBeenCalledExactlyOnceWith(7);
+      expect(calls).toEqual(['onChange', 'changeAction']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs changeAction after onChange when draft is emptied on blur and Enter', async () => {
+    // 1. Emptied on blur
+    const blurCalls: string[] = [];
+    const onBlurChange = vi.fn(() => blurCalls.push('onChange'));
+    const onBlurAction = vi.fn(async () => {
+      blurCalls.push('changeAction');
+    });
+
+    const {unmount} = render(
+      <NumberInput
+        label="Amount"
+        value={10}
+        hasClear
+        onChange={onBlurChange}
+        changeAction={onBlurAction}
+      />,
+    );
+
+    const blurInput = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(blurInput, {target: {value: ''}});
+    fireEvent.blur(blurInput);
+
+    expect(onBlurChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onBlurAction).toHaveBeenCalledExactlyOnceWith(null);
+    expect(blurCalls).toEqual(['onChange', 'changeAction']);
+
+    unmount();
+
+    // 2. Emptied on Enter
+    const enterCalls: string[] = [];
+    const onEnterChange = vi.fn(() => enterCalls.push('onChange'));
+    const onEnterAction = vi.fn(async () => {
+      enterCalls.push('changeAction');
+    });
+
+    render(
+      <NumberInput
+        label="Amount"
+        value={10}
+        hasClear
+        onChange={onEnterChange}
+        changeAction={onEnterAction}
+      />,
+    );
+
+    const enterInput = screen.getByRole<HTMLInputElement>('spinbutton');
+    fireEvent.change(enterInput, {target: {value: ''}});
+    fireEvent.keyDown(enterInput, {key: 'Enter'});
+
+    expect(onEnterChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onEnterAction).toHaveBeenCalledExactlyOnceWith(null);
+    expect(enterCalls).toEqual(['onChange', 'changeAction']);
+  });
+
+  it('presents proposed value optimistically while changeAction is pending', async () => {
+    const deferred = createDeferred();
+    const onSave = vi.fn(async () => deferred.promise);
+
+    render(<DeferredOwner initialValue={2} onSave={onSave} />);
+
+    const input = screen.getByRole<HTMLInputElement>('spinbutton');
+    const increment = screen.getByLabelText(/increment/i);
+
+    expect(input.value).toBe('2');
+    expect(input).toHaveAttribute('aria-valuenow', '2');
+    expect(input).not.toHaveAttribute('aria-busy');
+
+    // Step 1: 2 -> 3
+    fireEvent.click(increment);
+
+    expect(input.value).toBe('3');
+    expect(input).toHaveAttribute('aria-valuenow', '3');
+    expect(input).toHaveAttribute('aria-busy', 'true');
+    expect(onSave).toHaveBeenCalledWith(3);
+
+    // Step 2 during in-flight action: advances from 3 -> 4
+    fireEvent.click(increment);
+    expect(input.value).toBe('4');
+    expect(input).toHaveAttribute('aria-valuenow', '4');
+
+    // Settle async save
+    await act(async () => {
+      deferred.resolve();
+    });
+
+    expect(input).not.toHaveAttribute('aria-busy');
+  });
+
+  it.each([
+    ['without formatValue', undefined, undefined],
+    ['with formatValue', (value: number) => `${value} seats`, '3 seats'],
+  ] as const)(
+    'submits the proposed number while a save is pending, %s',
+    async (_name, formatValue, valueText) => {
+      const deferred = createDeferred();
+      const submitted: (FormDataEntryValue | null)[] = [];
+      function PendingForm() {
+        const [value, setValue] = useState(2);
+        return (
+          <form
+            data-testid="form"
+            onSubmit={event => {
+              event.preventDefault();
+              submitted.push(new FormData(event.currentTarget).get('seats'));
+            }}>
+            <NumberInput
+              label="Seats"
+              htmlName="seats"
+              value={value}
+              formatValue={formatValue}
+              hasNumberSteppers
+              onChange={() => {}}
+              changeAction={async next => {
+                await deferred.promise;
+                setValue(next);
+              }}
+            />
+          </form>
+        );
+      }
+      render(<PendingForm />);
+      const input = screen.getByRole<HTMLInputElement>('spinbutton');
+
+      fireEvent.click(screen.getByLabelText(/increment/i));
+      expect(input).toHaveAttribute('aria-busy', 'true');
+      expect(input).toHaveAttribute('aria-valuenow', '3');
+      if (valueText == null) {
+        expect(input).not.toHaveAttribute('aria-valuetext');
+      } else {
+        expect(input).toHaveAttribute('aria-valuetext', valueText);
+      }
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(submitted).toEqual(['3']);
+
+      await act(async () => {
+        deferred.resolve();
+      });
+      expect(input).not.toHaveAttribute('aria-busy');
+      fireEvent.submit(screen.getByTestId('form'));
+      expect(submitted).toEqual(['3', '3']);
+    },
+  );
+
+  it('does not show duplicate spinners when both isLoading and changeAction are active', () => {
+    const deferred = createDeferred();
+    render(
+      <NumberInput
+        label="Amount"
+        value={2}
+        isLoading
+        hasNumberSteppers
+        onChange={vi.fn()}
+        changeAction={async () => deferred.promise}
+      />,
+    );
+
+    const increment = screen.getByLabelText(/increment/i);
+    fireEvent.click(increment);
+
+    const spinners = document.querySelectorAll('.astryx-spinner');
+    expect(spinners).toHaveLength(1);
   });
 });

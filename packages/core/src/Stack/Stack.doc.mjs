@@ -521,6 +521,12 @@ export const docs = {
           default: "'static'",
         },
         {
+          name: 'minWidth',
+          type: 'SizeValue',
+          description:
+            'Minimum width of the item. Numbers are treated as pixels, strings are used as-is. Replaces the flex min-width reset, so size="fill" minWidth={320} grows into the free space but never shrinks below 320px; the parent stack overflows instead (and scrolls, if the stack is isScrollable).',
+        },
+        {
           name: 'isScrollable',
           type: 'boolean',
           description:
@@ -760,6 +766,12 @@ export const docsZh = {
           default: "'static'",
         },
         {
+          name: 'minWidth',
+          type: 'SizeValue',
+          description:
+            '元素的最小宽度。数字按像素处理，字符串按原样使用。size="fill" minWidth={320} 会扩展以占据剩余空间，但不会缩小到 320px 以下，父级堆叠会改为滚动。',
+        },
+        {
           name: 'isScrollable',
           type: 'boolean',
           description:
@@ -907,6 +919,7 @@ export const docsDense = {
       description: 'Controls individual item behavior in stack; polymorphic rendering.',
       propDescriptions: {
         size: 'Flex grow: static=natural size, fill=expand to remaining space.',
+        minWidth: 'Min width floor; numbers=pixels, strings=as-is. size="fill" minWidth={320} grows but never shrinks below 320px.',
         isScrollable:
           'overflow:auto; with the min-size reset, size="fill" isScrollable is a full scroll region. An overflowing div/span item with no role is a group named by aria-label or a translated "Content"; a caller role keeps only the caller aria-label.',
         crossAlignSelf: 'Override cross-axis alignment for this item, ignoring parent.',

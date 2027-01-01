@@ -804,6 +804,26 @@ describe('ComplexSelector trigger semantics', () => {
     expect(trigger).toHaveTextContent('Choose a supplier');
   });
 
+  it.each([
+    ['null', null],
+    ['false', false],
+    ['true', true],
+    ["''", ''],
+  ])('shows the placeholder when triggerLabel is %s', (_label, value) => {
+    render(
+      <ComplexSelector
+        triggerLabel={value}
+        label="Supplier"
+        value=""
+        onChange={() => {}}
+        placeholder="Choose a supplier">
+        {() => <p>Pick one</p>}
+      </ComplexSelector>,
+    );
+    const trigger = screen.getByRole('combobox', {name: 'Supplier'});
+    expect(trigger).toHaveTextContent('Choose a supplier');
+  });
+
   it('spreads the combobox role, required, and disabled state onto a caller control', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();

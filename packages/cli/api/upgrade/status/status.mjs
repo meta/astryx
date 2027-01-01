@@ -68,10 +68,10 @@ export function logCliBehindCore({cliVersion, command}, to, platform = process.p
  * No core or integration codemods apply to the requested version range. When
  * the CLI is older than the installed Core, that only means this CLI has none:
  * the result carries `cliBehindCore` and the human lines say so.
- * @param {{from: string, to: string, agentDocs: import('../upgrade.type.mjs').AgentDocsSummary, registryCompositions?: import('../upgrade.type.mjs').RegistryCompositionSummary, cliBehindCore?: import('../upgrade.type.mjs').CliBehindCore | null}} data
+ * @param {{from: string, to: string, agentDocs: import('../upgrade.type.mjs').AgentDocsSummary, registryCompositions?: import('../upgrade.type.mjs').RegistryCompositionSummary, cliBehindCore?: import('../upgrade.type.mjs').CliBehindCore | null, issues?: import('../upgrade.type.mjs').SkippedIntegrationIssue[]}} data
  * @returns {import('../upgrade.type.mjs').UpgradeStatusResponse}
  */
-export function statusNoCodemods({from, to, agentDocs, registryCompositions, cliBehindCore}) {
+export function statusNoCodemods({from, to, agentDocs, registryCompositions, cliBehindCore, issues = []}) {
   if (cliBehindCore) logCliBehindCore(cliBehindCore, to);
   else logger.log('[ok] No codemods available for this version range.');
   logger.log(
@@ -90,6 +90,7 @@ export function statusNoCodemods({from, to, agentDocs, registryCompositions, cli
       agentDocs,
       ...(registryCompositions ? {registryCompositions} : {}),
       ...(cliBehindCore ? {cliBehindCore} : {}),
+      ...(issues.length > 0 ? {issues} : {}),
     },
   };
 }

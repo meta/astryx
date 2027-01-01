@@ -8,16 +8,18 @@
  *   at the trigger's first intent, never at rest: a mouse entering the
  *   trigger, a finger's pointer down, or focus. So the first open after that
  *   intent renders the actions in the same commit. Each case loads a new copy
- *   of DropdownMenu, so the cases pass in any order. It waits on the loads,
- *   never on a clock.
+ *   of DropdownMenu, so the cases pass in any order, and waits for each
+ *   case's loads before the next case starts. It waits on the loads, never on
+ *   a clock.
  * @position Testing for DropdownMenu.tsx and lazyMenuBottomSheet.ts
  */
 
 import {act, cleanup, fireEvent, render, screen} from '@testing-library/react';
-import {beforeEach, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type * as DropdownMenuModule from './DropdownMenu';
 
 const requests = vi.hoisted(() => ({sheet: 0, rows: 0}));
+const loads = vi.hoisted(() => [] as Promise<unknown>[]);
 
 let DropdownMenu: typeof DropdownMenuModule.DropdownMenu;
 
@@ -27,11 +29,15 @@ beforeEach(async () => {
   vi.resetModules();
   vi.doMock('./MenuBottomSheet', async importOriginal => {
     requests.sheet += 1;
-    return importOriginal();
+    const load = importOriginal();
+    loads.push(load);
+    return load;
   });
   vi.doMock('./MenuBottomSheetActionList', async importOriginal => {
     requests.rows += 1;
-    return importOriginal();
+    const load = importOriginal();
+    loads.push(load);
+    return load;
   });
   ({DropdownMenu} = await import('./DropdownMenu'));
   HTMLDialogElement.prototype.showModal = vi.fn(function (
@@ -42,6 +48,16 @@ beforeEach(async () => {
   HTMLDialogElement.prototype.close = vi.fn(function (this: HTMLDialogElement) {
     this.removeAttribute('open');
   });
+});
+
+// A case passes as soon as the modules are requested, while they can still be
+// loading. The next case resets the modules and requests them again; a load
+// still running from the case before can answer that request without the new
+// mocks, so the counts stay 0. Each case waits for its own loads, and then for
+// the module loads Vitest tracks, before it ends.
+afterEach(async () => {
+  await Promise.allSettled(loads.splice(0));
+  await vi.dynamicImportSettled();
 });
 
 function renderMenu() {

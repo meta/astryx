@@ -4,7 +4,7 @@
  * @file Concrete findings in one change, each at a file and line.
  * @input A unified diff, a reader for the head tree, and the Changeset
  *   coverage result.
- * @output Findings for checklist items i to l: the item, the file and line,
+ * @output Findings for checklist items f and i to l: the item, the file and line,
  *   the rule, and the fix. The churn for item h, which is never a finding.
  * @position Called by `scripts/pre-review.mjs`. SYNC: keep each rule in step
  *   with its item in `docs/contributing/pull-requests.md#pre-review-checklist`.
@@ -17,6 +17,7 @@
 import path from 'node:path';
 import {createRequire} from 'node:module';
 import {parseFrontmatter} from '../check-changesets.mjs';
+import {canSkipBaselineCheck} from '../../.github/scripts/provenance-baseline-scope.mjs';
 import {
   RULES as EFFECT_RULES,
   analyze as analyzeEffects,
@@ -823,6 +824,47 @@ export function recordGapFindings({
     });
   }
   return findings;
+}
+
+/** The command that rewrites the comment-provenance baseline. */
+export const PROVENANCE_BASELINE_FIX =
+  'node internal/eslint-plugin-astryx/no-comment-provenance.baseline.mjs';
+
+/**
+ * Item f. Runs the comment-provenance baseline check as the lint job runs it,
+ * unless the lint job's scope helper says the change cannot make the baseline
+ * stale. `changed` lists both paths of a rename. `runCheck` returns whether
+ * the check passed and its output, or null when it cannot run here.
+ * @param {{changed: string[], baseline: Record<string, unknown>, runCheck: () => ({ok: boolean, output: string} | null)}} options
+ */
+export function provenanceBaselineCheck({changed, baseline, runCheck}) {
+  if (canSkipBaselineCheck(changed, baseline)) {
+    return {status: 'skipped', findings: []};
+  }
+  const result = runCheck();
+  if (result == null) return {status: 'not-run', findings: []};
+  if (result.ok) return {status: 'passed', findings: []};
+  // The check's own message names the site to remove.
+  const message = result.output
+    .split('\n')
+    .map(line => line.trim())
+    .filter(Boolean)
+    .slice(-3)
+    .join(' ');
+  return {
+    status: 'failed',
+    output: result.output,
+    findings: [
+      {
+        item: 'f',
+        file: 'internal/eslint-plugin-astryx/no-comment-provenance.baseline.json',
+        line: null,
+        rule: 'The comment-provenance baseline check fails, as the lint job will',
+        fix:
+          message || 'Remove the new comment-provenance site the check names.',
+      },
+    ],
+  };
 }
 
 const MAX_CONFLICTS = 10;

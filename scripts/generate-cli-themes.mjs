@@ -4,9 +4,12 @@
 /**
  * @file Bundles each public theme's source, strongly typed same-stem descriptor,
  * optional icons, and palette-authoring artifacts into
- * `packages/cli/assets/templates/themes/` so `astryx theme eject` can scaffold a
- * complete theme without the package installed. There is no central catalog.
- * Run from the repo root and commit the generated bundle.
+ * `packages/cli/assets/templates/__generated__/themes/` so `astryx theme eject`
+ * can scaffold a complete theme without the package installed. There is no
+ * central catalog. `pnpm install` (prepare) and the CLI's prepack run it; the
+ * output is never committed. `--out <dir>` writes the bundle to another folder,
+ * which must be missing or empty: otherwise, or with no folder, it stops before
+ * writing or deleting anything.
  */
 
 import * as fs from 'node:fs';
@@ -24,6 +27,7 @@ const CLI_THEMES_OUT = path.join(
   'cli',
   'assets',
   'templates',
+  '__generated__',
   'themes',
 );
 
@@ -85,7 +89,13 @@ export function listThemeSlugs(themesRoot = THEMES_SRC_ROOT) {
     .sort();
 }
 
-function main() {
+/**
+ * Builds the bundle into `outDir`: the CLI's `__generated__/themes/` folder by
+ * default, or the folder `--out <dir>` names (the bundle test builds into a
+ * temporary folder).
+ * @param {string} [outDir]
+ */
+function main(outDir = CLI_THEMES_OUT) {
   let slugs;
   try {
     slugs = listThemeSlugs();
@@ -101,20 +111,25 @@ function main() {
     return;
   }
 
-  // Reset the output dir so removed themes and obsolete catalog files do not linger.
-  fs.rmSync(CLI_THEMES_OUT, {recursive: true, force: true});
-  fs.mkdirSync(CLI_THEMES_OUT, {recursive: true});
+  // A run with unchanged inputs rewrites no file, and an output this run does
+  // not write (a removed theme or file) is deleted.
+  const written = new Set();
+  const copy = (source, output) => {
+    written.add(output);
+    const bytes = fs.readFileSync(source);
+    if (fs.existsSync(output) && fs.readFileSync(output).equals(bytes)) return;
+    fs.mkdirSync(path.dirname(output), {recursive: true});
+    fs.writeFileSync(output, bytes);
+  };
 
   for (const slug of slugs) {
     const id = toIdentifier(slug);
     const sourceDir = path.join(THEMES_SRC_ROOT, slug, 'src');
-    const outDir = path.join(CLI_THEMES_OUT, slug);
+    const themeDir = path.join(outDir, slug);
     const stem = `${id}Theme`;
-    fs.mkdirSync(outDir, {recursive: true});
-
     const files = [`${stem}.ts`, `${stem}.doc.mjs`];
     for (const file of files) {
-      fs.copyFileSync(path.join(sourceDir, file), path.join(outDir, file));
+      copy(path.join(sourceDir, file), path.join(themeDir, file));
     }
 
     // Keep optional theme-owned authoring artifacts with the template. A
@@ -145,15 +160,50 @@ function main() {
     for (const file of optionalFiles) {
       if (!fs.existsSync(file.source)) continue;
       files.push(file.output);
-      fs.copyFileSync(file.source, path.join(outDir, file.output));
+      copy(file.source, path.join(themeDir, file.output));
     }
 
     console.log(`  bundled theme "${slug}" (${files.length} files)`);
   }
 
+  removeUnwritten(outDir, written);
+
   console.log(
-    `generate-cli-themes: wrote ${slugs.length} typed theme directories to ${path.relative(REPO_ROOT, CLI_THEMES_OUT)}`,
+    `generate-cli-themes: wrote ${slugs.length} typed theme directories to ${path.relative(REPO_ROOT, outDir)}`,
   );
+}
+
+/**
+ * Whether `directory` does not exist yet or is an empty folder: the only
+ * places `--out` writes, so the cleanup can delete nothing it did not write.
+ * @param {string} directory
+ * @returns {boolean}
+ */
+function isMissingOrEmpty(directory) {
+  if (!fs.existsSync(directory)) return true;
+  return (
+    fs.statSync(directory).isDirectory() &&
+    fs.readdirSync(directory).length === 0
+  );
+}
+
+/**
+ * Deletes every file under `directory` that is not in `keep`, then every
+ * directory left empty.
+ * @param {string} directory
+ * @param {Set<string>} keep absolute paths of the files to keep
+ */
+function removeUnwritten(directory, keep) {
+  if (!fs.existsSync(directory)) return;
+  for (const entry of fs.readdirSync(directory, {withFileTypes: true})) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      removeUnwritten(full, keep);
+      if (fs.readdirSync(full).length === 0) fs.rmdirSync(full);
+    } else if (!keep.has(full)) {
+      fs.rmSync(full, {force: true});
+    }
+  }
 }
 
 /** Whether this module is the entry point, however the path to it was spelled. */
@@ -168,4 +218,18 @@ function isEntryPoint() {
   }
 }
 
-if (isEntryPoint()) main();
+if (isEntryPoint()) {
+  const flag = process.argv.indexOf('--out');
+  const value = flag === -1 ? undefined : process.argv[flag + 1];
+  if (flag !== -1 && (value == null || value === '' || value.startsWith('-'))) {
+    console.error('generate-cli-themes: --out needs a folder.');
+    process.exitCode = 1;
+  } else if (value != null && !isMissingOrEmpty(path.resolve(value))) {
+    console.error(
+      `generate-cli-themes: --out ${value} is not an empty folder. Nothing was written or deleted.`,
+    );
+    process.exitCode = 1;
+  } else {
+    main(value == null ? undefined : path.resolve(value));
+  }
+}

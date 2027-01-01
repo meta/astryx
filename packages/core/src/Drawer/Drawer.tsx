@@ -98,6 +98,7 @@ import {useDrawerDialogPresence} from './useDrawerDialogPresence';
 import {reducedMotionTransform} from '../motion/reducedMotion.stylex';
 
 type PointerHandler = (event: React.PointerEvent<HTMLDialogElement>) => void;
+type FocusHandler = (event: React.FocusEvent<HTMLDialogElement>) => void;
 
 // =============================================================================
 // Styles
@@ -501,7 +502,7 @@ export function Drawer({
     setIsRendered(true);
   }
 
-  useDrawerDialogPresence({
+  const {onFocusCapture: recordOpener} = useDrawerDialogPresence({
     dialogRef,
     isOpen,
     isModal: hasScrim,
@@ -625,6 +626,11 @@ export function Drawer({
         ...safeProps,
         onClick: composeEventHandlers(onClickProp, scrimPress.onClick),
       })}
+      // The hook records an opener that `autoFocus` takes focus from.
+      onFocusCapture={chainEventHandlers(
+        recordOpener,
+        safeProps.onFocusCapture as FocusHandler | undefined,
+      )}
       // The hook records where the press started first. The caller's capture
       // handler then runs, also when a child prevented default.
       onPointerDownCapture={chainEventHandlers(

@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- **On a phone, a date field's bottom-sheet calendar never covers its field.** When `DateInput` (and the date of
+  `DateTimeInput`) opens its calendar in the bottom sheet and the sheet would cover the field, the screen's scroll view
+  moves the field up so it sits above the sheet's top, by only as much as needed, and moves back when the sheet closes. A
+  field the sheet leaves clear does not move the page. This works for `ScreenScroll` and for a scroll view given
+  `useScreenScrollProps`, only for a field inside that scroll view, without animation under Reduce Motion, and not for a
+  field inside a modal surface (a sheet or dialog over the page). No app change is needed.
+- **Removed: DateInput's native picker options. `DateInput` draws the Astryx picker on every platform.** Its
+  `presentation` takes `'popover'`, `'bottom-sheet'` and `'adaptive-bottom-sheet'` (the default: the bottom-sheet
+  calendar on touch, the popover once a mouse or trackpad is used on the field); `'native'` and `'adaptive-native'` are
+  gone, and so are `nativePicker`, `pickerStyle` and `calendar` (its only effect on React Native was keeping a
+  non-Gregorian calendar off the native picker; the drawn calendar shows Gregorian months). A theme's
+  `native.presentation` and the provider's `nativePresentation` no longer change DateInput; a `nativePresentation` map
+  or theme that names DateInput gets one development warning, and `'all'` stays quiet. Migration: drop
+  `presentation="native"` or `presentation="adaptive-native"`, `nativePicker`, `pickerStyle` and `calendar` from each
+  `DateInput`, and any `DateInput` entry from a `nativePresentation` map; keep `presentation="popover"` or
+  `presentation="bottom-sheet"` where you force a surface. TypeScript reports each removed prop and value. `TimeInput`,
+  `DateTimeInput`, `DateRangeInput` and the platform's date pickers are unchanged.
+- **A theme's `pressed` rules apply to `Button`, `IconButton` and `ToggleButton`.** A component override rule with
+  `when: {pressed: 'true'}` now draws while a finger is down, and no longer once the control stops taking presses
+  (disabled, or busy without `isInterruptible`). `TopNavItem` no longer keeps drawing a `pressed: 'false'` rule during a
+  press, and draws a `pressed: 'true'` rule's text color too. In development, a rule on a member its component never gives
+  warns once.
 - **Android: a pinned sticky header sits below the bars, where the content starts.** On a stack screen whose content lies
   under the status bar (edge to edge) or under a native bar (a large title, a transparent bar), a list's sticky header
   pinned that much too high, under the drawn header or the bar: its labels were clipped, and TalkBack ordered the screen

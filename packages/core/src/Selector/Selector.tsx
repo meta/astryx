@@ -33,7 +33,11 @@ import React, {
   type ReactNode,
 } from 'react';
 import * as stylex from '@stylexjs/stylex';
-import {withTextDirection} from '../utils/textDirection';
+import {
+  cutTextDirection,
+  truncatedTextStyles,
+  withTextDirection,
+} from '../utils/textDirection';
 import {InteractiveHostContext} from '../internal/interactiveHost';
 import {inputDisabledFocusStyles} from '../Field/inputDisabledFocus';
 import {useTooltip} from '../Tooltip';
@@ -112,6 +116,7 @@ import {useInteractionModalityTracking} from '../utils/interactionModality';
 import {useBusyAnnouncement} from '../hooks/useBusyAnnouncement';
 import type {SizeValue} from '../utils/types';
 import {themeProps} from '../utils/themeProps';
+import {withFieldBox} from '../Field/fieldBox';
 import {focusOutlineStyles} from '../utils/focusOutline.stylex';
 import {
   fieldBoxProps,
@@ -188,6 +193,10 @@ const styles = stylex.create({
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
+    // A button centres its text. The trigger text matches this alignment
+    // (`match-parent`) when it takes its own direction, so it stays at the
+    // page's start edge.
+    textAlign: 'start',
     gap: spacingVars['--spacing-2'],
     flexGrow: 1,
     flexShrink: 1,
@@ -1385,6 +1394,7 @@ export function Selector<T extends SelectorOptionType>(
   const searchRef = useRef<HTMLInputElement>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [isSearchRequested, setIsSearchRequested] = useState(false);
   // Mirrors searchQuery for the seed path, which runs before focus reaches the
   // input and so cannot read the rendered state.
   const searchQueryRef = useRef('');
@@ -1502,29 +1512,44 @@ export function Selector<T extends SelectorOptionType>(
   // window and poisons the next keystroke ("Dog" then "c" would search "dc").
   const resetTypeaheadRef = useRef<() => void>(() => {});
 
+  const openFocusFrameRef = useRef<number | null>(null);
+  const cancelOpenFocus = useCallback(() => {
+    if (openFocusFrameRef.current != null) {
+      cancelAnimationFrame(openFocusFrameRef.current);
+      openFocusFrameRef.current = null;
+    }
+  }, []);
+
   // Layer for dropdown positioning
   const handleLayerHide = useCallback(() => {
+    cancelOpenFocus();
+    setIsSearchRequested(false);
     setSearchQuery('');
     searchQueryRef.current = '';
     resetTypeaheadRef.current();
     // Clear any lingering result count when the popover closes so stale status
     // text does not linger in the a11y tree.
     announce('');
-  }, [announce]);
+  }, [announce, cancelOpenFocus]);
 
-  const handleLayerShow = useCallback(() => {
-    if (hasSearch) {
-      requestAnimationFrame(() => {
-        const input = searchRef.current;
-        if (input) {
-          input.focus();
-          // When typing seeded the query, place the caret after it so the user
-          // keeps typing where they left off.
-          input.setSelectionRange(input.value.length, input.value.length);
-        }
-      });
-    }
-  }, [hasSearch]);
+  const handleLayerShow = useCallback(
+    (activePresentation: 'popover' | 'bottom-sheet') => {
+      cancelOpenFocus();
+      if (hasSearch && activePresentation === 'popover') {
+        openFocusFrameRef.current = requestAnimationFrame(() => {
+          openFocusFrameRef.current = null;
+          const input = searchRef.current;
+          if (input) {
+            input.focus();
+            // When typing seeded the query, place the caret after it so the user
+            // keeps typing where they left off.
+            input.setSelectionRange(input.value.length, input.value.length);
+          }
+        });
+      }
+    },
+    [hasSearch, cancelOpenFocus],
+  );
 
   // Explicit placement opts out of the selector-specific overlay behavior and
   // uses the standard layer positioning API instead.
@@ -1674,6 +1699,7 @@ export function Selector<T extends SelectorOptionType>(
   // setState callback.
   const appendSearchQuery = useCallback(
     (char: string) => {
+      setIsSearchRequested(true);
       const nextQuery = searchQueryRef.current + char;
       searchQueryRef.current = nextQuery;
       setSearchQuery(nextQuery);
@@ -1960,10 +1986,9 @@ export function Selector<T extends SelectorOptionType>(
           variant === 'input' &&
           styles.searchRowInput
         }
-        // When hasSearch is set, focus moves into this input on open, so it —
-        // not the trigger — must be the combobox that reports the highlighted
-        // option via aria-activedescendant (comboboxes-4). A bare searchbox
-        // left the highlight silent to screen readers.
+        // This input owns search focus, so it — not the trigger — must report
+        // the highlighted option via aria-activedescendant (comboboxes-4).
+        // A bare searchbox left the highlight silent to screen readers.
         role="combobox"
         aria-required={isEffectivelyRequired || undefined}
         aria-expanded={surface.isOpen}
@@ -2207,6 +2232,12 @@ export function Selector<T extends SelectorOptionType>(
   // padding sizes it to whatever that draws.
   const rowLayout = inputGroup ? 'inline' : 'stacked';
 
+  // The trigger cuts its text with an ellipsis. Text in one script takes its
+  // own direction, so Latin text keeps its order and its start on a
+  // right-to-left page.
+  const triggerTextDirection = cutTextDirection(
+    selectedItem?.label ?? placeholder,
+  );
   // What the closed trigger shows for the current selection: the option's icon
   // and label. `startIcon` wins over the option's own icon so a caller who
   // pins a field icon does not get two.
@@ -2227,7 +2258,13 @@ export function Selector<T extends SelectorOptionType>(
         {!startIcon &&
           selectedItem?.icon != null &&
           renderIconSlot(selectedItem.icon, {size: 'sm', color: 'secondary'})}
-        <span id={valueTextId} {...stylex.props(styles.triggerLabel)}>
+        <span
+          id={valueTextId}
+          {...triggerTextDirection}
+          {...stylex.props(
+            styles.triggerLabel,
+            triggerTextDirection.dir != null && truncatedTextStyles.pageAlign,
+          )}>
           {selectedItem?.label ?? placeholder}
         </span>
       </>
@@ -2324,6 +2361,15 @@ export function Selector<T extends SelectorOptionType>(
           finalFocusRef={triggerRef}
           initialFocusRef={hasSearch ? searchRef : listboxRef}
           dialogId={hasCallerTrigger ? sheetDialogId : undefined}
+          isSearchRequested={isSearchRequested}
+          onPanelKeyDown={handleTriggerKeyDown}
+          panelActiveDescendant={
+            hasSearch
+              ? surface.isOpen && highlightedIndex >= 0
+                ? getItemId(highlightedIndex)
+                : null
+              : undefined
+          }
           label={label}>
           {panelContent}
         </SelectorBottomSheet>
@@ -2513,13 +2559,16 @@ export function Selector<T extends SelectorOptionType>(
         {...pressable}
         {...(inputGroup ? inputGroupItemProps : undefined)}
         {...mergeProps(
-          themeProps('selector', {
-            variant,
-            size,
-            status: status?.type ?? null,
-            disabled: isDisabled ? 'disabled' : null,
-            readonly: isEffectivelyReadOnly ? 'readonly' : null,
-          }),
+          withFieldBox(
+            themeProps('selector', {
+              variant,
+              size,
+              status: status?.type ?? null,
+              disabled: isDisabled ? 'disabled' : null,
+              readonly: isEffectivelyReadOnly ? 'readonly' : null,
+            }),
+            variant === 'input',
+          ),
           stylex.props(
             inputWrapperStyles.base,
             styles.triggerContainer,

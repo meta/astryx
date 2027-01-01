@@ -311,4 +311,19 @@ describe('MobileNavToggle button, name, and icon', () => {
     expect(toggle).toContainElement(screen.getByTestId('custom-glyph'));
     expect(toggle.querySelector('svg')).toBeNull();
   });
+
+  it.each([
+    ['null', null],
+    ['false', false],
+    ['true', true],
+    ["''", ''],
+  ])('draws the menu icon when its children are %s', (_label, value) => {
+    const {container: menu} = render(<Icon icon="menu" />);
+    const menuGlyph = menu.querySelector('svg')?.innerHTML;
+    render(<ShellWithToggle>{value}</ShellWithToggle>);
+    const icons = screen.getByTestId('page-menu').querySelectorAll('svg');
+    expect(icons).toHaveLength(1);
+    expect(menuGlyph).toBeTruthy();
+    expect(icons[0].innerHTML).toBe(menuGlyph);
+  });
 });

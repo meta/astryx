@@ -7,6 +7,7 @@ import {CheckboxInput} from '../CheckboxInput/CheckboxInput';
 import {Switch} from '../Switch/Switch';
 import {Text} from '../Text/Text';
 import {__resetMenuPressForTest} from '../hooks/useMenuPress';
+import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import type {DropdownMenuOption} from './DropdownMenu';
 import {MenuBottomSheetActionList} from './MenuBottomSheetActionList';
 
@@ -41,6 +42,15 @@ function renderList() {
 }
 
 describe('MenuBottomSheetActionList', () => {
+  it('keeps focus on the row a screen reader picks with no key or press sent', () => {
+    __resetInteractionModalityForTest();
+    renderList();
+    const row = screen.getByRole('button', {name: 'Rename'});
+    row.focus();
+    fireEvent.click(row, {detail: 0});
+    expect(row).toHaveFocus();
+  });
+
   it('a cancelled finger clears the row it lit in the sheet\u2019s action list; a mouse keeps its highlight (spec:AST-094 FR28, spec:AST-017 FR59)', () => {
     const {unmount} = renderList();
     fireEvent.pointerDown(
