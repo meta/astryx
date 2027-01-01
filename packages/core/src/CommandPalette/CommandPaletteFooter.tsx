@@ -24,6 +24,7 @@ import {
 } from '../theme/tokens.stylex';
 import {Kbd} from '../Kbd';
 import {themeProps} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -108,7 +109,9 @@ export function CommandPaletteFooter({
         style,
       )}
       {...props}>
-      {children ?? (
+      {isRenderable(children) ? (
+        children
+      ) : (
         <>
           <span {...stylex.props(styles.hint)}>
             <Kbd keys="up" />

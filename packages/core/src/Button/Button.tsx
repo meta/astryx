@@ -498,6 +498,8 @@ export interface ButtonProps extends BaseProps<HTMLButtonElement> {
   /**
    * Optional visible content. When provided, rendered instead of `label` as the
    * visible text (label still serves as the accessible name via aria-label).
+   * Empty children (`null`, `false`, `true`, `''`) show `label`, as omitted
+   * children do.
    */
   children?: ReactNode;
   /**
@@ -812,6 +814,8 @@ export function Button({
   // re-click can land and interrupt the in-flight action with a fresh one.
   const actionInFlightRef = useRef(false);
   const isLoadingState = isLoading || isPending;
+  const hasChildren = isRenderable(children);
+  const visibleLabel = hasChildren ? children : label;
   // The loading live region must exist empty before it receives "Loading":
   // many screen readers skip a live region that mounts already holding its
   // text, which is what a Button first rendered loading did. Only that
@@ -1080,9 +1084,9 @@ export function Button({
         {isIconOnly ? null : (
           <span
             ref={labelRef}
-            {...cutTextDirection(children ?? label)}
+            {...cutTextDirection(visibleLabel)}
             {...stylex.props(styles.labelText, truncatedTextStyles.pageAlign)}>
-            {children ?? label}
+            {visibleLabel}
           </span>
         )}
         {!isIconOnly && isRenderable(endContent) && (
@@ -1103,7 +1107,7 @@ export function Button({
   const needsAriaLabel =
     (isIconOnly && label !== '') ||
     (isLoadingState && !isIconOnly) ||
-    (children != null && children !== label);
+    (hasChildren && children !== label);
   const ariaLabelProp = needsAriaLabel ? {'aria-label': label} : null;
 
   // The Button's accessible name when props decide it: the derived

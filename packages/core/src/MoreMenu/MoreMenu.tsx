@@ -36,6 +36,7 @@ import {
 } from '../i18n/useComponentTranslator';
 import english from '../i18n/generated-english/MoreMenu/MoreMenu.generated';
 import {pickDataAttributes} from '../utils/themeProps';
+import {isRenderable} from '../utils/isRenderable';
 
 registerEnglishFallback(english);
 
@@ -177,7 +178,7 @@ export function MoreMenu({
       button={{
         ...pickDataAttributes(rest),
         label,
-        icon: icon ?? moreIcon,
+        icon: isRenderable(icon) ? icon : moreIcon,
         variant,
         size,
         isDisabled,

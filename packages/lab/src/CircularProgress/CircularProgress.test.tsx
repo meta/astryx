@@ -804,3 +804,21 @@ describe('CircularProgress track', () => {
     },
   );
 });
+
+// architecture:react-component-runtime INV16: empty children show the value
+// label, exactly as omitted children do.
+describe('CircularProgress empty children', () => {
+  it.each([
+    ['null', null],
+    ['false', false],
+    ['true', true],
+    ['an empty string', ''],
+  ] as const)('shows the value label for %s children', (_, value) => {
+    render(
+      <CircularProgress value={75} label="Progress" hasValueLabel>
+        {value}
+      </CircularProgress>,
+    );
+    expect(screen.getByText('75%')).toBeInTheDocument();
+  });
+});
