@@ -2,8 +2,8 @@
 
 /**
  * @file tableArrowDirection.ts
- * @input Uses lexical (arrow-key commands, selection, text direction,
- *   defineExtension),
+ * @input Uses lexical (arrow-key commands, selection, defineExtension), the
+ *   package's firstStrongDirection,
  *   @lexical/selection ($isParentElementRTL, $isAtEdgeOfElement) and
  *   @lexical/table (table cell nodes).
  * @output Exports TableArrowDirectionExtension: in a right-to-left table,
@@ -15,12 +15,12 @@
 
 import {$isAtEdgeOfElement, $isParentElementRTL} from '@lexical/selection';
 import {$isTableCellNode} from '@lexical/table';
+import {firstStrongDirection} from './internal/firstStrongDirection';
 import {
   $findMatchingParent,
   $getSelection,
   $isRangeSelection,
   COMMAND_PRIORITY_CRITICAL,
-  getTextDirection,
   defineExtension,
   KEY_ARROW_LEFT_COMMAND,
   KEY_ARROW_RIGHT_COMMAND,
@@ -28,21 +28,22 @@ import {
   type LexicalEditor,
 } from 'lexical';
 
+// Built at runtime, as in firstStrongDirection.ts: a source build may rewrite
+// a regular expression literal with a Unicode property escape.
+const LETTER_OR_DIGIT = new RegExp(String.raw`[\p{L}\p{N}]`, 'u');
+
 /**
  * Whether the text at one edge reads in the table's right-to-left direction:
- * the nearest letter is a right-to-left one, or the text has no letter or
- * digit. A digit there, Arabic-Indic ones included, leaves the edge mixed, as
- * a left-to-right letter does, and a mixed edge keeps the table plugin's
- * behavior.
+ * the nearest letter or digit is right to left by the classifier that sets
+ * each paragraph's direction, or the text has none. A left-to-right letter or
+ * a number there leaves the edge mixed, and a mixed edge keeps the table
+ * plugin's behavior.
  */
 function edgeReadsRightToLeft(text: string, fromEnd: boolean): boolean {
   const characters = [...text];
   for (const character of fromEnd ? characters.reverse() : characters) {
-    if (/\p{N}/u.test(character)) {
-      return false;
-    }
-    if (/\p{L}/u.test(character)) {
-      return getTextDirection(character) === 'rtl';
+    if (LETTER_OR_DIGIT.test(character)) {
+      return firstStrongDirection(character) === 'rtl';
     }
   }
   return true;
