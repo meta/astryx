@@ -8,9 +8,14 @@
  */
 
 import {checkAccessibilitySpec} from '../check';
+import {describeExpectation} from '../contract';
 import {createChromiumHarness} from '../harness/chromium';
 import {expect, test, type Page} from '../playwright';
 import {TREEGRID_TAB_STOP_PATTERN} from './treegrid-tab-stop';
+
+const EXPECTATION_NAME = describeExpectation(
+  TREEGRID_TAB_STOP_PATTERN.expectations[0],
+);
 
 interface Fixture {
   readonly stop: 'parent' | 'child';
@@ -60,7 +65,7 @@ async function check(page: Page, fixture: Fixture) {
 }
 
 for (const stop of ['parent', 'child'] as const) {
-  test(`Tab and Shift+Tab walk through the ${stop} row only`, async ({
+  test(`${EXPECTATION_NAME} — passes with the row stop on the ${stop} row`, async ({
     page,
   }) => {
     const {results} = await check(page, {stop});
@@ -82,7 +87,7 @@ for (const [mutation, detail] of [
     'Tab must enter the body at its row stop. Shift+Tab must enter the body at its row stop.',
   ],
 ] as const) {
-  test(`the contract rejects ${mutation}`, async ({page}) => {
+  test(`${EXPECTATION_NAME} — fails against ${mutation}`, async ({page}) => {
     const {results} = await check(page, {stop: 'parent', mutation});
     expect(results).toMatchObject([
       {
