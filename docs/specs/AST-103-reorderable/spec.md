@@ -16,6 +16,9 @@ affects_contributing: []
 affects_consumer_docs: []
 verified_by:
   [
+    packages/lab/src/TableDragAndDrop/useTableDragAndDropRows.test.tsx,
+    packages/lab/src/TableDragAndDrop/__tests__/TableDragAndDropRows.a11y.chromium.spec.ts,
+    packages/core/src/internal/reorder.test.tsx,
     packages/core/src/reorderable/attachReorderable.test.ts,
     packages/core/src/reorderable/attachReorderable.server.test.ts,
     packages/core/src/reorderable/__tests__/ReorderableAttachMode.interaction.browser.spec.ts,
@@ -36,19 +39,19 @@ verified_by:
 
 ## Intent
 
-`createReorderable` applies to a whole collection: its object is passed as
-the collection's `reorderable` prop, or attached to a container of plain
-elements (FR4b). Per-item control comes from each item's
+`createReorderable` applies to a whole collection. A collection takes its
+object through a `reorderable` prop, the Table row plugin takes it through
+its `reorderable` option (FR2), or the object attaches to plain elements
+(FR4b). Per-item control comes from each item's
 key (`itemKey`, or the collection's existing identity) and from
 `isReorderable(key)`.
 
 A person can change the order of items in a collection by dragging a row's
 handle, by keyboard, or with a screen reader, and every collection that allows
 it behaves the same way. A caller turns reordering on by passing one
-behavior object, made once by `createReorderable`, to the collection's
-`reorderable` prop or attaching it to plain elements, and applies the change
-it reports. A collection that does
-not reorder loads none of it.
+behavior object, made once by `createReorderable`, to the collection or its
+Table row plugin, or attaching it to plain elements. The caller applies the
+change it reports. A collection that does not reorder loads none of it.
 
 ## Non-goals
 
@@ -143,15 +146,18 @@ const {detach} = reorderable.attach(listElement, {
   collection also bounds the drop range: nothing drops beyond it, and a
   keyboard or assistive-technology move past it is refused and announced (FR4).
   The optional `handle`, `{placement?, revealBehavior?}`, sets where each
-  item's handle sits and how it reveals itself. `placement` is the item edge
-  it sits at: `'end'` by default, or `'start'`. `revealBehavior` is
+  item's handle sits and how it reveals itself. `placement` selects the
+  edge: `'end'` by default, or `'start'`. `revealBehavior` is
   `'always'` or `'adaptive'`; without it, each collection keeps its own
-  default: List and TransferList use `'always'`, and ListInput uses
-  `'adaptive'`. A handle that always shows takes its own place in its item.
+  default: List, TransferList and Table rows use `'always'`, and ListInput
+  uses `'adaptive'`. A handle that always shows takes its own place in its item.
   With `'adaptive'`, where the primary pointer is fine, the handle shows
   while its item is hovered or holds the focus; where it is coarse, it always
-  shows. Where it shows only on hover or focus, it takes no space and hangs
-  outside the item's content, so the content keeps its place.
+  shows. Outside a Table, a handle that shows only on hover or focus takes no
+  space and hangs outside the item's content. For Table rows, the handle
+  column keeps its 44 px width even when an adaptive handle is hidden.
+  Placement is relative to the columns the row plugin receives. A plugin
+  that prepends a column later places it before a start handle.
   Each item's key comes from the data,
   never from React's `key`: List reads each `ListItem`'s `itemKey`, a string or a number, the
   shape Table's `idKey` returns, and `onReorder` reports that key as given;
@@ -195,12 +201,14 @@ const {detach} = reorderable.attach(listElement, {
   neighbors, or `dropped`'s position and count. Implementation gap:
   `labels` does not exist, so every string is the catalog's.
 
-- **FR2 — Present means enabled.** A collection that accepts reordering takes
-  the object through one `reorderable` prop; there is no separate boolean.
-  With the prop absent the collection renders no handle, registers no reorder
-  listener, and loads no reorder code: a collection imports none of
-  it until the object is passed. The handle's placement, its reveal and the
-  room rows keep for it are that code too: they ship with the object.
+- **FR2 — Present means enabled.** A collection takes the object through one
+  `reorderable` prop. For Table rows, Lab's `useTableDragAndDropRows` takes
+  it as the `reorderable` option instead. The returned plugin goes in
+  Table's `plugins`. Neither path has a separate boolean.
+  Without the prop or plugin the collection renders no handle, registers no
+  reorder listener and loads no reorder code. Placement, reveal and room
+  for a handle ship with the object or the Table row plugin, not the
+  collection that does not reorder.
 - **FR3 — Every collection drags the same way.** Each adopting collection
   wires the object to its own internal drag, keyboard, and
   assistive-technology paths, and the behavior is the same in every one:
@@ -242,6 +250,9 @@ const {detach} = reorderable.attach(listElement, {
   - a move past a row `isReorderable` rejects at either end of the
     collection is refused and announced, such as "Can't move past Pinned";
     a rejected row in the middle is passed over, as a drag passes it (FR1);
+  - in a windowed Table, a neighbor or a row that blocks a move keeps its
+    name while mounted. If it is not mounted, the announcement uses its
+    position in the full order, such as "Item 10";
   - focus stays on the handle, and the row scrolls into view;
   - Escape, or activating the handle again, leaves reorder mode and keeps
     every move, announcing "Done" with the item's position, such as "Done,
@@ -329,9 +340,11 @@ const {detach} = reorderable.attach(listElement, {
   another component's message is in or waiting for, restoring each handle's own role, name, and tab order; and creating or importing the object does no DOM
   work, so it is safe on the server.
 - **FR5 — Reordering adds one control to a row.** The added control is the
-  handle, the interactive drag target, with its role. It is the only element
-  reordering adds to the row. What the handle draws stays inside it, as
-  decoration hidden from assistive technology: a pseudo-element, or the
+  handle, the interactive drag target, with its role. Outside a Table it is
+  the only element reordering adds to the row. The Table row plugin adds
+  a column with a header cell and a body cell in each data row. A row that
+  cannot move keeps the cell but has no handle. What the handle draws stays
+  inside it, as decoration hidden from assistive technology: a pseudo-element, or the
   theme's icon for the handle (DEC-8). While a row is dragged under `'insertion-line'`, the source row stays in place, dimmed, and one
   moving preview follows the pointer (`design:ordered-collection-reordering`):
   the preview is the one transient copy
@@ -406,6 +419,7 @@ const {detach} = reorderable.attach(listElement, {
 | FR4a                | Keyboard, mouse, and announcement-routing tests of `start(key)`                                                                                                                                                                                                                                                                                                                     | `start` from a context-menu item and a toolbar button; a key that is not reorderable, not mounted, or unknown; an object re-created each render; one object on two collections                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `start` that does not focus and scroll to the handle, a hint or announcement that differs from the handle's mode, a missing-key call that throws or acts, or a two-collection call without a development warning fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | FR4b                | Unit tests in `reorderable/attachReorderable.test.ts` and `reorderable/attachReorderable.server.test.ts` (reorder mode, the end-of-task refusal announced through `@astryx.list.reorderNotMoved`, the owned elements' placement, and `detach`), and browser tests of `attach` on plain elements with a mouse, a finger, a pen, and the keyboard, and listener counts after `detach` | a drag, a cancelled drag, reorder mode, a fanned layout with `positions`, a move the app applies and one it does not, `detach` mid-drag, a server import, a page in another language with every `labels` key given and with none, a given key under a provider, an item element with no accessible name, an item `isReorderable` rejects, a keyless item, `start(key)` on an attached item, a handle with its own `tabindex="-1"`, a container inside a modal dialog the page opens, one object attached to two containers, a pen drag on a fine and on a coarse primary pointer, a move the app applies by moving the item's element and one by re-rendering it | a missing drag, mode, or announcement on plain elements; a handle without FR4's role, pressed state, or name, one named "Reorder" alone when the item has text, or one outside the Tab order; a rejected or keyless item whose handle is a Reorder toggle or can be dragged; a `start(key)` that does not reach an attached item; a move announced before `items()` reports it, or one the app did not apply left unrefused; a drag or mode still running, or a listener, observer, hint element, handle attribute, or changed tab order left, after `detach`, a string other than its given `labels` key or, without one, the shipped English catalog's, an announcement inside a page-opened modal that reaches only the page-body channel, a move between two containers or a `start` there without the development warning, a pen drag on a fine primary pointer that waits for a hold, or one on a coarse primary pointer that starts without one, focus not on the moved item's handle after a move, or DOM work at import fails. Evidence gap: `labels` does not exist, so no test covers any given key; an attached handle starts no drag, so no test covers an attached drag, touch hold, or pen drag. |
 | FR5                 | Element and listener counts of a list with and without the prop                                                                                                                                                                                                                                                                                                                     | a row at rest; a row picked up and dropped under each feedback                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | an element added to a row outside the handle, a grip outside the handle, a grip that assistive technology reaches, a per-row listener, a second preview, a source that leaves its place under `'insertion-line'`, a preview under `'shift'`, a preview left after the drop, or a preview that assistive technology reaches, fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| FR1, FR2, FR4, FR5  | `useTableDragAndDropRows.test.tsx`, `TableDragAndDropRows.a11y.chromium.spec.ts` and `internal/reorder.test.tsx`                                                                                                                                                                                                                                                                    | Default and adaptive handles; start placement beside selection and expansion; a windowed row with an unmounted neighbor or a fixed suffix                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | A handle column that shifts on reveal, a start handle that ignores later column transforms, an extra control, or an announcement that counts only mounted rows fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | FR9                 | Real-browser frame tests of shift feedback with a finger, a pen, and a mouse, and keyboard tests                                                                                                                                                                                                                                                                                    | a list, a grid, a fanned hand with `positions()`, and a tree; a pointer resting near a midpoint; a drag into another parent; a drop; a cancel; each arrow move in reorder mode; Reduce Motion under a coarse and a fine pointer; a long list                                                                                                                                                                                                                                                                                                                                                                                                                     | a neighbour that flickers near a midpoint, a candidate other than the midpoint rule's, an added element, an insertion line under shift outside another parent (fine-pointer Reduce Motion pins FR9's gap), no cross-fade under Reduce Motion, a layout jump on the drop, a shift across parents in a tree, travel under Reduce Motion, a layout read per frame, or a changed default fails                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ## Decision log
