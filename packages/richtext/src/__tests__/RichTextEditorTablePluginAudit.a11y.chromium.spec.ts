@@ -114,6 +114,23 @@ async function readTables(page: Page) {
         ? selection.getRangeAt(0)
         : null;
     const caretRect = range?.getClientRects()[0] ?? null;
+    // The right edge of the last glyph before the caret. At a soft wrap, End
+    // puts the caret after the line's trailing space, which hangs past the
+    // text, so the caret itself can sit a few pixels beyond the visible text.
+    let glyphRight: number | null = null;
+    if (range != null && anchor?.nodeType === Node.TEXT_NODE) {
+      const text = anchor.textContent ?? '';
+      let end = range.startOffset;
+      while (end > 0 && /\s/.test(text[end - 1])) {
+        end -= 1;
+      }
+      if (end > 0) {
+        const glyph = document.createRange();
+        glyph.setStart(anchor, end - 1);
+        glyph.setEnd(anchor, end);
+        glyphRight = glyph.getBoundingClientRect().right;
+      }
+    }
     const active = document.activeElement;
     const tables = [
       ...document.querySelectorAll<HTMLTableElement>('#storybook-root table'),
@@ -172,6 +189,7 @@ async function readTables(page: Page) {
               offset: selection?.anchorOffset ?? null,
               collapsed: selection?.isCollapsed ?? null,
               x: caretRect == null ? null : round(caretRect.left),
+              glyphRight: glyphRight == null ? null : round(glyphRight),
             },
       focus:
         active == null || active === document.body
@@ -390,17 +408,17 @@ for (const direction of ['ltr', 'rtl'] as const) {
       await press(page, 'End');
       reached = await readTables(page);
       const table = reached.tables[0];
-      const x = reached.caret?.x ?? null;
+      const glyphRight = reached.caret?.glyphRight ?? null;
       check(
         table != null && table.wrapper.scrollLeft > 0,
         `wrapper scrollLeft ${table?.wrapper.scrollLeft}`,
       );
       check(
-        x != null &&
+        glyphRight != null &&
           table != null &&
-          x >= table.wrapper.left - 1 &&
-          x <= table.wrapper.right + 1,
-        `caret x ${x} outside the wrapper ${table?.wrapper.left}..${table?.wrapper.right}`,
+          glyphRight > table.wrapper.left &&
+          glyphRight <= table.wrapper.right + 1,
+        `last glyph before the caret ends at ${glyphRight}, outside the wrapper ${table?.wrapper.left}..${table?.wrapper.right}`,
       );
       check(reached.pageOverflow <= 0, `page overflow ${reached.pageOverflow}`);
       await frame('caret-in-last-column', reached);
