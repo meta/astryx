@@ -388,30 +388,47 @@ function risesSmoothly(field: Element): boolean {
   );
 }
 
+// The scroller's `scroll-padding-top`, CSS px: the room a page keeps free under
+// a sticky header. The viewport takes the root element's. A percentage is of the
+// scrollport. `auto`, or a `calc()` that keeps a percentage, counts as none.
+function scrollPaddingTopOf(scroller: Element, win: Window): number {
+  const doc = scroller.ownerDocument;
+  const isPage = scroller === (doc.scrollingElement ?? doc.documentElement);
+  const value = win.getComputedStyle(
+    isPage ? doc.documentElement : scroller,
+  ).scrollPaddingTop;
+  const amount = parseFloat(value) || 0;
+  const scrollport = isPage ? layoutViewportHeight(win) : scroller.clientHeight;
+  return value.endsWith('%') ? (amount / 100) * scrollport : amount;
+}
+
 // The band a field must be in. It is inside its scroller's box and the
-// viewport, and `offset` above the keyboard while one shows. A move not yet
-// written shifts the scroller by `shift`.
+// viewport, `inset` below that box's top, and `offset` above the keyboard while
+// one shows. A move not yet written shifts the scroller by `shift`.
 function bandOf(
   scroller: Element,
   height: number,
   offset: number,
   win: Window,
   shift = 0,
+  inset = 0,
 ): {top: number; bottom: number} {
   const doc = scroller.ownerDocument;
   const keyboardTop = layoutViewportHeight(win) - height;
-  let top = 0;
+  let top = inset;
   let bottom = height > KEYBOARD_EPSILON ? keyboardTop - offset : keyboardTop;
   if (scroller !== (doc.scrollingElement ?? doc.documentElement)) {
     const box = scroller.getBoundingClientRect();
-    top = Math.max(top, box.top + shift);
+    top = Math.max(0, box.top + shift + inset);
     bottom = Math.min(bottom, box.bottom + shift);
   }
   return {top, bottom};
 }
 
-// How far `field` sits outside its band (see bandOf). A move not yet written
-// shifts the field and its scroller by `shift`.
+// How far `field` sits outside its band (see bandOf), below the scroller's
+// `scroll-padding-top`. That padding gives way where the field would not fit
+// between it and the keyboard, so it never keeps a field covered. A move not yet
+// written shifts the field and its scroller by `shift`.
 function revealDistance(
   field: Element,
   scroller: Element,
@@ -421,11 +438,13 @@ function revealDistance(
   shift = 0,
 ): number {
   const band = bandOf(scroller, height, offset, win, shift);
+  const inset = scrollPaddingTopOf(scroller, win);
+  const padded = bandOf(scroller, height, offset, win, shift, inset);
   const box = field.getBoundingClientRect();
   return distanceIntoBand(
     box.top + shift,
     box.bottom + shift,
-    band.top,
+    Math.max(band.top, Math.min(padded.top, band.bottom - box.height)),
     band.bottom,
   );
 }

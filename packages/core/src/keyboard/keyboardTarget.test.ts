@@ -1757,6 +1757,68 @@ describe('keepFieldAboveKeyboard', () => {
     expect(scrollBy).toHaveBeenCalledWith({top: -200, behavior: 'instant'});
   });
 
+  describe('with a scroll-padding-top, the room a page keeps free under a sticky header', () => {
+    afterEach(() => {
+      document.documentElement.style.removeProperty('scroll-padding-top');
+    });
+
+    it.each([
+      ['a length', '68px', 68],
+      ['a percentage of the viewport', '10%', window.innerHeight / 10],
+      ['auto', 'auto', 0],
+    ])(
+      'scrolls a field above the view to below that room on the page: %s',
+      (_, padding, room) => {
+        document.documentElement.style.scrollPaddingTop = padding;
+        const scrollBy = vi.fn();
+        vi.stubGlobal('scrollBy', scrollBy);
+        const input = element('input', {top: -200, height: 40});
+        document.body.append(input);
+        track(keepFieldAboveKeyboard(input));
+        focusOn(input);
+        expect(scrollBy).toHaveBeenCalledWith({
+          top: -200 - room,
+          behavior: 'instant',
+        });
+      },
+    );
+
+    it("scrolls a field in a scroll area to below the area's own room, not the page's", () => {
+      document.documentElement.style.scrollPaddingTop = '200px';
+      vi.stubGlobal('scrollBy', vi.fn());
+      const list = element(
+        'div',
+        {top: 100, height: 400},
+        {overflowY: 'auto', scrollPaddingTop: '10%'},
+      );
+      Object.defineProperty(list, 'scrollHeight', {value: 2000});
+      Object.defineProperty(list, 'clientHeight', {value: 400});
+      list.scrollTop = 900;
+      const input = element('input', {top: 600, height: 40});
+      list.append(input);
+      document.body.append(list);
+      track(keepFieldAboveKeyboard(input));
+      focusOn(input);
+      expect(input.getBoundingClientRect().top).toBe(100 + 40);
+    });
+
+    it('gives that room up where the field would not fit between it and the keyboard', () => {
+      document.documentElement.style.scrollPaddingTop = '136px';
+      const fieldTop = 300;
+      const {input} = pageField(fieldTop, 2000);
+      track(keepFieldAboveKeyboard(input));
+      focusOn(input);
+      // 120 px of the page stay above the keyboard.
+      keyboard(window.innerHeight - 120);
+      expect(input.getBoundingClientRect().bottom).toBe(120 - FIELD_OFFSET);
+      // A later reveal does not push the field back under the keyboard.
+      focusOn(input);
+      keyboard(window.innerHeight - 118);
+      expect(input.getBoundingClientRect().bottom).toBe(118 - FIELD_OFFSET);
+      Reflect.deleteProperty(window, 'scrollY');
+    });
+  });
+
   it('scrolls a field below the view into it with no keyboard up, as a hardware Tab reaches it', () => {
     const scrollBy = vi.fn();
     vi.stubGlobal('scrollBy', scrollBy);
