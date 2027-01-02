@@ -22,7 +22,7 @@ import {
   loseContext,
   glStaticColor,
 } from '../webgl';
-import {registerDotGeometry} from '../pointPick';
+import {registerPointDot} from '../pointMode';
 
 export interface DotGLInteractiveOptions {
   color: string;
@@ -276,6 +276,6 @@ export function dotGLInteractive(
       );
     },
   };
-  registerDotGeometry(seriesDef, {radius: size / 2, surface: 'svg'});
+  registerPointDot(seriesDef, {radius: size / 2, surface: 'svg'});
   return seriesDef;
 }

@@ -26,7 +26,10 @@ references:
 
 ```json
 {
-  "paths": ["packages/charts/src/ChartTooltip.tsx"]
+  "paths": [
+    "packages/charts/src/ChartTooltip.tsx",
+    "packages/charts/src/cardPlacement.ts"
+  ]
 }
 ```
 

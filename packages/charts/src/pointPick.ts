@@ -43,10 +43,12 @@ interface PickRegistry {
 
 // Copies of Charts share one registry per realm.
 // Resolve the slot once. If it holds a value of another shape, this copy
-// keeps one registry of its own.
+// keeps one registry of its own. Version 2: a dot factory that registers
+// geometry also installs point mode. A copy that only registers uses
+// version 1, so its dots are not dot-family here and get x-group selection.
 const pickRegistry: PickRegistry = chartsSlot(
   'point-pick/registry',
-  1,
+  2,
   (): PickRegistry => ({records: new WeakMap(), overlayVersion: 0}),
   (value): value is PickRegistry =>
     typeof value === 'object' &&
