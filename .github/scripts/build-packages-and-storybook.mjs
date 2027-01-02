@@ -110,6 +110,10 @@ function run(command, label) {
     const started = Date.now();
     const child = spawn(command, {
       cwd: ROOT,
+      // Setup already installs from the frozen lockfile. pnpm 11 can report
+      // overridden specs as stale on recheck. Warn without reinstalling from
+      // parallel build processes.
+      env: {...process.env, pnpm_config_verify_deps_before_run: 'warn'},
       shell: true,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
