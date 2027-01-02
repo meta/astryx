@@ -53,8 +53,8 @@ export const doc = {
   ],
   examples: [
     {
-      label: 'Before you make a page to share, read what goes wrong on a phone',
-      cli: 'astryx docs cli/experimental/share-a-page',
+      label: 'Before you write a page to share, read what it needs to read well on a phone',
+      cli: 'astryx docs cli/experimental/share-a-page write',
     },
     {
       label: 'Export a page',
