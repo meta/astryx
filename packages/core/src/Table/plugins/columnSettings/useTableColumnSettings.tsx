@@ -21,6 +21,7 @@
 
 import {useMemo, useState} from 'react';
 import type {TablePlugin, TableColumn} from '../../types';
+import {includeRequiredColumnKeys} from './includeRequiredColumnKeys';
 import type {UseTableColumnSettingsStateConfig} from './useTableColumnSettingsState';
 
 // =============================================================================
@@ -70,7 +71,7 @@ export type UseTableColumnSettingsConfig<TColumnKey extends string = string> =
 
 /**
  * Column settings table plugin — filters and reorders columns based on
- * the active column keys.
+ * the active keys and the always-visible columns in the settings metadata.
  *
  * Returns a `TablePlugin` directly (same pattern as `useTableSortable`,
  * `useTableSelection`, etc.).
@@ -86,15 +87,15 @@ export function useTableColumnSettings<
   T extends Record<string, unknown>,
   TColumnKey extends string = string,
 >(config: UseTableColumnSettingsConfig<TColumnKey>): TablePlugin<T> {
-  // The active keys the plugin reads, kept in state while their entries stay
-  // the same. The plugin's identity follows them, and a render React discards
-  // takes its update with it.
-  const [activeColumnKeys, setActiveColumnKeys] = useState(
-    config.activeColumnKeys,
+  // Equal effective orders keep the plugin stable across caller array literals.
+  const effectiveKeys = useMemo(
+    () => includeRequiredColumnKeys(config.activeColumnKeys, config.columns),
+    [config.activeColumnKeys, config.columns],
   );
-  const nextKeys = areKeysEqual(activeColumnKeys, config.activeColumnKeys)
+  const [activeColumnKeys, setActiveColumnKeys] = useState(effectiveKeys);
+  const nextKeys = areKeysEqual(activeColumnKeys, effectiveKeys)
     ? activeColumnKeys
-    : config.activeColumnKeys;
+    : effectiveKeys;
   if (nextKeys !== activeColumnKeys) {
     setActiveColumnKeys(nextKeys);
   }

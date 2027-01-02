@@ -66,7 +66,7 @@ describe('useTableColumnSettingsState', () => {
       expect(result.current.columnSettingsConfig).toBe(config);
     });
 
-    it('returns activeColumnKeys passthrough', () => {
+    it('returns the controlled keys when they already list every always-visible column', () => {
       const {result} = renderStateHook({
         activeColumnKeys: ['name', 'email'],
       });
@@ -98,6 +98,21 @@ describe('useTableColumnSettingsState', () => {
 
       act(() => result.current.toggleColumn('email'));
       expect(onChange).toHaveBeenCalledWith(['name', 'role']);
+    });
+
+    it('includes an omitted always-visible column when toggling another column on', () => {
+      const onChange = vi.fn();
+      const {result} = renderStateHook({
+        activeColumnKeys: ['email'],
+        onChangeActiveColumnKeys: onChange,
+      });
+
+      act(() => result.current.toggleColumn('role'));
+      expect(onChange).toHaveBeenCalledExactlyOnceWith([
+        'name',
+        'email',
+        'role',
+      ]);
     });
 
     it('adds inactive column at end', () => {
@@ -202,6 +217,18 @@ describe('useTableColumnSettingsState', () => {
       expect(onChange).toHaveBeenCalledWith(['name', 'email']);
     });
 
+    it('includes an always-visible column omitted from defaultColumnKeys', () => {
+      const onChange = vi.fn();
+      const {result} = renderStateHook({
+        activeColumnKeys: ['role'],
+        defaultColumnKeys: ['email'],
+        onChangeActiveColumnKeys: onChange,
+      });
+
+      act(() => result.current.resetToDefault());
+      expect(onChange).toHaveBeenCalledExactlyOnceWith(['name', 'email']);
+    });
+
     it('shows all columns when no defaultColumnKeys', () => {
       const onChange = vi.fn();
       const {result} = renderStateHook({
@@ -248,8 +275,7 @@ describe('useTableColumnSettingsState', () => {
       // Try to deselect 'name' (isAlwaysVisible) by not including it
       act(() => result.current.setActiveColumnKeys(['email']));
       const calledWith = onChange.mock.calls[0][0] as string[];
-      expect(calledWith).toContain('name');
-      expect(calledWith).toContain('email');
+      expect(calledWith).toEqual(['name', 'email']);
     });
   });
 
