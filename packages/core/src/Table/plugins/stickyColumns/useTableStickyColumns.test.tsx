@@ -339,7 +339,7 @@ describe('useTableStickyColumns', () => {
     }): React.ReactElement {
       const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
       const resize = useTableColumnResize<Row>({
-        columns: columns as TableColumn<Record<string, unknown>>[],
+        columns,
       });
       return (
         <Table
@@ -399,7 +399,7 @@ describe('useTableStickyColumns', () => {
         function Harness({tick}: {tick: number}) {
           const sticky = useTableStickyColumns<Row>({startKeys: ['name']});
           const resize = useTableColumnResize<Row>({
-            columns: columns as TableColumn<Record<string, unknown>>[],
+            columns,
           });
           return (
             <Table
