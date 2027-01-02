@@ -16,12 +16,14 @@ import {createLayerScopedContext} from '../Layer/layerScopedContext';
 
 export type SegmentedControlSize = 'sm' | 'md' | 'lg';
 export type SegmentedControlLayout = 'hug' | 'fill';
+export type SegmentedControlOverflow = 'truncate' | 'scroll';
 
 export interface SegmentedControlContextValue {
   value: string;
   onChange: (value: string) => void;
   size: SegmentedControlSize;
   layout: SegmentedControlLayout;
+  overflow?: SegmentedControlOverflow;
   isDisabled: boolean;
   /**
    * The id of the group's disabled-reason tooltip while the group is disabled

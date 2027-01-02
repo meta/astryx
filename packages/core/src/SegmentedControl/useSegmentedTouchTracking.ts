@@ -264,9 +264,12 @@ export function useSegmentedTouchTracking(
   trackRef: RefObject<HTMLElement | null>,
   motion: SegmentedSelectionMotion,
   isEnabled: boolean,
+  isDraggable: boolean = true,
 ): ClickWait {
   /** The horizontal pan began for this touch: it is a drag, not a tap. */
   const isDraggingRef = useRef(false);
+  /** No pan carries the lens, so the press itself moves the highlight. */
+  const isDriftingRef = useRef(false);
   /** The press began on the selected segment, so the lens shows it. */
   const isLensPressRef = useRef(false);
   /** Escape cancelled this press: the rest of it changes nothing. */
@@ -289,11 +292,12 @@ export function useSegmentedTouchTracking(
     tracksAlong: 'x',
     // The press controller paints the touched segment, as everywhere under a
     // finger. Once a press from another segment drags, the tracker paints the
-    // segment it would commit. A held lens shows the selected face instead.
+    // segment it would commit. A held lens shows the selected face instead,
+    // unless no pan carries it: then a drift paints its target from any press.
     paintsHighlight: item =>
-      isDraggingRef.current &&
-      !isLensPressRef.current &&
-      item.getAttribute('aria-checked') !== 'true',
+      item.getAttribute('aria-checked') !== 'true' &&
+      (isDriftingRef.current ||
+        (isDraggingRef.current && !isLensPressRef.current)),
     onCancel: () => {
       isCancelledRef.current = true;
       clickWait.end();
@@ -356,6 +360,7 @@ export function useSegmentedTouchTracking(
         case 'touchDown': {
           clickWait.end();
           isDraggingRef.current = false;
+          isDriftingRef.current = !isDraggable;
           isCancelledRef.current = false;
           segmentsRef.current = measureSegments(track);
           areaRef.current = measureLiftArea(track, segmentsRef.current);
@@ -424,7 +429,11 @@ export function useSegmentedTouchTracking(
         case 'touchDragOutside':
         case 'touchDragEnter':
         case 'touchDragExit':
-          // The horizontal pan carries the lens.
+          // The horizontal pan carries the lens. Without it, the press moves
+          // the highlight.
+          if (isDriftingRef.current && !isCancelledRef.current) {
+            tracker.move(touch.x, touch.y);
+          }
           break;
       }
     },
@@ -456,7 +465,7 @@ export function useSegmentedTouchTracking(
         tracker.move(x, y);
       }
     },
-    {isEnabled},
+    {isEnabled: isEnabled && isDraggable},
   );
   return clickWait;
 }

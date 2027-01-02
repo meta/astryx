@@ -35,6 +35,7 @@ import {useTooltip} from '../Tooltip';
 import type {
   SegmentedControlSize,
   SegmentedControlLayout,
+  SegmentedControlOverflow,
 } from './SegmentedControlContext';
 import {mergeProps} from '../utils';
 import {chainEventHandlers} from '../utils/chainEventHandlers';
@@ -79,6 +80,14 @@ export interface SegmentedControlProps extends Omit<
    * @default 'hug'
    */
   layout?: SegmentedControlLayout;
+  /**
+   * What the control does when its segments are wider than its container.
+   * - `'truncate'` (default): segments shrink and their labels truncate.
+   * - `'scroll'`: labels stay whole and the track scrolls sideways. With
+   *   `layout="fill"`, segments fill the width while they fit.
+   * @default 'truncate'
+   */
+  overflow?: SegmentedControlOverflow;
   /**
    * Whether the entire control is disabled. The selected segment keeps the
    * control's Tab stop, announced as disabled (`aria-disabled`), and nothing
@@ -140,6 +149,23 @@ const styles = stylex.create({
   fill: {
     display: 'flex',
     width: '100%',
+  },
+  // Segments keep their width; the track scrolls inside its container. The
+  // lens is the track's own pseudo-element, so it scrolls with the segments.
+  scroll: {
+    maxWidth: '100%',
+    minWidth: 0,
+    overflowX: 'auto',
+    overflowY: 'hidden',
+    overscrollBehaviorX: 'contain',
+    // No bar: a permanent one (Windows, Linux) would add height and pull the
+    // control off its row's center. The clipped segment shows there is more.
+    scrollbarWidth: 'none',
+    '::-webkit-scrollbar': {
+      display: 'none',
+    },
+    // A revealed segment stops inside the track's padding.
+    scrollPaddingInline: 'var(--_segmented-control-padding)',
   },
   // Disabled: dimmed, with pointer events left on so a press can focus the
   // segment that holds the Tab stop and a reason tooltip can open on hover.
@@ -318,6 +344,7 @@ export function SegmentedControl({
   label,
   size: sizeProp,
   layout = 'hug',
+  overflow = 'truncate',
   isDisabled = false,
   disabledMessage,
   children,
@@ -339,11 +366,13 @@ export function SegmentedControl({
   // Every pointer's press is tracked. A drag from the selected segment
   // carries the lens, and the lift commits the segment nearest the pointer.
   // A lift outside the control commits nothing.
+  const isScroll = overflow === 'scroll';
   const {selection, attachTrack} = useSegmentedSelectionMotion(
     trackRef,
     value,
     isTouchPresentation,
     !isDisabled,
+    isScroll ? `${size} ${layout}` : null,
   );
 
   // Disabled-reason tooltip. Applies to the whole-group disabled state. The
@@ -455,6 +484,7 @@ export function SegmentedControl({
       onChange,
       size,
       layout,
+      overflow,
       isDisabled,
       disabledReasonID: showsDisabledMessage
         ? disabledMessageTooltip.describedBy
@@ -466,12 +496,15 @@ export function SegmentedControl({
       onChange,
       size,
       layout,
+      overflow,
       isDisabled,
       showsDisabledMessage,
       disabledMessageTooltip.describedBy,
       isTouchPresentation,
     ],
   );
+
+  const callerProps = withholdCallerHandlers(rest, isDisabled);
 
   return (
     <SegmentedControlContext value={contextValue}>
@@ -483,7 +516,7 @@ export function SegmentedControl({
           attachTrack,
           disabledMessageTooltip.ref,
         )}
-        {...withholdCallerHandlers(rest, isDisabled)}
+        {...callerProps}
         role="radiogroup"
         aria-label={label}
         aria-disabled={isDisabled || undefined}
@@ -506,6 +539,7 @@ export function SegmentedControl({
             touchHitAreaStyles.inlineGroupSpacing05,
             sizeStyles[size],
             layout === 'fill' && styles.fill,
+            isScroll && styles.scroll,
             (isTouchPresentation || !isDisabled) && styles.lens,
             isDisabled && styles.disabled,
             xstyle,

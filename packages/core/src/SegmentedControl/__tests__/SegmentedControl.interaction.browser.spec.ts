@@ -1150,6 +1150,35 @@ test('with a mouse a click slides the selection from the old segment to the new 
   }
 });
 
+test('with overflow="scroll" a click still slides the selection from the old segment to the new one', async ({
+  browser,
+}) => {
+  const context = await browser.newContext({
+    hasTouch: false,
+    isMobile: false,
+    viewport: {width: 1024, height: 768},
+  });
+  try {
+    const page = await context.newPage();
+    await openStory(
+      page,
+      storybook(),
+      'core-segmentedcontrol--overflow-scroll',
+    );
+    // The middle row opens on Members; Activity sits just before it.
+    const group = page.locator(
+      '[data-testid="scroll-middle"] [role="radiogroup"]',
+    );
+    await expect(group).toBeVisible();
+    const {from, to} = await clickSlide(group, 'Activity');
+    // It starts on the old segment, a segment away, and ends on the new one.
+    expect(Math.abs(from), String(from)).toBeGreaterThan(20);
+    expect(to).toBeCloseTo(0, 1);
+  } finally {
+    await context.close();
+  }
+});
+
 test('a hand-written calc() duration token times a click’s slide as the segments’ own transition resolves it', async ({
   browser,
 }) => {
