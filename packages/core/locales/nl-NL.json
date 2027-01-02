@@ -677,23 +677,23 @@
   },
   "@astryx.listInput.defaultItemName": {
     "defaultMessage": "item",
-    "description": "The noun for one record in a lab ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
+    "description": "The noun for one record in a ListInput when the app gives no noun of its own. The other ListInput messages put it in their `{itemName}` placeholder, as in \"Add item\" and \"Remove item 2\". Give the form of the noun that fits there."
   },
   "@astryx.listInput.emptyTitle": {
     "defaultMessage": "Nog geen {itemName} toegevoegd",
-    "description": "EmptyState title shown inside a lab ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
+    "description": "EmptyState title shown inside a ListInput when its collection has no records. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). The noun can be any word, so the message uses it as given, with no plural ending or article. Write your translation so that it also needs none (e.g. \"No guest added yet\")."
   },
   "@astryx.listInput.emptyDescription": {
     "defaultMessage": "Elke {itemName} die je toevoegt, verschijnt hier.",
-    "description": "EmptyState supporting text shown inside a lab ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
+    "description": "EmptyState supporting text shown inside a ListInput when its collection has no records, above the button that adds one. `{itemName}` is the singular noun for one record, from the app or the catalog (e.g. \"guest\" or \"email address\"). Use it as given, with no plural ending or article (e.g. \"Each guest you add appears here.\")."
   },
   "@astryx.listInput.addItem": {
     "defaultMessage": "{itemName} toevoegen",
-    "description": "Accessible label on the button that appends a new record to a lab ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
+    "description": "Accessible label on the button that appends a new record to a ListInput. `{itemName}` is the consumer's singular noun for one record (e.g. \"guest\")."
   },
   "@astryx.listInput.removeItem": {
     "defaultMessage": "{itemName} {position, number} verwijderen",
-    "description": "Accessible label and tooltip on the button that deletes one record from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
+    "description": "Accessible label and tooltip on the button that deletes one record from a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Remove guest 2\")."
   },
   "@astryx.listInput.removeUnavailable": {
     "defaultMessage": "Verwijderen is niet mogelijk zolang de lijst is uitgeschakeld",
@@ -701,47 +701,47 @@
   },
   "@astryx.listInput.reorderItem": {
     "defaultMessage": "{itemName} {position, number} herschikken",
-    "description": "Accessible label on the drag-handle button that reorders one record in a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
+    "description": "Accessible label on the drag-handle button that reorders one record in a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"Reorder guest 2\")."
   },
   "@astryx.listInput.itemName": {
     "defaultMessage": "{itemName} {position, number}",
-    "description": "The name of one record in a lab ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
+    "description": "The name of one record in a ListInput, which its reorder handle (\"Reorder guest 2\") and the reorder announcements use. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number (e.g. \"guest 2\")."
   },
   "@astryx.listInput.fieldLabelWithPosition": {
     "defaultMessage": "{header}, {itemName} {position, number} van {total, number}",
-    "description": "Accessible name for a field inside a lab ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
+    "description": "Accessible name for a field inside a ListInput row after the first row, disambiguating repeated column labels. `{header}` is the column's own label (e.g. \"Name\"); `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the row's 1-based index and the total row count (e.g. \"Name, guest 2 of 3\")."
   },
   "@astryx.listInput.reorderInstructions": {
     "defaultMessage": "Gebruik Arrow Up of Arrow Down om dit item één positie te verplaatsen. Druk op Space of Enter om het op te pakken en met het toetsenbord verder te herschikken.",
-    "description": "Visually-hidden instructions describing how to use a lab ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
+    "description": "Visually-hidden instructions describing how to use a ListInput row's keyboard reorder handle, referenced via aria-describedby from every reorder button."
   },
   "@astryx.listInput.announceAdded": {
     "defaultMessage": "{itemName} {position, number} toegevoegd.",
-    "description": "Screen-reader-only live announcement after a new record is appended to a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
+    "description": "Screen-reader-only live announcement after a new record is appended to a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the new record's 1-based row number."
   },
   "@astryx.listInput.announceRemoved": {
     "defaultMessage": "{itemName} {position, number} verwijderd.",
-    "description": "Screen-reader-only live announcement after a record is deleted from a lab ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
+    "description": "Screen-reader-only live announcement after a record is deleted from a ListInput. `{itemName}` is the consumer's singular noun for one record; `{position}` is the removed record's former 1-based row number."
   },
   "@astryx.listInput.announceGrabbed": {
     "defaultMessage": "{itemName} {position, number} opgepakt. Gebruik de pijltjestoetsen om te verplaatsen, Space of Enter om neer te zetten en Escape om te annuleren.",
-    "description": "Screen-reader-only live announcement when a lab ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
+    "description": "Screen-reader-only live announcement when a ListInput record's keyboard reorder handle enters extended \"lift\" mode. `{itemName}` is the consumer's singular noun for one record; `{position}` is its 1-based row number."
   },
   "@astryx.listInput.announceMovedToPosition": {
     "defaultMessage": "{itemName} verplaatst naar positie {position, number} van {total, number}.",
-    "description": "Screen-reader-only live announcement each time a lab ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
+    "description": "Screen-reader-only live announcement each time a ListInput record's reorder position changes (arrow-key step, keyboard lift-mode preview, or pointer drag). `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are the record's new 1-based position and the total row count."
   },
   "@astryx.listInput.announceReorderCancelled": {
     "defaultMessage": "Herschikken geannuleerd.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
+    "description": "Screen-reader-only live announcement when a ListInput reorder in progress is cancelled (Escape key, blur, or the collection becoming disabled/loading mid-drag)."
   },
   "@astryx.listInput.announceReturnedToPosition": {
     "defaultMessage": "{itemName} teruggezet op positie {position, number}.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
+    "description": "Screen-reader-only live announcement when a ListInput reorder is committed without the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}` is its unchanged 1-based row number."
   },
   "@astryx.listInput.announceDropped": {
     "defaultMessage": "{itemName} neergezet op positie {position, number} van {total, number}.",
-    "description": "Screen-reader-only live announcement when a lab ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
+    "description": "Screen-reader-only live announcement when a ListInput reorder is committed with the record's position actually changing. `{itemName}` is the consumer's singular noun for one record; `{position}`/`{total}` are its new 1-based position and the total row count."
   },
   "@astryx.listInput.announceAlreadyAtBoundary": {
     "defaultMessage": "{itemName} staat al {boundary, select, first {bovenaan} last {onderaan} other {}}.",
@@ -945,19 +945,19 @@
   },
   "@astryx.richTextEditor.link.urlPlaceholder": {
     "defaultMessage": "example.com",
-    "description": "Placeholder of the web address field in the RichTextEditor link popover: an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
+    "description": "Placeholder of the web address field in the RichTextEditor link form (the toolbar's link popover, and the edit form of the link popover plugin): an example address, shown while the field is empty. An address without a scheme is accepted and becomes an https link, so keep it a bare domain."
   },
   "@astryx.richTextEditor.link.invalidUrl": {
     "defaultMessage": "Voer een geldige http-, https-, mailto- of tel-URL in.",
-    "description": "Error under the link popover address field when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
+    "description": "Error under the address field of the RichTextEditor link form (the toolbar's link popover, or the link popover plugin's edit form) when the entered address is not allowed. Keep the scheme names http, https, mailto, and tel untranslated."
   },
   "@astryx.richTextEditor.link.remove": {
     "defaultMessage": "Link verwijderen",
-    "description": "Label and tooltip of the icon button in the RichTextEditor link popover that removes the link from the selected text and keeps the text."
+    "description": "Label and tooltip of the icon button in the RichTextEditor link form and the link popover plugin that removes the link and keeps its text."
   },
   "@astryx.richTextEditor.link.cancel": {
     "defaultMessage": "Annuleren",
-    "description": "Label and tooltip of the icon button that closes the RichTextEditor link popover without changing anything."
+    "description": "Label and tooltip of the icon button that closes the RichTextEditor link form without changing anything."
   },
   "@astryx.richTextEditor.link.add": {
     "defaultMessage": "Link toevoegen",
@@ -965,7 +965,7 @@
   },
   "@astryx.richTextEditor.link.update": {
     "defaultMessage": "Link bijwerken",
-    "description": "Label and tooltip of the icon button that applies the address in the RichTextEditor link popover when changing an existing link address."
+    "description": "Label and tooltip of the icon button that applies the address to an existing link in the RichTextEditor link form."
   },
   "@astryx.markdown.taskList": {
     "defaultMessage": "Takenlijst",
