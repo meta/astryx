@@ -108,7 +108,7 @@ export const docs = {
       name: 'render',
       type: '(xValue: unknown, seriesValues: TooltipSeriesValue[]) => ReactNode',
       description:
-        'Replaces the default card body. It receives the raw x value and one row per series, or only the picked dot’s row on a dot-only chart. Each row carries its raw value and formattedValue, the text the default body shows. Return null to hide the card while preserving enabled hover indicators and dots.',
+        'Replaces the default card body. It receives the raw x value and one row per series, or only the picked dot’s row on a dot-only chart. Each row carries its raw value and formattedValue, the text the default body shows. On a grouped and stacked bar chart, where the bars this tooltip shows in one group use two or more stack names, each of those stacked bar rows also carries stack, the series’ stack name as written; no other row has it. Return null to hide the card while preserving enabled hover indicators and dots.',
       default: 'Default grouped value content',
     },
     {
