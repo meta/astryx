@@ -7,14 +7,15 @@
  * @output The one zone every reading of such a value uses, and the
  *   conversions between an instant and the calendar day or wall-clock time
  *   shown in that zone
- * @position Shared by the token text, the accessible label, and the value
- *   editors, so a value reads as the same day everywhere in one field
+ * @position Shared by the token text, the accessible label, the value editors,
+ *   and `applyFilters`, so a value reads as the same day everywhere
  */
 
 import type {ISODateString} from '../utils/dateTypes';
 import type {ISODateTimeString} from '../DateTimeInput/DateTimeInput';
 import {
   getWallClock,
+  plainDateAddDays,
   plainDateFromDate,
   plainDateFromInstant,
   plainDateFromISO,
@@ -66,6 +67,36 @@ export function isoDateToUnixSeconds(
       ? plainDateToDate(plain).getTime()
       : plainDateToInstant(plain, zone);
   return Math.floor(instant / 1000);
+}
+
+/** A span of Unix seconds that holds `start` and stops before `end`. */
+export interface UnixSecondsSpan {
+  readonly start: number;
+  readonly end: number;
+}
+
+// `Date` ends at ±8.64e12 seconds. The margin leaves room to read the days
+// around a value.
+const DAY_LIMIT_SECONDS = 8.64e12 - 7 * 86400;
+
+/**
+ * The calendar day an instant falls on in a zone. The day ends where the next
+ * one starts, so a daylight-saving day spans its own 23 or 25 hours. A value
+ * past the range of `Date`, or NaN, names no day and spans only itself.
+ */
+export function unixSecondsToDaySpan(
+  unixSeconds: number,
+  zone: string | undefined,
+): UnixSecondsSpan {
+  if (!(Math.abs(unixSeconds) < DAY_LIMIT_SECONDS)) {
+    return {start: unixSeconds, end: unixSeconds};
+  }
+  const day = unixSecondsToISODate(unixSeconds, zone);
+  const nextDay = plainDateToISO(plainDateAddDays(plainDateFromISO(day), 1));
+  return {
+    start: isoDateToUnixSeconds(day, zone),
+    end: isoDateToUnixSeconds(nextDay, zone),
+  };
 }
 
 export function unixSecondsToISODateTime(

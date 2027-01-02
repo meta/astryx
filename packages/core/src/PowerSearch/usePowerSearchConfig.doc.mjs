@@ -30,6 +30,19 @@ export const docs = {
         'Optional name for the PowerSearchConfig object (defaults to "PowerSearchConfig").',
       required: false,
     },
+    {
+      name: 'options',
+      type: 'PowerSearchConfigOptions',
+      description: 'Settings for applyFilters. An inline object is fine.',
+      required: false,
+    },
+    {
+      name: 'options.timezoneID',
+      type: 'string',
+      description:
+        'IANA zone of a date filter\'s days, e.g. "America/New_York". Pass the timezoneID you give PowerSearch, so applyFilters keeps the rows of the day the token shows. Unset, a day is its UTC day.',
+      required: false,
+    },
   ],
   returns: [
     {
@@ -42,7 +55,7 @@ export const docs = {
       name: 'applyFilters',
       type: '<T extends InferData<D>>(filters: ReadonlyArray<PowerSearchFilter>, data: ReadonlyArray<T>) => T[]',
       description:
-        'Client-side filtering helper that filters a dataset using the active PowerSearch filter rules.',
+        'Client-side filtering helper that filters a dataset using the active PowerSearch filter rules. A date filter covers whole days: before ends where the day starts, after starts where it ends, and between includes both days.',
     },
   ],
   usage: {
@@ -58,6 +71,11 @@ export const docs = {
         guidance: true,
         description:
           'Pass the returned config to PowerSearch and use applyFilters to compute the filtered data rows for a Table or List.',
+      },
+      {
+        guidance: true,
+        description:
+          "When PowerSearch has a timezoneID, pass the same one here: usePowerSearchConfig(fields, 'Orders', {timezoneID}).",
       },
       {
         guidance: false,
@@ -79,10 +97,14 @@ export const docsDense = {
   paramDescriptions: {
     definitions: 'Typed field definitions (key, type, label, enumValues).',
     configName: 'Optional config name (defaults to "PowerSearchConfig").',
+    options: 'Settings for applyFilters; inline object OK.',
+    'options.timezoneID':
+      'IANA zone of date filter days; pass the PowerSearch timezoneID. Unset: UTC day.',
   },
   returnDescriptions: {
     config: 'Memoized PowerSearchConfig for PowerSearch.',
-    applyFilters: 'Filters dataset against active PowerSearch filters.',
+    applyFilters:
+      'Filters dataset against active PowerSearch filters. Date filters cover whole days.',
   },
   usage: {
     description:
@@ -96,6 +118,10 @@ export const docsDense = {
         guidance: true,
         description:
           'Pass config to PowerSearch and use applyFilters for Table/List data.',
+      },
+      {
+        guidance: true,
+        description: 'Pass the same timezoneID here as to PowerSearch.',
       },
       {
         guidance: false,

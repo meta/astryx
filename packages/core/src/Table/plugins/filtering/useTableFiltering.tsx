@@ -39,6 +39,7 @@ import {
 } from '../../../NumberInput/numberInputCommit';
 import {DateInput} from '../../../DateInput';
 import type {ISODateString} from '../../../utils/dateTypes';
+import {isExistingISODate} from '../../../utils/plainDate';
 import {TimeInput} from '../../../TimeInput';
 import type {ISOTimeString} from '../../../utils/timeParser';
 import {Selector} from '../../../Selector';
@@ -65,6 +66,11 @@ import type {
   StringListOperatorValue,
   EntityListOperatorValue,
 } from '../../../PowerSearch/types';
+import {
+  isoDateToUnixSeconds,
+  resolveDateZone,
+} from '../../../PowerSearch/powerSearchDateZone';
+import type {PowerSearchConfigOptions} from '../../../PowerSearch/usePowerSearchConfig';
 import {
   registerEnglishFallback,
   useComponentTranslator,
@@ -161,6 +167,9 @@ function resolveFilterConfig(
  * This bridges the table filtering UI with PowerSearch's client-side
  * filter engine — define filters once, apply everywhere.
  *
+ * When `usePowerSearchConfig` has a `timezoneID`, pass the same one in
+ * `options`, so a picked date names the same day in both.
+ *
  * @example
  * ```
  * const { config, applyFilters } = usePowerSearchConfig(defs);
@@ -175,6 +184,7 @@ export function toSearchFilters<_T extends Record<string, unknown>>(
     filter?: TableFilterFieldRef | string;
   }>,
   searchConfig: PowerSearchConfig,
+  options?: PowerSearchConfigOptions,
 ): PowerSearchFilter[] {
   const result: PowerSearchFilter[] = [];
 
@@ -202,7 +212,11 @@ export function toSearchFilters<_T extends Record<string, unknown>>(
       continue;
     }
 
-    const filterValue = tableValueToFilterValue(value, operator.value);
+    const filterValue = tableValueToFilterValue(
+      value,
+      operator.value,
+      options?.timezoneID,
+    );
     if (!filterValue) {
       continue;
     }
@@ -215,11 +229,13 @@ export function toSearchFilters<_T extends Record<string, unknown>>(
 
 /**
  * Convert a table filter value to a PowerSearch FilterValue
- * based on the operator's value type.
+ * based on the operator's value type. A picked date is stored as PowerSearch
+ * stores one: that day's midnight in `timezoneID`, else UTC midnight.
  */
 function tableValueToFilterValue(
   value: TableFilterValue,
   opValue: OperatorValue,
+  timezoneID: string | undefined,
 ): FilterValue | undefined {
   switch (opValue.type) {
     case 'string':
@@ -238,7 +254,9 @@ function tableValueToFilterValue(
       return typeof value === 'string'
         ? {
             type: 'date_absolute',
-            unixSeconds: Math.floor(new Date(value).getTime() / 1000),
+            unixSeconds: isExistingISODate(value)
+              ? isoDateToUnixSeconds(value, resolveDateZone(timezoneID, true))
+              : Math.floor(new Date(value).getTime() / 1000),
           }
         : undefined;
     case 'time':

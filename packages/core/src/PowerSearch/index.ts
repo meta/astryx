@@ -25,7 +25,11 @@ export {
   createPowerSearchConfig,
   usePowerSearchConfig,
 } from './usePowerSearchConfig';
-export type {FieldDefinition, InferData} from './usePowerSearchConfig';
+export type {
+  FieldDefinition,
+  InferData,
+  PowerSearchConfigOptions,
+} from './usePowerSearchConfig';
 
 export type {
   // Config types
