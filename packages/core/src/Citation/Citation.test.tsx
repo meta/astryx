@@ -136,8 +136,8 @@ describe('Citation', () => {
     let el = screen.getByTestId('citation');
     expect(el.tagName).toBe('A');
     expect(ref.current).toBe(el);
-    expect(el).toHaveAttribute('role', 'doc-noteref');
-    expect(el).toHaveAccessibleName('Citation 1: Example Source');
+    expect(el).toHaveAttribute('role', 'button');
+    expect(el).toHaveAccessibleName('Caller label');
     expect(el).toHaveClass('consumer-class');
     expect(el).toHaveStyle({opacity: 0.5});
     expect(el).toHaveAttribute('data-owner', 'citation-consumer');
@@ -151,8 +151,8 @@ describe('Citation', () => {
     el = screen.getByTestId('citation');
     expect(el.tagName).toBe('SPAN');
     expect(ref.current).toBe(el);
-    expect(el).toHaveAttribute('role', 'group');
-    expect(el).toHaveAccessibleName('Citation 1: No link');
+    expect(el).toHaveAttribute('role', 'button');
+    expect(el).toHaveAccessibleName('Caller label');
     expect(el).toHaveClass('consumer-class');
     expect(el).toHaveStyle({opacity: 0.5});
     expect(el).toHaveAttribute('data-owner', 'citation-consumer');

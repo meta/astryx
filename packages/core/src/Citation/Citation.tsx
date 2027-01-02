@@ -208,6 +208,8 @@ export function Citation({
   className,
   style,
   'data-testid': testId,
+  role,
+  'aria-label': ariaLabel,
   ...rest
 }: CitationProps): React.ReactElement {
   if (process.env.NODE_ENV !== 'production' && source == null) {
@@ -256,8 +258,8 @@ export function Citation({
       <Tag
         {...rest}
         ref={elementRef}
-        role={noteRole}
-        aria-label={t('@astryx.citation.label', {number, title})}
+        role={role ?? noteRole}
+        aria-label={ariaLabel ?? t('@astryx.citation.label', {number, title})}
         data-testid={testId}
         {...linkProps}
         {...mergeProps(
@@ -286,8 +288,8 @@ export function Citation({
     <Tag
       {...rest}
       ref={elementRef}
-      role={noteRole}
-      aria-label={t('@astryx.citation.label', {number, title})}
+      role={role ?? noteRole}
+      aria-label={ariaLabel ?? t('@astryx.citation.label', {number, title})}
       data-testid={testId}
       {...linkProps}
       {...mergeProps(
