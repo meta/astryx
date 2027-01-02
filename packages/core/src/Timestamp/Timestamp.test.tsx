@@ -3671,3 +3671,89 @@ describe('Timestamp live refresh cadence (FR4, PR1)', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe('Timestamp value changes (FR2, FR4)', () => {
+  const MOUNT = new Date('2026-03-25T10:00:00Z');
+  const LATER = new Date('2026-03-25T13:00:00Z');
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(MOUNT);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const view = (value: string, isLive: boolean) => (
+    <Timestamp
+      value={value}
+      format="relative"
+      hasTooltip={false}
+      isLive={isLive}
+      data-testid="ts"
+    />
+  );
+
+  it.each([{isLive: false}, {isLive: true}])(
+    'reads a value set to the current time as "now" (isLive: $isLive)',
+    ({isLive}) => {
+      const {rerender} = render(view('2026-03-25T08:00:00Z', isLive));
+      expect(screen.getByTestId('ts')).toHaveTextContent('2 hours ago');
+
+      vi.setSystemTime(LATER);
+      rerender(view('2026-03-25T13:00:00Z', isLive));
+
+      expect(screen.getByTestId('ts')).toHaveTextContent(/^now$/);
+      expect(screen.getByTestId('ts').getAttribute('aria-label')).toMatch(
+        /^now,/,
+      );
+    },
+  );
+
+  it.each([{isLive: false}, {isLive: true}])(
+    'reads a new past value against the current clock (isLive: $isLive)',
+    ({isLive}) => {
+      const {rerender} = render(view('2026-03-25T08:00:00Z', isLive));
+
+      vi.setSystemTime(LATER);
+      rerender(view('2026-03-25T11:00:00Z', isLive));
+
+      expect(screen.getByTestId('ts')).toHaveTextContent('2 hours ago');
+    },
+  );
+
+  it('still reads a genuinely future value as the future', () => {
+    const {rerender} = render(view('2026-03-25T08:00:00Z', false));
+
+    vi.setSystemTime(LATER);
+    rerender(view('2026-03-25T16:00:00Z', false));
+
+    expect(screen.getByTestId('ts')).toHaveTextContent('in 3 hours');
+  });
+
+  it('keeps its clock through a re-render with the same value', () => {
+    const {rerender} = render(view('2026-03-25T09:59:45Z', false));
+    expect(screen.getByTestId('ts')).toHaveTextContent('15 seconds ago');
+
+    vi.setSystemTime(LATER);
+    rerender(view('2026-03-25T09:59:45Z', false));
+
+    expect(screen.getByTestId('ts')).toHaveTextContent('15 seconds ago');
+  });
+
+  it('refreshes a new value at its own tier, not the old value\u2019s', () => {
+    const {rerender} = render(view('2026-03-25T07:00:00Z', true));
+    expect(screen.getByTestId('ts')).toHaveTextContent('3 hours ago');
+
+    // The old value refreshed once a minute. The new one is seconds old, so
+    // it refreshes once a second.
+    vi.setSystemTime(LATER);
+    rerender(view('2026-03-25T13:00:00Z', true));
+    act(() => {
+      vi.advanceTimersByTime(11_000);
+    });
+
+    expect(screen.getByTestId('ts')).toHaveTextContent('11 seconds ago');
+  });
+});
