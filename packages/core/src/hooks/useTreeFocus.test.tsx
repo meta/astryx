@@ -12,13 +12,14 @@
 import {describe, it, expect, vi} from 'vitest';
 import {useState} from 'react';
 import {act, cleanup, render, screen, fireEvent} from '@testing-library/react';
-import {useTreeFocus} from './useTreeFocus';
+import {useTreeFocus, useTreeFocusInternal} from './useTreeFocus';
 
 interface Node {
   id: string;
   label: string;
   level: number;
   disabled?: boolean;
+  hasControl?: boolean;
   /** 'expanded' | 'collapsed' | undefined (leaf) */
   expanded?: boolean;
 }
@@ -36,15 +37,18 @@ function Tree({
   expanded = NO_NODES,
   onActivate,
   dir,
+  additionalOptions,
 }: {
   collapsed?: Node[];
   expanded?: Node[];
   onActivate?: (id: string | undefined) => boolean | undefined;
   dir?: 'ltr' | 'rtl';
+  additionalOptions?: Record<string, unknown>;
 }) {
   const [isOpen, setIsOpen] = useState(false);
   const nodes = isOpen && expanded.length > 0 ? expanded : collapsed;
   const {treeRef, handleKeyDown} = useTreeFocus<HTMLUListElement>({
+    ...additionalOptions,
     onToggleExpand: () => setIsOpen(o => !o),
     onActivate: onActivate ? (_item, id) => onActivate(id) : undefined,
   });
@@ -450,18 +454,28 @@ function RowGrid({
   nodes,
   itemSelector = 'tr[data-tree-id]',
   hasRovingTabIndex = false,
+  dir,
+  getInlineEndTarget,
+  onToggleExpand,
 }: {
   nodes: Node[];
   itemSelector?: string;
   hasRovingTabIndex?: boolean;
+  dir?: 'ltr' | 'rtl';
+  getInlineEndTarget?: (item: HTMLElement) => HTMLElement | null;
+  onToggleExpand?: (id: string) => void;
 }) {
-  const {treeRef, handleKeyDown, handleFocus} = useTreeFocus<HTMLTableElement>({
-    itemSelector,
-    hasRovingTabIndex,
-  });
+  const {treeRef, handleKeyDown, handleFocus} =
+    useTreeFocusInternal<HTMLTableElement>({
+      itemSelector,
+      hasRovingTabIndex,
+      getInlineEndTarget,
+      onToggleExpand,
+    });
   return (
     <table
       ref={treeRef}
+      dir={dir}
       role="treegrid"
       onKeyDown={handleKeyDown}
       onFocus={handleFocus}>
@@ -475,9 +489,13 @@ function RowGrid({
             tabIndex={-1}
             data-testid={n.id}>
             <td>
-              <button type="button" tabIndex={-1}>
-                {n.label}
-              </button>
+              {n.hasControl === false ? (
+                n.label
+              ) : (
+                <button type="button" tabIndex={-1}>
+                  {n.label}
+                </button>
+              )}
             </td>
           </tr>
         ))}
@@ -485,6 +503,105 @@ function RowGrid({
     </table>
   );
 }
+
+describe('useTreeFocus inline-end handoff to a row control', () => {
+  const child = {id: 'child', label: 'Child', level: 2};
+  const findControl = (row: HTMLElement) => row.querySelector('button');
+
+  it.each([
+    ['ltr', 'ArrowRight'],
+    ['rtl', 'ArrowLeft'],
+  ] as const)('uses the logical inline-end key in %s', (dir, key) => {
+    render(
+      <RowGrid
+        nodes={[
+          {id: 'parent', label: 'Parent', level: 1, expanded: true},
+          child,
+        ]}
+        dir={dir}
+        itemSelector=":scope > tbody > tr"
+        hasRovingTabIndex
+        getInlineEndTarget={findControl}
+      />,
+    );
+    const parent = screen.getByRole('row', {name: 'Parent'});
+    const childRow = screen.getByRole('row', {name: 'Child'});
+    act(() => parent.focus());
+
+    expect(fireEvent.keyDown(parent, {key})).toBe(false);
+    expect(screen.getByRole('button', {name: 'Parent'})).toHaveFocus();
+    expect(parent).toHaveAttribute('tabindex', '0');
+    expect(childRow).toHaveAttribute('tabindex', '-1');
+
+    act(() => childRow.focus());
+    fireEvent.keyDown(childRow, {key});
+    expect(screen.getByRole('button', {name: 'Child'})).toHaveFocus();
+    expect(childRow).toHaveAttribute('tabindex', '0');
+  });
+
+  it('keeps focus and the Tab stop on an expanded row with no control', () => {
+    render(
+      <RowGrid
+        nodes={[
+          {
+            id: 'parent',
+            label: 'Parent',
+            level: 1,
+            expanded: true,
+            hasControl: false,
+          },
+          child,
+        ]}
+        hasRovingTabIndex
+        getInlineEndTarget={findControl}
+      />,
+    );
+    const parent = screen.getByRole('row', {name: 'Parent'});
+    act(() => parent.focus());
+
+    expect(fireEvent.keyDown(parent, {key: 'ArrowRight'})).toBe(false);
+    expect(parent).toHaveFocus();
+    expect(parent).toHaveAttribute('tabindex', '0');
+  });
+
+  it('keeps first-child navigation in the public hook', () => {
+    const getInlineEndTarget = vi.fn(() => null);
+    render(
+      <Tree
+        collapsed={[
+          {id: 'parent', label: 'Parent', level: 1, expanded: true},
+          child,
+        ]}
+        additionalOptions={{getInlineEndTarget}}
+      />,
+    );
+    const parent = screen.getByRole('treeitem', {name: 'Parent'});
+    parent.focus();
+
+    fireEvent.keyDown(parent, {key: 'ArrowRight'});
+    expect(screen.getByRole('treeitem', {name: 'Child'})).toHaveFocus();
+    expect(getInlineEndTarget).not.toHaveBeenCalled();
+  });
+
+  it('expands a collapsed row before looking for a control', () => {
+    const onToggleExpand = vi.fn();
+    const getInlineEndTarget = vi.fn(findControl);
+    render(
+      <RowGrid
+        nodes={[{id: 'parent', label: 'Parent', level: 1, expanded: false}]}
+        onToggleExpand={onToggleExpand}
+        getInlineEndTarget={getInlineEndTarget}
+      />,
+    );
+    const parent = screen.getByRole('row', {name: 'Parent'});
+    parent.focus();
+
+    fireEvent.keyDown(parent, {key: 'ArrowRight'});
+    expect(onToggleExpand).toHaveBeenCalledExactlyOnceWith('parent');
+    expect(getInlineEndTarget).not.toHaveBeenCalled();
+    expect(parent).toHaveFocus();
+  });
+});
 
 describe('useTreeFocus custom itemSelector', () => {
   it('resolves the focused item through itemSelector, not role="treeitem"', () => {

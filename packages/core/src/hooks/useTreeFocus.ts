@@ -241,11 +241,11 @@ function itemLabelText(item: HTMLElement, matchLabelledBy: boolean): string {
 export function useTreeFocus<T extends HTMLElement = HTMLElement>(
   options: UseTreeFocusOptions = {},
 ): UseTreeFocusReturn<T> {
-  // The flag is pinned off here so an untyped options object cannot smuggle
-  // it through the public hook, and the internal stop move stays internal.
+  // Do not let an untyped caller pass private options to the public hook.
   const {takeTabStop: _takeTabStop, ...result} = useTreeFocusInternal<T>({
     ...options,
     matchLabelledBy: false,
+    getInlineEndTarget: undefined,
   });
   return result;
 }
@@ -265,6 +265,8 @@ export type UseTreeFocusInternalOptions = UseTreeFocusOptions & {
    * @default false
    */
   matchLabelledBy?: boolean;
+  /** Treegrid uses this because inline-end enters the row's controls, not its child row. */
+  getInlineEndTarget?: (item: HTMLElement) => HTMLElement | null;
 };
 
 /** What the package's own components get beyond the public hook. */
@@ -307,6 +309,7 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
     isCollapsed,
     getItemId,
     onToggleExpand,
+    getInlineEndTarget,
     onActivate,
     typeahead = true,
     typeaheadResetMs = DEFAULT_TYPEAHEAD_RESET_MS,
@@ -564,6 +567,8 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
             if (id != null) {
               onToggleExpand?.(id);
             }
+          } else if (getInlineEndTarget != null) {
+            getInlineEndTarget(current)?.focus();
           } else if (expandedOf(current)) {
             const next = items[currentIndex + 1];
             if (next != null && levelOf(next) > levelOf(current)) {
@@ -639,6 +644,7 @@ export function useTreeFocusInternal<T extends HTMLElement = HTMLElement>(
       levelOf,
       itemDisabled,
       onToggleExpand,
+      getInlineEndTarget,
       onActivate,
     ],
   );
