@@ -9,6 +9,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import {isScrollTargetFed} from '../chrome/scrollTarget';
+import {cancelRevealSettle, revealViewKey} from '../../internal/revealAbove';
 import {findPath, isNavigatorState, isRouteFocused} from '../router/tree';
 import type {
   NavigationAction,
@@ -310,8 +311,12 @@ export function useScrollToTop(
       if (!tabFocused) {
         return;
       }
-      // After the tab's own handling of the press in this frame.
-      requestAnimationFrame(() => scrollToTop(ref.current));
+      // After the tab's own handling of the press in this frame. The page scrolls itself, so a pending reveal check
+      // (internal/revealAbove) stands down.
+      requestAnimationFrame(() => {
+        cancelRevealSettle(revealViewKey(ref.current));
+        scrollToTop(ref.current);
+      });
     });
   }, [store, route.key, ref]);
 }

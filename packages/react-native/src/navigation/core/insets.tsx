@@ -38,6 +38,7 @@ import {plausibleHostInsets} from './insetRules';
 import {SafeAreaInsetsContext} from '../../../platform/src/safeArea/SafeAreaProvider';
 import {useBarsRegistry} from '../../platform/barsRegistry';
 import {BottomBarAwayContext} from '../../internal/bottomBarAway';
+import {notifyRevealTopMoved} from '../../internal/revealAbove';
 import {
   HeaderCollapseReportContext,
   TopChromeAwayContext,
@@ -306,6 +307,11 @@ export function ScreenInsetsProvider({
   // the screen's one top report: other top chrome (a drawn search row) may rest in the room. A screen with top chrome
   // of its own starts from it; a presented route covers what is around it.
   const [headerAway, setHeaderAway] = useState(0);
+  // A sheet's pending reveal follows the top chrome line when the header's collapse lands (internal/revealAbove).
+  const reportHeaderAway = useCallback((away: number) => {
+    setHeaderAway(away);
+    notifyRevealTopMoved();
+  }, []);
   const topReports = useMemo(
     () =>
       [...reported.values()].filter(
@@ -626,7 +632,7 @@ export function ScreenInsetsProvider({
         <InsetsProvider insets={contentWindow} chrome={contentChrome}>
           <BottomBarAwayContext.Provider value={barAway}>
             <TopChromeAwayContext.Provider value={topAway}>
-              <HeaderCollapseReportContext.Provider value={setHeaderAway}>
+              <HeaderCollapseReportContext.Provider value={reportHeaderAway}>
                 {/* Always this element (null when there is no SafeAreaProvider, as the default): toggling it would remount the content. */}
                 <SafeAreaInsetsContext.Provider value={contentSafeArea}>
                   <WindowInsetsProvider value={windowSnapshot}>

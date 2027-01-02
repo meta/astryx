@@ -924,6 +924,9 @@ function DrawnBottomSheet({
     if (open && isHidden !== true && (height !== 'hug' || measured > 0)) {
       reportVisibleHeight(key, visibleHeight);
       reportTop?.(window.height - bottomRest - visibleHeight);
+    } else if (!open) {
+      // Closed, by any route (a controlled isOpen included): the opener's page scrolls back.
+      reportTop?.(null);
     }
   }, [
     open,

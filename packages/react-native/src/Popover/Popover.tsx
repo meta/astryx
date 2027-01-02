@@ -34,6 +34,8 @@
  *   its `activate` action; iOS keeps the IconButton.
  */
 import React from 'react';
+import {useSheetFieldReveal} from '../internal/sheetReveal';
+import {SheetTopReportContext} from '../internal/sheetTopReport';
 import {Platform, StyleSheet, View, useWindowDimensions} from 'react-native';
 import type {
   AccessibilityActionEvent,
@@ -57,12 +59,6 @@ import {
 } from '../internal/a11y';
 import {baseTargetProps} from '../internal/base';
 import {useLayerContext} from '../Layer/internal/context';
-import {chromeScrollReveal} from '../internal/chromeScrollReveal';
-import {useProvidedChromeScroll} from '../platform/chromeScroll';
-import {MIN_TOUCH_TARGET} from '../platform/constants';
-import {useInsets} from '../platform/insets';
-import {useRevealScrollerContext} from '../platform/keyboardReveal';
-import {useMotion} from '../platform/useMotion';
 import {useAssistiveTechnologyEnabled} from '../platform/useSystemSettings';
 import {spaceValue} from '../Stack/Stack.styles';
 import {TOOLTIP_TOUCH_SLOP} from '../Tooltip/Tooltip.styles';
@@ -362,7 +358,6 @@ export function Popover({
       onPlaced={onPlaced}
       onLaidOut={onLaidOut}
       {...(compact && (switchesWhileOpen || !isPlaced) ? {onNoSideFits} : null)}
-      onNaturalHeight={onNaturalHeight}
       a11y={{
         role: 'dialog',
         accessibilityViewIsModal: isModal,
@@ -413,23 +408,33 @@ export function Popover({
     open && (!isSheet || noSideSheet),
   );
 
-  // The sheet hugs the same content. Its head is the handle strip (BottomSheet.styles `handle.strip`) and the close row
-  // tucked up into it (a 44 dp target). The page scrolls the trigger up by what the sheet takes, as far as it can.
-  // A reveal provider scrolls the page, else the chrome scroll source does, and only for a trigger that measures against
-  // its scroll view. A modal surface provides neither to its content, so a trigger there leaves the page alone.
-  const chromeSource = useProvidedChromeScroll();
-  const provided = useRevealScrollerContext();
-  const reduced = useMotion().reduced;
-  const naturalHeight = React.useRef(0);
-  const onNaturalHeight = React.useCallback((height: number) => {
-    naturalHeight.current = height;
-  }, []);
-  const windowBottom = useInsets().bottom;
-  const sheetRoom =
-    a.tokens.space.s6 +
-    (MIN_TOUCH_TARGET - (a.tokens.space.s6 - a.tokens.space.s1)) +
-    windowBottom +
-    styles.metrics.offset.gap;
+  // The no-side sheet keeps the trigger above its top: the page scrolls it up by only what the sheet covers, and back
+  // to exactly where it was as the sheet closes, by any route (internal/sheetReveal: a reveal provider's scroll view,
+  // else the chrome scroll source's, and only for a trigger inside it; a modal surface provides neither).
+  const sheetReveal = useSheetFieldReveal(
+    () => anchor.ref.current,
+    open && noSideSheet,
+  );
+  const noSide = React.useRef(noSideSheet);
+  noSide.current = noSideSheet;
+  const reportSheetTop = React.useCallback(
+    (top: number | null) => {
+      if (top === null || noSide.current) {
+        sheetReveal.onSheetTop(top);
+      }
+    },
+    [sheetReveal],
+  );
+  // A no-side sheet unmounts as the popover closes (its branch goes with `noSideSheet`), so it cannot report its own
+  // close: a marker in the branch reports it as it leaves.
+  const onSheetBranch = React.useCallback(
+    (node: HostInstance | null) => {
+      if (node === null) {
+        sheetReveal.onSheetTop(null);
+      }
+    },
+    [sheetReveal],
+  );
   const onNoSideFits = React.useCallback(() => {
     // The sheet returns focus to the control noted last (BottomSheet's opener): the trigger.
     sheetOpener.current =
@@ -437,28 +442,7 @@ export function Popover({
     noteActivation(sheetOpener.current);
     opening.current = null;
     setNoSideSheet(true);
-    const below = naturalHeight.current + sheetRoom;
-    const node = anchor.ref.current;
-    if (node === null) {
-      return;
-    }
-    if (provided !== null) {
-      node.measureInWindow((x, y, width, height) => {
-        void provided.reveal({x, y, width, height}, below, node);
-      });
-      return;
-    }
-    const reveal = chromeScrollReveal(chromeSource);
-    if (chromeSource === null || reveal === null) {
-      return;
-    }
-    // measureInContent calls back only when the trigger measures against the source's scroll view.
-    chromeSource.measureInContent(node, () =>
-      node.measureInWindow((x, y, width, height) => {
-        void reveal({x, y, width, height}, below, !reduced);
-      }),
-    );
-  }, [srTrigger, provided, chromeSource, reduced, sheetRoom, anchor.ref]);
+  }, [srTrigger]);
   const onAccessibilityAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === 'activate') {
       setOpen(!openRef.current);
@@ -515,38 +499,46 @@ export function Popover({
       </View>
       {open && !isSheet && !layer ? surface(false, anchor.localAnchor) : null}
       {isSheet ? (
-        <BottomSheet
-          isOpen={open}
-          onOpenChange={next => setOpen(next)}
-          label={label ?? sheetTitle ?? ''}
-          height="hug"
-          padding={padding}
-          {...(sheetTitle !== undefined && sheetTitle !== ''
-            ? {
-                header: (
-                  <SheetTitleBar
-                    title={sheetTitle}
-                    onDone={() => setOpen(false)}
-                    testID={
-                      surfaceId !== undefined ? `${surfaceId}-done` : undefined
-                    }
-                  />
-                ),
-                closeButton: 'hidden',
-              }
-            : null)}
-          {...(surfaceId !== undefined ? {id: surfaceId} : null)}>
-          {/* The sheet is not laid out in an enclosing popover's surface: its content reports no reserve there. */}
-          <FloatingReserveContext.Provider value={null}>
-            <SwitchesWhileOpenContext.Provider value={false}>
-              {content}
-            </SwitchesWhileOpenContext.Provider>
-          </FloatingReserveContext.Provider>
-        </BottomSheet>
+        <SheetTopReportContext.Provider value={reportSheetTop}>
+          <View ref={onSheetBranch} pointerEvents="none" style={SHEET_MARKER} />
+          <BottomSheet
+            isOpen={open}
+            onOpenChange={next => setOpen(next)}
+            label={label ?? sheetTitle ?? ''}
+            height="hug"
+            padding={padding}
+            {...(sheetTitle !== undefined && sheetTitle !== ''
+              ? {
+                  header: (
+                    <SheetTitleBar
+                      title={sheetTitle}
+                      onDone={() => setOpen(false)}
+                      testID={
+                        surfaceId !== undefined
+                          ? `${surfaceId}-done`
+                          : undefined
+                      }
+                    />
+                  ),
+                  closeButton: 'hidden',
+                }
+              : null)}
+            {...(surfaceId !== undefined ? {id: surfaceId} : null)}>
+            {/* The sheet is not laid out in an enclosing popover's surface: its content reports no reserve there. */}
+            <FloatingReserveContext.Provider value={null}>
+              <SwitchesWhileOpenContext.Provider value={false}>
+                {content}
+              </SwitchesWhileOpenContext.Provider>
+            </FloatingReserveContext.Provider>
+          </BottomSheet>
+        </SheetTopReportContext.Provider>
       ) : null}
     </View>
   );
 }
+
+/** The no-side sheet's branch marker: no size, no layout, no touches. */
+const SHEET_MARKER = {position: 'absolute', width: 0, height: 0} as const;
 
 /** The sheet form's header (sheetTitle): the title, and Done at the end (AstryxKit's compact popover sheet). */
 function SheetTitleBar({

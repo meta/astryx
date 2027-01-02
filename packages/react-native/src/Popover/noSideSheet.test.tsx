@@ -14,7 +14,7 @@ import {fakeAccessibilityInfo} from '../../test/fakeAccessibilityInfo';
 import {BottomSheet} from '../BottomSheet/BottomSheet';
 import {Dialog} from '../Dialog/Dialog';
 import * as a11y from '../internal/a11y';
-import {renderWithTheme} from '../../test/render';
+import {renderWithTheme, themedElement} from '../../test/render';
 import {findByTestID} from '../../test/tree';
 import {Button} from '../Button/Button';
 import {LayerProvider} from '../Layer/LayerProvider';
@@ -29,12 +29,15 @@ import {
 } from '../platform/keyboardReveal';
 import type {RevealScroller} from '../platform/keyboardReveal';
 import {SwitchesWhileOpenContext} from '../internal/floatingReserve';
+import {cancelRevealSettle} from '../internal/revealAbove';
 import {Popover} from './Popover';
 
 const FIELD = {x: 16, height: 40, width: 200};
 
 const trees: ReactTestRenderer[] = [];
 afterEach(() => {
+  // A page's check after a sheet's scroll back runs on timers: none outlives its test.
+  cancelRevealSettle();
   act(() => {
     for (const tree of trees.splice(0)) {
       tree.unmount();
@@ -123,6 +126,41 @@ function anchored(root: ReactTestInstance): ReactTestInstance | undefined {
 const sheets = (root: ReactTestInstance) =>
   root.findAll(node => (node.type as unknown) === 'Modal');
 
+/** The no-side sheet's panel (role dialog) laid out `height` tall at the window's bottom: the sheet reports its top. */
+const SHEET_HEIGHT = 800;
+function layOutSheet(root: ReactTestInstance, height = SHEET_HEIGHT) {
+  const {height: H, width: W} = Dimensions.get('window');
+  const panels = root.findAll(
+    node =>
+      typeof node.type === 'string' &&
+      node.props.role === 'dialog' &&
+      typeof node.props.onLayout === 'function',
+  );
+  // The sheet's panel is the last dialog (the anchored surface, if still mounted, comes first).
+  const panel = panels[panels.length - 1]!;
+  act(() =>
+    panel.props.onLayout({
+      nativeEvent: {layout: {x: 0, y: H - height, width: W, height}},
+    }),
+  );
+}
+
+/** A page scroll view filling the window, at offset `page.offset`: its frame, its content view, and scrolls that move it. */
+function pageView(scrollTo: jest.Mock, page = {offset: 0}) {
+  const {height: H, width: W} = Dimensions.get('window');
+  return {
+    measureInWindow: (callback: Parameters<Measure>[0]) => callback(0, 0, W, H),
+    scrollTo: (options: {y: number; animated?: boolean}) => {
+      page.offset = options.y;
+      scrollTo(options);
+    },
+    getInnerViewRef: () => ({
+      measureInWindow: (callback: Parameters<Measure>[0]) =>
+        callback(0, -page.offset, W, H),
+    }),
+  };
+}
+
 function layOut(root: ReactTestInstance, height: number) {
   const box = anchored(root)!;
   act(() =>
@@ -205,69 +243,102 @@ describe('a popover whose content fits neither side', () => {
     expect(noted).toHaveBeenCalledTimes(1);
   });
 
-  it('the sheet scrolls the trigger up by what the sheet takes, so it stays in view above the sheet', () => {
-    const reveal = jest.fn(() => Promise.resolve(false));
-    const {tree} = mount(midTop, {reveal});
-    layOut(tree.root, tall);
-    expect(sheets(tree.root)).toHaveLength(1);
-    expect(reveal).toHaveBeenCalledTimes(1);
-    const [rect, below] = reveal.mock.calls[0] as unknown as [
-      {y: number; height: number},
-      number,
-    ];
-    expect(rect).toMatchObject({y: midTop, height: FIELD.height});
-    expect(below).toBeGreaterThan(tall);
-  });
-
   /** A chrome scroll source fed by a scroll view filling the window; `scrollTo` records its calls. */
   function fedSource() {
     const {height: H, width: W} = Dimensions.get('window');
     const source = createChromeScroll();
     const scrollTo = jest.fn();
-    act(() =>
-      source.scrollViewRef({
-        measureInWindow: (callback: Parameters<Measure>[0]) =>
-          callback(0, 0, W, H),
-        scrollTo,
-      }),
-    );
+    void W;
+    void H;
+    act(() => source.scrollViewRef(pageView(scrollTo)));
     return {source, scrollTo};
   }
 
-  it("a screen whose scroll view takes useScreenScrollProps (no reveal provider): the sheet scrolls it through the screen's chrome scroll source", () => {
-    jest.useFakeTimers();
-    try {
-      const {height: H} = Dimensions.get('window');
-      const {source, scrollTo} = fedSource();
-      const {tree} = mount(midTop, null, source);
-      layOut(tree.root, tall);
-      expect(sheets(tree.root)).toHaveLength(1);
-      expect(scrollTo).toHaveBeenCalledTimes(1);
-      const [{y, animated}] = scrollTo.mock.calls[0] as [
-        {y: number; animated: boolean},
-      ];
-      expect(animated).toBe(true);
-      // The field's bottom plus the sheet's room clears the scroll view's bottom (8 dp margin).
-      expect(midTop + FIELD.height - y).toBeLessThanOrEqual(H - tall - 8);
-    } finally {
-      jest.useRealTimers();
-    }
+  it('a screen whose scroll view takes useScreenScrollProps (no reveal provider): once the sheet reports its top, the page scrolls the trigger above it by only what the sheet covers, and back to exactly where it was on close', async () => {
+    const {height: H} = Dimensions.get('window');
+    const {source, scrollTo} = fedSource();
+    const {tree, closeSheet} = mount(midTop, null, source);
+    layOut(tree.root, tall);
+    expect(sheets(tree.root)).toHaveLength(1);
+    expect(scrollTo).not.toHaveBeenCalled();
+    layOutSheet(tree.root);
+    await act(async () => {});
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    const [{y, animated}] = scrollTo.mock.calls[0] as [
+      {y: number; animated: boolean},
+    ];
+    expect(animated).toBe(true);
+    // The trigger's bottom ends 8 dp (the reveal margin) above the sheet's top.
+    expect(y).toBe(midTop + FIELD.height + 8 - (H - SHEET_HEIGHT));
+    closeSheet();
+    await act(async () => {});
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect((scrollTo.mock.calls[1] as [{y: number}])[0].y).toBe(0);
   });
 
-  it('Reduce Motion: the chrome scroll source jumps (no animation, no settle wait)', async () => {
+  it('Reduce Motion: the chrome scroll source jumps (no animation), and back on close', async () => {
     fakeAccessibilityInfo.set('reduceMotion', true);
     try {
       const {source, scrollTo} = fedSource();
-      const {tree} = mount(midTop, null, source);
+      const {tree, closeSheet} = mount(midTop, null, source);
       await act(async () => {});
       layOut(tree.root, tall);
+      layOutSheet(tree.root);
+      await act(async () => {});
       expect(scrollTo).toHaveBeenCalledTimes(1);
       expect(
         (scrollTo.mock.calls[0] as [{animated: boolean}])[0].animated,
       ).toBe(false);
+      closeSheet();
+      await act(async () => {});
+      expect(scrollTo.mock.calls[1]![0]).toMatchObject({y: 0, animated: false});
     } finally {
       fakeAccessibilityInfo.set('reduceMotion', false);
     }
+  });
+
+  it('a controlled popover closed by its owner (isOpen false): the page still scrolls back', async () => {
+    const {source, scrollTo} = fedSource();
+    function Owned({isOpen}: {isOpen: boolean}) {
+      return (
+        <ChromeScrollProvider source={source}>
+          <LayerProvider id="layers">
+            <Popover
+              id="p"
+              label="Calendar"
+              isOpen={isOpen}
+              onOpenChange={() => undefined}
+              content={<Text>Month</Text>}>
+              <Button label="Due date" variant="secondary" />
+            </Popover>
+          </LayerProvider>
+        </ChromeScrollProvider>
+      );
+    }
+    const tree = renderWithTheme(<Owned isOpen={false} />);
+    trees.push(tree);
+    const wrapper = findByTestID(tree.root, 'p');
+    const owner = wrapper.instance ? wrapper : wrapper.parent!;
+    const host = owner.instance as {
+      measureInWindow: Measure;
+      measureLayout: (
+        relative: unknown,
+        success: Parameters<Measure>[0],
+      ) => void;
+    };
+    host.measureInWindow = callback =>
+      callback(FIELD.x, midTop, FIELD.width, FIELD.height);
+    host.measureLayout = (_relative, success) =>
+      success(FIELD.x, midTop, FIELD.width, FIELD.height);
+    act(() => tree.update(themedElement(<Owned isOpen />)));
+    layOut(tree.root, tall);
+    layOutSheet(tree.root);
+    await act(async () => {});
+    expect(scrollTo).toHaveBeenCalledTimes(1);
+    act(() => tree.update(themedElement(<Owned isOpen={false} />)));
+    await act(async () => {});
+    expect(scrollTo).toHaveBeenCalledTimes(2);
+    expect((scrollTo.mock.calls[1] as [{y: number}])[0].y).toBe(0);
   });
 
   /** A date field in an open modal BottomSheet over the screen. */
@@ -365,11 +436,9 @@ describe('a popover whose content fits neither side', () => {
   function screenScroll() {
     const {height: H, width: W} = Dimensions.get('window');
     const scrollTo = jest.fn();
-    const page = {
-      measureInWindow: (callback: Parameters<Measure>[0]) =>
-        callback(0, 0, W, H),
-      scrollTo,
-    };
+    void W;
+    void H;
+    const page = pageView(scrollTo);
     // ScreenScroll's provider: useRevealScroller on the page's scroll view, provided around all of its content.
     function Screen({children}: {children: React.ReactNode}) {
       const reveal = useRevealScroller();
@@ -389,7 +458,7 @@ describe('a popover whose content fits neither side', () => {
     return {Screen, scrollTo};
   }
 
-  it("a ScreenScroll screen: the sheet scrolls a trigger inside the page's scroll view through its reveal provider", () => {
+  it("a ScreenScroll screen: the sheet scrolls a trigger inside the page's scroll view through its reveal provider", async () => {
     jest.useFakeTimers();
     try {
       const {Screen, scrollTo} = screenScroll();
@@ -404,6 +473,8 @@ describe('a popover whose content fits neither side', () => {
       );
       trees.push(tree);
       openModalCalendar(tree, false);
+      layOutSheet(tree.root);
+      await act(async () => {});
       expect(scrollTo).toHaveBeenCalledTimes(1);
     } finally {
       jest.useRealTimers();

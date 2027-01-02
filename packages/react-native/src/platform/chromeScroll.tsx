@@ -41,12 +41,29 @@ import {
 import {USE_NATIVE_DRIVER, keepAlive} from '../internal/nativeDriver';
 import {flushNativeAnimatedOps} from './internal/nativeAnimatedFlush';
 import {nativeTagOf, scrollHostOf} from '../../platform/src/nativeEvent';
+import {ChromeScrollContext} from '../internal/chromeScrollReveal';
+import {REVEAL_MARGIN, REVEAL_SETTLE_MS} from './keyboardReveal';
+
+/** The reveal-above flow's numbers: the same as a ScreenScroll's (platform/keyboardReveal). */
+const REVEAL_METRICS: RevealAboveMetrics = {
+  margin: REVEAL_MARGIN,
+  settleMs: REVEAL_SETTLE_MS,
+};
 import {
-  ChromeScrollContext,
-  setChromeScrollReveal,
-} from '../internal/chromeScrollReveal';
-import {REVEAL_SETTLE_MS, revealShift} from './keyboardReveal';
-import {setRevealAbove, setRevealRoom} from '../internal/revealAbove';
+  cancelRevealSettle,
+  revealViewKey,
+  readPageOffset,
+  revealScrollEnded,
+  revealTopOf,
+  runRevealAbove,
+  setRevealAbove,
+  setRevealRoom,
+} from '../internal/revealAbove';
+import type {
+  RevealAboveAdapter,
+  RevealAboveMetrics,
+  RevealMeasurable,
+} from '../internal/revealAbove';
 import {
   CHROME_SCROLL_HOLD_MAX_MS,
   CHROME_SCROLL_REST_MS,
@@ -389,6 +406,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   let hold: {release: () => void} | null = null;
   const recordRef = (node: unknown) => {
     const wasFed = current !== null;
+    // A sheet reveal's pending check belongs to the scroll view it scrolled: it must not touch a view that went away.
+    if (node !== current) {
+      cancelRevealSettle(revealViewKey(current));
+    }
     current = node ?? null;
     if (current === null) {
       hold?.release();
@@ -422,8 +443,11 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       return false;
     }
   };
-  const scrollToTop = (animated = true, top = 0): boolean =>
-    scrollTo(top, animated);
+  // The page scrolls itself (the header's scroll to top, a tab re-press): a pending reveal check stands down.
+  const scrollToTop = (animated = true, top = 0): boolean => {
+    cancelRevealSettle(revealViewKey(current));
+    return scrollTo(top, animated);
+  };
   const measureInContent: ChromeScroll['measureInContent'] = (
     node,
     callback,
@@ -644,8 +668,10 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     // A finger on the content holds rest off. Android's scroll view can scroll a drag with no drag report: when the
     // scroll starts, the JavaScript touch is cancelled, and no report says when the finger lifts. So a cancelled touch
     // still holds rest off (up to CHROME_SCROLL_HOLD_MAX_MS of stillness), until a touch ends or a drag report comes.
+    // A finger on the page, or a scroll it starts, is the person's: a sheet reveal's pending check stands down.
     onTouchStart: () => {
       touching = true;
+      cancelRevealSettle();
       scheduleRest();
     },
     onTouchEnd: event => {
@@ -657,6 +683,7 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
     },
     onScrollBeginDrag: () => {
       dragging = true;
+      cancelRevealSettle();
       scheduleRest();
     },
     onScrollEndDrag: () => {
@@ -664,12 +691,16 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       dragging = false;
       scheduleRest();
     },
+    // Not a cancel: a programmatic animated scroll (the reveal's own, Android) starts momentum too, and a person's fling
+    // starts with a touch or a drag, which already cancelled the check.
     onMomentumScrollBegin: () => {
       coasting = true;
       scheduleRest();
     },
+    // Also the end of a programmatic animated scroll (iOS): a sheet reveal's pending check runs now.
     onMomentumScrollEnd: () => {
       coasting = false;
+      revealScrollEnded();
       scheduleRest();
     },
   };
@@ -772,36 +803,12 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
   };
   // The rest detector stays library-internal (the drawn tab bar's hide-on-scroll settles at rest).
   setChromeScrollRest(source, subscribeRest);
-  // The reveal also stays internal (internal/chromeScrollReveal). It scrolls the recorded scroll view so a window rect
-  // and the room under it sit inside the view's frame.
-  setChromeScrollReveal(
-    source,
-    (rect, below, animated) =>
-      new Promise<boolean>(resolve => {
-        const host = (
-          current === null ? null : (scrollHostOf(current) ?? current)
-        ) as {
-          measureInWindow?: (
-            callback: (x: number, y: number, w: number, h: number) => void,
-          ) => void;
-        } | null;
-        if (typeof host?.measureInWindow !== 'function') {
-          resolve(false);
-          return;
-        }
-        host.measureInWindow((_x, y, _width, height) => {
-          const shift = revealShift(rect, below, y, y + height);
-          if (shift <= 0 || !scrollTo(readOffset() + shift, animated)) {
-            resolve(false);
-            return;
-          }
-          setTimeout(() => resolve(true), animated ? REVEAL_SETTLE_MS : 0);
-        });
-      }),
-  );
   // Room under the content while a surface covers the page's bottom (internal/revealAbove): Android's scroll view stops
   // at the content's end, so a field near the end gets the missing length first. The screen's content padding draws it.
   let room = 0;
+  // A newer ensure keeps the room a waiting clearWhenBack would drop.
+  let roomTurn = 0;
+  let roomWait: (() => void) | null = null;
   const roomListeners = new Set<() => void>();
   const setRoom = (next: number) => {
     if (next !== room) {
@@ -817,12 +824,83 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
         roomListeners.delete(listener);
       };
     },
-    clear: () => setRoom(0),
-    ensure: shift =>
+    clear: () => {
+      roomWait?.();
+      roomWait = null;
+      setRoom(0);
+    },
+    clearWhenBack: read => {
+      roomWait?.();
+      roomWait = null;
+      if (room === 0) {
+        return;
+      }
+      const turn = roomTurn;
+      // The page fits without the room when its offset is within the content less the room (a gone view: drop it).
+      const tryClear = (then: (cleared: boolean) => void) => {
+        const decide = (at: number | null) => {
+          if (turn !== roomTurn) {
+            then(true);
+            return;
+          }
+          const end =
+            viewport > 0 && content > 0
+              ? Math.max(0, content - room - viewport)
+              : Infinity;
+          if (at === null || current === null || at <= end + 0.5) {
+            setRoom(0);
+            then(true);
+            return;
+          }
+          then(false);
+        };
+        if (read) {
+          read(decide);
+        } else {
+          decide(readOffset());
+        }
+      };
+      tryClear(cleared => {
+        if (cleared) {
+          return;
+        }
+        const off = subscribeRest(() =>
+          tryClear(done => {
+            if (done) {
+              off();
+              if (roomWait === off) {
+                roomWait = null;
+              }
+            }
+          }),
+        );
+        roomWait = off;
+      });
+    },
+    whenEnd: (target, onReached) => {
+      if (maxOffset() >= target - 0.5) {
+        onReached();
+        return () => undefined;
+      }
+      const onViewport = () => {
+        if (maxOffset() >= target - 0.5) {
+          viewportListeners.delete(onViewport);
+          onReached();
+        }
+      };
+      viewportListeners.add(onViewport);
+      return () => {
+        viewportListeners.delete(onViewport);
+      };
+    },
+    ensure: (shift, from) =>
       new Promise<void>(resolve => {
+        roomTurn += 1;
+        roomWait?.();
+        roomWait = null;
         // iOS scrolls past the content's end (scrollToOverflowEnabled on the screen's scroll view).
         const end = maxOffset();
-        const need = Math.ceil(readOffset() + shift - end);
+        const need = Math.ceil((from ?? readOffset()) + shift - end);
         if (Platform.OS !== 'android' || !Number.isFinite(end) || need <= 0) {
           resolve();
           return;
@@ -854,56 +932,50 @@ export function createChromeScroll(key: string | null = null): ChromeScroll {
       }),
   });
   // The same scroll view moves a rect above a window line (a sheet's top) and back (internal/revealAbove).
-  setRevealAbove(
-    source,
-    (rect, line, animated, target, revealRoom) =>
-      new Promise<(() => void) | null>(resolve => {
-        const host = (
-          current === null ? null : (scrollHostOf(current) ?? current)
-        ) as {
-          measureInWindow?: (
-            callback: (x: number, y: number, w: number, h: number) => void,
-          ) => void;
-        } | null;
-        if (typeof host?.measureInWindow !== 'function') {
-          resolve(null);
-          return;
+  // Library surfaces that cover the page's bottom (internal/sheetReveal) reveal above their own top and scroll back,
+  // through the one shared flow (internal/revealAbove `runRevealAbove`).
+  const openReveal = (): RevealAboveAdapter | null => {
+    const host = (
+      current === null ? null : (scrollHostOf(current) ?? current)
+    ) as {measureInWindow?: RevealMeasurable['measureInWindow']} | null;
+    if (typeof host?.measureInWindow !== 'function') {
+      return null;
+    }
+    const frame = {measureInWindow: host.measureInWindow.bind(host)};
+    return {
+      host: frame,
+      layoutHost: host,
+      // From the scroll view's own content view, against the host's window frame.
+      read: (callback, warn = false) =>
+        readPageOffset(current, frame, callback, warn),
+      fallbackOffset: () => readOffset(),
+      // The start offset seeds the source, as measureOffsetFrom does.
+      started: (before, measured) => {
+        if (measured) {
+          seeded = true;
+          if (before !== offset) {
+            offset = before;
+            notifyViewport();
+          }
         }
-        const measureHost = host.measureInWindow.bind(host);
-        const scroll = () =>
-          measureHost((_x, y, _width, height) => {
-            const shift = revealShift(rect, 0, y, Math.min(y + height, line));
-            if (shift <= 0) {
-              resolve(null);
-              return;
-            }
-            const before = readOffset();
-            void (revealRoom?.ensure(shift) ?? Promise.resolve()).then(() => {
-              if (!scrollTo(before + shift, animated)) {
-                revealRoom?.clear();
-                resolve(null);
-                return;
-              }
-              resolve(() => {
-                scrollTo(before, animated);
-                // The room goes once the page is back inside its own content.
-                setTimeout(
-                  () => revealRoom?.clear(),
-                  animated ? REVEAL_SETTLE_MS : 0,
-                );
-              });
-            });
-          });
-        if (target === undefined) {
-          scroll();
-          return;
-        }
-        try {
-          target.measureLayout(host, scroll, () => resolve(null));
-        } catch {
-          resolve(null);
-        }
-      }),
+      },
+      scrollTo: (y, animated) => scrollTo(y, animated),
+      topLine: () => revealTopOf(source),
+      key: () => revealViewKey(current),
+      end: () => (content > 0 && viewport > 0 ? maxOffset() : undefined),
+    };
+  };
+  setRevealAbove(source, (rect, line, animated, target, revealRoom, token) =>
+    runRevealAbove(
+      openReveal,
+      REVEAL_METRICS,
+      rect,
+      line,
+      animated,
+      target,
+      revealRoom,
+      token,
+    ),
   );
   return source;
 }
