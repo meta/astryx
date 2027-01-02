@@ -332,6 +332,11 @@ function findFilesRecursive(dir, pattern) {
   return files;
 }
 
+/** `file` relative to `root`, with forward slashes on every OS. */
+function repoRelative(root, file) {
+  return path.relative(root, file).split(path.sep).join('/');
+}
+
 export function listTemplates(repoRoot = ROOT) {
   const templateRoot = path.join(
     repoRoot,
@@ -354,8 +359,8 @@ export function listTemplates(repoRoot = ROOT) {
         id: `page/${entry.name}`,
         type: 'page',
         slug: entry.name,
-        codePath: path.relative(repoRoot, code),
-        docPath: path.relative(repoRoot, doc),
+        codePath: repoRelative(repoRoot, code),
+        docPath: repoRelative(repoRoot, doc),
       });
     }
   }
@@ -368,8 +373,8 @@ export function listTemplates(repoRoot = ROOT) {
       id: `block/${slug}`,
       type: 'block',
       slug,
-      codePath: path.relative(repoRoot, code),
-      docPath: path.relative(repoRoot, doc),
+      codePath: repoRelative(repoRoot, code),
+      docPath: repoRelative(repoRoot, doc),
     });
   }
 

@@ -378,7 +378,7 @@ function validateReleaseState({
   for (const {manifest, file} of publishablePackages(root)) {
     if (manifest.version !== marker.version)
       errors.push(
-        `${path.relative(root, file)} is ${manifest.version}, expected ${marker.version}`,
+        `${repoRelative(root, file)} is ${manifest.version}, expected ${marker.version}`,
       );
   }
   return errors;
@@ -1858,10 +1858,15 @@ function canaryEligibility({fixed, releasedVersion, manifests}) {
   };
 }
 
+/** `file` relative to `root`, with forward slashes on every OS. */
+function repoRelative(root, file) {
+  return path.relative(root, file).split(path.sep).join('/');
+}
+
 function packageManifestsByName(read, root) {
   const manifests = new Map();
   for (const dir of expandWorkspaceDirs(root)) {
-    const manifest = read(path.relative(root, path.join(dir, 'package.json')));
+    const manifest = read(repoRelative(root, path.join(dir, 'package.json')));
     if (manifest?.name) manifests.set(manifest.name, manifest);
   }
   return manifests;
@@ -1992,7 +1997,7 @@ function ownerRecutForCreate(root, values, version) {
 function declaredVersionAtRef(root, ref) {
   const configFile = '.changeset/config.json';
   const files = expandWorkspaceDirs(root).map(dir =>
-    path.relative(root, path.join(dir, 'package.json')),
+    repoRelative(root, path.join(dir, 'package.json')),
   );
   const contents = filesAtRef(root, ref, [configFile, ...files]);
   const config = parseJson(contents.get(configFile));

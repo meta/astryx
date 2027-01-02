@@ -1024,7 +1024,7 @@ export function discoverThemeRecordCandidates(root = DEFAULT_ROOT) {
   )) {
     records.push(filePath);
     problems.push(
-      `${path.relative(root, filePath)}: theme records must be placed at packages/themes/<theme>/<theme>.spec.md; docs/themes contains guidance only.`,
+      `${path.relative(root, filePath).split(path.sep).join('/')}: theme records must be placed at packages/themes/<theme>/<theme>.spec.md; docs/themes contains guidance only.`,
     );
   }
 
@@ -1039,7 +1039,7 @@ export function discoverThemeRecordCandidates(root = DEFAULT_ROOT) {
       records.push(filePath);
       if (filePath !== expectedPath) {
         problems.push(
-          `${path.relative(root, filePath)}: theme record must be placed exactly at packages/themes/${themeName}/${themeName}.spec.md.`,
+          `${path.relative(root, filePath).split(path.sep).join('/')}: theme record must be placed exactly at packages/themes/${themeName}/${themeName}.spec.md.`,
         );
       }
     }
@@ -2468,7 +2468,10 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
     ...discoverKnowledgeRecords(root),
     ...platformRecordPaths,
   ]) {
-    const filePath = path.relative(root, absolutePath);
+    const filePath = path
+      .relative(root, absolutePath)
+      .split(path.sep)
+      .join('/');
     const content = fs.readFileSync(absolutePath, 'utf8');
     const document = parseKnowledgeDocument(content, filePath);
     // A platform record is checked like any record, with its
