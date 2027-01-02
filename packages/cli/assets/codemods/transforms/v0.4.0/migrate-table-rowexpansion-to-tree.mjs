@@ -22,13 +22,6 @@
  *   });
  *   const expansion = useTableTreeData(treeConfig);
  *
- * childrenKey names the property that getChildren reads. When getChildren does
- * more than read one property, each row gets a `childRows` getter that calls it.
- * The getter is lazy because the data can be cyclic.
- *
- * A config that is not a plain object literal, or a result that is not plainly
- * destructured, goes through a small adapter that maps the names in place.
- *
  * Files that use the new detail-panel API (renderExpanded, no
  * useTableRowExpansionState import) are left untouched.
  */
@@ -207,13 +200,22 @@ function valueOf(j, property) {
 }
 
 /**
- * `rows` with a lazy `childRows` on every row, read through `getChildren`.
+ * `rows` with a `childRows` getter on every row that calls `getChildren`. The
+ * getter is lazy because the data can be cyclic. A row `isExpandable` rejects
+ * gets no children, since the removed hook never called `getChildren` for it.
  * @param {any} j
  * @param {any} rows
  * @param {any} getChildren
  * @param {{isTypeScript: boolean, fresh: (name: string) => string}} context
+ * @param {any} [isExpandable]
  */
-function withChildRows(j, rows, getChildren, {isTypeScript, fresh}) {
+function withChildRows(
+  j,
+  rows,
+  getChildren,
+  {isTypeScript, fresh},
+  isExpandable,
+) {
   const row = j.identifier(fresh('row'));
   const mapper = j.identifier(fresh('withChildRows'));
   const childRows = j.identifier(fresh('childRows'));
@@ -232,6 +234,20 @@ function withChildRows(j, rows, getChildren, {isTypeScript, fresh}) {
     'MemberExpression',
   ].includes(unwrap(accessor).type);
   const accessorParam = j.identifier(fresh('getChildRows'));
+  // A function written in place runs once in render, as a named one would.
+  const guardsInRender =
+    isExpandable != null &&
+    !['Identifier', 'MemberExpression'].includes(unwrap(isExpandable).type);
+  const guardParam = j.identifier(fresh('isRowExpandable'));
+  const guard = guardsInRender ? guardParam : isExpandable;
+
+  const children = j.callExpression(
+    j.memberExpression(
+      j.callExpression(runsInRender ? accessorParam : accessor, [row]),
+      j.identifier('map'),
+    ),
+    [mapper],
+  );
 
   const getter = j.objectMethod(
     'get',
@@ -239,13 +255,17 @@ function withChildRows(j, rows, getChildren, {isTypeScript, fresh}) {
     [],
     j.blockStatement([
       j.returnStatement(
-        j.callExpression(
-          j.memberExpression(
-            j.callExpression(runsInRender ? accessorParam : accessor, [row]),
-            j.identifier('map'),
-          ),
-          [mapper],
-        ),
+        guard == null
+          ? children
+          : j.conditionalExpression(
+              j.logicalExpression(
+                '&&',
+                guard,
+                j.unaryExpression('!', j.callExpression(guard, [row])),
+              ),
+              j.arrayExpression([]),
+              children,
+            ),
       ),
     ]),
   );
@@ -262,13 +282,22 @@ function withChildRows(j, rows, getChildren, {isTypeScript, fresh}) {
   const data = j.callExpression(j.memberExpression(rows, j.identifier('map')), [
     mapperFn,
   ]);
+  const params = [];
+  const args = [];
+  if (runsInRender) {
+    params.push(accessorParam);
+    args.push(accessor);
+  }
+  if (guardsInRender) {
+    params.push(guardParam);
+    args.push(isExpandable);
+  }
   return {
     childrenKey: childRows.name,
-    data: runsInRender
-      ? j.callExpression(j.arrowFunctionExpression([accessorParam], data), [
-          accessor,
-        ])
-      : data,
+    data:
+      params.length > 0
+        ? j.callExpression(j.arrowFunctionExpression(params, data), args)
+        : data,
   };
 }
 
@@ -296,14 +325,16 @@ function migrateConfig(j, config, context) {
   if (!isReadable || spreads.length > 0) {
     // Named keys stay in the literal, where TypeScript infers the parameters of
     // their functions. An adapter takes the rest from the opaque part. It also
-    // takes baseData and getChildren when one is needed to migrate the other.
+    // takes baseData, getChildren and getIsItemExpandable when the child-row
+    // getter needs them together.
     const accessor = named.find(
       (/** @type {any} */ p) => p.key?.name === 'getChildren',
     );
     const needsPair =
       !isReadable || !accessor || childrenKeyOf(valueOf(j, accessor)) === null;
     const isAdapted = (/** @type {any} */ p) =>
-      needsPair && ['baseData', 'getChildren'].includes(p.key.name);
+      needsPair &&
+      ['baseData', 'getChildren', 'getIsItemExpandable'].includes(p.key.name);
     const adapted = isReadable ? named.filter(isAdapted) : [];
     const kept = isReadable
       ? named.filter((/** @type {any} */ p) => !isAdapted(p))
@@ -364,11 +395,15 @@ function migrateConfig(j, config, context) {
     switch (property.key.name) {
       case 'baseData':
         if (childrenKey === null) {
+          const isExpandable = config.properties.find(
+            (/** @type {any} */ p) => p.key.name === 'getIsItemExpandable',
+          );
           const rows = withChildRows(
             j,
             value,
             valueOf(j, getChildren),
             context,
+            isExpandable ? valueOf(j, isExpandable) : null,
           );
           add('data', rows.data);
           properties.push(
@@ -475,6 +510,8 @@ export default function transformer(file, api) {
       const treeState = j.callExpression(j.identifier('useTableTreeState'), [
         migrateConfig(j, config, context),
       ]);
+      // Both hooks take the row type as their first type argument.
+      treeState.typeParameters = path.node.typeParameters;
       hasChanges = true;
 
       if (!isPlainResult(declarator, stateLocal)) {

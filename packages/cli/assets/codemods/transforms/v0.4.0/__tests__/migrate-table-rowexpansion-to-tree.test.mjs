@@ -1,6 +1,16 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import fs from 'node:fs';
+import {createRequire} from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
 import {describe, it, expect, vi} from 'vitest';
+
+const require = createRequire(import.meta.url);
+const treePlugin = path.resolve(
+  import.meta.dirname,
+  '../../../../../../core/src/Table/plugins/tree',
+);
 
 async function applyTransform(source, path = 'test.tsx') {
   const {default: transform} =
@@ -43,6 +53,7 @@ async function runMigrated(source, expandedKeys) {
     row: [],
     key: 'files',
     cyclic: {id: 'cyclic'},
+    childrenByFolder: {src: [lib, leaf('a.ts')], lib: lib.files},
     load,
     getRowChildren: item => item.files,
     getChildren: item => item.files,
@@ -61,14 +72,33 @@ async function runMigrated(source, expandedKeys) {
     `${body}; return [data, expansion];`,
   )(...Object.values(scope));
 
+  // Walk the config as useTableTreeState does: it reads every row's children
+  // to find the expandable rows, and a row that isItemExpandable rejects never
+  // expands.
+  const childrenOf = item => {
+    const children = item[config.childrenKey ?? 'children'];
+    return Array.isArray(children) ? children : [];
+  };
+  const isExpandable = item =>
+    config.isItemExpandable
+      ? config.isItemExpandable(item)
+      : childrenOf(item).length > 0;
+  const visitAll = (items, ancestors) => {
+    for (const item of items) {
+      const id = config.idKey(item);
+      if (ancestors.includes(id)) continue;
+      visitAll(childrenOf(item), [...ancestors, id]);
+    }
+  };
+  visitAll(config.data, []);
   const rows = [];
   const walk = (items, level, ancestors) => {
     for (const item of items) {
       const id = config.idKey(item);
       if (ancestors.includes(id)) continue;
       rows.push(`${level} ${id}`);
-      if (config.expandedIds?.has(id)) {
-        walk(item[config.childrenKey] ?? [], level + 1, [...ancestors, id]);
+      if (isExpandable(item) && config.expandedIds?.has(id)) {
+        walk(childrenOf(item), level + 1, [...ancestors, id]);
       }
     }
   };
@@ -300,6 +330,38 @@ function C() {
     expect(rows).toEqual(['0 src', '1 cyclic']);
   });
 
+  it.each([
+    'getIsItemExpandable: item => item.id !== "a.ts" && item.id !== "b.ts"',
+    'getIsItemExpandable(item) { return item.id !== "a.ts" && item.id !== "b.ts"; }',
+  ])(
+    'asks getChildren only for rows that `%s` accepts',
+    async getIsItemExpandable => {
+      const source = treeSource({
+        getChildren: 'getChildren: item => childrenByFolder[item.id]',
+      }).replace('  getRowKey:', `  ${getIsItemExpandable},\n  getRowKey:`);
+      const {rows} = await runMigrated(source, new Set(['src', 'lib']));
+      expect(rows).toEqual(['0 src', '1 lib', '2 b.ts', '1 a.ts']);
+    },
+  );
+
+  it.each([
+    [
+      'a config in a variable',
+      'const config = {baseData: tree, getChildren: item => childrenByFolder[item.id], getIsItemExpandable: item => item.id === "src" || item.id === "lib", getRowKey: item => item.id, expandedKeys, setExpandedKeys};\nconst {data, expansionConfig} = useTableRowExpansionState(config);',
+    ],
+    [
+      'a spread with named keys',
+      'const base = {getRowKey: item => item.id, expandedKeys, setExpandedKeys};\nconst {data, expansionConfig} = useTableRowExpansionState({...base, baseData: tree, getChildren: item => childrenByFolder[item.id], getIsItemExpandable: item => item.id === "src" || item.id === "lib"});',
+    ],
+  ])(
+    'asks getChildren only for accepted rows through the adapter (%s)',
+    async (_, call) => {
+      const source = `${IMPORT}\n${call}\nconst expansion = useTableRowExpansion(expansionConfig);\n`;
+      const {rows} = await runMigrated(source, new Set(['src', 'lib']));
+      expect(rows).toEqual(['0 src', '1 lib', '2 b.ts', '1 a.ts']);
+    },
+  );
+
   it('keeps expansion controlled by expandedKeys and setExpandedKeys', async () => {
     const {config, setExpandedKeys} = await runMigrated(
       treeSource(),
@@ -409,5 +471,68 @@ function Child({expansionConfig}) {
       '{visibleData: data, treeConfig: expansionConfig}',
     );
     expect(output).toContain('return useTableTreeData(expansionConfig);');
+  });
+  it('keeps the type argument of the state hook call', async () => {
+    const output = await applyTransform(
+      treeSource().replace(
+        'useTableRowExpansionState({',
+        'useTableRowExpansionState<Row>({',
+      ),
+    );
+    expect(normalize(output)).toContain('useTableTreeState<Row>({');
+  });
+
+  it('writes no type argument when the call had none', async () => {
+    const output = await applyTransform(treeSource());
+    expect(output).toContain('useTableTreeState({');
+    expect(output).not.toContain('useTableTreeState<');
+  });
+
+  it('emits code that type-checks with the row type the call named', async () => {
+    const source = `import {useTableRowExpansion, useTableRowExpansionState} from '@astryxdesign/core';
+type Row = {id: string; key: string; files?: Row[]};
+declare const rows: Array<Record<string, unknown>>;
+declare const expandedKeys: Set<string>;
+declare const setExpandedKeys: (next: Set<string>) => void;
+export function useRows() {
+  const {data, expansionConfig} = useTableRowExpansionState<Row>({
+    baseData: rows as Row[],
+    getChildren: row => row.files ?? [],
+    getRowKey: row => row.key,
+    getIsItemExpandable: row => row.key !== '',
+    expandedKeys,
+    setExpandedKeys,
+  });
+  const expansion = useTableRowExpansion(expansionConfig);
+  return {data, expansion};
+}
+`;
+    const output = (await applyTransform(source)).replace(
+      "'@astryxdesign/core'",
+      JSON.stringify(treePlugin),
+    );
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tree-codemod-'));
+    const file = path.join(dir, 'migrated.tsx');
+    fs.writeFileSync(file, output);
+    const ts = require('typescript');
+    const program = ts.createProgram([file], {
+      strict: true,
+      jsx: ts.JsxEmit.ReactJSX,
+      module: ts.ModuleKind.ESNext,
+      moduleResolution: ts.ModuleResolutionKind.Bundler,
+      target: ts.ScriptTarget.ES2022,
+      lib: ['lib.es2023.d.ts', 'lib.dom.d.ts'],
+      noEmit: true,
+      skipLibCheck: true,
+      types: [],
+    });
+    const errors = ts
+      .getPreEmitDiagnostics(program)
+      .filter((/** @type {any} */ d) => d.file?.fileName === file)
+      .map((/** @type {any} */ d) =>
+        ts.flattenDiagnosticMessageText(d.messageText, ' '),
+      );
+    fs.rmSync(dir, {recursive: true, force: true});
+    expect(errors).toEqual([]);
   });
 });
