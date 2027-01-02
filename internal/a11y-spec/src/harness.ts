@@ -145,6 +145,7 @@ export type Key =
   | 'Space'
   | 'Enter'
   | 'Tab'
+  | 'Shift+Tab'
   | 'ArrowLeft'
   | 'ArrowRight'
   | 'ArrowUp'
