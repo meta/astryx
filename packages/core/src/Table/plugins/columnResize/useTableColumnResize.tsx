@@ -185,8 +185,8 @@ function isProportionalColumn(colWidth: ColumnWidth | undefined): boolean {
  * all others stay at their snapshot values. The last column gets the
  * remainder (tableWidth - sum of others).
  *
- * Every width is clamped to its column's min. This is the single source
- * of truth for column widths during drag — no other code path should
+ * A resize stops at its column's minimum and maximum. This is the single
+ * source of truth for column widths during drag — no other code path should
  * compute widths independently.
  */
 function computeColumnWidths(drag: DragState, delta: number): number[] {
@@ -199,8 +199,23 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
     const neighbor = snapshots[neighborIndex];
     const self = snapshots[resizeIndex];
 
-    const maxDelta = neighbor.initialWidth - neighbor.minWidth;
-    const minDelta = self.minWidth - self.initialWidth;
+    // The delta moves both columns, so each end of its range holds one
+    // column's minimum and the other's maximum. The layout does not apply the
+    // maximum, so a column can start out wider than it. That column may not
+    // grow from its own boundary, but it still takes what its neighbor gives
+    // up. Otherwise two such columns could not be resized at all.
+    const maxDelta = Math.min(
+      neighbor.initialWidth - neighbor.minWidth,
+      Math.max(0, self.maxWidth - self.initialWidth),
+    );
+    const neighborGrowth =
+      neighbor.initialWidth > neighbor.maxWidth
+        ? Infinity
+        : neighbor.maxWidth - neighbor.initialWidth;
+    const minDelta = Math.max(
+      self.minWidth - self.initialWidth,
+      -neighborGrowth,
+    );
     const clampedDelta = Math.max(minDelta, Math.min(delta, maxDelta));
 
     widths[neighborIndex] = neighbor.initialWidth - clampedDelta;
