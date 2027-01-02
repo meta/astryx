@@ -651,7 +651,6 @@ describe('streaming structural suppression', () => {
     const crlf = (text: string) => text.replace(/\n/g, '\r\n');
     it.each([
       ['a quoted table', '> | a | b |\n> |---|---|\n> | 1 | 2 |\n'],
-      ['without a final line break', '> | a | b |\n> |---|---|\n> | 1 | 2 |'],
       ['in a nested quote', '> > | a | b |\n> > |---|---|\n> > | 1 | 2 |\n'],
       [
         'in a quote in a list item',
@@ -669,7 +668,6 @@ describe('streaming structural suppression', () => {
         'with no space after the marker',
         '>| a | b |\n>|---|---|\n>| 1 | 2 |\n',
       ],
-      ['after a paragraph', 'text\n\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n'],
     ])('reads %s as the full parse does (LF and CRLF)', (_, lf) => {
       for (const text of [lf, crlf(lf)]) {
         const full = parseMarkdown(text);
@@ -683,6 +681,49 @@ describe('streaming structural suppression', () => {
         }
         expect(streamed).toEqual(full);
       }
+    });
+
+    // A line without content, or the quote's end, ends a table in a quote as a
+    // blank line does outside one. Each document streams in a quote the way it
+    // streams on its own, at every prefix.
+    it.each([
+      ['a quote', '> '],
+      ['a nested quote', '> > '],
+    ])('streams two tables in %s as it streams them unquoted', (_, marker) => {
+      const sources = [
+        '| a | b |\n|---|---|\n| 1 | 2 |\n\n| Col1 | Col2 |\n|---|---|\n| 3 | 4 |\n',
+        '| a | b |\n|---|---|\n| 1 | 2 |\n\nSome text.\n\n| Col1 | Col2 |\n|---|---|\n',
+      ];
+      for (const source of sources) {
+        for (const text of [source, crlf(source)]) {
+          const plainState = createIncrementalState();
+          const quotedState = createIncrementalState();
+          for (let end = 1; end <= text.length; end++) {
+            const plain = text.slice(0, end);
+            const inQuote = plain
+              .split('\n')
+              .map(line => marker + line)
+              .join('\n');
+            const quotedBlocks = parseMarkdownIncremental(inQuote, quotedState);
+            let inside: BlockNode[] = quotedBlocks;
+            for (let depth = marker.length / 2; depth > 0; depth--) {
+              const [quote] = inside;
+              inside = quote?.type === 'blockquote' ? quote.children : [];
+            }
+            expect(inside).toEqual(parseMarkdownIncremental(plain, plainState));
+          }
+        }
+      }
+    });
+
+    it('holds back a header below a fence that holds quoted table rows', () => {
+      const settled = '~~~\n> | a | b |\n> |---|---|\n~~~\n';
+      expect(
+        parseMarkdownIncremental(
+          `${settled}| Col1 | Col2 |`,
+          createIncrementalState(),
+        ),
+      ).toEqual(parseMarkdown(settled));
     });
 
     it('still holds back a quoted header that has no separator yet', () => {

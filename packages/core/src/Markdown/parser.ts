@@ -4697,10 +4697,47 @@ function trimOpenDisplayMath(text: string): string {
 
 function trimUnsettledStructural(text: string): string {
   const lines = text.split('\n');
-  // A table in a blockquote keeps its `>` markers on every row, so each row is
-  // read without them. Any indentation before a marker goes too: a quote in a
-  // nested list item, or after a marker such as `10. `, starts further in.
-  const rowOf = (line: string) => line.replace(/^(?: *> ?)+/, '');
+  // A quoted table row keeps its `>` markers. The separator test reads the row
+  // without them. A quote in a nested list item, or after a marker such as
+  // `10. `, can start four or more spaces in, so the spaces before a marker go
+  // too.
+  const quoted = (line: string) => {
+    const markers = /^(?: *> ?)*/.exec(line)?.[0] ?? '';
+    return {
+      row: line.slice(markers.length),
+      depth: markers.split('>').length - 1,
+    };
+  };
+
+  // Table: only suppress if this is a lone header without a separator.
+  // If the line has an unescaped `|` and the line before it is NOT a
+  // separator, and THIS line is not a separator, and there's no established
+  // table above (header + separator pair), hold it back. An escaped `\|` is
+  // ordinary prose, not a cell delimiter, so a line carrying only those is
+  // never held back — holding it back blanks the text while it streams.
+  const holdsBack = (index: number) => {
+    const line = lines[index];
+    if (!hasUnescapedPipe(line.trim()) || isTableSeparator(quoted(line).row)) {
+      return false;
+    }
+    // Is there a separator above that would make this part of an established
+    // table? Walk up to find header+separator pair. The header test mirrors
+    // the block parser's own `includes('|')`, which accepts an escaped-only
+    // header line once its separator arrives. A line without content, or a
+    // line at another quote depth, ends a table, so a separator above it
+    // belongs to an earlier table.
+    const {depth} = quoted(line);
+    for (let i = index - 1; i >= 1; i--) {
+      const above = quoted(lines[i]);
+      if (above.depth !== depth || above.row.trim() === '') {
+        return true;
+      }
+      if (isTableSeparator(above.row) && lines[i - 1].includes('|')) {
+        return false;
+      }
+    }
+    return true;
+  };
 
   // Walk backwards, but only trim clearly-incomplete trailing lines
   while (lines.length > 0) {
@@ -4719,33 +4756,25 @@ function trimUnsettledStructural(text: string): string {
       continue;
     }
 
-    // Table: only suppress if this is a lone header without a separator.
-    // If the line has an unescaped `|` and the line before it is NOT a
-    // separator, and THIS line is not a separator, and there's no established
-    // table above (header + separator pair), hold it back. An escaped `\|` is
-    // ordinary prose, not a cell delimiter, so a line carrying only those is
-    // never held back — holding it back blanks the text while it streams.
-    if (hasUnescapedPipe(trimmed) && !isTableSeparator(rowOf(last))) {
-      // Is there a separator anywhere above that would make this part of
-      // an established table? Walk up to find header+separator pair. The
-      // header test mirrors the block parser's own `includes('|')`, which
-      // accepts an escaped-only header line once its separator arrives.
-      let tableEstablished = false;
-      for (let i = lines.length - 2; i >= 1; i--) {
-        if (isTableSeparator(rowOf(lines[i])) && lines[i - 1].includes('|')) {
-          tableEstablished = true;
-          break;
-        }
-      }
-      if (!tableEstablished) {
-        // Lone pipe line — could be a table header waiting for separator
-        lines.pop();
-        continue;
-      }
+    // A quote line with only its `>` markers starts the next quoted line, so
+    // a header held back above it stays held back.
+    if (
+      quoted(last).row.trim() === '' &&
+      lines.length > 1 &&
+      holdsBack(lines.length - 2)
+    ) {
+      lines.pop();
+      continue;
+    }
+
+    // Lone pipe line — could be a table header waiting for separator
+    if (holdsBack(lines.length - 1)) {
+      lines.pop();
+      continue;
     }
 
     // Separator line without a header above it
-    if (isTableSeparator(rowOf(last))) {
+    if (isTableSeparator(quoted(last).row)) {
       if (lines.length < 2 || !lines[lines.length - 2].includes('|')) {
         lines.pop();
         continue;
