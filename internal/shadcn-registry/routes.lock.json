@@ -329,6 +329,11 @@
       "aliases": []
     },
     {
+      "name": "component-copy-to-clipboard",
+      "path": "components/copy-to-clipboard",
+      "aliases": []
+    },
+    {
       "name": "component-date-input",
       "path": "components/date-input",
       "aliases": []

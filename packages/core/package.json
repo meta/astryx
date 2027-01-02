@@ -314,6 +314,11 @@
       "types": "./dist/ContextMenu/index.d.ts",
       "default": "./dist/ContextMenu/index.js"
     },
+    "./CopyToClipboard": {
+      "source": "./src/CopyToClipboard/index.ts",
+      "types": "./dist/CopyToClipboard/index.d.ts",
+      "default": "./dist/CopyToClipboard/index.js"
+    },
     "./DateInput": {
       "source": "./src/DateInput/index.ts",
       "types": "./dist/DateInput/index.d.ts",
