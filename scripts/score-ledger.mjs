@@ -1163,7 +1163,9 @@ function commitAndPush(dir, file, apply, {attempts = 2} = {}) {
   const root = fs.realpathSync(dir);
   const target = fs.realpathSync(file);
   requireGitIdentity(root);
-  const rel = path.relative(root, target) || path.basename(target);
+  const rel = (path.relative(root, target) || path.basename(target))
+    .split(path.sep)
+    .join('/');
   let lastFailure = null;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
