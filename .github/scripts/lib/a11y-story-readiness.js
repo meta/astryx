@@ -7,8 +7,8 @@
  * @file Readiness gate for one Storybook accessibility scan.
  * @input Repeated snapshots of the page's URL and load state, the Storybook
  *   shell's classes, the selected story's render phase, and the root content.
- * @output Resolves once the intended story has rendered content and Storybook
- *   reports no work left for it (its render phase is not pending); rejects on
+ * @output Resolves once the intended story has rendered content and its render
+ *   phase is not one Storybook's `isPending` names; rejects on
  *   an outcome the page or Storybook reports: a redirect, a Storybook error
  *   display, a page that finished loading without starting the preview, or a
  *   story render that ended with an empty root; and rejects, by name, a story

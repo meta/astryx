@@ -46,11 +46,14 @@ function scenarioState() {
   if (scenario === 'no-preview') {
     return {url: requestedUrl, classes: [], content: false, preview: false, phase: null, loaded: true};
   }
+  // Content appears on the third read while a play function still runs, and
+  // Storybook ends the render on the next: the audit must wait for both.
   return {
     url: requestedUrl,
     classes: ['sb-show-main'],
     content: reads >= 3,
     ...started,
+    phase: reads >= 4 ? 'finished' : reads >= 3 ? 'playing' : 'rendering',
   };
 }
 
