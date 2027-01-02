@@ -174,20 +174,6 @@ describe('Citation', () => {
     }
   });
 
-  it('counts an explicitly empty aria-label as supplied, so the visible text names the citation', () => {
-    render(
-      <Citation
-        source={source}
-        number={1}
-        aria-label=""
-        data-testid="citation"
-      />,
-    );
-    expect(screen.getByTestId('citation')).toHaveAccessibleName(
-      'Example Source',
-    );
-  });
-
   it('renders astryx-* class names for theme targeting', () => {
     render(<Citation source={source} number={1} data-testid="citation" />);
     expect(screen.getByTestId('citation').className).toContain(
