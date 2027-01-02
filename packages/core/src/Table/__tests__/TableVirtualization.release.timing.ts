@@ -2,10 +2,12 @@
 
 /**
  * @file TableVirtualization.release.timing.ts
- * @input Timed scroll steps from the column release proof, split into series
- * @output The p95 of one series, and the p95 the proof holds to its target:
- *   the median of the series' p95s
+ * @input Timed scroll steps from a Table release proof, split into series
+ * @output The p95 of one series, the p95 a proof holds to its target (the
+ *   median of the series' p95s), and the row proof's timing plan
  * @position Pure helpers for TableColumnVirtualization.release.a11y.chromium.spec.ts,
+ *   the row proof's supported-plugin gate in
+ *   TableVirtualization.release.a11y.chromium.spec.ts,
  *   TableVirtualization.release.receipt.ts and its unit test; no browser and no
  *   clock
  */
@@ -24,7 +26,7 @@ export function p95(values: ReadonlyArray<number>): number | undefined {
 }
 
 /**
- * The p95 the column proof holds to its target: the median of each series'
+ * The p95 a release proof holds to its target: the median of each series'
  * p95, where every series times the same steps. One series that a busy
  * runner slowed moves the median by at most one rank, so it cannot fail the
  * proof on its own; work that every series repeats moves the median with it.
@@ -43,4 +45,37 @@ export function medianSeriesP95(
     .map(values => p95(values) ?? Number.POSITIVE_INFINITY)
     .sort((a, b) => a - b);
   return p95s[(p95s.length - 1) / 2];
+}
+
+/**
+ * The row proof's supported-plugin overhead timing: series that each start
+ * from a fresh mount, jump to the row before the timed rows, and time the same rows,
+ * two rows a step, so every series pays each row's first render and the
+ * median removes only runner noise. A series' p95 is its third-slowest step,
+ * not its slowest.
+ */
+export const ROW_TIMING = {
+  series: 7,
+  stepsPerSeries: 50,
+  firstRow: 60,
+  rowsPerStep: 2,
+} as const;
+
+/** The first logical row in view at each timed step; every series times these. */
+export function rowTimingSteps(plan: typeof ROW_TIMING = ROW_TIMING): number[] {
+  return Array.from(
+    {length: plan.stepsPerSeries},
+    (_, step) => plan.firstRow + step * plan.rowsPerStep,
+  );
+}
+
+/**
+ * The increment the row proof holds to its supported-plugin target: the
+ * supported median series p95 minus the core one.
+ */
+export function medianSeriesIncrement(
+  supported: ReadonlyArray<ReadonlyArray<number>>,
+  core: ReadonlyArray<ReadonlyArray<number>>,
+): number {
+  return medianSeriesP95(supported) - medianSeriesP95(core);
 }

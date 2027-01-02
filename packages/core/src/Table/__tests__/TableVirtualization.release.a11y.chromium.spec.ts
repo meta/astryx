@@ -31,6 +31,12 @@ import {
   readHeadCommit,
   readPackageVersion,
 } from './TableVirtualization.release.receipt';
+import {
+  medianSeriesIncrement,
+  medianSeriesP95,
+  ROW_TIMING,
+  rowTimingSteps,
+} from './TableVirtualization.release.timing';
 const SAMPLES = 100;
 // Measure 30 seconds at 60 Hz; a 1% rate is unstable over only 100 intervals.
 const CADENCE_SAMPLES = 60 * 30;
@@ -63,7 +69,7 @@ async function heap(cdp: CDPSession) {
 test('records release timing, bounded work and controlled-GC lifetime without relaxing budgets', async ({
   browser,
 }, info) => {
-  test.setTimeout(360000);
+  test.setTimeout(600000);
   const results = [];
   for (const count of SIZES) {
     for (const combination of ['core', 'supported'] as Combination[]) {
@@ -130,6 +136,33 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         const rangeCommit = await page.evaluate(() =>
           window.__rowRelease.stopRangeProbe(),
         );
+        // The supported-plugin gate reads series that each start from a fresh
+        // mount and time the same rows, so every series pays each row's first
+        // render, and the median removes only runner noise.
+        const timedRows = rowTimingSteps();
+        const rangeSeries: number[][] = [];
+        for (let run = 0; run < ROW_TIMING.series; run++) {
+          await page.evaluate(() => window.__rowRelease.unmount());
+          await frames(page, 2);
+          await page.evaluate(
+            combination => window.__rowRelease.mount(combination),
+            combination,
+          );
+          await frames(page, 3);
+          await scrollRows(
+            page,
+            (ROW_TIMING.firstRow - ROW_TIMING.rowsPerStep) * 56,
+          );
+          await page.evaluate(() =>
+            window.__rowRelease.startRangeProbe({includesLayout: true}),
+          );
+          for (const row of timedRows) {
+            await scrollRows(page, row * 56);
+          }
+          rangeSeries.push(
+            await page.evaluate(() => window.__rowRelease.stopRangeProbe()),
+          );
+        }
         if (count > 1000) {
           // Row numbers past 999 have four digits and must stay windowed.
           await scrollRows(page, 1500 * 56);
@@ -242,6 +275,9 @@ test('records release timing, bounded work and controlled-GC lifetime without re
           remountMs: distribution(remount),
           rangeCommitMs: distribution(rangeCommit),
           rangeCommitSamples: rangeCommit.length,
+          rangeCommitSeriesMs: rangeSeries.map(distribution),
+          rangeCommitSeriesSamples: rangeSeries.flat().length,
+          rangeCommitMedianSeriesP95Ms: medianSeriesP95(rangeSeries),
           mainThreadTaskMsUpperBound: distribution(changed),
           noopCommitMs: distribution(noop),
           frameIntervalsMs: distribution(cadence.intervals),
@@ -270,6 +306,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
             cold,
             remount,
             rangeCommit,
+            rangeCommitSeries: rangeSeries,
             changed,
             noop,
             frameIntervals: cadence.intervals,
@@ -311,6 +348,14 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       gates: GATES_TIMING,
       runner: GATES_TIMING ? '4-core-ubuntu' : 'reported only',
       budgets: TIMING_BUDGETS,
+      rangeTiming: {
+        ...ROW_TIMING,
+        timedRows: `${rowTimingSteps()[0]} through ${rowTimingSteps().at(-1)}`,
+        eachSeries:
+          'a fresh mount, then a jump to the row before the timed rows',
+        gatedOn:
+          'supported-plugin overhead: the supported median series p95 minus the core one; range-plus-commit stays on the pooled check-loop p95',
+      },
     },
     limitations: [
       'The timing proof owns its contract shard; other shards retain parallel workers.',
@@ -322,7 +367,7 @@ test('records release timing, bounded work and controlled-GC lifetime without re
       'Mounted heap increment includes all Table allocations; it upper-bounds identity bookkeeping but does not attribute individual allocations.',
       'Public remount replaces the viewport; no private viewport-ref mutation is used.',
       'Cold mount has one fresh-context sample per corpus; the 20 lifecycle remounts are separately labelled warm remounts.',
-      'Scroll timing samples cover logical rows 10 through 208; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
+      'Per-step checks and the range-plus-commit target cover logical rows 10 through 208; the supported-plugin overhead target times rows 60 through 158 in seven series, each from a fresh mount; whole-range, portal menus and other supported plugin combinations remain unmeasured.',
     ],
     results,
   };
@@ -342,14 +387,22 @@ test('records release timing, bounded work and controlled-GC lifetime without re
     const {p50, p95} = result.rangeCommitMs;
     const increment =
       result.combination === 'supported' && core != null
-        ? `, increment ${round(p95 - core.rangeCommitMs.p95)}`
+        ? `, pooled increment ${round(p95 - core.rangeCommitMs.p95)}, median series increment ${round(medianSeriesIncrement(result.raw.rangeCommitSeries, core.raw.rangeCommitSeries))}`
         : '';
     process.stdout.write(
-      `${label} rangeCommitMs p50 ${round(p50)}, p95 ${round(p95)}${increment}\n`,
+      `${label} rangeCommitMs pooled p50 ${round(p50)}, p95 ${round(p95)}, median series p95 ${round(result.rangeCommitMedianSeriesP95Ms)}${increment}\n`,
     );
     expect
       .soft(result.rangeCommitSamples, `${label} range-plus-commit samples`)
       .toBeGreaterThanOrEqual(SAMPLES * 0.9);
+    expect
+      .soft(
+        result.rangeCommitSeriesSamples,
+        `${label} incremental-gate range samples`,
+      )
+      .toBeGreaterThanOrEqual(
+        ROW_TIMING.series * ROW_TIMING.stepsPerSeries * 0.9,
+      );
     expectTiming(
       result.rangeCommitMs.p95,
       TIMING_BUDGETS.rangeCommitP95Ms,
@@ -435,7 +488,10 @@ test('records release timing, bounded work and controlled-GC lifetime without re
         throw new Error(`No core result at ${result.count} rows`);
       }
       expectTiming(
-        result.rangeCommitMs.p95 - core.rangeCommitMs.p95,
+        medianSeriesIncrement(
+          result.raw.rangeCommitSeries,
+          core.raw.rangeCommitSeries,
+        ),
         TIMING_BUDGETS.supportedIncrementP95Ms,
         `${label} incremental supported-plugin p95`,
       );
