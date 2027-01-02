@@ -6,8 +6,10 @@
  * @output `reorderableOptions` and `adaptReorderable`, which run the owner's
  *   engine with other options (a staged selector aims moves at its draft);
  *   `useListReorderScope`, `ListReorderScope` and `ReorderRows`, List's
- *   reorder session for rows that are not ListItems, which can be part of a
- *   longer order; and `isReorderHandle`. None loads reorder code
+ *   reorder session for rows that are not ListItems and can be part of a
+ *   longer order; `isReorderHandle`; and `mountReorderStarter`, which lets
+ *   `start(key)` reach a collection that runs its own reorder mode. None
+ *   loads reorder code.
  * @position `@astryxdesign/core/internal/reorder`: an internal Core and Lab
  *   entry, outside the public API, versioned in lockstep with Core
  */
@@ -16,6 +18,7 @@ import {
   REORDER_ENGINE,
   type ListReorderOptions,
   type ReorderableInternals,
+  type ReorderStarter,
 } from '../List/listReorderContext';
 import type {
   Reorderable,
@@ -56,10 +59,24 @@ export function adaptReorderable<TKey extends string | number, TTo>(
   return adapted as unknown as Reorderable<TKey, TTo>;
 }
 
+/**
+ * Lets the object's `start(key)` start reorder mode in a collection that
+ * runs its own, such as a Lab collection that reorders along the inline
+ * axis. Returns the removal.
+ */
+export function mountReorderStarter<TKey extends string | number, TTo>(
+  reorderable: Reorderable<TKey, TTo>,
+  starter: ReorderStarter,
+): () => void {
+  const internals = reorderable as unknown as ReorderableInternals;
+  return internals[REORDER_ENGINE].mountStarter(internals.options, starter);
+}
+
 export {ListReorderScope, useListReorderScope} from '../List/ListReorderScope';
 export {isReorderHandle} from '../privateAttributes/listReorder.stylex';
 export type {
   ListReorderContextValue,
   ListReorderHandleProps,
   ReorderRows,
+  ReorderStarter,
 } from '../List/listReorderContext';
