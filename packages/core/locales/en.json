@@ -2751,6 +2751,26 @@
     "defaultMessage": "Your comment couldn't be posted.",
     "description": "Error shown above the new-comment composer of a lab Comments panel when posting failed; the draft is kept and a Retry action follows."
   },
+  "@astryx.commentComposer.label": {
+    "defaultMessage": "Comment",
+    "description": "Accessible name of the CommentComposer text box."
+  },
+  "@astryx.commentComposer.placeholder": {
+    "defaultMessage": "Add a comment",
+    "description": "Placeholder text in the CommentComposer box before the person types."
+  },
+  "@astryx.commentComposer.submit": {
+    "defaultMessage": "Post",
+    "description": "Label of the CommentComposer button that posts the comment."
+  },
+  "@astryx.commentList.label": {
+    "defaultMessage": "Comments",
+    "description": "Accessible name of the CommentList log that holds comment threads."
+  },
+  "@astryx.commentThread.label": {
+    "defaultMessage": "Comment thread",
+    "description": "Accessible name of a CommentThread group: a comment, its replies and an optional reply box."
+  },
   "@astryx.infoTip.label": {
     "defaultMessage": "More information",
     "description": "Default accessible name of an InfoTip, the small info-icon button whose press reveals help about the label, value, or metric beside it."

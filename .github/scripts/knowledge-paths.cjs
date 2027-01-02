@@ -303,7 +303,7 @@ function resolveComponentPackage(root, classified) {
       })
     );
   }
-  return pick(pkg => {
+  const docOwners = candidates.filter(pkg => {
     const source = path.join(root, pkg.src);
     const docDirectory =
       pkg.layout === 'flat' && publicName === componentRoot
@@ -311,6 +311,34 @@ function resolveComponentPackage(root, classified) {
         : path.join(source, componentRoot);
     return hasEntry(docDirectory, `${publicName}.doc.mjs`, 'file');
   });
+  if (docOwners.length <= 1) return docOwners[0] ?? null;
+  // Two packages document the same name, as when a Lab part moves to Core
+  // under its name: the record's own verified_by source paths decide.
+  const sources = recordVerifiedBy(
+    path.join(root, COMPONENT_SPEC_ROOT, componentRoot, relativePath),
+  ).filter(file => file.startsWith('packages/'));
+  const owners = docOwners.filter(
+    pkg =>
+      sources.length > 0 &&
+      sources.every(file => file.startsWith(`${pkg.src}/`)),
+  );
+  return owners.length === 1 ? owners[0] : null;
+}
+
+/** The `verified_by` paths in a component record's frontmatter. */
+function recordVerifiedBy(recordPath) {
+  let text;
+  try {
+    text = fs.readFileSync(recordPath, 'utf8');
+  } catch {
+    return [];
+  }
+  const frontmatter = text.match(/^---\n([\s\S]*?)\n---/)?.[1] ?? '';
+  const list = frontmatter.match(/^verified_by:\s*\[([^\]]*)\]/m)?.[1] ?? '';
+  return list
+    .split(',')
+    .map(entry => entry.trim().replace(/^['"]|['"]$/g, ''))
+    .filter(Boolean);
 }
 
 /** True when a file named `<stem>.<ext>` sits anywhere below `directory`. */

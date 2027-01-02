@@ -271,6 +271,34 @@ describe('component record location', () => {
     expect(owner('docs/specs/components/Chat/ChatGhost.spec.md')).toBeNull();
   });
 
+  it("decides a name both packages document by the record's verified_by sources", () => {
+    const record = sources =>
+      `---\nkind: component\nverified_by:\n  [\n    ${sources.join(',\n    ')},\n  ]\n---\n`;
+    const root = fixtureRoot({
+      'packages/core/src/Comments/CommentThread.tsx': '',
+      'packages/core/src/Comments/CommentThread.doc.mjs': '',
+      'packages/lab/src/Comments/CommentThread.tsx': '',
+      'packages/lab/src/Comments/CommentThread.doc.mjs': '',
+      'docs/specs/components/Comments/CommentThread.spec.md': record([
+        'packages/core/src/Comments/CommentThread.test.tsx',
+        'apps/storybook/stories/Comments.stories.tsx',
+      ]),
+      'docs/specs/components/Comments/Mixed.spec.md': record([
+        'packages/core/src/Comments/Mixed.test.tsx',
+        'packages/lab/src/Comments/Mixed.test.tsx',
+      ]),
+      'packages/core/src/Comments/Mixed.doc.mjs': '',
+      'packages/lab/src/Comments/Mixed.doc.mjs': '',
+    });
+    const owner = filePath =>
+      locateComponentKnowledgePath(root, filePath)?.packageName ?? null;
+    expect(owner('docs/specs/components/Comments/CommentThread.spec.md')).toBe(
+      'core',
+    );
+    // Sources in both packages still leave it undecided.
+    expect(owner('docs/specs/components/Comments/Mixed.spec.md')).toBeNull();
+  });
+
   it('matches component roots by exact case', () => {
     const root = fixtureRoot({'packages/core/src/Button/Button.tsx': ''});
     expect(
