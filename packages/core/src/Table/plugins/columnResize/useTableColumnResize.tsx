@@ -100,9 +100,11 @@ export interface UseTableColumnResizeConfig {
   minWidth?: number;
 
   /**
-   * Global maximum column width in pixels during resize. Widening a column
-   * stops at it. A column that is already wider can be resized freely until it
-   * is narrowed below it. The column beside the one resized is not limited.
+   * Global maximum column width in pixels during resize. Resizing a column
+   * wider stops at it. A width-less or proportional column that starts the
+   * resize wider can be resized freely until it is narrowed to it or below; a
+   * pixel column snaps to it. The column beside the one resized is not limited
+   * by it.
    * @default Infinity (no max)
    */
   maxWidth?: number;

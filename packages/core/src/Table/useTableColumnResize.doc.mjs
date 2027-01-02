@@ -31,7 +31,7 @@ export const docs = {
       name: 'maxWidth',
       type: 'number',
       description:
-        'Global maximum column width in pixels during resize. Widening a column stops at it. A column that is already wider can be resized freely until it is narrowed below it. The column beside the one resized is not limited.',
+        'Global maximum column width in pixels during resize. Resizing a column wider stops at it. A width-less or proportional column that starts the resize wider can be resized freely until it is narrowed to it or below; a pixel column snaps to it. The column beside the one resized is not limited by it.',
       default: 'Infinity',
     },
     {
@@ -70,7 +70,7 @@ export const docsZh = {
       name: 'maxWidth',
       type: 'number',
       description:
-        '调整期间的全局最大列宽（像素）。加宽一列时在此停止。已宽于它的列可自由调整，直到被缩窄到它以下。被调整列旁边的列不受限制。',
+        '调整期间的全局最大列宽（像素）。加宽被调整的列时在此停止。起始宽于它的无宽度列或比例列可自由调整，直到被缩窄到它或以下；像素列会直接变为它。被调整列旁边的列不受它限制。',
       default: 'Infinity',
     },
     {
@@ -93,7 +93,7 @@ export const docsDense = {
       'Called on drag pointerup + each Arrow/Home/End key without Alt/Ctrl/Meta (10px, Shift 50px; End needs finite maxWidth); not on pointercancel. Receives px widths of every rendered resizable header column (any not marked resizable: false in columns, plugin-added ones included; only mounted ones under column virtualization) except last (flexes), changed or not; merge into state. None left → not called.',
     minWidth: 'Global min column width (px) during resize.',
     maxWidth:
-      'Global max column width (px) during resize: widening stops at it; a column already wider resizes freely until narrowed below it; the neighbor is not limited. Default Infinity.',
+      'Global max column width (px) during resize: a resized column widening stops at it; a width-less/proportional column starting wider resizes freely until narrowed to it or below (a pixel column snaps to it); the neighbor is not limited by it. Default Infinity.',
     columns:
       'Column defs: derive per-column mins + proportional/pixel detection for neighbor/last-column behavior.',
   },
