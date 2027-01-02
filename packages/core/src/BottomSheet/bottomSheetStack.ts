@@ -1522,7 +1522,14 @@ function reconcileTopLayer(
   isModal: boolean,
   order: Entry[],
 ): void {
-  const shownOrder = getShownOrder(doc, isModal);
+  // A host closes its dialog when its exit ends. It leaves the stack only
+  // when React commits that end. A reopen between the two finds the sheet
+  // still in the shown order, with its dialog out of the top layer. So an
+  // open sheet counts as shown only while its dialog is presented. Otherwise
+  // it is shown again here, and the show records its opener.
+  const shownOrder = getShownOrder(doc, isModal).filter(
+    entry => !entry.isOpen || isSheetHostPresented(entry.getElement()),
+  );
   const presentable = order.filter(entry => {
     const element = entry.getElement();
     return element != null && element.isConnected;
