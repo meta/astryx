@@ -107,20 +107,20 @@ export const docs = {
       name: 'tickCount',
       type: 'number',
       description:
-        'Approximate continuous-scale tick count. d3 chooses the final values.',
+        'Approximate continuous-scale tick count. d3 chooses the final values; on a time axis the ticks fall on calendar steps such as days, weeks, months or years.',
       default: '5',
     },
     {
       name: 'maxTicks',
       type: 'number',
       description:
-        'Leave unset to thin labels to fit the axis width. A set value wins over that fit, so its labels can overlap on a narrow chart. Labels are thinned to at most this many; the first and last labels stay.',
+        'Leave unset to thin labels to fit the axis width. A set value wins over that fit, so its labels can overlap on a narrow chart. Labels are thinned to at most this many; the first and last labels stay. On a time axis it is a ceiling: labels still fit on one line, thinned to calendar boundaries such as Mondays or quarters, and an end label that cannot fit is left out.',
     },
     {
       name: 'formatTick',
       type: 'ChartValueFormat',
       description:
-        'Formats each retained tick. It receives the tick value, the provider locale, and the calendar the provider resolves, so a built-in formatter such as compactNumber needs no wrapper. When omitted, or when it returns null or undefined, a continuous tick shows String(value), the same default text as the tooltip and the data table, and a band tick shows its category string. truncate applies to the returned text.',
+        'Formats each retained tick. It receives the tick value, the provider locale, and the calendar the provider resolves, so a built-in formatter such as compactNumber needs no wrapper. When omitted, or when it returns null or undefined, a continuous tick shows String(value), the same default text as the tooltip and the data table, and a band tick shows its category string. On a time axis it receives a Date, and the default text is a date with the fields its step needs, adding the year or the date where they change. truncate applies to the returned text.',
     },
     {
       name: 'truncate',

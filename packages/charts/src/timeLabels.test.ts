@@ -785,3 +785,194 @@ describe('planTimeLabels', () => {
     }
   });
 });
+
+describe('planTimeLabels with an end that cannot fit', () => {
+  const DAY_MS = 86_400_000;
+  const WEEK: TimeStep = {unit: 'week', count: 1};
+  const QUARTER: TimeStep = {unit: 'month', count: 3};
+  const texts = (input: TimeLabelInput) =>
+    planTimeLabels(input).map(label => label.text);
+
+  /** Ticks placed by elapsed time over [start, end], inset `edge` px. */
+  function byTime(
+    instants: number[],
+    step: TimeStep,
+    start: number,
+    end: number,
+    length: number,
+    overrides: Partial<TimeLabelInput> = {},
+    edge = 0,
+  ): TimeLabelInput {
+    return {
+      ...evenInput(instants, step, length, overrides),
+      offsets: instants.map(
+        t => edge + ((t - start) / (end - start)) * (length - 2 * edge),
+      ),
+    };
+  }
+
+  // Two years of months on 3-month ticks in a 1,248 px chart whose left
+  // inset is 28.59 px: "Jan 2023" needs 28.5 px of half-width beside the
+  // edge, which leaves only 26.59 px.
+  const quarters = [2023, 2024].flatMap(year =>
+    [0, 3, 6, 9].map(month => Date.UTC(year, month, 1)),
+  );
+  const monthly = (svg: number, inset: number, overrides = {}) =>
+    byTime(
+      quarters,
+      QUARTER,
+      Date.UTC(2023, 0, 1),
+      Date.UTC(2024, 11, 1),
+      svg - inset - 24,
+      {insetStart: inset, insetEnd: 24, ...overrides},
+    );
+  const SEVEN = ['Apr 2023', 'Jul', 'Oct', 'Jan 2024', 'Apr', 'Jul', 'Oct'];
+
+  it('drops only the first end and keeps the other generated labels', () => {
+    expect(texts(monthly(1248, 28.59375))).toEqual(SEVEN);
+  });
+
+  it('keeps three weekday labels on a 390 px phone', () => {
+    // Bars inset the first Monday 7 px from the plot's left edge.
+    const length = 358 - 28.59375 - 24;
+    const days = [1, 8, 15, 22].map(day => Date.UTC(2024, 0, day));
+    expect(
+      texts(
+        byTime(
+          days,
+          WEEK,
+          Date.UTC(2024, 0, 1),
+          Date.UTC(2024, 0, 26),
+          length,
+          {insetStart: 28.59375, insetEnd: 24},
+          length * (6.9940362595419865 / 305.40625),
+        ),
+      ),
+    ).toEqual(['Jan 8, 2024', 'Jan 15', 'Jan 22']);
+  });
+
+  it('measures a dropped end in the wording it has with every label printed', () => {
+    // Weekly ticks 55 px apart, the first worded "x". Printed with the
+    // others, the last tick reads "Jan 22" and clears "Jan 15" by 12.88 px;
+    // alone it reads "Jan 22, 2024", which crosses the right edge.
+    const days = [1, 8, 15, 22].map(day => Date.UTC(2024, 0, day));
+    expect(
+      texts(
+        evenInput(days, WEEK, 165, {
+          insetStart: 20,
+          insetEnd: 20,
+          formatTick: value =>
+            (value as Date).getUTCDate() === 1 ? 'x' : null,
+        }),
+      ),
+    ).toEqual(['x', 'Jan 8', 'Jan 15']);
+  });
+
+  it('counts only printed labels against the cap', () => {
+    expect(texts(monthly(1248, 28.59375, {maxTicks: 7}))).toEqual(SEVEN);
+  });
+
+  it('thins at calendar boundaries when the kept labels pass the cap', () => {
+    expect(texts(monthly(1248, 28.59375, {maxTicks: 5}))).toEqual([
+      'Jan 2024',
+      'Oct',
+    ]);
+  });
+
+  it('thins to years when the end fits again but the cap holds fewer labels', () => {
+    expect(texts(monthly(1248 - 28.59375 + 31, 31, {maxTicks: 7}))).toEqual([
+      'Jan 2023',
+      'Jan 2024',
+      'Oct',
+    ]);
+  });
+
+  it('drops the end that cannot fit on a reversed axis', () => {
+    const input = monthly(1248, 28.59375);
+    const reversed = {
+      ...input,
+      offsets: input.offsets.map(offset => input.length - offset),
+    };
+    expect(texts(reversed)).toEqual([
+      'Oct',
+      'Jul',
+      'Apr',
+      'Jan 2024',
+      'Oct',
+      'Jul',
+      'Apr 2023',
+    ]);
+  });
+
+  it('drops both ends when neither fits', () => {
+    const input = monthly(1000, 16, {insetEnd: 16});
+    const last = input.offsets[input.offsets.length - 1];
+    const length = 1000 - 32;
+    expect(
+      texts({
+        ...input,
+        length,
+        offsets: input.offsets.map(offset => (offset / last) * length),
+      }),
+    ).toEqual(['Apr 2023', 'Jul', 'Oct', 'Jan 2024', 'Apr', 'Jul']);
+  });
+
+  it('never loses a label as room grows, except where the cap is full', () => {
+    // Seeded 32-bit generator (mulberry32) over Monday weeks and month
+    // starts, growing the left inset and then the plot.
+    let state = 0x5eed1224;
+    const random = () => {
+      state = (state + 0x6d2b79f5) | 0;
+      let t = Math.imul(state ^ (state >>> 15), 1 | state);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    let checked = 0;
+    for (let scenario = 0; scenario < 120; scenario++) {
+      const weekly = random() < 0.5;
+      const count = 3 + Math.floor(random() * 10);
+      const startYear = 2019 + Math.floor(random() * 6);
+      const startMonth = Math.floor(random() * 12);
+      // 2024-01-01 is a Monday; weeks step from a Monday in that year.
+      const monday =
+        Date.UTC(2024, 0, 1) + Math.floor(random() * 40) * 7 * DAY_MS;
+      const instants = Array.from({length: count}, (_, i) =>
+        weekly
+          ? monday + i * 7 * DAY_MS
+          : Date.UTC(startYear, startMonth + i, 1),
+      );
+      const step: TimeStep = weekly ? WEEK : MONTH;
+      const cap =
+        random() < 0.3 ? 2 + Math.floor(random() * (count - 1)) : undefined;
+      const start = instants[0];
+      const end = instants[count - 1];
+      const length0 = 80 + random() * 700;
+      const inset0 = random() * 30;
+      const plan = (length: number, inset: number) =>
+        planTimeLabels(
+          byTime(instants, step, start, end, length, {
+            insetStart: inset,
+            insetEnd: 24,
+            maxTicks: cap,
+          }),
+        ).length;
+      const sweep = (sizes: [number, number][]) => {
+        let previous = -1;
+        for (const [length, inset] of sizes) {
+          const current = plan(length, inset);
+          if (previous >= 0 && current < previous) {
+            expect(
+              {scenario, length, inset, cap, previous, current},
+              'a label is lost only where the cap is full',
+            ).toMatchObject({previous: cap});
+          }
+          previous = current;
+          checked++;
+        }
+      };
+      sweep(Array.from({length: 40}, (_, i) => [length0, inset0 + i]));
+      sweep(Array.from({length: 40}, (_, i) => [length0 + i * 12, inset0]));
+    }
+    expect(checked).toBe(120 * 80);
+  });
+});

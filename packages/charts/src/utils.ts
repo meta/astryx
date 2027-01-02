@@ -9,6 +9,7 @@
 
 import type {ScaleBand} from 'd3-scale';
 import type {ChartScale} from './types';
+import {timeInstant, timeScaleInfo} from './timeScale';
 
 /** The padding an ordinary category band takes on each side, as a share of its step. */
 export const CATEGORY_PADDING = 0.2;
@@ -79,7 +80,8 @@ export function continuousXValue(raw: unknown): number {
 /**
  * Get the x pixel position for a datum using the chart's xKey and xScale.
  * For band scales, returns the center of the band. On a continuous scale, an
- * x without a position gives NaN.
+ * x without a position gives NaN. On a time axis, an x outside the Date range
+ * or an axis without a domain also gives NaN.
  */
 export function xPixel(
   d: Record<string, unknown>,
@@ -89,6 +91,11 @@ export function xPixel(
   const raw = d[xKey];
   if (isBandScale(xScale)) {
     return (xScale(String(raw)) ?? 0) + xScale.bandwidth() / 2;
+  }
+  const time = timeScaleInfo(xScale);
+  if (time) {
+    const instant = time.domain ? timeInstant(raw) : NaN;
+    return Number.isFinite(instant) ? xScale(instant) : NaN;
   }
   const value = continuousXValue(raw);
   return Number.isFinite(value) ? xScale(value) : NaN;

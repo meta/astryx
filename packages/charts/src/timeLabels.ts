@@ -423,6 +423,22 @@ export function planTimeLabels(input: TimeLabelInput): TimeLabel[] {
   const first = display[0];
   const last = display[display.length - 1];
   const interior = display.filter(index => index !== first && index !== last);
+
+  // An end that cannot fit alone drops only itself when two conditions hold.
+  // The other labels fit within the cap in their final wording. With every
+  // label printed, all of them fit apart from the dropped ends crossing the
+  // svg edge. Only printed labels count against the cap.
+  const omitted = [first, last].filter(index => !fitsAlone(index));
+  if (omitted.length > 0 && couldFit(display)) {
+    const kept = display.filter(index => !omitted.includes(index));
+    const labels = kept.length > 0 ? tryRetained(kept) : null;
+    if (
+      labels &&
+      fitsTogether(labelsFor(display), index => omitted.includes(index))
+    ) {
+      return labels;
+    }
+  }
   // Year steps longer than the window still count: a 5-year boundary can
   // fall inside a 4-year window. A step with no interior boundary drops out.
   const intervals = coarserSteps(step, 2 * DATE_RANGE_LIMIT);
