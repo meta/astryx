@@ -107,7 +107,8 @@ export interface HoverCardProps extends Pick<
    * - `auto`: focus on the trigger itself, or within a trigger that is
    *   focusable when focus arrives
    * - `always`: focus on the trigger or anything inside it
-   * - `never`: never on focus (for composite widgets)
+   * - `none`: no focus opens it (for composite widgets). The deprecated
+   *   `never` does the same. `astryx upgrade` rewrites it.
    *
    * @default 'auto'
    */
@@ -117,7 +118,8 @@ export interface HoverCardProps extends Pick<
    * What a tap does on a touch pointer, where there is no hover:
    * - `auto`: tap opens the card, unless the trigger performs an action of its
    *   own (a button, a link, a form control) — that tap belongs to the control
-   * - `tap`: tap always opens the card, even on a trigger that acts
+   * - `always`: tap always opens the card, even on a trigger that acts. The
+   *   deprecated `tap` does the same. `astryx upgrade` rewrites it.
    * - `none`: touch never opens the card
    *
    * @default 'auto'

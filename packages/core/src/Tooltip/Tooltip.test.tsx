@@ -719,7 +719,7 @@ describe('Tooltip', () => {
         <Tooltip
           content="Tooltip text"
           onOpenChange={onOpenChange}
-          touchTrigger="tap"
+          touchTrigger="always"
           delay={0}>
           <span>
             Name <input aria-label="Name" />
@@ -757,13 +757,13 @@ describe('Tooltip', () => {
       expect(onOpenChange).not.toHaveBeenCalledWith(true);
     });
 
-    it('opens on a tap of an action trigger when touchTrigger is "tap"', async () => {
+    it('opens on a tap of an action trigger when touchTrigger is "always"', async () => {
       const onOpenChange = vi.fn();
       render(
         <Tooltip
           content="What this metric means"
           onOpenChange={onOpenChange}
-          touchTrigger="tap"
+          touchTrigger="always"
           delay={0}>
           <button type="button">Info</button>
         </Tooltip>,
@@ -946,7 +946,7 @@ describe('Tooltip', () => {
         <Tooltip
           content="What this metric means"
           onOpenChange={onOpenChange}
-          touchTrigger="tap"
+          touchTrigger="always"
           delay={0}>
           <button type="button">Info</button>
         </Tooltip>,
@@ -1803,7 +1803,7 @@ describe('Tooltip surface press', () => {
 describe('Tooltip on every input (component:Tooltip FR5)', () => {
   /** An info-only trigger: a span, or a button. */
   function setup(
-    touchTrigger?: 'auto' | 'tap' | 'none',
+    touchTrigger?: 'auto' | 'always' | 'none',
     trigger: 'span' | 'button' = 'span',
   ) {
     const onOpenChange = vi.fn<(open: boolean) => void>();
@@ -1888,7 +1888,7 @@ describe('Tooltip on every input (component:Tooltip FR5)', () => {
 
   it.each([
     ['none', 'span', 'no tap opens it', false],
-    ['tap', 'button', 'every tap opens it', true],
+    ['always', 'button', 'every tap opens it', true],
   ] as const)(
     'touchTrigger="%s" on a %s decides: %s',
     async (touchTrigger, trigger, _, tapOpens) => {

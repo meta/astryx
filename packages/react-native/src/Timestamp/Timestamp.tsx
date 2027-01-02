@@ -9,7 +9,7 @@
  * @position feeds, lists, logs, audit records
  * RN/system control: none fits — no platform date label; `Intl` formats with the InternationalizationProvider
  *   locale (useStrings().locale). The words are the library's Text; the hover card is the library's Tooltip (a
- *   still tap opens it on touch, `touchTrigger="tap"`: the words have no tap of their own; a screen reader reads its
+ *   still tap opens it on touch, `touchTrigger="always"`: the words have no tap of their own; a screen reader reads its
  *   rows after the words). Copy: copyable card rows (`isCopyable`, and the default row) get a copy button in a trailing column only when a
  *   capabilities clipboard engine is available (useCopy); without one, rows stay read-only.
  * Composition: Text receives the base props (baseTarget root); Tooltip wraps it when there is a tooltip.
@@ -101,7 +101,7 @@ export function Timestamp({
   const content = <TimestampRows rows={rows} />;
   // Touch: a still tap opens the card (the words are not a control with a tap of their own); a pointer or focus as Tooltip does.
   return (
-    <Tooltip content={content} touchTrigger="tap">
+    <Tooltip content={content} touchTrigger="always">
       {text}
     </Tooltip>
   );

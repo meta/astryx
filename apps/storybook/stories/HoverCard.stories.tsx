@@ -35,9 +35,9 @@ const meta: Meta<typeof HoverCard> = {
     },
     touchTrigger: {
       control: 'select',
-      options: ['auto', 'tap', 'none'],
+      options: ['auto', 'always', 'none'],
       description:
-        'What a tap does where there is no hover: auto (tap unless the trigger acts), tap, or none',
+        'What a tap does where there is no hover: auto (tap unless the trigger acts), always, or none',
     },
   },
 };

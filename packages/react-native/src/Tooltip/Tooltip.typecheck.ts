@@ -4,6 +4,8 @@
 import type {TooltipProps} from './Tooltip';
 
 export const accepted: TooltipProps[] = [
+  // The deprecated aliases still compile: never is none, tap is always.
+  {content: 'Words', focusTrigger: 'never', touchTrigger: 'tap'},
   {content: 'Words', children: null},
   {},
   {
@@ -13,8 +15,8 @@ export const accepted: TooltipProps[] = [
     alignment: 'start',
     delay: 0,
     hideDelay: 100,
-    focusTrigger: 'never',
-    touchTrigger: 'tap',
+    focusTrigger: 'none',
+    touchTrigger: 'always',
     isEnabled: false,
     onOpenChange: (isOpen: boolean) => isOpen,
     isDefaultOpen: true,

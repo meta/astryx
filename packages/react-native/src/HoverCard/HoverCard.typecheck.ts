@@ -4,6 +4,8 @@
 import type {HoverCardProps} from './HoverCard';
 
 export const accepted: HoverCardProps[] = [
+  // The deprecated aliases still compile: never is none, tap is always.
+  {content: null, focusTrigger: 'never', touchTrigger: 'tap'},
   {content: null},
   {
     content: null,
@@ -12,8 +14,8 @@ export const accepted: HoverCardProps[] = [
     alignment: 'start',
     delay: 0,
     hideDelay: 0,
-    focusTrigger: 'never',
-    touchTrigger: 'tap',
+    focusTrigger: 'none',
+    touchTrigger: 'always',
     isEnabled: false,
     label: 'Profile',
     onOpenChange: (isOpen: boolean) => isOpen,

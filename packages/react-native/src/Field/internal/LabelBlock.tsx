@@ -61,7 +61,7 @@ function InfoTooltip({words}: {words: string}): React.JSX.Element {
   const ref = React.useRef<HostInstance>(null);
   useTargetAudit(ref, {component: 'Field', part: 'labelTooltip'});
   return (
-    <Tooltip content={words} touchTrigger="tap">
+    <Tooltip content={words} touchTrigger="always">
       <View ref={ref} style={s.infoTarget}>
         <SurroundingText color={s.infoIcon.color}>
           <Icon icon={FIELD_INFO_ICON} />

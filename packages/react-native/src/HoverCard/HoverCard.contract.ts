@@ -29,10 +29,20 @@ export interface HoverCardCoreProps extends AstryxSharedBaseProps {
   delay?: number;
   /** Hide delay in milliseconds. */
   hideDelay?: number;
-  /** When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. */
-  focusTrigger?: 'auto' | 'always' | 'never';
-  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. tap always opens. none never opens on touch. A tap-opened card is dismissed by a tap outside it. */
-  touchTrigger?: 'auto' | 'tap' | 'none';
+  /** When focus should open the hover card. auto opens when the trigger itself takes focus, or focus lands inside a trigger that is focusable at that moment, so a roving-tabindex member opens when the arrow keys reach it. always opens on focus on the trigger or inside it; none opens on no focus (the deprecated never does the same; astryx upgrade rewrites it). */
+  focusTrigger?:
+    | 'auto'
+    | 'always'
+    | 'none'
+    /** @deprecated Use `'none'`. `astryx upgrade` rewrites it. */
+    | 'never';
+  /** What a tap does where there is no hover. auto opens on tap unless the trigger performs an action of its own (a button, link, or form control), whose tap belongs to the control; an aria-disabled control performs none, so a tap on it opens its reason. always opens on every tap (the deprecated tap does the same; astryx upgrade rewrites it). none never opens on touch. A tap-opened card is dismissed by a tap outside it. */
+  touchTrigger?:
+    | 'auto'
+    | 'always'
+    | 'none'
+    /** @deprecated Use `'always'`. `astryx upgrade` rewrites it. */
+    | 'tap';
   /** Enables or disables the hover and focus triggers. */
   isEnabled?: boolean;
   /** Accessible name for the hover card popup. When provided, the popup is exposed as a named role="dialog"; when omitted, it falls back to role="group" (a group may validly be unnamed). */
@@ -68,13 +78,13 @@ export const HOVER_CARD_CONTRACT: ContractData = {
     focusTrigger: {
       kind: 'enum',
       required: false,
-      values: ['auto', 'always', 'never'],
+      values: ['auto', 'always', 'none'],
       default: 'auto',
     },
     touchTrigger: {
       kind: 'enum',
       required: false,
-      values: ['auto', 'tap', 'none'],
+      values: ['auto', 'always', 'none'],
       default: 'auto',
     },
     isEnabled: {kind: 'boolean', required: false, default: true},

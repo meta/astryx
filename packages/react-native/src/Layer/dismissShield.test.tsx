@@ -195,7 +195,7 @@ const OVERLAYS: ReadonlyArray<[string, Overlay]> = [
         <Tooltip
           id="tip"
           content="Saved two minutes ago"
-          touchTrigger="tap"
+          touchTrigger="always"
           onOpenChange={onOpenChange}>
           <Text>Saved</Text>
         </Tooltip>

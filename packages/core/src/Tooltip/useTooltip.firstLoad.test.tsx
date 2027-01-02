@@ -533,6 +533,25 @@ describe('useTooltip — first load', () => {
     expect(button).toHaveAccessibleDescription('Helpful text');
   });
 
+  it.each(['none', 'never'] as const)(
+    'loads no layer code for keyboard focus under focusTrigger="%s"',
+    async focusTrigger => {
+      rtl.render(<Harness focusTrigger={focusTrigger} />);
+      const button = trigger();
+      vi.spyOn(button, 'matches').mockImplementation((selector: string) =>
+        selector === ':focus-visible'
+          ? true
+          : HTMLElement.prototype.matches.call(button, selector),
+      );
+      rtl.act(() => {
+        button.focus();
+      });
+      await settleLoad();
+      expect(isTooltipLayerLoaded()).toBe(false);
+      expect(openTooltip()).toBeNull();
+    },
+  );
+
   it('loads on the first tap and shows in answer to it', async () => {
     rtl.render(<Harness touchTrigger="tap" />);
     rtl.fireEvent.pointerDown(trigger(), {pointerType: 'touch'});

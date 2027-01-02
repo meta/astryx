@@ -9,7 +9,17 @@
  */
 
 /** When focus on a trigger opens its layer. */
-export type TriggerFocusMode = 'auto' | 'always' | 'never';
+export type TriggerFocusMode = 'auto' | 'always' | 'none';
+
+/**
+ * The current value for `focusTrigger`: the deprecated `never` is `none`. A
+ * deprecated value warns only through its type, never at runtime.
+ */
+export function resolveFocusTrigger(
+  focusTrigger: TriggerFocusMode | 'never',
+): TriggerFocusMode {
+  return focusTrigger === 'never' ? 'none' : focusTrigger;
+}
 
 /** Whether `element` is in the tab order or naturally focusable. */
 export function isFocusableTrigger(element: HTMLElement): boolean {
@@ -57,7 +67,7 @@ export function isFocusOnTrigger(
   if (mode === 'always') {
     return true;
   }
-  if (mode === 'never') {
+  if (mode === 'none') {
     return false;
   }
   return trigger != null && (target === trigger || isFocusableTrigger(trigger));

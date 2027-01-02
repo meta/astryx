@@ -310,7 +310,7 @@ function HostedStatusDot({
   const ownsTap = useHostOwnsTap();
   const hoverTooltip = useTooltip({
     placement: 'above',
-    focusTrigger: 'never',
+    focusTrigger: 'none',
     ...(ownsTap ? {touchTrigger: 'none' as const} : {}),
   });
   const dotRef = useMergedRefs(callerRef, hoverTooltip.ref);

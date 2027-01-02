@@ -453,7 +453,7 @@ describe('Timestamp', () => {
     expect(flattenedStyle(row!)).toMatchObject({columnGap: a.tokens.space.s4});
   });
 
-  it('touch: the card opens with a still tap on the time (Tooltip touchTrigger tap), since the words have no tap of their own', () => {
+  it('touch: the card opens with a still tap on the time (Tooltip touchTrigger always), since the words have no tap of their own', () => {
     const {tree} = renderStamp(
       <Timestamp
         id="ts"
@@ -462,7 +462,7 @@ describe('Timestamp', () => {
         tooltipEntries={[{label: 'UTC', timezoneID: 'UTC'}]}
       />,
     );
-    expect(tree.root.findByType(Tooltip).props.touchTrigger).toBe('tap');
+    expect(tree.root.findByType(Tooltip).props.touchTrigger).toBe('always');
   });
 
   it('typography: type, size, colour and weight go to the library Text', () => {

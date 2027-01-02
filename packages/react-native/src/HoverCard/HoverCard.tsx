@@ -12,7 +12,7 @@
  *   floating surface in B04's layer.
  * Touch behaviour (declared, core `touchTrigger`): touch screens have no hover, so a tap is the trigger —
  *   `auto`: a tap opens it unless the trigger performs an action of its own (a press target inside claims the touch
- *   first through RN's bubbling responder, as Tooltip does); `tap`: always; `none`: never. A tap-opened card closes on
+ *   first through RN's bubbling responder, as Tooltip does); `always`: always; `none`: never. A tap-opened card closes on
  *   a tap outside it (under a LayerProvider) or a second tap on the trigger. A mouse/pen pointer opens it after
  *   `delay` and leaving the trigger and the card hides it after `hideDelay`; focus opens it per focusTrigger.
  * Screen readers: hover and the tap are gestures a screen-reader user cannot aim at hidden content, so while one
@@ -82,8 +82,8 @@ export function HoverCard({
   alignment = 'center',
   delay = DEFAULT_DELAY,
   hideDelay = DEFAULT_HIDE_DELAY,
-  focusTrigger = 'auto',
-  touchTrigger = 'auto',
+  focusTrigger: focusTriggerProp = 'auto',
+  touchTrigger: touchTriggerProp = 'auto',
   isEnabled = true,
   label,
   onOpenChange,
@@ -92,6 +92,9 @@ export function HoverCard({
   id,
   isHidden,
 }: HoverCardProps): React.JSX.Element {
+  // The deprecated `never` and `tap` mean `none` and `always`.
+  const focusTrigger = focusTriggerProp === 'never' ? 'none' : focusTriggerProp;
+  const touchTrigger = touchTriggerProp === 'tap' ? 'always' : touchTriggerProp;
   const inspectBase = {
     ...(id !== undefined ? {id} : null),
     ...(isHidden !== undefined ? {isHidden} : null),
@@ -207,7 +210,10 @@ export function HoverCard({
     if (t.moved) {
       return;
     }
-    if (!(touchTrigger === 'tap' || (touchTrigger === 'auto' && t.granted))) {
+    if (!(
+      touchTrigger === 'always' ||
+      (touchTrigger === 'auto' && t.granted)
+    )) {
       return;
     }
     if (t.wasOpen) {
@@ -280,7 +286,7 @@ export function HoverCard({
               hide();
             }
           },
-          ...(focusTrigger !== 'never'
+          ...(focusTrigger !== 'none'
             ? {
                 onFocus: () => {
                   setFocusShown(true);
@@ -329,7 +335,7 @@ export function HoverCard({
         </Text>
       ) : (
         <CentreTapContext.Provider
-          value={keepsCentreTap || (touchEnabled && touchTrigger === 'tap')}>
+          value={keepsCentreTap || (touchEnabled && touchTrigger === 'always')}>
           {children}
         </CentreTapContext.Provider>
       )}
