@@ -7,6 +7,7 @@
  * VoiceOver or TalkBack read or what a device keyboard does.
  */
 import React from 'react';
+import {Keyboard, TextInput as RNTextInput, View} from 'react-native';
 import {act} from 'react-test-renderer';
 import type {ReactTestInstance} from 'react-test-renderer';
 import {expectAccessible} from '../../test/a11y';
@@ -253,4 +254,68 @@ describe('DateTimeInput on touch: the date half opens the picker', () => {
     settle();
     expect(dayButtons(tree.root).length).toBeGreaterThan(0);
   });
+});
+
+describe('DateInput on touch: a text field focused before the picker opens', () => {
+  // As React Native's: Keyboard.dismiss() blurs the focused TextInput. A stand-in that tracks the focus: on iOS a
+  // presented sheet gives its opener's first responder back as it closes, so a field still focused there takes the
+  // keyboard again (what a device does is checked on device rows).
+  let focusedField: {blur: () => void} | null = null;
+  beforeEach(() => {
+    focusedField = null;
+    jest.spyOn(Keyboard, 'dismiss').mockImplementation(() => {
+      focusedField?.blur();
+      focusedField = null;
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  const titleRef = React.createRef<React.ComponentRef<typeof RNTextInput>>();
+  function Form({presentation}: {presentation?: 'popover' | undefined}) {
+    return (
+      <View>
+        <RNTextInput ref={titleRef} testID="title" />
+        <DateInput
+          id="d"
+          label="Starts"
+          value="2026-03-21"
+          onChange={() => undefined}
+          {...(presentation !== undefined ? {presentation} : null)}
+        />
+      </View>
+    );
+  }
+
+  it.each([
+    ['bottom sheet', undefined],
+    ['popover', 'popover' as const],
+  ])(
+    '%s: opening ends the text field’s focus; closing returns focus to the date field and focuses no text field',
+    (_, presentation) => {
+      const tree = renderWithTheme(<Form presentation={presentation} />);
+      const blur = jest.fn();
+      // React Native's TextInput mock shares one focus mock between instances: count from here.
+      const focus = jest.spyOn(titleRef.current!, 'focus');
+      focus.mockClear();
+      // The person typed a title: that field has the focus (and the keyboard).
+      focusedField = {blur};
+      press(findByTestID(tree.root, 'd'));
+      settle();
+      expect(dayButtons(tree.root).length).toBeGreaterThan(0);
+      expect(blur).toHaveBeenCalledTimes(1);
+      expect(focusedField).toBeNull();
+      press(
+        dayButtons(tree.root).find(node =>
+          /^Wednesday, March 25, 2026/.test(node.props.accessibilityLabel),
+        )!,
+      );
+      settle();
+      expect(dayButtons(tree.root)).toHaveLength(0);
+      expect(focus).not.toHaveBeenCalled();
+      const focused = fakeAccessibilityInfo.focused as Array<{
+        props?: {testID?: string};
+      }>;
+      expect(focused[focused.length - 1]?.props?.testID).toBe('d');
+    },
+  );
 });

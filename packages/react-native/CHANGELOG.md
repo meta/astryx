@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Closing a `DateInput` (or `DateTimeInput` date) calendar no longer brings the keyboard back over another field.**
+  On iOS, a text field that still had the focus when the field opened its bottom-sheet calendar (a title typed just
+  before) took the focus and the keyboard again as the calendar closed, because a closing sheet gives its opener's
+  first responder back. Opening the calendar (bottom sheet or popover, touch or typed field) now ends any text field's
+  focus, so focus returns to the date field that opened it and no keyboard comes up. The popover calendar now hides
+  the keyboard as it opens. `DateRangeInput` is unchanged. No app change is needed.
 - **On a phone, a date field's bottom-sheet calendar never covers its field.** When `DateInput` (and the date of
   `DateTimeInput`) opens its calendar in the bottom sheet and the sheet would cover the field, the screen's scroll view
   moves the field up so it sits above the sheet's top, by only as much as needed, and moves back when the sheet closes. A
