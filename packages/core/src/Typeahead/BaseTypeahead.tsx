@@ -38,7 +38,7 @@ import * as stylex from '@stylexjs/stylex';
 import {InteractiveHostContext} from '../internal/interactiveHost';
 import {BaseTypeaheadFocusContext} from './BaseTypeaheadFocusContext';
 import {OpeningQueryContext} from './OpeningQueryContext';
-import {useBusyIndicatorLane} from './busyIndicatorLane';
+import {InputBusyContext, useBusyIndicatorLane} from './busyIndicatorLane';
 import {useTrailingKeyDown} from './trailingKeyDown';
 import {
   CommittedChoicesKeyContext,
@@ -890,6 +890,11 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
   // A wrapper that owns the inline-end lane subscribes through context; see
   // busyIndicatorLane.tsx for why this is not a prop.
   const busyLane = useBusyIndicatorLane();
+  // The wrapper's half of busy: its field value resolving or being saved
+  // (`isLoading`, or a `changeAction` proposal `value` has not accepted). It
+  // reaches only the combobox's `aria-busy` below; the search lifecycle never
+  // reads it.
+  const isInputBusy = use(InputBusyContext);
   // Without a wrapper that took the indicator over, this input announces each
   // search's busy start; its Spinner stays named but is not a live region.
   const settleBusyAnnouncement = useBusyAnnouncement(
@@ -2599,7 +2604,7 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
             : undefined
         }
         aria-autocomplete="list"
-        aria-busy={isLoading || undefined}
+        aria-busy={isLoading || isInputBusy || undefined}
         aria-describedby={inputAriaDescribedBy}
         aria-label={label ?? nativeAriaLabel}
         aria-labelledby={inputAriaLabelledBy}
@@ -2667,10 +2672,13 @@ export const BaseTypeahead = function BaseTypeahead<T extends SearchableItem>({
         </span>
       )}
       {popover.render(
-        // The committed values and the opening query belong to this field. A
-        // field rendered in its menu has its own, so it does not read them.
+        // The committed values, the opening query and the value busy state
+        // belong to this field. A field rendered in its menu has its own, so
+        // it does not read them.
         <CommittedChoicesKeyContext value={undefined}>
-          <OpeningQueryContext value={null}>{menuContent}</OpeningQueryContext>
+          <OpeningQueryContext value={null}>
+            <InputBusyContext value={false}>{menuContent}</InputBusyContext>
+          </OpeningQueryContext>
         </CommittedChoicesKeyContext>,
         {
           placement: 'below',
