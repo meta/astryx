@@ -12,6 +12,8 @@ import {
   TableSelectionToolbar,
   useTableSelection,
   useTableSelectionState,
+  useTableSingleSelection,
+  tableAccessibilityGrid,
 } from '@astryxdesign/core/Table';
 import type {TableColumn, TableSelectionState} from '@astryxdesign/core/Table';
 import {
@@ -225,6 +227,62 @@ export const DisabledRows: Story = {
       </div>
     );
   },
+};
+
+/**
+ * `useTableSingleSelection` with `selectionMode: 'single'` lets a person choose
+ * exactly one row. Each selectable row shows a radio; the radios form one
+ * group. By default Tab reaches the group once and arrows choose. With a
+ * grid, arrows move focus and Space chooses the focused radio.
+ * Diana's row is locked: its radio stays focusable, and an arrow onto it moves
+ * only the focus.
+ */
+function ReviewerSingleSelection({isGrid = false}: {isGrid?: boolean}) {
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+
+  const {selectionConfig} = useTableSelectionState<User>({
+    data: users,
+    idKey: 'id',
+    selectedKeys,
+    setSelectedKeys,
+    getIsItemEnabled: item => !item.isLocked,
+    selectionMode: 'single',
+  });
+  const selectionPlugin = useTableSingleSelection<User>({
+    ...selectionConfig,
+    getRowLabel: item => item.name,
+  });
+
+  return (
+    <Table
+      aria-label="Reviewers"
+      accessibility={isGrid ? tableAccessibilityGrid : undefined}
+      data={users}
+      columns={columns}
+      idKey="id"
+      plugins={{selection: selectionPlugin}}
+    />
+  );
+}
+
+export const SingleSelectionGrid: Story = {
+  render: () => <ReviewerSingleSelection isGrid />,
+};
+
+export const SingleSelection: Story = {
+  render: () => <ReviewerSingleSelection />,
+};
+
+/**
+ * Inside a form, the radios stay one group: none of them belongs to the form,
+ * so a locked row's radio is not split off into a group of its own.
+ */
+export const SingleSelectionInForm: Story = {
+  render: () => (
+    <form aria-label="Choose a reviewer">
+      <ReviewerSingleSelection />
+    </form>
+  ),
 };
 
 export const Compact: Story = {

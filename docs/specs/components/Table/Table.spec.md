@@ -286,6 +286,83 @@ Consumer data, columns, props, module signatures and usage remain documented in
 
 Not listed: the other props; the consumer docs stay the reference for them.
 
+### `useTableSingleSelection`
+
+#### Inputs
+
+<!-- prettier-ignore -->
+| Input | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `config` | `UseTableSingleSelectionConfig<T>`, with `T extends Record<string, unknown>` | required | Where selection state comes from and which rows offer a radio | none | new pattern: DEC-7, a separate hook that uses the selection config without requiring bulk-selection callbacks or a mode; its type name follows `UseTableSelectionConfig` |
+| `config.getIsItemSelected` | `(item: T) => boolean` | required | Whether the row is selected | returning callback | precedent: `useTableSelection.getIsItemSelected`, same type and meaning |
+| `config.onSelectItem` | `(event: {item: T; isSelected: boolean}) => void` | required | How to apply a row choice; the hook sends `isSelected: true` | none | precedent: `useTableSelection.onSelectItem`, same type; a radio chooses but does not toggle off (FR6) |
+| `config.getIsItemSelectable` | `(item: T) => boolean` | `() => true` | Whether the row has a selection radio | returning callback | precedent: `useTableSelection.getIsItemSelectable`, same type and default, applied to radios (FR6) |
+| `config.getIsItemEnabled` | `(item: T) => boolean` | `() => true` | Whether the row's radio can be chosen; a disabled radio can still take focus | returning callback | precedent: `useTableSelection.getIsItemEnabled`, same type and default, applied to radios (FR6) |
+| `config.getRowLabel` | `(item: T) => string` | omitted; uses the generic row name | The row label used to name its radio | returning callback | precedent: `useTableSelection.getRowLabel`, same type and default, applied to radios (FR6) |
+| `config.hasRowHighlight` | `boolean` | `true` | Whether a selected row gets the selection wash; row selection state still applies | none | precedent: `useTableSelection.hasRowHighlight`, same type, default and meaning |
+| `config.onSelectAll` | `(event: {isAllSelected: boolean}) => void` | omitted; no action | Nothing in single selection; accepts an existing config and never calls this callback | none | precedent: `useTableSelection.onSelectAll`, same type; optional and unused here (DEC-7, FR6) |
+| `config.getIsAllSelected` | `() => boolean` | omitted; never all | Nothing in single selection; accepts an existing config and never calls this callback | none | precedent: `useTableSelection.getIsAllSelected`, same type; optional and unused here (DEC-7, FR6) |
+| `config.getIsIndeterminate` | `() => boolean` | omitted; never indeterminate | Nothing in single selection; accepts an existing config and never calls this callback | none | precedent: `useTableSelection.getIsIndeterminate`, same type; unused here (DEC-7, FR6) |
+
+#### Returns
+
+| Member       | Type             | Meaning                                                                                                           |
+| ------------ | ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Return value | `TablePlugin<T>` | Adds a radio per selectable body row and no select-all control; uses Table's selection state and row paint (FR6). |
+
+Effects: uses the selection store and its cleanup described for
+`useTableSelection`. Each Table mount scopes its radio group to that Table.
+The scope is removed on unmount; the radio hook adds no external subscription.
+
+### `useTableSelectionState`
+
+#### Inputs
+
+<!-- prettier-ignore -->
+| Input | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `config.selectionMode` | `TableSelectionMode` (`'multiple' \| 'single'`) | `'multiple'` | Whether a choice replaces the controlled set (`'single'`) or changes membership in it (`'multiple'`) | none | new pattern: DEC-7; adds the single choice rule without changing the default (FR6, API INV3) |
+
+Not listed: `data`, `idKey`, `getIsItemSelectable`, `getIsItemEnabled`,
+`selectedKeys`, `setSelectedKeys`; the consumer docs stay the reference for them.
+
+#### Returns
+
+| Member            | Type                         | Meaning                                                                                    |
+| ----------------- | ---------------------------- | ------------------------------------------------------------------------------------------ |
+| `selectionConfig` | `UseTableSelectionConfig<T>` | Controlled selection callbacks and the resolved mode, for the matching selection hook.     |
+| `selectionState`  | `TableSelectionState`        | The complete controlled keys, count and presence of selection, with an action to clear it. |
+
+Effects: warns in development after a commit when single mode receives more
+than one controlled key (FR6). It does not change those keys, and the diagnostic
+has no cleanup.
+
+### `useTableSelection`
+
+#### Inputs
+
+<!-- prettier-ignore -->
+| Input | Type | Default | The caller decides | Needs | Basis |
+| --- | --- | --- | --- | --- | --- |
+| `config.selectionMode` | `TableSelectionMode` (`'multiple' \| 'single'`) | `'multiple'` | Which mode the config represents; `'single'` warns in development and does not replace the checkboxes | none | convention: FR6 and the Selection mode concept row; a single-mode config draws checkboxes and warns once in development |
+
+Not listed: `getIsItemSelected`, `onSelectItem`, `onSelectAll`,
+`getIsAllSelected`, `getIsIndeterminate`, `getIsItemSelectable`,
+`getIsItemEnabled`, `getRowLabel`, `hasRowHighlight`; the consumer docs stay the
+reference for them.
+
+#### Returns
+
+| Member       | Type             | Meaning                                                                     |
+| ------------ | ---------------- | --------------------------------------------------------------------------- |
+| Return value | `TablePlugin<T>` | Adds checkbox selection controls, selection row state, and row paint (FR6). |
+
+Effects: notifies selection-store subscribers after each commit and warns in
+development if the checkbox hook receives a single-mode config. The
+notification and warning need no cleanup. Controls unsubscribe when they
+unmount. A row unsubscribes and removes its selection paint contribution when
+its ref detaches; a disconnected row also cleans up when next notified.
+
 ## Behavioral and layout contract
 
 | ID   | Invariant                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Basis                                                                                                                                                                                          | Evidence state                                                                                                                                                                       |
@@ -326,6 +403,32 @@ Not listed: the other props; the consumer docs stay the reference for them.
 | FR37 | A sortable column's `sortable.buttonDataAttributes` (`TableSortButtonDataAttributes`, `data-*` keys only) puts its attributes on that column's Sort control (FR5). The Sort control's name, description, press handling and the attributes Button reflects on it (`data-variant`, `data-size`, `data-elevation`, and the press marker `data-astryx-pressable`) stay its own; a caller's attribute with one of those names, or any other name in the `data-astryx-*` namespace, is dropped.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | DEC-14; `architecture:public-component-api` INV4, INV5 (the `data-*` carve-out in INV18)                                                                                                       | Current source, docs, and tests                                                                                                                                                      |
 | FR38 | A Table's Header and Footer sections stick only through `Table.sticky`, which takes the capability `module:Table/useTableSticky` returns and owns where and how they stick (its FR1–FR8); a Table without it loads none of that code. Without it they stay in flow and look and layer as before, with either value of `isScrollable`. Every header row, group header rows (FR28) included, sticks as one Header section. A data-mode Table has no Footer section (FR2), so only its header can stick.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | DEC-13, DEC-16; `module:Table/useTableSticky`; `spec:AST-025` FR10, FR11                                                                                                                       | Specified; release verification required                                                                                                                                             |
 | FR39 | With the default `isScrollable`, the Table renders its Scroll region as FR1 and FR19 say: wide columns scroll inline inside it, and the rows scroll with the page or pane around the Table, except that a data-mode Table given a rows capability scrolls them in its block viewport (FR19). When a Stack, flex or grid layout gives a Table whose columns overflow less height than its rows need, the Scroll region also scrolls the rows, so none are cut off past its height; it adds no minimum height, and a Table whose columns fit keeps the height of all its rows. With `Table.sticky` on, the Scroll region also scrolls the rows of a Table whose columns fit when such a layout squeezes it, with a `min-height` of 96 px while the body has three or more rows, so a squeezed Table never collapses and a short one keeps its own height; a Table in a plain block container is never squeezed. No state, Effect or observer decides it. `isScrollable={false}` renders no Scroll region: the Table is no scroll container on either axis (`overflow: visible`), takes no Tab stop or region role, and a scrolling pane or the page around it scrolls its rows and columns; inside a pane that scrolls both axes, such as `component:ScrollableArea` with `axis="both"`, the Table is as wide as its columns (`width: max-content; min-width: 100%`), and a rows or columns capability renders every row or column. The box around the `<table>` keeps an inline `overflow: visible`, an exception to `architecture:component-style-authoring` INV1, because a page rule outside every cascade layer, such as `overflow-x: auto` on every table's parent, beats any StyleX class and would make that box a scroll container, so the header would stop sticking to the pane. With `Table.sticky`, `isScrollable={false}` keeps a wide Table's header stuck to the page or pane in every browser (`module:Table/useTableSticky` FR8 limit). Row windowing (`module:Table/useTableRowsVirtualization`), FR19's intersection roots and the window's measurement use the Table's block viewport: the part of its scrollport that the Table's body covers, less a stuck header and footer. `initialViewportHeight` seeds the first window. Table has no height prop; it measures the height layout gives it.                                                                                                                                                                                                                                                                                                                                                                                     | DEC-13, DEC-16; `spec:AST-025` FR10, FR19; `architecture:list-windowing` INV4                                                                                                                  | Specified; release verification required                                                                                                                                             |
+
+### Structure
+
+<!-- prettier-ignore -->
+| Part | Inside | Present when | Layout it controls |
+| --- | --- | --- | --- |
+| Table | Scroll region | The Table renders | The table grid, shared column widths, and section order |
+| Scroll region | none | The Table renders; the caller can supply its wrapper (FR1) | The Table viewport and overflow on its applicable axes (FR1, FR19, FR39) |
+| Header section | Table | Data-driven columns are present, or children mode supplies a Header section | Places Column header cells above the Body section; sticks as FR38 specifies |
+| Column header cell | Row in the Header section | Table renders a column header slot for the rendered column, or children mode supplies a Column header cell | Places its label and header controls within the column |
+| Group header cell | Group header Row in the Header section | `useTableHeaderGroups` renders an adjacent run with a group at that level (FR28–FR31) | Spans the run above its Column header cells |
+| Group filler cell | Group header Row in the Header section | `useTableHeaderGroups` renders a run with no group at that level (FR28–FR31) | Spans that run to keep the row aligned with its Column header cells |
+| Sort control | Column header cell | A column is sortable and the sort plugin renders its control | none; the Column header cell places it beside the label |
+| Sort indicator glyph | Sort control | The Sort control draws an icon for the current direction | none |
+| Sort priority | Column header cell, beside the Sort control | Several columns are sorted and this column is one of them | none |
+| Selection control | Column header cell or Cell of the selection column | `useTableSelection` renders the header checkbox or a selectable body row's checkbox | none; the selection column owns the width and the cell places the control |
+| Selection radio | Cell of the selection column | `useTableSingleSelection` renders a selectable body row | none |
+| Body section | Table | Data-driven mode renders the body, or children mode supplies a Body section | Places body rows, empty or loading content, and detail rows below the Header section |
+| Placeholder row | Body section | Table displays placeholders while the first rows load (FR27) | Keeps one placeholder cell aligned to each mounted column and keeps the column-window gaps |
+| Row | Header section, Body section, or Footer section | Table mounts a data row or a header row, or children mode supplies a Row | Places its cells across the table grid |
+| Cell | Row in the Body section or Footer section | Table mounts a value cell, or children mode supplies a Cell | Places its content inside the column |
+| Default empty state | Cell in the Body section | The data is empty, the default empty state is enabled and not replaced, and initial loading does not suppress it (FR8, FR22, FR27) | none; the empty-state Cell spans the columns |
+| Expansion control | Leading Cell of a body Row | The row expansion plugin offers an expansion control for the row (FR7) | none |
+| Expansion glyph | Expansion control | The expansion control draws its glyph (FR7) | none |
+| Expanded detail panel | Body section, after the expanded Row | The row expansion plugin renders its expanded detail content | Spans the columns in a separate row |
+| Footer section | Table | Children mode supplies a Footer section | Places its rows after the Body section; sticks as FR38 specifies |
 
 ### Current evidence and gaps
 
@@ -485,6 +588,7 @@ stuck sections keep their native roles and header scope.
 | Sort indicator glyph  | Shows the current sort direction through Icon; absent when the `table-sort-indicator` slot resolves to no icon.                                                                   | `component:Icon`               | Supporting     | FR5                     |
 | Sort priority         | Shows a column's position in active multi-sort order.                                                                                                                             | Current source and public docs | Supporting     | FR5                     |
 | Selection control     | Selects all eligible rows or one eligible row through CheckboxInput, in multiple mode (FR6).                                                                                      | `component:CheckboxInput`      | Prominent      | FR6                     |
+| Selection radio       | Selects one eligible row through a native radio the radio indicator draws.                                                                                                        | `component:Indicator`          | Prominent      | FR6                     |
 | Body section          | Groups data, empty-state, placeholder, and expanded-detail rows.                                                                                                                  | Current source and public docs | Supporting     | FR2-FR4, FR7, FR8, FR27 |
 | Placeholder row       | Shows a Skeleton line in each mounted column, hidden from assistive technology, while the first rows load.                                                                        | `component:Skeleton`           | Supporting     | FR27                    |
 | Row                   | Groups standard header, body, or footer cells.                                                                                                                                    | Current source and public docs | Supporting     | FR2-FR4, FR6            |
@@ -525,6 +629,9 @@ stuck sections keep their native roles and header scope.
       "owner": "component:CheckboxInput",
       "target": "checkbox-input"
     }
+  },
+  "Selection radio": {
+    "delegatesTo": {"owner": "component:Indicator", "target": "radio-indicator"}
   },
   "Body section": {"target": "table-body"},
   "Row": {"target": "table-row"},
