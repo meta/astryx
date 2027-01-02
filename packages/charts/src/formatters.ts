@@ -328,9 +328,10 @@ export function percent(value: unknown, locale: Locale): string | undefined {
  * string (ISO 8601, RFC 2822, …). Returns an invalid Date for anything else so
  * callers can pass the original value through unchanged.
  *
- * Date-only ISO strings (`YYYY-MM-DD`) are constructed at local midnight rather
- * than the spec's UTC midnight, so the calendar day survives local formatting
- * in negative-offset timezones (`"2024-01-05"` stays "Jan 5", not "Jan 4").
+ * Date-only ISO strings (`YYYY-MM-DD`, and `YYYY-MM` for the first of that
+ * month) are constructed at local midnight rather than the spec's UTC midnight,
+ * so the calendar day survives local formatting in negative-offset timezones
+ * (`"2024-01-05"` stays "Jan 5", not "Jan 4").
  */
 function toDate(value: unknown): Date {
   if (value instanceof Date) {
@@ -344,11 +345,11 @@ function toDate(value: unknown): Date {
     if (s === '') {
       return new Date(NaN);
     }
-    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    const dateOnly = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(s);
     if (dateOnly) {
       const year = Number(dateOnly[1]);
       const month = Number(dateOnly[2]);
-      const day = Number(dateOnly[3]);
+      const day = dateOnly[3] === undefined ? 1 : Number(dateOnly[3]);
       const local = new Date(year, month - 1, day);
       // Reject out-of-range parts (e.g. "2024-02-31") that the Date constructor
       // would otherwise silently roll into a different day; treat them as
