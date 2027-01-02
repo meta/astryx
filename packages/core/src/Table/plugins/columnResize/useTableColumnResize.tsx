@@ -100,7 +100,11 @@ export interface UseTableColumnResizeConfig {
   minWidth?: number;
 
   /**
-   * Global maximum column width in pixels during resize.
+   * Global maximum column width in pixels during resize. Resizing a column
+   * wider stops at it. A width-less or proportional column that starts the
+   * resize wider can be resized freely until it is narrowed to it or below; a
+   * pixel column snaps to it. The column beside the one resized is not limited
+   * by it.
    * @default Infinity (no max)
    */
   maxWidth?: number;
@@ -185,8 +189,10 @@ function isProportionalColumn(colWidth: ColumnWidth | undefined): boolean {
  * all others stay at their snapshot values. The last column gets the
  * remainder (tableWidth - sum of others).
  *
- * Every width is clamped to its column's min. This is the single source
- * of truth for column widths during drag — no other code path should
+ * A resize never takes a column below its minimum. It widens the dragged
+ * column past its maximum only when that column starts past it; the neighbor
+ * and the last column take what the resize leaves, past the maximum if need be. This is the single
+ * source of truth for column widths during drag — no other code path should
  * compute widths independently.
  */
 function computeColumnWidths(drag: DragState, delta: number): number[] {
@@ -199,7 +205,17 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
     const neighbor = snapshots[neighborIndex];
     const self = snapshots[resizeIndex];
 
-    const maxDelta = neighbor.initialWidth - neighbor.minWidth;
+    // The delta moves width between two columns. Only the column whose own
+    // boundary is dragged stops at its maximum, and only when it starts the
+    // drag at or under it: a column the layout already made wider stays free
+    // until it is narrowed below the maximum. The neighbor is never limited by
+    // the maximum, so a boundary can always move at least one way.
+    const maxDelta = Math.min(
+      neighbor.initialWidth - neighbor.minWidth,
+      self.initialWidth > self.maxWidth
+        ? Infinity
+        : self.maxWidth - self.initialWidth,
+    );
     const minDelta = self.minWidth - self.initialWidth;
     const clampedDelta = Math.max(minDelta, Math.min(delta, maxDelta));
 
