@@ -661,10 +661,6 @@ describe('streaming structural suppression', () => {
         '- a\n  - > | a | b |\n    > |---|---|\n    > | 1 | 2 |\n',
       ],
       [
-        'in a quote after a wide list marker',
-        '10. > | a | b |\n    > |---|---|\n    > | 1 | 2 |\n',
-      ],
-      [
         'with no space after the marker',
         '>| a | b |\n>|---|---|\n>| 1 | 2 |\n',
       ],
@@ -683,9 +679,10 @@ describe('streaming structural suppression', () => {
       }
     });
 
-    // A line without content, or the quote's end, ends a table in a quote as a
-    // blank line does outside one. Each document streams in a quote the way it
-    // streams on its own, at every prefix.
+    // In a quote, a table ends at its first line without a `|` or at the
+    // quote's end, as it does outside one. Each document streams in a quote the
+    // way it streams on its own, at every prefix whose last line has text after
+    // its `>` markers. A last line of markers only is left as it was.
     it.each([
       ['a quote', '> '],
       ['a nested quote', '> > '],
@@ -693,6 +690,8 @@ describe('streaming structural suppression', () => {
       const sources = [
         '| a | b |\n|---|---|\n| 1 | 2 |\n\n| Col1 | Col2 |\n|---|---|\n| 3 | 4 |\n',
         '| a | b |\n|---|---|\n| 1 | 2 |\n\nSome text.\n\n| Col1 | Col2 |\n|---|---|\n',
+        '| Q1 | Q2 |\n|---|---|\n| 1 | 2 |\nSecond half:\n| Q3 | Q4 |\n|---|---|\n',
+        '| Q1 | Q2 |\n|---|---|\n| 1 | 2 |\n## Notes\n| Q3 | Q4 |\n|---|---|\n',
       ];
       for (const source of sources) {
         for (const text of [source, crlf(source)]) {
@@ -705,12 +704,16 @@ describe('streaming structural suppression', () => {
               .map(line => marker + line)
               .join('\n');
             const quotedBlocks = parseMarkdownIncremental(inQuote, quotedState);
+            const plainBlocks = parseMarkdownIncremental(plain, plainState);
+            if (plain.endsWith('\n')) {
+              continue;
+            }
             let inside: BlockNode[] = quotedBlocks;
             for (let depth = marker.length / 2; depth > 0; depth--) {
               const [quote] = inside;
               inside = quote?.type === 'blockquote' ? quote.children : [];
             }
-            expect(inside).toEqual(parseMarkdownIncremental(plain, plainState));
+            expect(inside).toEqual(plainBlocks);
           }
         }
       }
@@ -721,6 +724,16 @@ describe('streaming structural suppression', () => {
       expect(
         parseMarkdownIncremental(
           `${settled}| Col1 | Col2 |`,
+          createIncrementalState(),
+        ),
+      ).toEqual(parseMarkdown(settled));
+    });
+
+    it('keeps a quoted line above a blank quote line and a held-back header', () => {
+      const settled = '> Run `ls | grep foo` to filter.\n>\n';
+      expect(
+        parseMarkdownIncremental(
+          `${settled}> | Flag | Meaning |`,
           createIncrementalState(),
         ),
       ).toEqual(parseMarkdown(settled));

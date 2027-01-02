@@ -4717,22 +4717,23 @@ function trimUnsettledStructural(text: string): string {
   // never held back — holding it back blanks the text while it streams.
   const holdsBack = (index: number) => {
     const line = lines[index];
-    if (!hasUnescapedPipe(line.trim()) || isTableSeparator(quoted(line).row)) {
+    const {row, depth} = quoted(line);
+    if (!hasUnescapedPipe(line.trim()) || isTableSeparator(row)) {
       return false;
     }
     // Is there a separator above that would make this part of an established
     // table? Walk up to find header+separator pair. The header test mirrors
     // the block parser's own `includes('|')`, which accepts an escaped-only
-    // header line once its separator arrives. A line without content, or a
-    // line at another quote depth, ends a table, so a separator above it
-    // belongs to an earlier table.
-    const {depth} = quoted(line);
+    // header line once its separator arrives. A table ends at its first line
+    // without a `|`, as the block parser reads it, and in a quote at another
+    // quote depth.
     for (let i = index - 1; i >= 1; i--) {
       const above = quoted(lines[i]);
-      if (above.depth !== depth || above.row.trim() === '') {
+      if (!above.row.includes('|') || (depth > 0 && above.depth !== depth)) {
         return true;
       }
-      if (isTableSeparator(above.row) && lines[i - 1].includes('|')) {
+      const separator = depth > 0 ? above.row : lines[i];
+      if (isTableSeparator(separator) && lines[i - 1].includes('|')) {
         return false;
       }
     }
@@ -4756,17 +4757,6 @@ function trimUnsettledStructural(text: string): string {
       continue;
     }
 
-    // A quote line with only its `>` markers starts the next quoted line, so
-    // a header held back above it stays held back.
-    if (
-      quoted(last).row.trim() === '' &&
-      lines.length > 1 &&
-      holdsBack(lines.length - 2)
-    ) {
-      lines.pop();
-      continue;
-    }
-
     // Lone pipe line — could be a table header waiting for separator
     if (holdsBack(lines.length - 1)) {
       lines.pop();
@@ -4775,7 +4765,14 @@ function trimUnsettledStructural(text: string): string {
 
     // Separator line without a header above it
     if (isTableSeparator(quoted(last).row)) {
-      if (lines.length < 2 || !lines[lines.length - 2].includes('|')) {
+      // In a quote, the header must be a row of the same quote.
+      const above = lines.length < 2 ? null : quoted(lines[lines.length - 2]);
+      const {depth} = quoted(last);
+      if (
+        above == null ||
+        !above.row.includes('|') ||
+        (depth > 0 && above.depth !== depth)
+      ) {
         lines.pop();
         continue;
       }
