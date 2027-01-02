@@ -57,6 +57,12 @@ export const docs = {
       default: 'true',
     },
     {
+      name: 'startContent',
+      type: 'ReactNode',
+      description:
+        'Extra items at the start of the toolbar, before the undo and redo controls and a divider, such as an AI or insert control the editor puts first. A button, link, input or element with a tabindex joins the toolbar roving tab stop, so the arrow keys reach it; a select, textarea or editable region keeps its own Tab stop.',
+    },
+    {
       name: 'endContent',
       type: 'ReactNode',
       description:
