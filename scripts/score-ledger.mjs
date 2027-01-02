@@ -1053,7 +1053,7 @@ export function adoptCallerHooks(repoDir, callerDir = process.cwd()) {
     '--get',
     'core.hooksPath',
   );
-  const hooks = caller.ok ? caller.out : '';
+  const hooks = caller.ok ? path.normalize(caller.out) : '';
   let adopt = null;
   if (hooks && path.isAbsolute(hooks)) {
     try {
@@ -1123,7 +1123,34 @@ function unifiedDiff(before, after, label) {
     } catch (e) {
       // `diff` exits 1 when the files differ. That is the expected path.
       if (e.status === 1) return String(e.stdout);
-      throw e;
+      if (e?.code !== 'ENOENT') throw e;
+    }
+
+    try {
+      execFileSync(
+        'git',
+        [
+          'diff',
+          '--no-index',
+          '--no-ext-diff',
+          '--no-color',
+          '--unified=3',
+          '--',
+          a,
+          b,
+        ],
+        {
+          encoding: 'utf8',
+        },
+      );
+      return '';
+    } catch (e) {
+      if (e?.status !== 1) throw e;
+      const out = String(e.stdout ?? '');
+      return out
+        .slice(Math.max(0, out.search(/^--- /m)))
+        .replace(/^--- .+$/m, `--- a/${label}`)
+        .replace(/^\+\+\+ .+$/m, `+++ b/${label}`);
     }
   } finally {
     fs.rmSync(dir, {recursive: true, force: true});
@@ -1163,7 +1190,9 @@ function commitAndPush(dir, file, apply, {attempts = 2} = {}) {
   const root = fs.realpathSync(dir);
   const target = fs.realpathSync(file);
   requireGitIdentity(root);
-  const rel = path.relative(root, target) || path.basename(target);
+  const rel = (path.relative(root, target) || path.basename(target))
+    .split(path.sep)
+    .join('/');
   let lastFailure = null;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
@@ -1174,8 +1203,8 @@ function commitAndPush(dir, file, apply, {attempts = 2} = {}) {
     // column is whitespace for an unstaged edit, and trimming it shifts the
     // path. Ask for paths directly instead.
     const dirtyOthers = [
-      ...git(root, 'diff', '--name-only', 'HEAD').split('\n'),
-      ...git(root, 'ls-files', '--others', '--exclude-standard').split('\n'),
+      ...git(root, 'diff', '--name-only', 'HEAD').split(/\r?\n/),
+      ...git(root, 'ls-files', '--others', '--exclude-standard').split(/\r?\n/),
     ]
       .filter(Boolean)
       .filter(p => p !== rel);
