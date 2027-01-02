@@ -4,6 +4,7 @@
  * @file Tests for render() (`astryx experimental export`): a page outside a project, and media queries asked in JavaScript.
  */
 
+import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
@@ -747,7 +748,7 @@ describe('render(): a page outside a project', () => {
     fs.writeFileSync(path.join(sub, 'page.jsx'), 'export default () => <p>no core</p>;\nimport "@astryxdesign/core/astryx.css";\n');
     // In a fresh process without the test runner's NODE_PATH, which would reach this repository's Core.
     const script = `
-const {renderPage} = await import(${JSON.stringify(path.join(CLI_DIR, 'foundation/render/render-page.mjs'))});
+const {renderPage} = await import(${JSON.stringify(pathToFileURL(path.join(CLI_DIR, 'foundation/render/render-page.mjs')).href)});
 const entry = ${JSON.stringify(path.join(sub, 'page.jsx'))};
 const textOf = page => page.warnings.find(w => w.code === 'no-astryx-styles')?.message;
 const inside = textOf(await renderPage(entry, {served: null, markupOnly: true}));
