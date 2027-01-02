@@ -185,7 +185,8 @@ function isProportionalColumn(colWidth: ColumnWidth | undefined): boolean {
  * all others stay at their snapshot values. The last column gets the
  * remainder (tableWidth - sum of others).
  *
- * A resize stops at its column's minimum and maximum. This is the single
+ * A resize never takes a column below its minimum, or past its maximum unless
+ * the column starts past it. This is the single
  * source of truth for column widths during drag — no other code path should
  * compute widths independently.
  */
@@ -201,7 +202,7 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
 
     // The delta moves both columns, so each end of its range holds one
     // column's minimum and the other's maximum. The layout does not apply the
-    // maximum, so a column can start out wider than it. That column may not
+    // maximum, so a column can start out wider than it. That column does not
     // grow from its own boundary, but it still takes what its neighbor gives
     // up. Otherwise two such columns could not be resized at all.
     const maxDelta = Math.min(
