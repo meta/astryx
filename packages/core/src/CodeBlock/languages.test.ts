@@ -323,6 +323,18 @@ describe('built-in languages (FR12)', () => {
     );
   });
 
+  it('reads a C or C++ number with digit separators as one number', () => {
+    const code =
+      "long a = 1'000'000; int b = 0xFF'FF; double c = 3.141'592e-3; char d = 'x';";
+    for (const language of ['c', 'cpp', objectiveC]) {
+      const tokens = painted(code, language);
+      expect(tokens.get('number')).toEqual(
+        new Set(["1'000'000", "0xFF'FF", "3.141'592e-3"]),
+      );
+      expect(tokens.get('string')).toEqual(new Set(["'x'"]));
+    }
+  });
+
   it('renders an identifier with no grammar as plain code', () => {
     expect(tokenize('const x = 1;', 'zig').flat()).toEqual([]);
     expect(tokenize('', 'rust')).toEqual([[]]);

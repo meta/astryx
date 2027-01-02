@@ -25,6 +25,7 @@ import {
   DIRECTIVE,
   NUMBER,
   PUNCTUATION,
+  SEPARATED_NUMBER,
   cLike,
   codeLanguagePainter,
 } from './grammar';
@@ -443,7 +444,10 @@ function buildLanguagePatterns(lang: string): Grammar | null {
 
     case 'c':
     case 'h':
-      return cLike(C_WORDS, [{type: 'keyword', regex: DIRECTIVE}]);
+      return cLike(C_WORDS, [
+        {type: 'keyword', regex: DIRECTIVE},
+        {type: 'number', regex: SEPARATED_NUMBER},
+      ]);
 
     case 'cpp':
     case 'c++':
@@ -453,6 +457,7 @@ function buildLanguagePatterns(lang: string): Grammar | null {
     case 'hh':
       return cLike(CPP_WORDS, [
         {type: 'keyword', regex: DIRECTIVE},
+        {type: 'number', regex: SEPARATED_NUMBER},
         {
           type: 'string',
           regex: /\b(?:u8|[uUL])?R"([^()\\\s]{0,16})\([\s\S]*?\)\1"/,

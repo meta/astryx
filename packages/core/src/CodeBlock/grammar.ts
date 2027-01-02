@@ -309,6 +309,9 @@ export const keywords = (words: string): RegExp =>
 
 export const NUMBER =
   /\b(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*\.?[\d_]*(?:[eE][+-]?\d+)?)[a-zA-Z]*\b/;
+/** A C or C++ number with digit separators, as in `1'000'000`. */
+export const SEPARATED_NUMBER =
+  /\b\d\w*(?:\.\w*)?(?:'\w+(?:\.\w*)?)+(?:(?<=[eE])[+-]\d+)?/;
 export const DOUBLE_QUOTED = /"(?:[^"\\\n]|\\.)*"/;
 export const SINGLE_QUOTED = /'(?:[^'\\\n]|\\.)*'/;
 export const BLOCK_COMMENT = /\/\*[\s\S]*?\*\//;
