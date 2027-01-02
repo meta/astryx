@@ -655,6 +655,44 @@ describe('Spinner ring', () => {
       delete HTMLElement.prototype.getAnimations;
     }
   });
+
+  it('still re-pins a restart when the first start fired before the pin', () => {
+    const animations: {startTime: number | null}[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      value: vi.fn(function (this: HTMLElement) {
+        // Still pending at the first pin, though its start already fired, as
+        // in WebKit.
+        const a = {startTime: animations.length === 0 ? null : 5000};
+        animations.push(a);
+        return [a];
+      }),
+      configurable: true,
+      writable: true,
+    });
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      frames.push(cb);
+      return frames.length;
+    });
+    const flushFrames = () => frames.splice(0).forEach(cb => cb(0));
+
+    try {
+      render(<Spinner data-testid="spinner" />);
+      rotor().dispatchEvent(new Event('animationstart'));
+      flushFrames();
+      expect(animations).toHaveLength(1);
+      expect(animations[0].startTime).toBe(0);
+
+      // No start is left to drop, so the next start is a restart.
+      rotor().dispatchEvent(new Event('animationstart'));
+      flushFrames();
+      expect(animations).toHaveLength(2);
+      expect(animations[1].startTime).toBe(0);
+    } finally {
+      // @ts-expect-error — removing the stub restores jsdom's real surface
+      delete HTMLElement.prototype.getAnimations;
+    }
+  });
 });
 
 describe('geometry var registration', () => {
