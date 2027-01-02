@@ -332,6 +332,14 @@ describe('built-in languages (FR12)', () => {
         new Set(["1'000'000", "0xFF'FF", "3.141'592e-3"]),
       );
       expect(tokens.get('string')).toEqual(new Set(["'x'"]));
+      const signed = painted(
+        "x = 1e-1'000; y = 1'000.5e-3f; z = 0xFF'FE-1;",
+        language,
+      );
+      expect(signed.get('number')).toEqual(
+        new Set(["1e-1'000", "1'000.5e-3f", "0xFF'FE", '1']),
+      );
+      expect(signed.get('string')).toBeUndefined();
     }
   });
 
