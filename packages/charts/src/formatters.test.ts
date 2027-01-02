@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
-import {describe, expect, expectTypeOf, it} from 'vitest';
+import {afterEach, describe, expect, expectTypeOf, it, vi} from 'vitest';
 import {
   compactNumber,
   currency,
@@ -140,6 +140,33 @@ describe('chart formatters', () => {
     expect(percent('not-a-number', 'en-US')).toBe('not-a-number');
     expect(shortDate('not-a-date', 'en-US')).toBe('not-a-date');
     expect(monthYear('not-a-date', 'en-US')).toBe('not-a-date');
+  });
+});
+
+describe('ISO date strings without a time', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it.each(['America/Los_Angeles', 'UTC', 'Asia/Kolkata'])(
+    'keep their calendar month and day in %s',
+    async zone => {
+      vi.stubEnv('TZ', zone);
+      // The module caches its formatters, and each keeps the timezone it was
+      // created in, so every zone needs a fresh copy.
+      vi.resetModules();
+      const fresh = await import('./formatters');
+      expect(fresh.monthYear('2024-01', 'en-US')).toBe('Jan 2024');
+      expect(fresh.shortDate('2024-01', 'en-US')).toBe('Jan 1');
+      expect(fresh.monthYear('2024-01-01', 'en-US')).toBe('Jan 2024');
+      expect(fresh.shortDate('2024-01-01', 'en-US')).toBe('Jan 1');
+    },
+  );
+
+  it('pass through when the month does not exist', () => {
+    expect(monthYear('2024-13', 'en-US')).toBe('2024-13');
+    expect(monthYear('2024-00', 'en-US')).toBe('2024-00');
   });
 });
 
