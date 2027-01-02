@@ -200,6 +200,16 @@ function valueOf(j, property) {
 }
 
 /**
+ * A fresh copy of an expression, so it can appear twice in the output.
+ * @param {any} j
+ * @param {any} node
+ */
+function copyOf(j, node) {
+  const source = j(node).toSource();
+  return j(`(${source});`).find(j.ExpressionStatement).get().node.expression;
+}
+
+/**
  * `rows` with a `childRows` getter on every row that calls `getChildren`. The
  * getter is lazy because the data can be cyclic. A row `isExpandable` rejects
  * gets no children, since the removed hook never called `getChildren` for it.
@@ -234,12 +244,26 @@ function withChildRows(
     'MemberExpression',
   ].includes(unwrap(accessor).type);
   const accessorParam = j.identifier(fresh('getChildRows'));
-  // A function written in place runs once in render, as a named one would.
+
+  // A function written in place is called in place, so TypeScript types its
+  // parameter from the row. It is a copy: the original stays on the config as
+  // isItemExpandable. Any other expression runs once in render.
+  const guardFn = isExpandable == null ? null : unwrap(isExpandable);
+  const guardSource =
+    guardFn?.type === 'CallExpression' &&
+    (guardFn.callee.name ?? guardFn.callee.property?.name) === 'useCallback'
+      ? guardFn.arguments[0]
+      : guardFn;
+  const guardInPlace =
+    guardSource != null &&
+    ['ArrowFunctionExpression', 'FunctionExpression'].includes(
+      unwrap(guardSource).type,
+    );
   const guardsInRender =
-    isExpandable != null &&
-    !['Identifier', 'MemberExpression'].includes(unwrap(isExpandable).type);
+    guardSource != null &&
+    !guardInPlace &&
+    !['Identifier', 'MemberExpression'].includes(unwrap(guardSource).type);
   const guardParam = j.identifier(fresh('isRowExpandable'));
-  const guard = guardsInRender ? guardParam : isExpandable;
 
   const children = j.callExpression(
     j.memberExpression(
@@ -255,14 +279,25 @@ function withChildRows(
     [],
     j.blockStatement([
       j.returnStatement(
-        guard == null
+        guardSource == null
           ? children
           : j.conditionalExpression(
-              j.logicalExpression(
-                '&&',
-                guard,
-                j.unaryExpression('!', j.callExpression(guard, [row])),
-              ),
+              guardInPlace
+                ? j.unaryExpression(
+                    '!',
+                    j.callExpression(copyOf(j, guardSource), [row]),
+                  )
+                : j.logicalExpression(
+                    '&&',
+                    guardsInRender ? guardParam : guardSource,
+                    j.unaryExpression(
+                      '!',
+                      j.callExpression(
+                        guardsInRender ? guardParam : guardSource,
+                        [row],
+                      ),
+                    ),
+                  ),
               j.arrayExpression([]),
               children,
             ),
@@ -305,7 +340,7 @@ function withChildRows(
  * The useTableTreeState config for a useTableRowExpansionState config.
  * @param {any} j
  * @param {any} config
- * @param {{isTypeScript: boolean, fresh: (name: string) => string}} context
+ * @param {{isTypeScript: boolean, fresh: (name: string) => string, outerGuard?: any}} context
  * @returns {any}
  */
 function migrateConfig(j, config, context) {
@@ -325,16 +360,16 @@ function migrateConfig(j, config, context) {
   if (!isReadable || spreads.length > 0) {
     // Named keys stay in the literal, where TypeScript infers the parameters of
     // their functions. An adapter takes the rest from the opaque part. It also
-    // takes baseData, getChildren and getIsItemExpandable when the child-row
-    // getter needs them together.
+    // takes baseData and getChildren when one is needed to migrate the other.
+    // A named getIsItemExpandable stays in the literal; the child-row getter
+    // in the adapter gets a copy of it.
     const accessor = named.find(
       (/** @type {any} */ p) => p.key?.name === 'getChildren',
     );
     const needsPair =
       !isReadable || !accessor || childrenKeyOf(valueOf(j, accessor)) === null;
     const isAdapted = (/** @type {any} */ p) =>
-      needsPair &&
-      ['baseData', 'getChildren', 'getIsItemExpandable'].includes(p.key.name);
+      needsPair && ['baseData', 'getChildren'].includes(p.key.name);
     const adapted = isReadable ? named.filter(isAdapted) : [];
     const kept = isReadable
       ? named.filter((/** @type {any} */ p) => !isAdapted(p))
@@ -344,14 +379,22 @@ function migrateConfig(j, config, context) {
     const picked = STATE_CONFIG_KEYS.filter(key => !namedKeys.includes(key));
     const source = isReadable ? [...spreads] : [j.spreadElement(config)];
     if (picked.includes('getIsItemExpandable')) {
-      // The one optional key: reading it off a type without it is an error.
+      // The one optional key: reading it off a type without it is an error. A
+      // spread, unlike a property, may repeat a key the config already has.
       source.unshift(
-        j.objectProperty(
-          j.identifier('getIsItemExpandable'),
-          j.identifier('undefined'),
+        j.spreadElement(
+          j.objectExpression([
+            j.objectProperty(
+              j.identifier('getIsItemExpandable'),
+              j.identifier('undefined'),
+            ),
+          ]),
         ),
       );
     }
+    const namedGuard = kept.find(
+      (/** @type {any} */ p) => p.key.name === 'getIsItemExpandable',
+    );
     const adapter = j.callExpression(
       pickInto(
         j,
@@ -364,7 +407,9 @@ function migrateConfig(j, config, context) {
             ),
             ...adapted,
           ]),
-          context,
+          namedGuard
+            ? {...context, outerGuard: valueOf(j, namedGuard)}
+            : context,
         ),
       ),
       [j.objectExpression(source)],
@@ -403,7 +448,9 @@ function migrateConfig(j, config, context) {
             value,
             valueOf(j, getChildren),
             context,
-            isExpandable ? valueOf(j, isExpandable) : null,
+            isExpandable
+              ? valueOf(j, isExpandable)
+              : (context.outerGuard ?? null),
           );
           add('data', rows.data);
           properties.push(

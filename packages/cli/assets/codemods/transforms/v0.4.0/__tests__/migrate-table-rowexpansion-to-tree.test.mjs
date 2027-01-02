@@ -488,21 +488,62 @@ function Child({expansionConfig}) {
     expect(output).not.toContain('useTableTreeState<');
   });
 
-  it('emits code that type-checks with the row type the call named', async () => {
-    const source = `import {useTableRowExpansion, useTableRowExpansionState} from '@astryxdesign/core';
-type Row = {id: string; key: string; files?: Row[]};
-declare const rows: Array<Record<string, unknown>>;
+  const typedHeader = `import {useTableRowExpansion, useTableRowExpansionState} from '@astryxdesign/core';
+type Row = {id: string; key: string; type: 'folder' | 'file'; files?: Row[]};
+declare const rows: Row[];
+declare const byKey: Record<string, Row[]>;
 declare const expandedKeys: Set<string>;
 declare const setExpandedKeys: (next: Set<string>) => void;
-export function useRows() {
-  const {data, expansionConfig} = useTableRowExpansionState<Row>({
-    baseData: rows as Row[],
+`;
+
+  it.each([
+    [
+      'the row type the call named',
+      `const {data, expansionConfig} = useTableRowExpansionState<Row>({
+    baseData: rows,
     getChildren: row => row.files ?? [],
     getRowKey: row => row.key,
     getIsItemExpandable: row => row.key !== '',
     expandedKeys,
     setExpandedKeys,
-  });
+  });`,
+    ],
+    [
+      'an inline getIsItemExpandable beside a computed getChildren',
+      `const {data, expansionConfig} = useTableRowExpansionState({
+    baseData: rows,
+    getChildren: row => byKey[row.key],
+    getIsItemExpandable: row => row.type === 'folder',
+    getRowKey: row => row.key,
+    expandedKeys,
+    setExpandedKeys,
+  });`,
+    ],
+    [
+      'an inline getIsItemExpandable in a call that spreads a base config',
+      `const base = {getRowKey: (row: Row) => row.key, expandedKeys, setExpandedKeys};
+  const {data, expansionConfig} = useTableRowExpansionState({
+    ...base,
+    baseData: rows,
+    getChildren: row => byKey[row.key],
+    getIsItemExpandable: row => row.type === 'folder',
+  });`,
+    ],
+    [
+      'a config variable that sets getIsItemExpandable',
+      `const config = {
+    baseData: rows,
+    getChildren: (row: Row) => byKey[row.key],
+    getIsItemExpandable: (row: Row) => row.type === 'folder',
+    getRowKey: (row: Row) => row.key,
+    expandedKeys,
+    setExpandedKeys,
+  };
+  const {data, expansionConfig} = useTableRowExpansionState(config);`,
+    ],
+  ])('emits code that type-checks with %s', async (_, call) => {
+    const source = `${typedHeader}export function useRows() {
+  ${call}
   const expansion = useTableRowExpansion(expansionConfig);
   return {data, expansion};
 }
