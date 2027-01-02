@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "autoprefixer": "^10.7.1",
-    "browserslist": "^4.29.6",
+    "browserslist": "^4.30.0",
     "fast-glob": "^3.3.0",
     "glob-parent": "^6.0.0",
     "is-glob": "^4.0.0",
@@ -72,7 +72,7 @@
     "@stylexjs/stylex": "catalog:",
     "enhanced-resolve": "^5.21.6",
     "esbuild": "catalog:",
-    "next": "16.5.2",
+    "next": "16.5.3",
     "vite": "catalog:"
   },
   "peerDependenciesMeta": {
