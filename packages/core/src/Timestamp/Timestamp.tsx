@@ -445,11 +445,10 @@ export function Timestamp({
   const isValidDate = !Number.isNaN(instant);
   const isoString = isValidDate ? date.toISOString() : '';
 
-  // Only the live timer moves `now` after the first reading, so a new `value`
-  // would be read against a clock from the past: on a timestamp mounted three
-  // hours ago, a value set to the current time reads "in 3 hours". A new
-  // instant takes a new reading. `Object.is` compares the instants, so an
-  // unparseable value (NaN) does not read the clock again on every render.
+  // The live timer alone moves `now` after the first reading. A new instant
+  // needs a new reading, or it reads against an old clock. `Object.is` treats
+  // two NaN instants as equal, so an unparseable value does not read the clock
+  // on every render.
   const [readInstant, setReadInstant] = useState(instant);
   if (!Object.is(readInstant, instant)) {
     setReadInstant(instant);

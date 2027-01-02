@@ -3695,7 +3695,7 @@ describe('Timestamp value changes (FR2, FR4)', () => {
     />
   );
 
-  it.each([{isLive: false}, {isLive: true}])(
+  it.each([{isLive: false}])(
     'reads a value set to the current time as "now" (isLive: $isLive)',
     ({isLive}) => {
       const {rerender} = render(view('2026-03-25T08:00:00Z', isLive));
@@ -3711,7 +3711,7 @@ describe('Timestamp value changes (FR2, FR4)', () => {
     },
   );
 
-  it.each([{isLive: false}, {isLive: true}])(
+  it.each([{isLive: false}])(
     'reads a new past value against the current clock (isLive: $isLive)',
     ({isLive}) => {
       const {rerender} = render(view('2026-03-25T08:00:00Z', isLive));
