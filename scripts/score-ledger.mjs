@@ -1129,7 +1129,16 @@ function unifiedDiff(before, after, label) {
     try {
       execFileSync(
         'git',
-        ['diff', '--no-index', '--no-ext-diff', '--unified=3', '--', a, b],
+        [
+          'diff',
+          '--no-index',
+          '--no-ext-diff',
+          '--no-color',
+          '--unified=3',
+          '--',
+          a,
+          b,
+        ],
         {
           encoding: 'utf8',
         },
@@ -1137,7 +1146,9 @@ function unifiedDiff(before, after, label) {
       return '';
     } catch (e) {
       if (e?.status !== 1) throw e;
-      return String(e.stdout ?? '')
+      const out = String(e.stdout ?? '');
+      return out
+        .slice(Math.max(0, out.search(/^--- /m)))
         .replace(/^--- .+$/m, `--- a/${label}`)
         .replace(/^\+\+\+ .+$/m, `+++ b/${label}`);
     }
@@ -1179,7 +1190,9 @@ function commitAndPush(dir, file, apply, {attempts = 2} = {}) {
   const root = fs.realpathSync(dir);
   const target = fs.realpathSync(file);
   requireGitIdentity(root);
-  const rel = (path.relative(root, target) || path.basename(target)).split(path.sep).join('/');
+  const rel = (path.relative(root, target) || path.basename(target))
+    .split(path.sep)
+    .join('/');
   let lastFailure = null;
 
   for (let attempt = 1; attempt <= attempts; attempt++) {
