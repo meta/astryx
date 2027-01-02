@@ -10,7 +10,8 @@
  *
  * Observes a content element via ResizeObserver and tracks the last
  * .astryx-chat-message element. When a new message appears (last element
- * changes), flags hasNewMessages if the scroll is unlocked.
+ * changes), flags hasNewMessages if the scroll is unlocked. The flag clears
+ * when the scroll locks again, as the reader is back at the newest message.
  *
  * Also calls onResize on every content height change so the scroll
  * hook can follow growing content (streaming).
@@ -51,7 +52,7 @@ export interface UseChatNewMessagesOptions {
 }
 
 export interface UseChatNewMessagesReturn {
-  /** Whether new messages arrived while the scroll was unlocked. */
+  /** Whether new messages arrived since the scroll was unlocked. */
   hasNewMessages: boolean;
 
   /** Dismiss the new messages flag. */
@@ -73,6 +74,9 @@ export function useChatNewMessages({
   onResize,
 }: UseChatNewMessagesOptions): UseChatNewMessagesReturn {
   const [hasNewMessages, setHasNewMessages] = useState(false);
+  if (isLocked && hasNewMessages) {
+    setHasNewMessages(false);
+  }
   const lastMessageRef = useRef<Element | null>(null);
   const isLockedRef = useRef(isLocked);
   const onResizeRef = useRef(onResize);
