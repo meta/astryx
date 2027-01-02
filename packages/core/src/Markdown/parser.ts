@@ -3284,7 +3284,9 @@ function sourceEndsInParagraph(source: string, opts: ResolvedOptions): boolean {
 
 function splitTableRow(line: string): string[] {
   let start = 0;
-  let end = line.length;
+  // A CRLF line keeps its `\r`: it ends the line, so it is not part of the
+  // row. Left in, it hides the closing pipe and opens an empty last cell.
+  let end = line.endsWith('\r') ? line.length - 1 : line.length;
   // A row's indentation, and its leading pipe, open no cell.
   while (start < end && (line[start] === ' ' || line[start] === '\t')) {
     start++;

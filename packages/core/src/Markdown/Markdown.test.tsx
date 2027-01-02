@@ -710,6 +710,72 @@ describe('Markdown', () => {
     expect(document.querySelectorAll('td')).toHaveLength(2);
   });
 
+  // A document written on Windows arrives with CRLF line endings, and the
+  // parser keeps each line's `\r`. The rendered table has to match the same
+  // document written with LF, column for column.
+  describe('a table in a CRLF document', () => {
+    const lf = [
+      '| Name | Size |',
+      '| :--- | ---: |',
+      '| Disk | 2 TB |',
+      '',
+    ].join('\n');
+    const crlf = lf.replace(/\n/g, '\r\n');
+    const expected = {
+      headers: ['Name', 'Size'],
+      body: ['Disk', '2 TB'],
+      align: ['start', 'end'],
+    };
+
+    // Reduced motion makes the streaming reveal synchronous, so the DOM holds
+    // the whole table rather than a rAF-driven fraction of it.
+    beforeEach(() => {
+      stubMatchMedia({reduceMotion: true});
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /** The table's cell texts, by row, and each column's resolved alignment. */
+    function tableShape(container: HTMLElement) {
+      const texts = (selector: string) =>
+        Array.from(container.querySelectorAll(selector)).map(
+          cell => cell.textContent,
+        );
+      return {
+        headers: texts('thead th'),
+        body: texts('tbody td'),
+        align: Array.from(container.querySelectorAll('thead th')).map(
+          cell => getComputedStyle(cell).textAlign,
+        ),
+      };
+    }
+
+    it('renders the same table as the LF document', () => {
+      const {container: fromLf} = render(<Markdown>{lf}</Markdown>);
+      const {container: fromCrlf} = render(<Markdown>{crlf}</Markdown>);
+
+      expect(tableShape(fromCrlf)).toEqual(expected);
+      expect(tableShape(fromCrlf)).toEqual(tableShape(fromLf));
+    });
+
+    it('renders the same table when the document streams in', () => {
+      const streamed = (source: string) => {
+        const {container, rerender} = render(
+          <Markdown isStreaming>{source.slice(0, 1)}</Markdown>,
+        );
+        for (let end = 1; end <= source.length; end++) {
+          rerender(<Markdown isStreaming>{source.slice(0, end)}</Markdown>);
+        }
+        return tableShape(container);
+      };
+
+      expect(streamed(crlf)).toEqual(expected);
+      expect(streamed(crlf)).toEqual(streamed(lf));
+    });
+  });
+
   it('renders escaped table pipes without exposing the escape in code spans', () => {
     render(
       <Markdown>
