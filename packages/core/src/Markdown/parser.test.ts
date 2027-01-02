@@ -5,6 +5,7 @@ import {
   createIncrementalState,
   parseInline,
   parseMarkdown,
+  parseMarkdownAst,
   parseMarkdownIncremental,
 } from './parser';
 import type {BlockNode, InlineNode} from './parser';
@@ -522,6 +523,96 @@ describe('parseMarkdown', () => {
       }
       expect(blocks).toEqual(parseMarkdown(source));
       expect(hasBreak(blocks)).toBe(true);
+    });
+  });
+
+  describe('tables in CRLF documents', () => {
+    type Json = {
+      type: string;
+      value?: string;
+      children?: Json[];
+      align?: unknown;
+    };
+    /** The first table's column alignments and its rows' cell texts. */
+    const table = (markdown: string) => {
+      const text = (node: Json): string =>
+        node.value ?? (node.children ?? []).map(text).join('');
+      const node = (
+        parseMarkdownAst(markdown).children as unknown as Json[]
+      ).find(entry => entry.type === 'table');
+      return {
+        align: node?.align,
+        rows: (node?.children ?? []).map(row => (row.children ?? []).map(text)),
+      };
+    };
+    const lf = (source: string) => source.replace(/\r\n/g, '\n');
+
+    it.each([
+      ['with outer pipes', '| a | b |\r\n| --- | --- |\r\n| 1 | 2 |\r\n', null],
+      ['without outer pipes', 'a | b\r\n--- | ---\r\n1 | 2\r\n', null],
+      [
+        'with an alignment row',
+        '| a | b |\r\n| :-- | --: |\r\n| 1 | 2 |\r\n',
+        'aligned',
+      ],
+      ['indented', '  | a | b |\r\n  | --- | --- |\r\n  | 1 | 2 |\r\n', null],
+      [
+        'with spaces after the closing pipe',
+        '| a | b |  \r\n| --- | --- |\r\n| 1 | 2 |  \r\n',
+        null,
+      ],
+      [
+        'with cells written out to trailing spaces',
+        '| a   | b   |\r\n| --- | --- |\r\n| 1   | 2   |\r\n',
+        null,
+      ],
+      [
+        'with no line ending on its last row',
+        '| a | b |\r\n| --- | --- |\r\n| 1 | 2 |',
+        null,
+      ],
+    ])('reads a table %s as two columns', (_, markdown, aligned) => {
+      expect(table(markdown)).toEqual({
+        align: aligned === 'aligned' ? ['left', 'right'] : [null, null],
+        rows: [
+          ['a', 'b'],
+          ['1', '2'],
+        ],
+      });
+      expect(table(markdown)).toEqual(table(lf(markdown)));
+    });
+
+    it('keeps an escaped pipe inside its cell', () => {
+      const markdown = '| a | b |\r\n| --- | --- |\r\n| x\\|y | 2 |\r\n';
+      expect(table(markdown).rows).toEqual([
+        ['a', 'b'],
+        ['x|y', '2'],
+      ]);
+      expect(table(markdown)).toEqual(table(lf(markdown)));
+    });
+
+    it('keeps an empty last cell the row actually writes', () => {
+      const markdown = '| a | b |\r\n| --- | --- |\r\n| 1 | |\r\n';
+      expect(table(markdown).rows).toEqual([
+        ['a', 'b'],
+        ['1', ''],
+      ]);
+      expect(table(markdown)).toEqual(table(lf(markdown)));
+    });
+
+    it('streams to the same table as the full parse', () => {
+      const markdown =
+        'Intro\r\n\r\n| a | b |\r\n| --- | --- |\r\n| 1 | 2 |\r\n\r\nAfter\r\n';
+      const state = createIncrementalState();
+      let blocks: BlockNode[] = [];
+      for (let end = 1; end <= markdown.length; end++) {
+        blocks = parseMarkdownIncremental(markdown.slice(0, end), state);
+      }
+      expect(blocks).toEqual(parseMarkdown(markdown));
+      expect(table(markdown).rows).toEqual([
+        ['a', 'b'],
+        ['1', '2'],
+      ]);
     });
   });
 
