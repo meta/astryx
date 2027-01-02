@@ -76,6 +76,7 @@ export interface ResizeGesturePointerEvent {
 export interface ResizeGestureKeyEvent {
   readonly key: string;
   readonly shiftKey: boolean;
+  readonly repeat: boolean;
   readonly altKey: boolean;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
@@ -379,7 +380,7 @@ export function createResizeGesture(
         }
         case 'Enter': {
           event.preventDefault();
-          if (state.collapsible) {
+          if (state.collapsible && !event.repeat) {
             toggleCollapse(model);
           }
           break;
