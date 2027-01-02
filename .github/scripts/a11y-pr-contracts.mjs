@@ -1279,10 +1279,19 @@ function readComponents(root) {
   return out ? out.split(',') : [];
 }
 
+/**
+ * The command and arguments that start pnpm. On Windows it is a `pnpm.cmd`
+ * batch file, which needs cmd.exe.
+ */
+export function pnpmCommand(args) {
+  return process.platform === 'win32'
+    ? ['cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]]
+    : ['pnpm', args];
+}
+
 function listSpecs(root) {
   const output = execFileSync(
-    'pnpm',
-    [
+    ...pnpmCommand([
       'exec',
       'playwright',
       'test',
@@ -1292,7 +1301,7 @@ function listSpecs(root) {
       'playwright.config.ts',
       '--project',
       'chromium',
-    ],
+    ]),
     {cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024},
   );
   const listing = JSON.parse(output.slice(output.indexOf('{')));
@@ -1613,8 +1622,7 @@ async function main() {
   // directory leaves the specs' evidence under test-results/ untouched. The
   // filters come before --project, which takes every value after it.
   const result = spawnSync(
-    'pnpm',
-    [
+    ...pnpmCommand([
       'exec',
       'playwright',
       'test',
@@ -1634,7 +1642,7 @@ async function main() {
         : []),
       '--project',
       'chromium',
-    ],
+    ]),
     {
       cwd: root,
       stdio: 'inherit',

@@ -71,10 +71,16 @@ function runtimeDependencies(manifest) {
  * packages are already built, and some packages' prepack builds them again.
  */
 function npmPackDryRun(directory) {
+  const args = ['pack', '--dry-run', '--json', '--ignore-scripts', '--silent'];
+  // On Windows, npm is an `npm.cmd` batch file, which needs cmd.exe to start.
+  const [file, fileArgs] =
+    process.platform === 'win32'
+      ? ['cmd.exe', ['/d', '/s', '/c', 'npm', ...args]]
+      : ['npm', args];
   return new Promise((resolve, reject) => {
     execFile(
-      'npm',
-      ['pack', '--dry-run', '--json', '--ignore-scripts', '--silent'],
+      file,
+      fileArgs,
       {cwd: directory, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024},
       (error, stdout) => {
         if (error) return reject(error);

@@ -71,14 +71,27 @@ describe('the packed @astryxdesign/build consumer contract', () => {
     mkdirSync(path.join(appDir, 'src'), {recursive: true});
     mkdirSync(packedPackageDir);
 
-    run('pnpm', ['pack', '--pack-destination', packDir], packageDir);
+    // On Windows, pnpm is a `pnpm.cmd` batch file, which needs cmd.exe to start.
+    const pack = ['pack', '--pack-destination', packDir];
+    if (process.platform === 'win32') {
+      run('cmd.exe', ['/d', '/s', '/c', 'pnpm', ...pack], packageDir);
+    } else {
+      run('pnpm', pack, packageDir);
+    }
     const tarball = path.join(
       packDir,
       readdirSync(packDir).find(name => name.endsWith('.tgz')),
     );
+    // Relative paths: GNU tar reads `C:` in a path as a remote host.
     run(
       'tar',
-      ['-xzf', tarball, '-C', packedPackageDir, '--strip-components=1'],
+      [
+        '-xzf',
+        path.relative(root, tarball),
+        '-C',
+        path.relative(root, packedPackageDir),
+        '--strip-components=1',
+      ],
       root,
     );
 
