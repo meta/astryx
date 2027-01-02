@@ -213,10 +213,15 @@ export async function generateReport(opts) {
     fs.readFileSync(path.join(pkgDir, 'package.json'), 'utf8'),
   );
   const rel = f => path.relative(pkgDir, f).split(path.sep).join('/');
-  const inPkg = sf =>
-    !!sf &&
-    sf.fileName.startsWith(pkgDir + path.sep) &&
-    !sf.fileName.includes(`${path.sep}node_modules${path.sep}`);
+  // TypeScript names files with forward slashes on every OS.
+  const inPkg = sf => {
+    if (!sf) return false;
+    const file = path.resolve(sf.fileName);
+    return (
+      file.startsWith(pkgDir + path.sep) &&
+      !file.includes(`${path.sep}node_modules${path.sep}`)
+    );
+  };
 
   const entries = readEntries(pkgDir, pkg);
   const bin =

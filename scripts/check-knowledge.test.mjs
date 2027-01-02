@@ -2709,7 +2709,7 @@ describe('knowledge validation', () => {
     );
 
     const discovered = discoverKnowledgeRecords(root).map(filePath =>
-      path.relative(root, filePath),
+      path.relative(root, filePath).split(path.sep).join('/'),
     );
     expect(discovered).toContain('packages/themes/neutral/neutral.spec.md');
     expect(discovered).not.toContain('docs/themes/README.md');
@@ -2741,7 +2741,7 @@ describe('knowledge validation', () => {
       fs.writeFileSync(absolute, themeRecord());
 
       const discovered = discoverKnowledgeRecords(root).map(filePath =>
-        path.relative(root, filePath),
+        path.relative(root, filePath).split(path.sep).join('/'),
       );
       expect(discovered).toContain(relative);
       expect((await validateKnowledgeRoot(root)).join('\n')).toMatch(error);

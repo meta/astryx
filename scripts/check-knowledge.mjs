@@ -1024,7 +1024,7 @@ export function discoverThemeRecordCandidates(root = DEFAULT_ROOT) {
   )) {
     records.push(filePath);
     problems.push(
-      `${path.relative(root, filePath)}: theme records must be placed at packages/themes/<theme>/<theme>.spec.md; docs/themes contains guidance only.`,
+      `${path.relative(root, filePath).split(path.sep).join('/')}: theme records must be placed at packages/themes/<theme>/<theme>.spec.md; docs/themes contains guidance only.`,
     );
   }
 
@@ -1039,7 +1039,7 @@ export function discoverThemeRecordCandidates(root = DEFAULT_ROOT) {
       records.push(filePath);
       if (filePath !== expectedPath) {
         problems.push(
-          `${path.relative(root, filePath)}: theme record must be placed exactly at packages/themes/${themeName}/${themeName}.spec.md.`,
+          `${path.relative(root, filePath).split(path.sep).join('/')}: theme record must be placed exactly at packages/themes/${themeName}/${themeName}.spec.md.`,
         );
       }
     }
@@ -1876,7 +1876,7 @@ function loadComponentContract(root, specPath, componentName) {
   const location = componentRecordLocation(root, specPath);
   if (!location) {
     return {
-      problem: `${path.relative(root, specPath)}: component record is outside a component root.`,
+      problem: `${repoPath(root, specPath)}: component record is outside a component root.`,
     };
   }
   const directory = path.join(root, location.codeDirectory);
@@ -1888,7 +1888,7 @@ function loadComponentContract(root, specPath, componentName) {
       mod = require(docPath);
     } catch (error) {
       return {
-        problem: `${path.relative(root, docPath)}: could not load component doc (${error.message}).`,
+        problem: `${repoPath(root, docPath)}: could not load component doc (${error.message}).`,
       };
     }
     const doc = mod.docs ?? mod.default;
@@ -1901,7 +1901,7 @@ function loadComponentContract(root, specPath, componentName) {
     const anatomy = candidate.usage?.anatomy ?? doc.usage?.anatomy;
     if (!Array.isArray(anatomy)) {
       return {
-        problem: `${path.relative(root, docPath)}: ${componentName} has no canonical English usage.anatomy.`,
+        problem: `${repoPath(root, docPath)}: ${componentName} has no canonical English usage.anatomy.`,
       };
     }
     const targets = (
@@ -1917,7 +1917,7 @@ function loadComponentContract(root, specPath, componentName) {
     };
   }
   return {
-    problem: `${path.relative(root, specPath)}: no component doc for ${componentName}.`,
+    problem: `${repoPath(root, specPath)}: no component doc for ${componentName}.`,
   };
 }
 
@@ -1925,7 +1925,7 @@ function loadModuleContract(root, specPath, moduleName) {
   const location = componentRecordLocation(root, specPath);
   if (!location) {
     return {
-      problem: `${path.relative(root, specPath)}: module record is outside a component root.`,
+      problem: `${repoPath(root, specPath)}: module record is outside a component root.`,
     };
   }
 
@@ -1940,7 +1940,7 @@ function loadModuleContract(root, specPath, moduleName) {
       mod = require(docPath);
     } catch (error) {
       return {
-        problem: `${path.relative(root, docPath)}: could not load component doc (${error.message}).`,
+        problem: `${repoPath(root, docPath)}: could not load component doc (${error.message}).`,
       };
     }
     const doc = mod.docs ?? mod.default;
@@ -1960,19 +1960,19 @@ function loadModuleContract(root, specPath, moduleName) {
 
   if (candidates.length === 0) {
     return {
-      problem: `${path.relative(root, specPath)}: no exact consumer doc entry for module ${moduleName}.`,
+      problem: `${repoPath(root, specPath)}: no exact consumer doc entry for module ${moduleName}.`,
     };
   }
   if (candidates.length > 1) {
     return {
-      problem: `${path.relative(root, specPath)}: module ${moduleName} has multiple consumer doc entries (${candidates.map(candidate => path.relative(root, candidate.docPath)).join(', ')}).`,
+      problem: `${repoPath(root, specPath)}: module ${moduleName} has multiple consumer doc entries (${candidates.map(candidate => repoPath(root, candidate.docPath)).join(', ')}).`,
     };
   }
 
   const [{docPath, doc}] = candidates;
   if (!Array.isArray(doc.usage?.anatomy)) {
     return {
-      problem: `${path.relative(root, docPath)}: ${moduleName} has no canonical English usage.anatomy; module records never inherit parent aggregate anatomy.`,
+      problem: `${repoPath(root, docPath)}: ${moduleName} has no canonical English usage.anatomy; module records never inherit parent aggregate anatomy.`,
     };
   }
   const targets = (doc.theming?.targets ?? []).map(target =>
@@ -2141,6 +2141,11 @@ function validateAgainstSchema(
   return problems;
 }
 
+/** A repo-relative path with forward slashes, as git and messages write it. */
+function repoPath(root, filePath) {
+  return path.relative(root, filePath).split(path.sep).join('/');
+}
+
 export function validateSchemaEvolution(baseSchemas, currentSchemas) {
   const problems = [];
   let highestBaseVersion = -1;
@@ -2211,7 +2216,7 @@ function currentSchemaFiles(root) {
     matchingFiles(path.join(root, 'docs/schemas/knowledge'), name =>
       /^v[0-9]+\.json$/.test(name),
     ).map(filePath => [
-      path.relative(root, filePath),
+      repoPath(root, filePath),
       fs.readFileSync(filePath, 'utf8'),
     ]),
   );
@@ -2373,7 +2378,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
         );
         if (schema.schemaVersion !== fileVersion) {
           throw new Error(
-            `${path.relative(root, schemaPath)} declares schemaVersion ${schema.schemaVersion}; expected ${fileVersion}.`,
+            `${repoPath(root, schemaPath)} declares schemaVersion ${schema.schemaVersion}; expected ${fileVersion}.`,
           );
         }
         return [schema.schemaVersion, {schema, schemaPath}];
@@ -2438,7 +2443,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       ...validateAgainstSchema(
         template,
         kindSchemaEntry.schema,
-        path.relative(root, kindSchemaEntry.schemaPath),
+        repoPath(root, kindSchemaEntry.schemaPath),
         kindSchema.template,
         true,
         templateVersions[kind],
@@ -2468,7 +2473,10 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
     ...discoverKnowledgeRecords(root),
     ...platformRecordPaths,
   ]) {
-    const filePath = path.relative(root, absolutePath);
+    const filePath = path
+      .relative(root, absolutePath)
+      .split(path.sep)
+      .join('/');
     const content = fs.readFileSync(absolutePath, 'utf8');
     const document = parseKnowledgeDocument(content, filePath);
     // A platform record is checked like any record, with its
@@ -2509,7 +2517,7 @@ export async function validateKnowledgeRoot(root = DEFAULT_ROOT) {
       ...validateAgainstSchema(
         document,
         versionedSchema.schema,
-        path.relative(root, versionedSchema.schemaPath),
+        repoPath(root, versionedSchema.schemaPath),
         filePath,
         false,
         templateVersions[document.frontmatter.get('kind')],
