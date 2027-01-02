@@ -7,7 +7,13 @@
  * @position Subpath entry: @astryxdesign/core/CodeBlock/languages/objective-c
  */
 
-import {CPP_WORDS, DIRECTIVE, cLike, defineCodeLanguage} from '../grammar';
+import {
+  CPP_WORDS,
+  DIRECTIVE,
+  SEPARATED_NUMBER,
+  cLike,
+  defineCodeLanguage,
+} from '../grammar';
 
 /** Objective-C: `objective-c`, `objc`, `m`, `mm`. */
 export const objectiveC = /* @__PURE__ */ defineCodeLanguage(
@@ -20,6 +26,7 @@ export const objectiveC = /* @__PURE__ */ defineCodeLanguage(
   () =>
     cLike(`${CPP_WORDS} id self super nil Nil YES NO SEL BOOL instancetype`, [
       {type: 'keyword', regex: DIRECTIVE},
+      {type: 'number', regex: SEPARATED_NUMBER},
       {type: 'string', regex: /@"(?:[^"\\\n]|\\.)*"/},
       {type: 'keyword', regex: /@\w+/},
     ]),
