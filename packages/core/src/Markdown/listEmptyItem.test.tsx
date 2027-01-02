@@ -296,6 +296,11 @@ describe('a list marker alone on its line opens an empty item (CommonMark 0.31 Â
     expect(trimStreamingArtifacts(text, {math: true})).toBe(text);
   });
 
+  it('keeps closed display math that holds a quoted line and a blank line', () => {
+    const text = '$$\n> a\n\n$$\n';
+    expect(trimStreamingArtifacts(text, {math: true})).toBe(text);
+  });
+
   it('asks a plugin about quoted text above a fence only once', () => {
     let calls = 0;
     const plugin = createMarkdownPlugin({
