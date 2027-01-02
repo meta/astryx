@@ -98,7 +98,10 @@ that times motion with it. Everything here is internal to
   there reveals it. In scrolling content, the field's nearest scroller, the
   document included, brings it into view on both edges (`distanceIntoBand`,
   shared with the Tall sheet's reveal), `FIELD_OFFSET` (10 px) above the
-  keyboard while one shows. Nothing else moves. A scroller does not gain the
+  keyboard while one shows, and below the scroller's own `scroll-padding-top`,
+  so a page keeps its fields clear of a sticky header. That padding gives way
+  where the field would not fit between it and the keyboard. Nothing else
+  moves. A scroller does not gain the
   missing scroll range at its end yet (`spec:AST-099` Gap 11). Until it does,
   a page with nothing to scroll keeps the browser's own reveal. Once the
   keyboard shows, the document reveals a field that its area cannot place, in
