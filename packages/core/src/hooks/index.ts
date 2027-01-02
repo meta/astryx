@@ -119,6 +119,14 @@ export type {
 export {useInputContainer} from './useInputContainer';
 export type {UseInputContainerOptions} from './useInputContainer';
 
+export {useInputMask} from './useInputMask';
+export type {
+  InputMaskInputProps,
+  UseInputMaskOptions,
+  UseInputMaskReturn,
+} from './useInputMask';
+export {createInputMask} from './inputMask';
+
 export {useInputStatusIcon} from './useInputStatusIcon';
 export type {
   UseInputStatusIconOptions,
