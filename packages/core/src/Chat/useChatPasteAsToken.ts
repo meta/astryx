@@ -21,7 +21,7 @@ import {useCallback} from 'react';
 import type {ClipboardEvent} from 'react';
 import {useComponentTranslator} from '../i18n/useComponentTranslator';
 import type {TranslatorFn} from '../i18n/useTranslator';
-import {formatPastedTextLabel} from './pastedTextLabel';
+import {formatPastedTextLabel, markPastedTextToken} from './pastedTextLabel';
 import type {
   ChatComposerInputHandle,
   ChatComposerToken,
@@ -61,11 +61,11 @@ export interface UseChatPasteAsTokenReturn {
 // =============================================================================
 
 function defaultToToken(text: string, t: TranslatorFn): ChatComposerToken {
-  return {
+  return markPastedTextToken({
     value: text,
     label: formatPastedTextLabel(text, t),
     variant: 'neutral' as const,
-  };
+  });
 }
 
 // =============================================================================
