@@ -81,6 +81,18 @@ describe('Kbd', () => {
     expect(screen.getByText('K')).toBeInTheDocument();
   });
 
+  it('speaks alt as Option on Apple platforms, matching its glyph', () => {
+    Object.defineProperty(navigator, 'platform', {
+      value: 'MacIntel',
+      configurable: true,
+    });
+    render(<Kbd keys="mod+alt+enter" />);
+    expect(screen.getByText('\u2325')).toBeInTheDocument(); // ⌥
+    expect(screen.getByRole('img')).toHaveAccessibleName(
+      'Command + Option + Enter',
+    );
+  });
+
   it.each(['Win32', 'Linux x86_64'])(
     'shows the catalog text for ctrl, alt, shift and meta on %s',
     platform => {
@@ -115,6 +127,23 @@ describe('Kbd', () => {
         expect(within(container).getByText(text)).toBeInTheDocument();
       }
       expect(within(container).queryByText('\u2325')).not.toBeInTheDocument();
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('speaks alt as Alt on the server, even on a Mac', () => {
+    Object.defineProperty(navigator, 'platform', {
+      value: 'MacIntel',
+      configurable: true,
+    });
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(<Kbd keys="alt+k" />);
+    document.body.appendChild(container);
+    try {
+      expect(within(container).getByRole('img')).toHaveAccessibleName(
+        'Alt + K',
+      );
     } finally {
       container.remove();
     }

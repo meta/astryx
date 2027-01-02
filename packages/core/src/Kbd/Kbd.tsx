@@ -146,6 +146,9 @@ function getKeyLabel(key: string, isMac: boolean, t: TranslatorFn): string {
   if (key === 'mod') {
     return t(isMac ? '@astryx.kbd.key.command' : '@astryx.kbd.key.control');
   }
+  if (key === 'alt' && isMac) {
+    return t('@astryx.kbd.key.option');
+  }
   const labelKey = KEY_LABEL.get(key);
   return labelKey ? t(labelKey) : key.toUpperCase();
 }
