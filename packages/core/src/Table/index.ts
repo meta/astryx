@@ -60,6 +60,7 @@ export {useTableGroupedRows} from './plugins/groupedRows';
 export {tableAccessibilityGrid} from './plugins/accessibility';
 export {useTableRowIndex} from './plugins/rowIndex';
 export {useTableInfiniteScroll} from './plugins/infiniteScroll';
+export {useTableLoadingState} from './plugins/loadingState';
 export {useTableRowStatus} from './plugins/rowStatus';
 export {useTableRowExpansion} from './plugins/rowExpansion';
 export {useTableTreeData, useTableTreeState} from './plugins/tree';
@@ -151,6 +152,7 @@ export type {TableStickyCapability} from './tableStickyCapability';
 export type {UseTableRowExpansionConfig} from './plugins/rowExpansion';
 export type {UseTableRowIndexConfig} from './plugins/rowIndex';
 export type {UseTableInfiniteScrollConfig} from './plugins/infiniteScroll';
+export type {UseTableLoadingStateConfig} from './plugins/loadingState';
 export type {
   UseTableGroupedRowsConfig,
   UseTableGroupedRowsResult,
