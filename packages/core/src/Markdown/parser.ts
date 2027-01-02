@@ -879,10 +879,11 @@ function matchLinkDefinition(
 
 /**
  * A code fence line: up to three spaces of indentation, then three or more
- * backticks or tildes (CommonMark 0.31 §4.5). Group 1 is the indentation and
- * group 2 the fence.
+ * backticks or tildes (CommonMark 0.31 §4.5). A backtick fence has no other
+ * backtick on its line: "```npm install```" is a code span, not a fence.
+ * Group 1 is the indentation and group 2 the fence.
  */
-const FENCE_LINE = /^( {0,3})(`{3,}|~{3,})/;
+const FENCE_LINE = /^( {0,3})(`{3,}(?![^`]*`)|~{3,})/;
 
 /**
  * Whether `line` closes a code block opened with `fence`: a fence of the same
