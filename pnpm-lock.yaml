@@ -1217,6 +1217,9 @@ importers:
       lexical:
         specifier: ^0.52.0
         version: 0.52.0(typescript@6.0.3)
+      yjs:
+        specifier: ^13.6.31
+        version: 13.6.31
 
   packages/template-icons:
     dependencies:

@@ -91,6 +91,48 @@ package manager does not add them: install them at that minor alongside
 richtext. See the RFC:
 [meta/astryx#3899](https://github.com/meta/astryx/issues/3899).
 
+### Collaborative editing
+
+RichText is a form field, not a document host, so collaboration stays with
+your app: wrap the editor in Lexical's `LexicalCollaboration`, pass Lexical's
+`CollaborationPlugin` as a named plugin, and turn the built-in undo history off
+with an empty `history` entry, because the collaboration plugin brings its own
+shared undo. Your app owns the Yjs document and its provider (such as
+`y-websocket`), and installs `yjs` itself.
+
+```tsx
+import {LexicalCollaboration} from '@lexical/react/LexicalCollaborationContext';
+import {CollaborationPlugin} from '@lexical/react/LexicalCollaborationPlugin';
+import {WebsocketProvider} from 'y-websocket';
+import * as Y from 'yjs';
+
+<LexicalCollaboration>
+  <RichTextEditor
+    label="Notes"
+    plugins={{
+      history: <></>,
+      collaboration: (
+        <CollaborationPlugin
+          id="notes"
+          providerFactory={(id, yjsDocMap) => {
+            const doc = new Y.Doc();
+            yjsDocMap.set(id, doc);
+            return new WebsocketProvider('wss://example.com', id, doc);
+          }}
+          shouldBootstrap={false}
+        />
+      ),
+    }}
+  />
+</LexicalCollaboration>;
+```
+
+Seed the shared document with content before people edit it, outside the
+editor, such as on your server. RichText starts with its own empty paragraph,
+so a client-side bootstrap writes nothing to a new shared document, and what
+someone types into that paragraph stays on their screen. Pass
+`shouldBootstrap={false}`.
+
 ## Install
 
 ```bash
