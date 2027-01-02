@@ -33,7 +33,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'Add writes the entry only when package.json already has an `exports` map, so start every package with `"exports": {}`.',
+          text: 'Add writes the entry only when package.json already has an `exports` map, so start every package with `"exports": {}`. Without a map, the receipt names the entry to add as text to copy.',
         },
         {
           type: 'prose',

@@ -135,12 +135,24 @@ describe('integrationAdd component', () => {
   it('does not create exports when the package has no exports map', async () => {
     setup();
 
-    await integrationAddComponent('MyWidget', {cwd: tmpDir});
+    const result = await integrationAddComponent('MyWidget', {cwd: tmpDir});
 
     const pkg = JSON.parse(
       fs.readFileSync(path.join(tmpDir, 'package.json'), 'utf-8'),
     );
     expect(pkg.exports).toBeUndefined();
+    // The receipt names the export entry the import needs.
+    expect(result.data.notes).toEqual([
+      'package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./components/MyWidget": "./components/MyWidget.tsx"} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package, such as "." with the full file name of its entry.',
+    ]);
+  });
+
+  it('adds no note when the package has an exports map', async () => {
+    setup({exports: {}});
+
+    const result = await integrationAddComponent('MyWidget', {cwd: tmpDir});
+
+    expect(result.data).not.toHaveProperty('notes');
   });
 
   it('refuses an existing conflicting component export before writing files', async () => {
@@ -553,6 +565,16 @@ describe('integrationAdd template', () => {
       'utf-8',
     );
     expect(manifest).toContain("templates: './templates'");
+  });
+
+  it('names the export a template import needs when the package has no exports map', async () => {
+    setup();
+
+    const result = await integrationAddTemplate('acme-page', {cwd: tmpDir});
+
+    expect(result.data.notes).toEqual([
+      'package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {"./templates/acme-page": "./templates/acme-page.tsx"} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package, such as "." with the full file name of its entry.',
+    ]);
   });
 
   it('publishes generated template source in an existing exports map', async () => {

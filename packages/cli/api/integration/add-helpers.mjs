@@ -66,6 +66,18 @@ export function findPackageDir(startDir) {
  */
 
 /**
+ * The package.json `exports` key and target for one public entry, as add
+ * writes them.
+ * @param {PackageExportEntry} entry
+ * @returns {[string, string]}
+ */
+export function exportEntryPair({subpath, target}) {
+  const normalize = (/** @type {string} */ value) =>
+    projectPath(value).replace(/^\.\//u, '').replace(/\/$/u, '');
+  return [`./${normalize(subpath)}`, `./${normalize(target)}`];
+}
+
+/**
  * @typedef {object} PackageJsonUpdateOptions
  * @property {boolean} [createExports] create a subpath map when the package has
  *   no exports field
@@ -162,9 +174,8 @@ export function packageJsonFilesUpdate(
       exportsMap = hasConditions ? {'.': authored} : {...authored};
     }
 
-    for (const {subpath, target} of publicExports) {
-      const key = `./${normalize(subpath)}`;
-      const value = `./${normalize(target)}`;
+    for (const entry of publicExports) {
+      const [key, value] = exportEntryPair(entry);
       if (Object.prototype.hasOwnProperty.call(exportsMap, key)) {
         if (exportsMap[key] !== value) {
           throw new AstryxError(
@@ -501,9 +512,18 @@ export async function loadCurrentManifest(manifestFile, manifestExists) {
  * @param {string} manifestPath
  * @param {string[]} files
  * @param {boolean} dryRun
+ * @param {string[]} [notes] what the author does next; left out when empty
  * @returns {{type: 'integration.add', data: Omit<import('./integration-authoring.type.mjs').IntegrationAddData, 'kind'> & {kind: K, icons?: number, refreshed?: boolean, updated?: boolean, renamed?: Array<{from: string, to: string}>, moved?: Array<{id: string, from: string, to: string}>, licenseNoticeMissing?: {library: string, path: string}, mapped?: Array<{definition: string, icon: string}>, suggestions?: Array<{definition: string, icon: string, word: string}>, notes?: string[], moduleUpdate?: {previous: string, module: string}}}}
  */
-export function receipt(kind, name, root, manifestPath, files, dryRun) {
+export function receipt(
+  kind,
+  name,
+  root,
+  manifestPath,
+  files,
+  dryRun,
+  notes = [],
+) {
   return {
     type: 'integration.add',
     data: {
@@ -514,8 +534,35 @@ export function receipt(kind, name, root, manifestPath, files, dryRun) {
       files,
       written: !dryRun,
       dryRun,
+      ...(notes.length > 0 ? {notes} : {}),
     },
   };
+}
+
+/**
+ * The note for a public import the package does not export. Without an
+ * `exports` map, add writes no export entry, and the extensionless import
+ * does not resolve from the packed package, so `integration verify` fails.
+ * A map makes every path it does not list private, so the note says to list
+ * the package's other entry points too.
+ * @param {string} packageFile
+ * @param {PackageExportEntry} entry
+ * @returns {string[]} one note, or none when package.json has an `exports` map
+ */
+export function missingExportNotes(packageFile, entry) {
+  /** @type {any} */
+  let pkg;
+  try {
+    pkg = JSON.parse(fs.readFileSync(packageFile, 'utf-8'));
+  } catch {
+    return [];
+  }
+  if (pkg == null || typeof pkg !== 'object' || pkg.exports !== undefined)
+    return [];
+  const [key, value] = exportEntryPair(entry);
+  return [
+    `package.json has no "exports" map, so the import does not resolve and integration verify fails. Add "exports": {${JSON.stringify(key)}: ${JSON.stringify(value)}} to package.json. The map makes every path it does not list private, so also list each other path apps import from the package, such as "." with the full file name of its entry.`,
+  ];
 }
 
 /** @param {string} slug */
