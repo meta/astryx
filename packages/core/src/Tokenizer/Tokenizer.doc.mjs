@@ -229,6 +229,13 @@ export const docs = {
       slotElements: [{__element: 'Icon', props: {icon: 'search', size: 'sm'}}],
     },
     {
+      name: 'alignWrappedTokens',
+      type: 'boolean',
+      description:
+        'Reserve a column for the start icon so wrapped rows begin under the first token. A collapsed overflow row shows only the tokens that fit beside the icon. No effect without a start icon or in a single-line InputGroup row.',
+      default: 'false',
+    },
+    {
       name: 'endContent',
       type: 'ReactNode',
       description:
@@ -649,6 +656,13 @@ export const docsZh = {
         "在输入框开头（token 之前）显示的图标；可传内置含义（如 'search'，见 `astryx docs icons`）、图标组件或图标元素。",
     },
     {
+      name: 'alignWrappedTokens',
+      type: 'boolean',
+      description:
+        '为起始图标保留一列，使换行后的各行与第一个 token 对齐。收起的溢出行只显示起始图标旁放得下的 token。没有起始图标或在单行 InputGroup 中时无效。',
+      default: 'false',
+    },
+    {
       name: 'endContent',
       type: 'ReactNode',
       description:
@@ -981,6 +995,8 @@ export const docsDense = {
     onChangeQuery: 'Fired on typed text change, setQuery() included.',
     startIcon:
       'Icon at input start, before tokens. Icon name, SVG component, or ReactNode.',
+    alignWrappedTokens:
+      'Keep wrapped rows aligned under the first token when a start icon is present.',
     endContent: 'Content at input row end. For buttons, counts, controls.',
     handleRef:
       'Handle: focus(), blur(), open(), close(), setQuery(text). Sheet: open() opens it, close() does nothing. setQuery: no selection or focus change; inline like BaseTypeahead; sheet: closed field shows the text after tokens (in its description), next open searches it; open sheet searches now (focus moves to search only if the focused row goes); any order with open(); a person close clears it.',

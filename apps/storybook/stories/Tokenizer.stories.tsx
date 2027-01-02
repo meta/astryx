@@ -76,6 +76,13 @@ const meta: Meta<typeof Tokenizer> = {
     // signature, and Storybook drops a URL arg (`args=hasClear:!true`) whose
     // argType names no type. The browser end-lane contract sets it that way.
     hasClear: {control: 'boolean', type: 'boolean'},
+    alignWrappedTokens: {control: 'boolean', type: 'boolean'},
+    presentation: {
+      control: 'radio',
+      options: ['popover', 'bottom-sheet'],
+      type: {name: 'enum', value: ['popover', 'bottom-sheet']},
+    },
+    defaultQuery: {control: 'text', type: 'string'},
     maxEntries: {control: 'number'},
     size: {
       control: 'radio',
@@ -230,7 +237,7 @@ export const WithStartIcon: Story = {
 
 export const WithStartIconAndTokens: Story = {
   render: args => {
-    const [value, setValue] = useState([users[0], users[2]]);
+    const [value, setValue] = useState(users.slice(0, 3));
     return (
       <Tokenizer
         {...args}
@@ -243,6 +250,8 @@ export const WithStartIconAndTokens: Story = {
   args: {
     label: 'Team Members',
     startIcon: MagnifyingGlassIcon,
+    alignWrappedTokens: true,
+    presentation: 'popover',
   },
   name: 'With Start Icon and Tokens',
 };
