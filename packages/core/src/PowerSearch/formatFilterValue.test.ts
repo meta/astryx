@@ -124,6 +124,21 @@ describe('formatFilterValue', () => {
       expect(fmt({type: 'string'}, {type: 'integer', value: 42})).toBe('42');
     });
 
+    // formatFilterValue keeps its locale number format; the token surfaces
+    // read numbers through the token's own reader instead.
+    it('keeps grouping, three fraction digits and units', () => {
+      expect(
+        fmt(
+          {type: 'integer', units: 'ms'},
+          {type: 'integer', value: 1234567},
+          40,
+        ),
+      ).toBe('1,234,567 ms');
+      expect(fmt({type: 'float'}, {type: 'float', value: 2.3456})).toBe(
+        '2.346',
+      );
+    });
+
     it('appends float units only when the operator is a float', () => {
       expect(
         fmt({type: 'float', units: 'kg'}, {type: 'float', value: 3.5}),

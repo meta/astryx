@@ -103,11 +103,15 @@ function usesTokenNumerals(locale: Locale): boolean {
   return uses;
 }
 
-// A number as the token reads it. Where the locale writes Latin digits and a
-// `.` decimal mark, use the token's own text, `String(value)`. Elsewhere, use
-// the locale's digits and decimal mark, with no grouping and no rounding: the
-// fraction cap is Intl's maximum, so `1e-21` keeps its digits.
-function formatNumberAsToken(value: number, locale: Locale): string {
+/**
+ * A number as the token reads it. Where the locale writes Latin digits and a
+ * `.` decimal mark, use the token's own text, `String(value)`. Elsewhere, use
+ * the locale's digits and decimal mark, with no grouping and no rounding: the
+ * fraction cap is Intl's maximum, so `1e-21` keeps its digits. It adds no
+ * units. The exported `PowerSearchToken` and the field's item labels read a
+ * number through it too, so a number reads the same on every token.
+ */
+export function formatNumberAsToken(value: number, locale: Locale): string {
   return usesTokenNumerals(locale)
     ? String(value)
     : formatSharedNumber(value, locale, {

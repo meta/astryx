@@ -23,6 +23,7 @@ import {useInternalConfig} from './useInternalConfig';
 import type {PowerSearchTokenProps} from './types';
 import {useComponentTranslator} from '../i18n/useComponentTranslator';
 import {
+  formatNumberAsToken,
   formatTokenLabel,
   formatTokenText,
   tokenTextKeepsParts,
@@ -98,17 +99,20 @@ export function PowerSearchToken({
     10,
   );
 
-  const valueStr = formatFilterValueForRender(
-    config,
-    operator.value,
-    filter.value,
-    adjustedMaxLength,
-    t,
-    locale,
-    timezoneID,
-    calendar,
-    !isHydrating,
-  );
+  const valueStr =
+    filter.value.type === 'integer' || filter.value.type === 'float'
+      ? formatNumberAsToken(filter.value.value, locale)
+      : formatFilterValueForRender(
+          config,
+          operator.value,
+          filter.value,
+          adjustedMaxLength,
+          t,
+          locale,
+          timezoneID,
+          calendar,
+          !isHydrating,
+        );
 
   // The token's action and remove buttons are named by all its visible text.
   // A locale that writes that text in another shape than "label value" gets
