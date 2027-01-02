@@ -224,15 +224,21 @@ jobs:
           retention-days: 90
 
       - name: Record release authority summary
+        env:
+          RELEASE_BRANCH: ${{ inputs['release-branch'] }}
+          RELEASE_VERSION: ${{ inputs['release-version'] }}
+          EXPECTED_HEAD: ${{ inputs['expected-head'] }}
+          RELEASE_TAG: ${{ inputs['release-tag'] }}
         run: |
+          set -eu
           PLAN_DIGEST=$(node -p "require('./.release/active.json').planDigest")
           {
             echo '## Stable release authority'
             echo
-            echo "- Branch: ${{ inputs['release-branch'] }}"
-            echo "- Version: ${{ inputs['release-version'] }}"
-            echo "- Head: ${{ inputs['expected-head'] }}"
-            echo "- Tag: ${{ inputs['release-tag'] }}"
+            echo "- Branch: $RELEASE_BRANCH"
+            echo "- Version: $RELEASE_VERSION"
+            echo "- Head: $EXPECTED_HEAD"
+            echo "- Tag: $RELEASE_TAG"
             echo "- Plan digest: $PLAN_DIGEST"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -264,10 +270,10 @@ jobs:
             # Stable `latest` never includes canaryOnly packages (e.g. lab):
             # skip them explicitly so even an accidental `private: false` can
             # never leak them onto the `latest` dist-tag.
-            IS_PUBLISHABLE=$(node -p "const p=require('./$pkg_dir/package.json'); !p.private && !p.astryx?.canaryOnly && p.name?.startsWith('@astryxdesign/') ? 'yes' : 'no'")
+            IS_PUBLISHABLE=$(node -p "const p=require('./' + process.argv[1] + '/package.json'); !p.private && !p.astryx?.canaryOnly && p.name?.startsWith('@astryxdesign/') ? 'yes' : 'no'" "$pkg_dir")
             [ "$IS_PUBLISHABLE" = "yes" ] || continue
-            NAME=$(node -p "require('./$pkg_dir/package.json').name")
-            VERSION=$(node -p "require('./$pkg_dir/package.json').version")
+            NAME=$(node -p "require('./' + process.argv[1] + '/package.json').name" "$pkg_dir")
+            VERSION=$(node -p "require('./' + process.argv[1] + '/package.json').version" "$pkg_dir")
             if npm view "$NAME@$VERSION" version --registry https://registry.npmjs.org >/dev/null 2>&1; then
               echo "Skipping $NAME@$VERSION (already on registry)"
               continue
@@ -279,12 +285,13 @@ jobs:
             # A package that depends on (or peers on) a package that failed
             # here would reach `latest` uninstallable: hold it back as failed
             # too, so the re-run publishes both together.
-            BLOCKED_BY=$(node -e "
-              const p = require('./$pkg_dir/package.json');
-              const failed = new Set(process.argv[1].split(' ').filter(Boolean));
+            BLOCKED_BY=$(node -e '
+              const [pkgDir, failedRaw] = process.argv.slice(1);
+              const p = require("./" + pkgDir + "/package.json");
+              const failed = new Set(failedRaw.split(" ").filter(Boolean));
               const deps = Object.keys({...p.dependencies, ...p.peerDependencies});
-              process.stdout.write(deps.filter(d => failed.has(d)).join(' '));
-            " "$FAILED")
+              process.stdout.write(deps.filter(d => failed.has(d)).join(" "));
+            ' "$pkg_dir" "$FAILED")
             if [ -n "$BLOCKED_BY" ]; then
               echo "::error::Not publishing $NAME@$VERSION because $BLOCKED_BY failed"
               FAILED="$FAILED $NAME"
@@ -507,25 +514,26 @@ jobs:
           CANARY_DIRS=$(node scripts/npm/canary-pending.mjs --list-dirs)
           for pkg_dir in $CANARY_DIRS; do
             pkg="$pkg_dir/package.json"
-            node -e "
-              const fs = require('fs');
-              const p = JSON.parse(fs.readFileSync('$pkg','utf8'));
-              if (!p.name?.startsWith('@astryxdesign/')) process.exit(0);
+            node -e '
+              const fs = require("node:fs");
+              const [pkgPath, canaryVersion] = process.argv.slice(1);
+              const p = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+              if (!p.name?.startsWith("@astryxdesign/")) process.exit(0);
               if (p.private && !p.astryx?.canaryOnly) process.exit(0);
               if (p.private && p.astryx?.canaryOnly) {
-                fs.appendFileSync(process.env.PRIVATE_CANARY_PACKAGES, p.name + '\n');
+                fs.appendFileSync(process.env.PRIVATE_CANARY_PACKAGES, p.name + "\n");
                 delete p.private;
               }
-              p.version = '${CANARY_VERSION}';
-              for (const dt of ['dependencies','peerDependencies','devDependencies']) {
+              p.version = canaryVersion;
+              for (const dt of ["dependencies", "peerDependencies", "devDependencies"]) {
                 if (!p[dt]) continue;
-                for (const [k,v] of Object.entries(p[dt])) {
-                  if (k.startsWith('@astryxdesign/')) p[dt][k] = '${CANARY_VERSION}';
+                for (const [k] of Object.entries(p[dt])) {
+                  if (k.startsWith("@astryxdesign/")) p[dt][k] = canaryVersion;
                 }
               }
-              fs.writeFileSync('$pkg', JSON.stringify(p, null, 2) + '\n');
-              console.log('  ' + p.name + ' → ${CANARY_VERSION}');
-            "
+              fs.writeFileSync(pkgPath, JSON.stringify(p, null, 2) + "\n");
+              console.log("  " + p.name + " -> " + canaryVersion);
+            ' "$pkg" "$CANARY_VERSION"
           done
 
           # Publish each package with --tag canary. Failures are collected and
@@ -540,9 +548,9 @@ jobs:
             [ -f "$pkg_dir/package.json" ] || continue
             # canaryOnly packages are publishable here (the stamp step above
             # already stripped their `private` flag in this ephemeral checkout).
-            IS_PUBLISHABLE=$(node -p "const p=require('./$pkg_dir/package.json'); (!p.private || p.astryx?.canaryOnly) && p.name?.startsWith('@astryxdesign/') ? 'yes' : 'no'")
+            IS_PUBLISHABLE=$(node -p "const p=require('./' + process.argv[1] + '/package.json'); (!p.private || p.astryx?.canaryOnly) && p.name?.startsWith('@astryxdesign/') ? 'yes' : 'no'" "$pkg_dir")
             if [ "$IS_PUBLISHABLE" = "yes" ]; then
-              NAME=$(node -p "require('./$pkg_dir/package.json').name")
+              NAME=$(node -p "require('./' + process.argv[1] + '/package.json').name" "$pkg_dir")
               # A private canary-only package is skipped while its npm name
               # does not exist yet (exit 3); a registry that cannot say
               # whether it exists fails it, never skips it.
