@@ -103,9 +103,11 @@ const renderNumeric = (
 const fillOf = (plot: Element) => plot.querySelector('rect[opacity]');
 const dashedLines = (plot: Element) =>
   Array.from(plot.querySelectorAll('line[stroke-dasharray]'));
-/** Asserts the label badge's top-left corner, from its translate(). */
-function expectBadgeAt(plot: Element, x: number, y: number) {
-  const g = plot.querySelector('rect[rx="3"]')?.parentElement;
+/** The annotation label's text; reference labels are the plot's only text. */
+const labelTextOf = (plot: Element) => plot.querySelector('text');
+/** Asserts the annotation label box's top-left corner, from its translate(). */
+function expectLabelAt(plot: Element, x: number, y: number) {
+  const g = labelTextOf(plot)?.parentElement;
   const m = g?.getAttribute('transform')?.match(/translate\(([^,]+),([^)]+)\)/);
   expect(m).not.toBeNull();
   expect(Number(m![1])).toBeCloseTo(x, 6);
@@ -135,7 +137,7 @@ function expectVerticalLinesAt(plot: Element, xs: number[]) {
 function expectNothingDrawn(plot: Element) {
   expect(fillOf(plot)).toBeNull();
   expect(dashedLines(plot)).toHaveLength(0);
-  expect(plot.querySelector('rect[rx="3"]')).toBeNull();
+  expect(labelTextOf(plot)).toBeNull();
 }
 
 describe('referenceLine x range on a categorical axis', () => {
@@ -285,19 +287,19 @@ describe('referenceLine x range on a numeric axis', () => {
 });
 
 describe('referenceLine x range label', () => {
-  // 'Maint' is 5 glyphs: 5 × 6.5 + 12 = 44.5px wide, 14px tall.
-  const HALF_BADGE = 44.5 / 2;
+  // 'Maint' is 5 glyphs: 5 × 0.6 × 12px = 36px wide; its line box is 20px.
+  const HALF_LABEL = 36 / 2;
 
-  it('centers the badge on the range at the top of the plot by default', () => {
+  it('centers the label on the range at the top of the plot by default', () => {
     const {plot} = renderPlot([
       line('v'),
       referenceLine({x: 'Tue', x2: 'Thu', label: 'Maint'}),
     ]);
-    // Range 110..410, center 260; top inset 4.
-    expectBadgeAt(plot, 260 - HALF_BADGE, 4);
+    // Range 110..410, center 260; the box's top is the plot's top.
+    expectLabelAt(plot, 260 - HALF_LABEL, 0);
   });
 
-  it('puts the badge at the bottom of the plot for start', () => {
+  it('puts the label at the bottom of the plot for start', () => {
     const {plot} = renderPlot([
       line('v'),
       referenceLine({
@@ -307,25 +309,25 @@ describe('referenceLine x range label', () => {
         labelPosition: 'start',
       }),
     ]);
-    // 244 - 14 - 4 = 226.
-    expectBadgeAt(plot, 260 - HALF_BADGE, 226);
+    // 244 - 20 = 224.
+    expectLabelAt(plot, 260 - HALF_LABEL, 224);
   });
 
-  it('centers the badge on a single category line', () => {
+  it('centers the label on a single category line', () => {
     const {plot} = renderPlot([
       line('v'),
       referenceLine({x: 'Wed', label: 'Maint'}),
     ]);
-    expectBadgeAt(plot, 260 - HALF_BADGE, 4);
+    expectLabelAt(plot, 260 - HALF_LABEL, 0);
   });
 
-  it('centers the badge on the part of the range inside the plot', () => {
+  it('centers the label on the part of the range inside the plot', () => {
     const {plot} = renderNumeric([
       line('v'),
       referenceLine({x: -5, x2: 3, label: 'Maint'}),
     ]);
     // Visible part 0..156, center 78.
-    expectBadgeAt(plot, 78 - HALF_BADGE, 4);
+    expectLabelAt(plot, 78 - HALF_LABEL, 0);
   });
 });
 
@@ -393,41 +395,41 @@ describe('referenceLine x range edge cases', () => {
   });
 });
 
-describe('referenceLine x range badge fit', () => {
-  // 'Maint' needs 44.5px plus a 2px inset on each side: a 48.5px plot.
+describe('referenceLine x range label fit', () => {
+  // 'Maint' needs 36px plus a 2px inset on each side: a 40px plot.
   const range = referenceLine.bind(null, {x: 0, x2: 10, label: 'Maint'});
 
-  it('draws the badge in a plot exactly as wide as badge and insets', () => {
-    // Root 120.5 - margins 72 = plot 48.5; centered at 2, which is the inset.
-    const {plot} = renderNumeric([line('v'), range()], {}, 120.5);
-    expectBadgeAt(plot, 2, 4);
+  it('draws the label in a plot exactly as wide as the label and insets', () => {
+    // Root 112 - margins 72 = plot 40; centered at 2, which is the inset.
+    const {plot} = renderNumeric([line('v'), range()], {}, 112);
+    expectLabelAt(plot, 2, 0);
   });
 
-  it('draws no badge in a plot narrower than badge and insets', () => {
-    const {plot} = renderNumeric([line('v'), range()], {}, 120);
-    expect(plot.querySelector('rect[rx="3"]')).toBeNull();
-    expectFill(plot, 0, 48);
+  it('draws no label in a plot narrower than the label and insets', () => {
+    const {plot} = renderNumeric([line('v'), range()], {}, 111.5);
+    expect(labelTextOf(plot)).toBeNull();
+    expectFill(plot, 0, 39.5);
   });
 
-  it('draws the badge in a plot exactly as tall as the badge', () => {
-    // Height 70 - margins 56 = plot 14; the badge top clamps to 0.
-    const {plot} = renderNumeric([line('v'), range()], {height: 70});
-    expectBadgeAt(plot, 260 - 44.5 / 2, 0);
+  it('draws the label in a plot exactly as tall as its line box', () => {
+    // Height 76 - margins 56 = plot 20; the box's top is 0.
+    const {plot} = renderNumeric([line('v'), range()], {height: 76});
+    expectLabelAt(plot, 260 - 36 / 2, 0);
   });
 
-  it('draws no badge in a plot shorter than the badge', () => {
-    const {plot} = renderNumeric([line('v'), range()], {height: 69});
-    expect(plot.querySelector('rect[rx="3"]')).toBeNull();
+  it('draws no label in a plot shorter than its line box', () => {
+    const {plot} = renderNumeric([line('v'), range()], {height: 75});
+    expect(labelTextOf(plot)).toBeNull();
     expect(fillOf(plot)).not.toBeNull();
   });
 
-  it('clamps the badge into the bottom right corner', () => {
-    // Visible part 509.6..520; centered x 492.55 clamps to 520 - 44.5 - 2.
+  it('clamps the label into the bottom right corner', () => {
+    // Visible part 509.6..520; centered x 496.8 clamps to 520 - 36 - 2.
     const {plot} = renderNumeric([
       line('v'),
       referenceLine({x: 9.8, x2: 12, label: 'Maint', labelPosition: 'start'}),
     ]);
-    expectBadgeAt(plot, 473.5, 226);
+    expectLabelAt(plot, 482, 224);
   });
 });
 
@@ -662,25 +664,26 @@ describe('referenceLine horizontal line and y range', () => {
   // A fixed 0..10 y range over 244px: y px = 244 - 24.4 × y.
   const fixed = (series: SeriesDef[]) =>
     renderNumeric(series, {yDomain: [0, 10]});
-  // 'Maint' is 44.5px wide and 14px tall.
-  const END_X = 520 - 44.5 - 2;
+  // 'Maint' is 36px wide; its line box is 20px tall, 4px from the line.
+  const END_X = 520 - 36;
 
-  it('draws a horizontal line across the plot with its badge at the end', () => {
+  it('draws a horizontal line across the plot with its label at the end', () => {
     const {plot} = fixed([line('v'), referenceLine({y: 5, label: 'Maint'})]);
     const [only] = dashedLines(plot);
     expect(dashedLines(plot)).toHaveLength(1);
     expect(only).toHaveAttribute('x1', '0');
     expect(only).toHaveAttribute('x2', '520');
     expect(horizontalYs(plot)).toEqual([122]);
-    expectBadgeAt(plot, END_X, 122 - 7);
+    // The box ends at the plot's right end and sits 4px above the line.
+    expectLabelAt(plot, END_X, 122 - 4 - 20);
   });
 
-  it('puts the horizontal badge at the start', () => {
+  it('puts the horizontal label at the start', () => {
     const {plot} = fixed([
       line('v'),
       referenceLine({y: 5, label: 'Maint', labelPosition: 'start'}),
     ]);
-    expectBadgeAt(plot, 2, 115);
+    expectLabelAt(plot, 0, 98);
   });
 
   it('shades the y range with edges at y and y2', () => {
@@ -725,8 +728,8 @@ describe('referenceLine horizontal line and y range', () => {
     expect(Number(fill.getAttribute('y'))).toBeCloseTo(170.8, 6);
     expect(Number(fill.getAttribute('height'))).toBeCloseTo(73.2, 6);
     expect(horizontalYs(plot)).toEqual([expect.closeTo(170.8, 6)]);
-    // The badge stays at the clamped position nearest y: the bottom.
-    expectBadgeAt(plot, END_X, 244 - 14);
+    // The label stays at the clamped position nearest y: the bottom.
+    expectLabelAt(plot, END_X, 244 - 20);
   });
 
   it('draws nothing for a y range only touching the plot edge', () => {
@@ -846,5 +849,212 @@ describe('referenceLine domain hint', () => {
     });
     // 0..20 pads to -1.6..21.6 and nice() gives -2..22, as in the same-copy test.
     expect(layout.yScale.domain()).toEqual([-2, 22]);
+  });
+});
+
+/**
+ * Asserts the label's halo: a stroke in the surface color that the text paints
+ * under its glyphs, so it hides what is behind the text without a measured
+ * box.
+ */
+function expectHalo(text: Element) {
+  expect(text).toHaveAttribute('paint-order', 'stroke');
+  const css = getComputedStyle(text);
+  expect(css.getPropertyValue('stroke')).toBe(
+    'var(--color-background-surface)',
+  );
+  expect(css.getPropertyValue('stroke-width')).toBe('3');
+  expect(css.getPropertyValue('stroke-linejoin')).toBe('round');
+}
+
+/** The backing behind the annotation label, if it draws one. */
+const backingOf = (plot: Element) =>
+  labelTextOf(plot)?.parentElement?.querySelector('rect') ?? null;
+
+describe('referenceLine annotation label style', () => {
+  it('draws the label as secondary supporting text with no badge', () => {
+    const {plot} = renderNumeric(
+      [line('v'), referenceLine({y: 9, label: 'Target', color: '#ff0000'})],
+      {yDomain: [0, 10]},
+    );
+    const text = labelTextOf(plot)!;
+    const css = getComputedStyle(text);
+    expect(css.getPropertyValue('fill')).toBe('var(--color-text-secondary)');
+    expect(css.fontSize).toBe('var(--text-supporting-size)');
+    expect(css.fontWeight).toBe('var(--text-supporting-weight)');
+    expect(css.lineHeight).toBe('var(--text-supporting-leading)');
+    // A caller color paints the line only, never the annotation label.
+    expect(text).not.toHaveAttribute('fill');
+    expect(text).not.toHaveAttribute('font-size');
+    // No badge, outline or fill behind an annotation label that covers no mark.
+    expect(text.parentElement!.querySelector('rect')).toBeNull();
+    expect(dashedLines(plot)[0]).toHaveAttribute('stroke', '#ff0000');
+  });
+
+  it('paints the default line, edges and fill in the data neutral color', () => {
+    const lineOnly = renderNumeric([line('v'), referenceLine({y: 5})], {
+      yDomain: [0, 10],
+    });
+    expect(dashedLines(lineOnly.plot)[0]).toHaveAttribute(
+      'stroke',
+      'var(--color-data-neutral)',
+    );
+    lineOnly.unmount();
+    const range = renderNumeric([line('v'), referenceLine({x: 2, x2: 4})]);
+    for (const edge of dashedLines(range.plot)) {
+      expect(edge).toHaveAttribute('stroke', 'var(--color-data-neutral)');
+    }
+    expect(fillOf(range.plot)).toHaveAttribute(
+      'fill',
+      'var(--color-data-neutral)',
+    );
+    expect(fillOf(range.plot)).toHaveAttribute('opacity', '0.1');
+  });
+
+  it('puts a horizontal annotation label below its line where the room above is less than its line box', () => {
+    // y 9.5 is 12.2px from the plot top: less than the 4px gap plus the 20px
+    // line box, so the box sits 4px below the line.
+    const {plot} = renderNumeric(
+      [line('v'), referenceLine({y: 9.5, label: 'Target'})],
+      {yDomain: [0, 10]},
+    );
+    // 'Target' is 6 glyphs: 6 × 7.2 = 43.2px.
+    expectLabelAt(plot, 520 - 43.2, 12.2 + 4);
+  });
+});
+
+describe('referenceLine line stops short of its annotation label', () => {
+  const verticalSpan = (plot: Element) =>
+    dashedLines(plot).map(l => [
+      Number(l.getAttribute('y1')),
+      Number(l.getAttribute('y2')),
+    ]);
+
+  it('stops a labelled vertical line 4px below a top annotation label', () => {
+    const {plot} = renderPlot([
+      line('v'),
+      referenceLine({x: 'Wed', label: 'Go'}),
+    ]);
+    // The 20px box sits at the top; the line starts 4px under it.
+    expect(verticalSpan(plot)).toEqual([[24, PLOT_H]]);
+  });
+
+  it('stops a labelled vertical line 4px above a bottom annotation label', () => {
+    const {plot} = renderPlot([
+      line('v'),
+      referenceLine({x: 'Wed', label: 'Go', labelPosition: 'start'}),
+    ]);
+    // The box spans 224..244; the line ends at 220.
+    expect(verticalSpan(plot)).toEqual([[0, 220]]);
+  });
+
+  it('stops only the range edges that would cross the annotation label', () => {
+    // Edges at 260 and 286. 'Maintenance' is 11 × 7.2 = 79.2px, centered on
+    // 273: 233.4..312.6, so both edges cross it.
+    const narrow = renderNumeric([
+      line('v'),
+      referenceLine({x: 5, x2: 5.5, label: 'Maintenance'}),
+    ]);
+    expect(verticalSpan(narrow.plot)).toEqual([
+      [24, PLOT_H],
+      [24, PLOT_H],
+    ]);
+    narrow.unmount();
+    // Edges at 110 and 410; 'Maint' spans 242..278, so neither crosses it.
+    const wide = renderPlot([
+      line('v'),
+      referenceLine({x: 'Tue', x2: 'Thu', label: 'Maint'}),
+    ]);
+    expect(verticalSpan(wide.plot)).toEqual([
+      [0, PLOT_H],
+      [0, PLOT_H],
+    ]);
+  });
+});
+
+describe('referenceLine annotation label metrics', () => {
+  it('places the label from the measured supporting text style and --spacing-1', () => {
+    // The probe reads a 10px gap, a 30px line box and a 15px font: the box is
+    // 6 × 0.6 × 15 = 54 wide and 30 high, and ends at the plot's end 10px
+    // above y 5, which sits at 244 - 24.4 × 5 = 122.
+    const original = window.getComputedStyle;
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation(el => {
+      const probe = el.parentElement?.getAttribute('aria-hidden') === 'true';
+      if (probe && el.tagName.toLowerCase() === 'rect') {
+        const first = el === el.parentElement!.firstElementChild;
+        return {
+          width: first ? '10px' : '15px',
+          height: first ? '30px' : '1px',
+        } as unknown as CSSStyleDeclaration;
+      }
+      return original(el);
+    });
+    try {
+      const {plot} = renderNumeric(
+        [line('v'), referenceLine({y: 5, label: 'Target'})],
+        {yDomain: [0, 10]},
+      );
+      expectLabelAt(plot, PLOT_W - 54, 122 - 10 - 30);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
+
+describe('referenceLine annotation label over marks', () => {
+  // A fixed 0..10 y range over 244px: y px = 244 - 24.4 × y. On the five
+  // categories, band i spans 20 + 100i .. 100 + 100i.
+  const bars = (series: SeriesDef[], yDomain: [number, number] = [0, 10]) =>
+    renderPlot([bar('v'), ...series], {yDomain});
+
+  it('draws the label on a halo in the surface color, with no backing box, where it covers a bar', () => {
+    // y 1 is at 219.6: the box spans 476.8..520 × 195.6..215.6. Fri's bar
+    // spans 420..500 × 170.8..244, so they overlap.
+    const {plot} = bars([referenceLine({y: 1, label: 'Target'})]);
+    expectHalo(labelTextOf(plot)!);
+    expect(backingOf(plot)).toBeNull();
+  });
+
+  it('draws the same halo on a label that covers nothing', () => {
+    const {plot} = bars([referenceLine({y: 9, label: 'Target'})]);
+    expectHalo(labelTextOf(plot)!);
+  });
+
+  it('keeps the plot insets when an annotation label covers a mark', () => {
+    const plain = bars([referenceLine({y: 9, label: 'Target'})]);
+    const plainClip = plain.container.querySelector('clipPath rect')!;
+    const plainSize = [
+      plainClip.getAttribute('width'),
+      plainClip.getAttribute('height'),
+    ];
+    plain.unmount();
+    const covering = bars([referenceLine({y: 1, label: 'Target'})]);
+    const coveringClip = covering.container.querySelector('clipPath rect')!;
+    expect([
+      coveringClip.getAttribute('width'),
+      coveringClip.getAttribute('height'),
+    ]).toEqual(plainSize);
+    expect(plainSize).toEqual([String(PLOT_W), String(PLOT_H)]);
+  });
+});
+
+describe('referenceLine without an annotation label', () => {
+  const probeRects = (container: Element) =>
+    container.querySelectorAll('svg g[aria-hidden="true"] > rect');
+
+  it('draws no metrics probe', () => {
+    const labelled = renderPlot([
+      line('v'),
+      referenceLine({y: 5, label: 'Target'}),
+    ]);
+    // A labelled reference reads its label metrics from a probe in its own
+    // group.
+    expect(labelled.plot.children).toHaveLength(2);
+    expect(probeRects(labelled.container)).toHaveLength(2);
+    labelled.unmount();
+
+    const plain = renderPlot([line('v'), referenceLine({y: 5})]);
+    expect(plain.plot.children).toHaveLength(2);
+    expect(probeRects(plain.container)).toHaveLength(0);
   });
 });
