@@ -10,7 +10,8 @@
  * @position Owner module of the private reordering attribute: the only file
  *   that writes its name. The reorder machinery (List/listReorderEngine.tsx)
  *   marks the list, and List's layout updates leave its commits alone while
- *   it is marked. No package entry exports it.
+ *   it is marked. internal/reorder-mode.ts re-exports the writer and the
+ *   handle's styles, so Lab's column drag marks its table the same way.
  */
 
 import * as stylex from '@stylexjs/stylex';
