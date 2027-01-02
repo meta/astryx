@@ -106,8 +106,13 @@ const keptRun = (name, compute) =>
 // A run keeps catalogs only through module.registerHooks, which Node has from
 // 22.15 and 23.5. On an older Node every value is worked out and nothing is
 // kept, so the cases that read a kept value back cannot run there.
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe('a value kept by its key', () => {
-  it.skipIf(!hasModuleHooks)(
+  it.skipIf(!hasModuleHooks || keepsNoCache)(
     'is kept in a run that keeps catalogs, and a later run reads it back without working it out',
     async () => {
       const value = {b: 2, a: [1, 'two', {c: null, d: true}]};
@@ -126,7 +131,7 @@ describe('a value kept by its key', () => {
     },
   );
 
-  it.skipIf(!hasModuleHooks)(
+  it.skipIf(!hasModuleHooks || keepsNoCache)(
     'lists the catalogs folder once for a run that keeps many values, when the run ends',
     async () => {
       const nodeFs = createRequire(import.meta.url)('node:fs');
@@ -178,7 +183,7 @@ describe('a value kept by its key', () => {
     return file;
   };
 
-  it.skipIf(!hasModuleHooks)(
+  it.skipIf(!hasModuleHooks || keepsNoCache)(
     'trims a folder a stopped run left over its limit when the next run that keeps a value ends',
     async () => {
       const left = leftOverLimit();
@@ -192,7 +197,10 @@ describe('a value kept by its key', () => {
     },
   );
 
-  it("trims a folder over its limit in doctor's summary, which reports the trimmed size", () => {
+  it("trims a folder over its limit in doctor's summary, which reports the trimmed size", ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     const left = leftOverLimit();
     try {
       const summary = cache.gatherCacheSummary();
@@ -247,7 +255,7 @@ describe('a value kept by its key', () => {
     }
   });
 
-  it.skipIf(!hasModuleHooks)(
+  it.skipIf(!hasModuleHooks || keepsNoCache)(
     'is a miss, and is stored over, when its kept value was changed',
     async () => {
       const value = {name: 'Button', props: [{name: 'label'}]};
@@ -269,21 +277,24 @@ describe('a value kept by its key', () => {
     },
   );
 
-  it.skipIf(!hasModuleHooks)('is a miss under another CLI build', async () => {
-    let made = 0;
-    const compute = () => {
-      made++;
-      return {build: 'any'};
-    };
-    await keptRun('build', compute);
-    fs.writeFileSync(BUILD_ID, JSON.stringify({id: 'gather-value-test-2'}));
-    try {
+  it.skipIf(!hasModuleHooks || keepsNoCache)(
+    'is a miss under another CLI build',
+    async () => {
+      let made = 0;
+      const compute = () => {
+        made++;
+        return {build: 'any'};
+      };
+      await keptRun('build', compute);
+      fs.writeFileSync(BUILD_ID, JSON.stringify({id: 'gather-value-test-2'}));
+      try {
+        await keptRun('build', compute);
+        expect(made).toBe(2);
+      } finally {
+        fs.writeFileSync(BUILD_ID, JSON.stringify({id: 'gather-value-test'}));
+      }
       await keptRun('build', compute);
       expect(made).toBe(2);
-    } finally {
-      fs.writeFileSync(BUILD_ID, JSON.stringify({id: 'gather-value-test'}));
-    }
-    await keptRun('build', compute);
-    expect(made).toBe(2);
-  });
+    },
+  );
 });

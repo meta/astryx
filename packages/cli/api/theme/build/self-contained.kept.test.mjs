@@ -265,8 +265,16 @@ afterAll(() => {
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe('the JavaScript a theme build compiles', () => {
-  it('is read back without Babel, the same bytes as a fresh compile', async () => {
+  it('is read back without Babel, the same bytes as a fresh compile', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     const first = build();
     expect(first.asked).toBe(2);
@@ -282,7 +290,10 @@ describe('the JavaScript a theme build compiles', () => {
     expect(again.modules).toEqual(fresh());
   }, 60_000);
 
-  it("is read back the same with a project's own Babel config and browserslist file beside it", async () => {
+  it("is read back the same with a project's own Babel config and browserslist file beside it", async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     // Never read: the compile reads no config file, no .babelrc and no
     // browserslist file.
     fs.writeFileSync(
@@ -299,7 +310,10 @@ describe('the JavaScript a theme build compiles', () => {
     expect(again.modules).toEqual(fresh());
   }, 60_000);
 
-  it('compiles again after a change to the source, the rewrites, the kind of file, Babel’s environment or one of Babel’s files', async () => {
+  it('compiles again after a change to the source, the rewrites, the kind of file, Babel’s environment or one of Babel’s files', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     build();
 
@@ -364,7 +378,8 @@ describe('the JavaScript a theme build compiles', () => {
     }
   }, 60_000);
 
-  it('keeps nothing for a module that does not compile', async () => {
+  it('keeps nothing for a module that does not compile', async ({skip}) => {
+    skip(keepsNoCache);
     fs.writeFileSync(path.join(THEME, 'helper.ts'), 'export const = ;\n');
     await sleep(SETTLE_WAIT_MS);
     expect(() => build()).toThrow();
@@ -377,7 +392,10 @@ describe('the JavaScript a theme build compiles', () => {
     expect(keptCompiles()).toHaveLength(1);
   }, 60_000);
 
-  it("stamps every file of Babel's code that compiled a module", async () => {
+  it("stamps every file of Babel's code that compiled a module", async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     build();
     const [name] = keptCompiles();
@@ -399,7 +417,10 @@ describe('the JavaScript a theme build compiles', () => {
     }
   }, 60_000);
 
-  it('compiles again after a reinstall points @babel/core at another copy of one of its packages', async () => {
+  it('compiles again after a reinstall points @babel/core at another copy of one of its packages', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     build();
     const [name] = keptCompiles();
@@ -455,7 +476,10 @@ describe('the JavaScript a theme build compiles', () => {
     expect(build().asked).toBe(2);
   }, 60_000);
 
-  it('is read back after a CLI upgrade that leaves the compiling module and Babel’s files as they are, the same bytes', async () => {
+  it('is read back after a CLI upgrade that leaves the compiling module and Babel’s files as they are, the same bytes', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     const first = build();
     expect(first.asked).toBe(2);
@@ -468,7 +492,10 @@ describe('the JavaScript a theme build compiles', () => {
     expect(keptCompiles()).toHaveLength(2);
   }, 60_000);
 
-  it('compiles again after a CLI upgrade that changes the compiling module, Babel’s version, or Babel’s files with their sizes and dates kept', async () => {
+  it('compiles again after a CLI upgrade that changes the compiling module, Babel’s version, or Babel’s files with their sizes and dates kept', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     /** @type {Array<[string, () => void]>} */
     const upgrades = [
@@ -520,7 +547,10 @@ describe('the JavaScript a theme build compiles', () => {
     }
   }, 60_000);
 
-  it('compiles the same bytes whatever browserslist setting the project has, an invalid one included', async () => {
+  it('compiles the same bytes whatever browserslist setting the project has, an invalid one included', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     await sleep(SETTLE_WAIT_MS);
     const plain = fresh();
     // Read by browserslist wherever it is asked for a project's setting.

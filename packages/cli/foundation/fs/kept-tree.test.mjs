@@ -105,10 +105,16 @@ function countListings(root, fn) {
   }
 }
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe('keptTreeSummary', () => {
   it(
     'reuses a summary until a folder or a read file changes',
-    async () => {
+    async ({skip}) => {
+      skip(keepsNoCache);
       const root = path.join(TEMP_ROOT, 'tree');
       fs.mkdirSync(path.join(root, 'a', 'b'), {recursive: true});
       fs.writeFileSync(path.join(root, 'a', 'one.doc.mjs'), 'Alpha');
@@ -191,7 +197,8 @@ describe('keptTreeSummary', () => {
 
   it(
     'answers a warm hit from the stored summary without a walk, and walks again when a name is added, renamed or removed',
-    async () => {
+    async ({skip}) => {
+      skip(keepsNoCache);
       const root = path.join(TEMP_ROOT, 'warm');
       fs.mkdirSync(path.join(root, 'inner'), {recursive: true});
       fs.writeFileSync(path.join(root, 'Alpha.doc.mjs'), '');
@@ -272,7 +279,8 @@ describe('keptTreeSummary', () => {
 
   it(
     'with recorded reads, makes a summary again when a file it read outside the tree, or reused after a stat, changes',
-    async () => {
+    async ({skip}) => {
+      skip(keepsNoCache);
       const root = path.join(TEMP_ROOT, 'recorded');
       const outside = path.join(TEMP_ROOT, 'recorded-outside');
       fs.mkdirSync(root, {recursive: true});

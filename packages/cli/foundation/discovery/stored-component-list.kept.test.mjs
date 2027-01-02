@@ -123,10 +123,16 @@ const keptCheck = () => {
 
 const STORED = {groups: GROUPS, imports: IMPORTS};
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe('the stored component list check', () => {
   it(
     'is kept, and a warm run takes it back without reading Core again',
-    async () => {
+    async ({skip}) => {
+      skip(keepsNoCache);
       await sleep(SETTLE_WAIT_MS);
       expect(storedComponentList(CORE)).toEqual(STORED);
       const kept = keptCheck();
