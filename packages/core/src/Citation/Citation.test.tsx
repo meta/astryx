@@ -174,6 +174,34 @@ describe('Citation', () => {
     }
   });
 
+  it('keeps the default role and translated name for an empty role or aria-label', () => {
+    const {rerender} = render(
+      <Citation
+        source={source}
+        number={1}
+        role=""
+        aria-label=""
+        data-testid="citation"
+      />,
+    );
+    let el = screen.getByTestId('citation');
+    expect(el).toHaveAttribute('role', 'doc-noteref');
+    expect(el).toHaveAccessibleName('Citation 1: Example Source');
+
+    rerender(
+      <Citation
+        source={{title: 'No link'}}
+        number={1}
+        role=""
+        aria-label=""
+        data-testid="citation"
+      />,
+    );
+    el = screen.getByTestId('citation');
+    expect(el).toHaveAttribute('role', 'group');
+    expect(el).toHaveAccessibleName('Citation 1: No link');
+  });
+
   it('renders astryx-* class names for theme targeting', () => {
     render(<Citation source={source} number={1} data-testid="citation" />);
     expect(screen.getByTestId('citation').className).toContain(
