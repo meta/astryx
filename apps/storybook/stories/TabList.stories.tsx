@@ -142,7 +142,7 @@ export const KeyboardHintShown: Story = {
   play: async ({canvasElement}) => {
     const canvas = within(canvasElement);
     await userEvent.tab();
-    await expect(canvas.getByRole('tab', {name: 'Home'})).toHaveFocus();
+    await expect(canvas.getByRole('button', {name: 'Home'})).toHaveFocus();
     // The hint is aria-hidden in the top layer, so it is found by its open
     // popover, not by role.
     await waitFor(() =>
