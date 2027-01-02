@@ -16,7 +16,7 @@ import {spawnSync} from 'node:child_process';
 import * as fs from 'node:fs';
 import {createRequire} from 'node:module';
 import * as path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {
   cleanupFixtures,
   installCore,
@@ -61,7 +61,7 @@ function host(options, extra = {}) {
   const cache = tempDir('cache');
   const out = path.join(tempDir('out'), 'result.json');
   const script = `
-const {runHostedCli} = await import(${JSON.stringify(HOST)});
+const {runHostedCli} = await import(${JSON.stringify(pathToFileURL(HOST).href)});
 const options = ${JSON.stringify(options)};
 ${extra.sources ? `options.discoverSources = ${extra.sources};` : ''}
 const result = await runHostedCli(options);
