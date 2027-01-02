@@ -15,7 +15,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Astryx is built on modern web platform features: the [`Popover`](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API) API, CSS anchor positioning, and CSS `light-dark()`. These let components stay small, accessible, and dependency-free, but they also set a floor on which browsers render everything correctly.',
+          text: 'Astryx is built on modern web platform features: the [`Popover`](https://developer.mozilla.org/en-US/docs/Web/API/Popover_API) API, CSS anchor positioning, CSS `light-dark()`, and CSS `@scope`. These let components stay small, accessible, and dependency-free, but they also set a floor on which browsers render everything correctly.',
         },
         {
           type: 'prose',
@@ -43,21 +43,25 @@ export const docs = {
               'Tier 1: Full fidelity',
               'Current Baseline (2026)',
               'Chrome 125+, Edge 125+, Safari 26+, Firefox 147+',
-              'Everything works, including CSS anchor positioning. This is the reference target.',
+              "Everything works, including CSS anchor positioning. This is the reference target. Two Safari `@scope` gaps remain: in Safari 26.0–26.3 a theme's rules do not apply to `<input>` or `<textarea>` elements, and in Safari 26.4 and later 26 releases they do not apply to elements slotted into a shadow tree.",
             ],
             [
               'Tier 2: Functional',
               'Baseline − 2 years (2024)',
-              'Chrome 114+, Edge 114+, Safari 17+, Firefox 125+',
-              'Components open, dismiss, and are fully usable. Only anchor positioning is missing, so layered surfaces (tooltips, menus, popovers) may not be positioned next to their trigger.',
+              'Chrome 123+, Edge 123+, Safari 17.5+, Firefox 125+',
+              "Components open, dismiss, and work. Anchor positioning is missing, so layered surfaces (tooltips, menus, popovers) may not be positioned next to their trigger. Firefox 125–145 is a reduced fallback: it lacks `@scope`, so components keep Core's default tokens, with their text contrast, and lose the product's theme, its component overrides and its adaptations.",
             ],
             [
               'Tier 3: Below Tier 2',
               'Older than Baseline − 2',
               'Anything older',
-              'Best-effort. The only guarantee is "does not crash." `light-dark()` is unavailable, so theme colors may fall back to defaults.',
+              'Best-effort. The only guarantee is "does not crash." Without `light-dark()`, Core\'s token colors and every light and dark color pair do not apply, so backgrounds and borders lose those colors; a theme color written as one value still applies where `@scope` works. Without `@scope`, the theme\'s rules do not apply.',
             ],
           ],
+        },
+        {
+          type: 'prose',
+          text: 'Versions are the first release with each feature in MDN browser-compat-data, read on 2026-12-09.',
         },
       ],
     },
@@ -66,7 +70,7 @@ export const docs = {
       content: [
         {
           type: 'prose',
-          text: 'Only three modern features carry a browser requirement. Everything else Astryx uses (`:has()`, `color-mix()`, container queries, the `<dialog>` element) has been widely available since 2023 or earlier and needs no special handling.',
+          text: 'Only four modern features carry a browser requirement. The layout and structure features Astryx uses (`:has()`, `color-mix()`, container queries, the `<dialog>` element) have been widely available since 2023 or earlier and need no special handling.',
         },
         {
           type: 'table',
@@ -87,11 +91,16 @@ export const docs = {
               'Compiles every theme color tuple into a single value that responds to color scheme. Underpins the whole theming system.',
               'Widely available since mid-2024.',
             ],
+            [
+              'CSS `@scope`',
+              "Scopes a theme stylesheet's rules (its tokens, prose styles, component overrides and adaptations) to the `Theme` component that renders it. Without it, none of those rules applies.",
+              "Chrome 118, Safari 17.4, Firefox 146: later than the Tier 2 floor in Firefox only. Safari 17.4–18.6 support it fully. Safari 26.0–26.3 apply no `@scope` rule to `<input>` or `<textarea>` (fixed in 26.4), and Safari 26.4 and later 26 releases none to elements slotted into a shadow tree from outside it (fixed in 27), so a theme's rules on those elements are lost there.",
+            ],
           ],
         },
         {
           type: 'prose',
-          text: 'The gap that matters is between Tier 1 and Tier 2: the `Popover` API and `light-dark()` reached wide availability well before anchor positioning. So in Tier 2 browsers, layered surfaces open and dismiss correctly; they just are not positioned. This is the one feature most consumers will need to reason about.',
+          text: 'The gap that matters is between Tier 1 and Tier 2: the `Popover` API and `light-dark()` reached wide availability well before anchor positioning, and `@scope` did everywhere but Firefox. So in Tier 2 browsers, layered surfaces open and dismiss correctly; they just are not positioned. Anchor positioning is the feature most consumers need to reason about; in Firefox 125–145, `@scope` is a second.',
         },
       ],
     },
@@ -119,7 +128,7 @@ export const docs = {
         },
         {
           type: 'prose',
-          text: 'If your product opens no menus, popovers, tooltips, or dropdowns and uses none of the components above, it has no anchor-positioning requirement; it needs only `light-dark()` (Tier 2 and up) for correct theme colors. Page layout, typography, forms, buttons, cards, and tables work down to Tier 2 with no special handling.',
+          text: 'If your product opens no menus, popovers, tooltips, or dropdowns and uses none of the components above, it has no anchor-positioning requirement; it needs only `light-dark()` and `@scope` for correct theme colors (Tier 2 and up, and Firefox 146 or later). Page layout, typography, forms, buttons, cards, and tables work down to Tier 2 with no special handling.',
         },
       ],
     },
@@ -132,7 +141,7 @@ export const docs = {
           items: [
             'Components never throw on missing platform APIs. Where a browser lacks the `Popover` API, layers fall back to plain visibility instead of crashing.',
             'Tier 1 and Tier 2 are officially supported and tested.',
-            'Non-layered components render correctly down to Tier 2.',
+            "Non-layered components render correctly down to Tier 2. In Firefox 125–145 they render with Core's default tokens in place of the theme. In Safari 26.0–26.3, theme rules do not apply to `<input>` or `<textarea>` elements, and in Safari 26.4 and later 26 releases they do not apply to elements slotted into a shadow tree.",
           ],
         },
         {
@@ -141,7 +150,7 @@ export const docs = {
           items: [
             'Astryx does not guarantee correct layer positioning below Tier 1 (anchor positioning). Closing that gap for a Tier 2 audience is a consumer choice; see below.',
             'Astryx does not guarantee top-layer stacking without the `Popover` API. A layer then opens in place, and content with a higher `z-index` can cover it. A layer anchored to a trigger stays in the page flow, so an ancestor that clips overflow can clip it. A transformed ancestor can move and clip a fixed-position layer.',
-            'Astryx does not ship a `light-dark()` fallback, so theme colors are not guaranteed below Tier 2.',
+            'Astryx does not ship a `light-dark()` or `@scope` fallback, so theme colors are not guaranteed below Tier 2, or in Firefox before 146.',
           ],
         },
       ],
@@ -199,7 +208,10 @@ const hasPopover = typeof HTMLElement !== 'undefined'
 const hasAnchorPositioning = CSS.supports('anchor-name', '--x');
 
 // CSS light-dark() (Tier 2 and up)
-const hasLightDark = CSS.supports('color', 'light-dark(#000, #fff)');`,
+const hasLightDark = CSS.supports('color', 'light-dark(#000, #fff)');
+
+// CSS @scope (Tier 2 and up; Firefox 146 and up)
+const hasScope = typeof CSSScopeRule !== 'undefined';`,
         },
       ],
     },
