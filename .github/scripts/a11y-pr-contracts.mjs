@@ -1283,7 +1283,7 @@ function readComponents(root) {
  * The command and arguments that start pnpm. On Windows it is a `pnpm.cmd`
  * batch file, which needs cmd.exe.
  */
-function pnpmCommand(args) {
+export function pnpmCommand(args) {
   return process.platform === 'win32'
     ? ['cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]]
     : ['pnpm', args];

@@ -49,6 +49,7 @@ import {
   storyComponentFolders,
   storyFiles,
   storyIdsOpened,
+  pnpmCommand,
 } from './a11y-pr-contracts.mjs';
 
 // CI may run this file from the workflow's own commit, outside the checkout,
@@ -617,12 +618,7 @@ function list({config, project}, out, extra) {
     '--pass-with-no-tests',
     ...extra,
   ];
-  // On Windows, pnpm is a `pnpm.cmd` batch file, which needs cmd.exe to start.
-  const [file, fileArgs] =
-    process.platform === 'win32'
-      ? ['cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]]
-      : ['pnpm', args];
-  execFileSync(file, fileArgs, {
+  execFileSync(...pnpmCommand(args), {
     cwd: ROOT,
     env: {
       ...process.env,
