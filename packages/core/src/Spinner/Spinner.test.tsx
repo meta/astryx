@@ -604,6 +604,48 @@ describe('Spinner ring', () => {
       delete HTMLElement.prototype.getAnimations;
     }
   });
+
+  it('re-pins a ring whose animation restarts after a DOM move', () => {
+    const animations: {startTime: number | null}[] = [];
+    Object.defineProperty(HTMLElement.prototype, 'getAnimations', {
+      value: vi.fn(function (this: HTMLElement) {
+        const a = {startTime: 5000 as number | null};
+        animations.push(a);
+        return [a];
+      }),
+      configurable: true,
+      writable: true,
+    });
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => {
+      frames.push(cb);
+      return frames.length;
+    });
+    const flushFrames = () => frames.splice(0).forEach(cb => cb(0));
+
+    try {
+      const {unmount} = render(<Spinner data-testid="spinner" />);
+      flushFrames();
+      expect(animations.at(-1)?.startTime).toBe(0);
+
+      // Moving the mounted ring restarts its animation on a new phase and
+      // the ref does not run again; the restart event re-queues the pin, so
+      // the restarted animation is read and pinned too.
+      const beforeRestart = animations.length;
+      rotor().dispatchEvent(new Event('animationstart'));
+      flushFrames();
+      expect(animations.length).toBeGreaterThan(beforeRestart);
+      expect(animations.at(-1)?.startTime).toBe(0);
+
+      // After unmount the listener is gone, so a stray event pins nothing.
+      const pinned = animations.length;
+      unmount();
+      expect(animations).toHaveLength(pinned);
+    } finally {
+      // @ts-expect-error — removing the stub restores jsdom's real surface
+      delete HTMLElement.prototype.getAnimations;
+    }
+  });
 });
 
 describe('geometry var registration', () => {
