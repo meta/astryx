@@ -185,8 +185,9 @@ function isProportionalColumn(colWidth: ColumnWidth | undefined): boolean {
  * all others stay at their snapshot values. The last column gets the
  * remainder (tableWidth - sum of others).
  *
- * A resize never takes a column below its minimum, or past its maximum unless
- * the column starts past it. This is the single
+ * A resize never takes a column below its minimum. It takes a column past its
+ * maximum only when the column starts past it, or when the column is the last
+ * one and takes the remainder. This is the single
  * source of truth for column widths during drag — no other code path should
  * compute widths independently.
  */
