@@ -431,6 +431,7 @@ export function Rating({
             // Under a coarse pointer each star's band grows toward 44 px,
             // no further than its room in the group.
             isEditable && touchHitAreaStyles.layer,
+            isEditable && touchHitAreaStyles.contained,
             isEditable && touchHitAreaStyles.member,
             styles.star,
             isEditable && ratingStar,

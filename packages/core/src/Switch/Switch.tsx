@@ -308,6 +308,10 @@ const styles = stylex.create({
   // theme that sizes the track (`width` and `height` on `switch`) sizes the
   // box the invisible input covers and the row it sits in.
   switchWrapper: {
+    // The grown hit input reaches past the wrapper. Layout containment keeps
+    // that reach out of a scroll container's scrollable overflow. The wrapper
+    // holds no text, so the switch keeps its alignment.
+    contain: {default: null, '@media (pointer: coarse)': 'layout'},
     position: 'relative',
     display: 'flex',
     alignItems: 'center',

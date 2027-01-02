@@ -642,6 +642,7 @@ export function ListReorderHandle({
         // First: the band unsets `isolation` under a fine pointer, and the
         // handle's own isolation keeps its target above the row.
         touchHitAreaStyles.layer,
+        touchHitAreaStyles.contained,
         styles.handle,
         reorderingHandleStyles.cursor,
         isPressed && styles.pressed,

@@ -866,6 +866,7 @@ export function Pagination({
                     focusOutlineProps.focusVisible(
                       styles.dot,
                       !isDisabled && touchHitAreaStyles.layer,
+                      !isDisabled && touchHitAreaStyles.contained,
                       !isDisabled && touchHitAreaStyles.member,
                       isSm && styles.dotSm,
                       isActive && styles.dotActive,

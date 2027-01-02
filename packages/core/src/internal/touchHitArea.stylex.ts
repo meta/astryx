@@ -70,6 +70,15 @@ const ROOM_SIDES = {
 } as const;
 
 export const touchHitAreaStyles = stylex.create({
+  // For a small control's band host, one that holds only the control's own
+  // parts. The band reaches past its host. Layout containment makes that reach
+  // ink overflow, so the band adds no scrollable overflow: a scroll area whose
+  // content fits does not scroll because of a band at its end. A host that
+  // holds a caller's free content, such as a list row, does not take it: its
+  // own overflow would stop being scrollable. A contained box has no baseline
+  // of its own, so on touch a labelled Button in a baseline row aligns by its
+  // box, not its text.
+  contained: {contain: {default: null, '@media (pointer: coarse)': 'layout'}},
   layer: {...ROOM_SIDES, ...BAND},
   room: ROOM_SIDES,
   band: BAND,
