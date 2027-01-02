@@ -72,8 +72,9 @@ export const spinnerRotorStyles = stylex.create({
  * each mount re-force what the previous one invalidated: 53 style recalcs for
  * 38 spinners, against 19 batched.
  */
-const rotors = sharedState('spinner/spinner-rotor/state', 1, () => ({
+const rotors = sharedState('spinner/spinner-rotor/state', 2, () => ({
   pendingRotors: new Set<Element>(),
+  awaitingStart: new Set<Element>(),
   flushScheduled: false,
 }));
 
@@ -81,13 +82,18 @@ function pinRotorsToTimelineOrigin(): void {
   rotors.flushScheduled = false;
   const animations: Animation[] = [];
   for (const rotor of rotors.pendingRotors) {
-    animations.push(...rotor.getAnimations());
+    const rotorAnimations = rotor.getAnimations();
+    // A still-pending animation fires its first `animationstart` after this
+    // pin; note the rotor so the listener drops that event instead of
+    // running a second flush for the same mount.
+    if (rotorAnimations.some(animation => animation.startTime === null)) {
+      rotors.awaitingStart.add(rotor);
+    }
+    animations.push(...rotorAnimations);
   }
   rotors.pendingRotors.clear();
   for (const animation of animations) {
-    // Pinning can itself fire `animationstart`; an animation already at the
-    // origin needs no second write, so that event queues one empty flush
-    // instead of a loop.
+    // An animation already at the origin needs no second write.
     if (animation.startTime !== 0) {
       animation.startTime = 0;
     }
@@ -122,10 +128,16 @@ export function syncRotationPhase(
   // Moving a mounted ring in the DOM restarts its animation, and the ref
   // does not run again, so a restart re-queues the pin. Without it the
   // moved ring turns on its own phase.
-  const onAnimationStart = () => queueRotorForPinning(rotor);
+  const onAnimationStart = () => {
+    if (rotors.awaitingStart.delete(rotor)) {
+      return;
+    }
+    queueRotorForPinning(rotor);
+  };
   rotor.addEventListener('animationstart', onAnimationStart);
   return () => {
     rotor.removeEventListener('animationstart', onAnimationStart);
     rotors.pendingRotors.delete(rotor);
+    rotors.awaitingStart.delete(rotor);
   };
 }

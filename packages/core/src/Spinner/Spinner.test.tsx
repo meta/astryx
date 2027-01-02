@@ -592,6 +592,12 @@ describe('Spinner ring', () => {
       expect(getAnimations.mock.contexts).toEqual(
         Array.from({length: 5}, (_, i) => rotor(`spinner-${i}`)),
       );
+      // Each ring's own first start event follows the pin; it must not
+      // queue a second round of phase work for the same mount.
+      for (let i = 0; i < 5; i++) {
+        rotor(`spinner-${i}`).dispatchEvent(new Event('animationstart'));
+      }
+      expect(raf).toHaveBeenCalledTimes(1);
       // The pin runs on the branch the other shade cases cannot reach, so the
       // no-read assertion is made here too.
       expect(
@@ -638,8 +644,11 @@ describe('Spinner ring', () => {
       expect(animations.at(-1)?.startTime).toBe(0);
 
       // After unmount the listener is gone, so a stray event pins nothing.
+      const detached = rotor();
       const pinned = animations.length;
       unmount();
+      detached.dispatchEvent(new Event('animationstart'));
+      flushFrames();
       expect(animations).toHaveLength(pinned);
     } finally {
       // @ts-expect-error — removing the stub restores jsdom's real surface
