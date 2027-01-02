@@ -541,6 +541,55 @@ declare const setExpandedKeys: (next: Set<string>) => void;
   };
   const {data, expansionConfig} = useTableRowExpansionState(config);`,
     ],
+    [
+      'a config variable without getIsItemExpandable',
+      `const config = {
+    baseData: rows,
+    getChildren: (row: Row) => byKey[row.key],
+    getRowKey: (row: Row) => row.key,
+    expandedKeys,
+    setExpandedKeys,
+  };
+  const {data, expansionConfig} = useTableRowExpansionState(config);`,
+    ],
+    [
+      'a config variable without getIsItemExpandable whose getChildren reads one property',
+      `const config = {
+    baseData: rows,
+    getChildren: (row: Row) => row.files ?? [],
+    getRowKey: (row: Row) => row.key,
+    expandedKeys,
+    setExpandedKeys,
+  };
+  const {data, expansionConfig} = useTableRowExpansionState(config);`,
+    ],
+    [
+      'a config variable whose type makes getIsItemExpandable optional',
+      `const config = {
+    baseData: rows,
+    getChildren: (row: Row) => byKey[row.key],
+    getRowKey: (row: Row) => row.key,
+    expandedKeys,
+    setExpandedKeys,
+  } as {
+    baseData: Row[];
+    getChildren: (row: Row) => Row[];
+    getRowKey: (row: Row) => string;
+    getIsItemExpandable?: (row: Row) => boolean;
+    expandedKeys: Set<string>;
+    setExpandedKeys: (next: Set<string>) => void;
+  };
+  const {data, expansionConfig} = useTableRowExpansionState(config);`,
+    ],
+    [
+      'a computed getChildren and no getIsItemExpandable in a call that spreads a base config',
+      `const base = {getRowKey: (row: Row) => row.key, expandedKeys, setExpandedKeys};
+  const {data, expansionConfig} = useTableRowExpansionState({
+    ...base,
+    baseData: rows,
+    getChildren: row => byKey[row.key],
+  });`,
+    ],
   ])('emits code that type-checks with %s', async (_, call) => {
     const source = `${typedHeader}export function useRows() {
   ${call}

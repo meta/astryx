@@ -200,13 +200,20 @@ function valueOf(j, property) {
 }
 
 /**
+ * @param {any} j
+ * @param {string} source
+ */
+function parseExpression(j, source) {
+  return j(`(${source});`).find(j.ExpressionStatement).get().node.expression;
+}
+
+/**
  * A fresh copy of an expression, so it can appear twice in the output.
  * @param {any} j
  * @param {any} node
  */
 function copyOf(j, node) {
-  const source = j(node).toSource();
-  return j(`(${source});`).find(j.ExpressionStatement).get().node.expression;
+  return parseExpression(j, j(node).toSource());
 }
 
 /**
@@ -380,17 +387,12 @@ function migrateConfig(j, config, context) {
     const source = isReadable ? [...spreads] : [j.spreadElement(config)];
     if (picked.includes('getIsItemExpandable')) {
       // The one optional key: reading it off a type without it is an error. A
-      // spread, unlike a property, may repeat a key the config already has.
-      source.unshift(
-        j.spreadElement(
-          j.objectExpression([
-            j.objectProperty(
-              j.identifier('getIsItemExpandable'),
-              j.identifier('undefined'),
-            ),
-          ]),
-        ),
-      );
+      // spread, unlike a property, may repeat a key the config already has. In
+      // TypeScript the key needs a function type, or the getter can't call it.
+      const fallback = context.isTypeScript
+        ? '{} as {getIsItemExpandable?: (row: unknown) => boolean}'
+        : '{getIsItemExpandable: undefined}';
+      source.unshift(j.spreadElement(parseExpression(j, fallback)));
     }
     const namedGuard = kept.find(
       (/** @type {any} */ p) => p.key.name === 'getIsItemExpandable',
