@@ -8,14 +8,15 @@
  *   the caller's `xstyle` applied after the row's base reset,
  *   that the row has no role, no tabindex and nothing focusable inside, that
  *   its `ref` and DOM props reach the row, and that a prop the option row
- *   owns, or an Item prop, does not
+ *   owns, or an Item prop, does not, and that an option with only a
+ *   string label renders as Item renders it
  * @position Colocated behavior test for SelectorOption
  */
 
 import {createRef, forwardRef, type SVGProps} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi} from 'vitest';
-import {fireEvent, render, screen} from '@testing-library/react';
+import {cleanup, fireEvent, render, screen} from '@testing-library/react';
 import {SelectorOption} from './SelectorOption';
 
 function rowOf(label: string): HTMLElement {
@@ -202,5 +203,25 @@ describe('SelectorOption', () => {
     expect(
       row.querySelector('button, a[href], input, select, textarea, [tabindex]'),
     ).toBeNull();
+  });
+
+  it('renders an option with only a string label as Item renders it', () => {
+    const props = {
+      label: 'Alice',
+      className: 'caller',
+      style: {color: 'red'},
+      xstyle: callerStyles.row,
+    };
+    // Tests compile StyleX in dev mode, which adds one `File__styles.key`
+    // class per style; the package build does not. The atomic classes stay.
+    const withoutDevClassNames = (markup: string) =>
+      markup.replace(/ ?\b[A-Za-z][\w$]*__[\w$.]+/g, '');
+    const fast = render(<SelectorOption {...props} />).container.innerHTML;
+    cleanup();
+    // `description={false}` renders nothing, but the row goes through Item.
+    const throughItem = render(
+      <SelectorOption {...props} description={false} />,
+    ).container.innerHTML;
+    expect(withoutDevClassNames(fast)).toBe(withoutDevClassNames(throughItem));
   });
 });
