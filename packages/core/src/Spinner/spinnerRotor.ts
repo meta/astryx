@@ -14,7 +14,7 @@
 
 import * as stylex from '@stylexjs/stylex';
 import {durationVars} from '../theme/tokens.stylex';
-import {sharedState} from '../utils/sharedRealm';
+import {sharedState, sharedWeakMap} from '../utils/sharedRealm';
 
 /** The fraction of the ring the arc covers: 135°. */
 export const SPINNER_ARC_FRACTION = 0.375;
@@ -77,15 +77,45 @@ const rotors = sharedState('spinner/spinner-rotor/state', 1, () => ({
   flushScheduled: false,
 }));
 
+/**
+ * Where each rotor's current animation stands against its `animationstart`.
+ * Chromium fires the first start after the mount's pin and WebKit before it.
+ * The flush expects a start only for an animation it pinned before that start
+ * fired, and the listener drops that one event: it is not a restart. So a
+ * mount costs one round of phase work in both engines.
+ */
+const startEvents = sharedWeakMap<Element, 'fired' | 'expected'>(
+  'spinner/spinner-rotor/start-events',
+  1,
+);
+
 function pinRotorsToTimelineOrigin(): void {
   rotors.flushScheduled = false;
   const animations: Animation[] = [];
   for (const rotor of rotors.pendingRotors) {
-    animations.push(...rotor.getAnimations());
+    const startFired = startEvents.get(rotor) === 'fired';
+    startEvents.delete(rotor);
+    for (const animation of rotor.getAnimations()) {
+      if (!startFired && animation.startTime === null) {
+        startEvents.set(rotor, 'expected');
+      }
+      animations.push(animation);
+    }
   }
   rotors.pendingRotors.clear();
   for (const animation of animations) {
-    animation.startTime = 0;
+    // An animation already at the origin needs no second write.
+    if (animation.startTime !== 0) {
+      animation.startTime = 0;
+    }
+  }
+}
+
+function queueRotorForPinning(rotor: Element): void {
+  rotors.pendingRotors.add(rotor);
+  if (!rotors.flushScheduled) {
+    rotors.flushScheduled = true;
+    requestAnimationFrame(pinRotorsToTimelineOrigin);
   }
 }
 
@@ -105,12 +135,23 @@ export function syncRotationPhase(
   if (typeof rotor.getAnimations !== 'function') {
     return undefined;
   }
-  rotors.pendingRotors.add(rotor);
-  if (!rotors.flushScheduled) {
-    rotors.flushScheduled = true;
-    requestAnimationFrame(pinRotorsToTimelineOrigin);
-  }
+  queueRotorForPinning(rotor);
+  // Moving a mounted ring in the DOM, or showing it again after
+  // `display: none`, restarts its animation, and the ref does not run again,
+  // so a restart re-queues the pin. Without it the ring turns on its own
+  // phase.
+  const onAnimationStart = () => {
+    if (startEvents.get(rotor) === 'expected') {
+      startEvents.delete(rotor);
+      return;
+    }
+    startEvents.set(rotor, 'fired');
+    queueRotorForPinning(rotor);
+  };
+  rotor.addEventListener('animationstart', onAnimationStart);
   return () => {
+    rotor.removeEventListener('animationstart', onAnimationStart);
     rotors.pendingRotors.delete(rotor);
+    startEvents.delete(rotor);
   };
 }

@@ -410,6 +410,41 @@ test('every ring on the page turns in phase', async ({page}) => {
   }
 });
 
+test('a ring shown again after display: none turns in phase', async ({
+  page,
+}) => {
+  const spinners = await openSizes(page);
+  // Hiding a ring drops its animation; showing it again starts a new one on
+  // its own clock. The rest keep turning meanwhile.
+  await spinners.nth(1).evaluate(element => {
+    (element as HTMLElement).style.display = 'none';
+  });
+  await page.waitForTimeout(300);
+  await spinners.nth(1).evaluate(element => {
+    (element as HTMLElement).style.display = '';
+  });
+  const readRotors = async () =>
+    page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll('.astryx-spinner > span[aria-hidden="true"]'),
+      ).map(rotor => {
+        const [animation] = rotor.getAnimations();
+        return {
+          startTime: animation?.startTime ?? null,
+          currentTime: animation?.currentTime ?? null,
+        };
+      }),
+    );
+  await expect
+    .poll(async () => (await readRotors()).every(a => a.startTime === 0))
+    .toBe(true);
+  const rotors = await readRotors();
+  expect(rotors).toHaveLength(4);
+  for (const rotor of rotors) {
+    expect(rotor.currentTime).toBe(rotors[0].currentTime);
+  }
+});
+
 test('storyboard: one revolution, frame by frame @storyboard', async ({
   page,
 }, testInfo) => {
