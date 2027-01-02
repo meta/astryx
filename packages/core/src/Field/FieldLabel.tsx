@@ -126,6 +126,13 @@ const styles = stylex.create({
     fontSize: typeScaleVars['--text-supporting-size'],
     lineHeight: typeScaleVars['--text-supporting-leading'],
     color: colorVars['--color-text-secondary'],
+    // One box at the top of the label's line, a gap after the text: on one
+    // line the marker sits where a separate flex item did, and after wrapped
+    // text it follows the last word and stays whole.
+    display: 'inline-block',
+    verticalAlign: 'top',
+    marginInlineStart: spacingVars['--spacing-1'],
+    whiteSpace: 'nowrap',
   },
   description: {
     fontFamily: typographyVars['--font-family-body'],
@@ -321,12 +328,21 @@ export function FieldLabel({
   const labelContent = (
     <>
       {labelIcon && renderIconSlot(labelIcon, {size: 'sm', color: 'inherit'})}
-      {labelText}
-      {statusText && (
-        <span {...stylex.props(styles.optionalRequired)}>
-          <span aria-hidden="true"> ∙ </span>
-          {statusText}
+      {statusText ? (
+        // The label is a flex row. The text and the marker share one flex
+        // item, so the marker follows the last word when the text wraps. The
+        // space before the marker stays outside its hidden part, so the
+        // accessible name keeps a space between the label and the marker.
+        <span>
+          {labelText}
+          <span {...stylex.props(styles.optionalRequired)}>
+            {' '}
+            <span aria-hidden="true">∙ </span>
+            {statusText}
+          </span>
         </span>
+      ) : (
+        labelText
       )}
     </>
   );
