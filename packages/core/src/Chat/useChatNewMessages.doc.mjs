@@ -28,7 +28,7 @@ export const docs = {
     {
       name: 'hasNewMessages',
       type: 'boolean',
-      description: 'Whether new messages arrived while the scroll was unlocked.',
+      description: 'Whether new messages arrived since the scroll was unlocked. Clears when the scroll locks again.',
     },
     {
       name: 'dismiss',

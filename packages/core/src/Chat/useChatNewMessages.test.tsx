@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {render, act} from '@testing-library/react';
+import {render, act, screen} from '@testing-library/react';
 import {Suspense, startTransition, use, useState} from 'react';
 import {ChatLayout} from './ChatLayout';
 import {ChatMessageList} from './ChatMessageList';
@@ -320,5 +320,73 @@ describe('useChatNewMessages — committed values', () => {
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalled();
     expect(getByTestId('content').dataset.newMessages).toBe('false');
+  });
+});
+
+describe('useChatNewMessages — back at the newest message', () => {
+  // The reader's scrollport is 400px of a 1000px transcript.
+  const geometry = {scrollHeight: 1000, clientHeight: 400, offsetHeight: 400};
+
+  function Transcript({messages}: {messages: string[]}) {
+    return (
+      <ChatLayout composer={<div>composer</div>} data-testid="layout">
+        <ChatMessageList>
+          {messages.map(message => (
+            <ChatMessage key={message} sender="assistant">
+              <ChatMessageBubble>{message}</ChatMessageBubble>
+            </ChatMessage>
+          ))}
+        </ChatMessageList>
+      </ChatLayout>
+    );
+  }
+
+  function scrollTo(layout: HTMLElement, top: number) {
+    layout.scrollTop = top;
+    act(() => {
+      layout.dispatchEvent(new Event('scroll'));
+      layout.dispatchEvent(new Event('scrollend'));
+    });
+  }
+
+  function growContent() {
+    act(() => {
+      for (const {element, callback} of activeObservations) {
+        const entry: Partial<ResizeObserverEntry> = {target: element};
+        callback([entry as ResizeObserverEntry], {} as ResizeObserver);
+      }
+    });
+  }
+
+  it('hides the new-messages button when the reader scrolls back to the end', () => {
+    vi.stubGlobal('requestAnimationFrame', () => 0);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const {rerender} = render(<Transcript messages={['first']} />);
+    const layout = screen.getByTestId('layout');
+    for (const [property, value] of Object.entries(geometry)) {
+      Object.defineProperty(layout, property, {value, configurable: true});
+    }
+    scrollTo(layout, 600);
+    scrollTo(layout, 200);
+
+    rerender(<Transcript messages={['first', 'second']} />);
+    growContent();
+    const button = screen.getByLabelText('New messages');
+    expect(button.closest('[inert]')).toBeNull();
+
+    // Near the end, but not at it: the message is still out of view.
+    scrollTo(layout, 550);
+    expect(screen.getByLabelText('New messages')).toBe(button);
+    expect(button.closest('[inert]')).toBeNull();
+
+    scrollTo(layout, 600);
+    expect(screen.queryByLabelText('New messages')).toBeNull();
+    expect(
+      screen.getByLabelText('Scroll to bottom').closest('[inert]'),
+    ).not.toBeNull();
+
+    // The next scroll up starts without the old flag.
+    scrollTo(layout, 200);
+    expect(screen.queryByLabelText('New messages')).toBeNull();
   });
 });
