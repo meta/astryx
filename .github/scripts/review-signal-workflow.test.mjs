@@ -862,28 +862,11 @@ describe('review-signal appearance-only contract', () => {
     );
   });
 
-  it('limits self-service to a DESIGNOWNER with only the proven Core visual reason', () => {
-    expect(workflow).toContain(
-      'const appearanceOnly = visualClassification?.appearanceOnly === true',
-    );
-    expect(workflow).toContain(
-      "codeReasons.length === 1 && codeReasons[0] === 'core visual change'",
-    );
-    expect(workflow).toContain(
-      'authorIsDesign && appearanceOnly && onlyCoreVisualChange',
-    );
-    expect(workflow).toContain('!designOwnerAppearanceSelfServe');
-  });
-
   it('keeps contributors and classifier failures on the engineering gate', () => {
     const communityReason = workflow.indexOf(
       "codeReasons.push('community contribution')",
     );
-    const narrowReasonCheck = workflow.indexOf(
-      "codeReasons.length === 1 && codeReasons[0] === 'core visual change'",
-    );
     expect(communityReason).toBeGreaterThan(-1);
-    expect(narrowReasonCheck).toBeGreaterThan(communityReason);
     expect(workflow).toContain('let visualClassification = null');
     expect(workflow).toContain(
       'Content-based visual classification failed closed',
@@ -1620,5 +1603,94 @@ describe('review-signal: tests, fixtures, stories and examples in Core are not a
       ],
     });
     expect(descriptions(mutations).at(-1)).toMatch(/core (?:visual )?change/);
+  });
+});
+
+describe("review-signal: a design owner's merge without an engineer needs the review app (spec:AST-030 DEC-36)", () => {
+  const APP = 'review-app[bot]';
+  const designer = {login: 'designer', type: 'User'};
+  const approval = login => ({
+    user: login === APP ? {login, type: 'Bot'} : {login, type: 'User'},
+    state: 'APPROVED',
+    commit_id: HEAD,
+    submitted_at: REVIEWED_AT,
+  });
+  const gate = async (filename, reviews = []) => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: designer,
+      files: [{filename, status: 'modified'}],
+      reviews,
+      reviewApp: APP,
+    });
+    const last = mutations.createCommitStatus.mock.calls.at(-1)[0];
+    return {state: last.state, description: last.description};
+  };
+
+  it.each([
+    'packages/lab/src/Sankey/SankeyLink.tsx',
+    'apps/sandbox/src/App.tsx',
+    'apps/storybook/stories/Button.stories.tsx',
+  ])('frees %s: no review app and no engineer', async file => {
+    expect(await gate(file)).toEqual({
+      state: 'success',
+      description: 'No code review required.',
+    });
+  });
+
+  it.each([
+    'packages/themes/neutral/src/theme.ts',
+    'packages/cli/assets/templates/dashboard/page.tsx',
+    'docs/design/color.md',
+    'apps/docsite/src/components/Hero.tsx',
+  ])('holds %s until the review app approves its exact head', async file => {
+    expect(await gate(file)).toEqual({
+      state: 'pending',
+      description: 'Waiting on code review: design owner change',
+    });
+    expect((await gate(file, [approval(APP)])).state).toBe('success');
+    // An approval of an older head does not count.
+    expect(
+      (await gate(file, [{...approval(APP), commit_id: '4'.repeat(40)}])).state,
+    ).toBe('pending');
+  });
+
+  it.each([
+    'packages/cli/api/doctor/doctor.mjs',
+    'packages/richtext/src/RichTextEditor.tsx',
+    'packages/core/src/theme/tokens.stylex.ts',
+    'packages/core/src/theme/dataTokens.stylex.ts',
+    'packages/core/src/theme/syntax/tokens.ts',
+    'packages/native/apple/Sources/Astryx/Avatar/Avatar.swift',
+    'packages/cli/assets/cdn.template.html',
+    'packages/richtext/src/ChangelogView.tsx',
+  ])(
+    "keeps %s on an engineer: the review app's approval does not clear it",
+    async file => {
+      expect(await gate(file, [approval(APP)])).toEqual({
+        state: 'pending',
+        description: expect.stringContaining(
+          'design owner code or token change',
+        ),
+      });
+      expect((await gate(file, [approval('engineer')])).state).toBe('success');
+    },
+  );
+
+  it("leaves an engineering owner's same change self-served", async () => {
+    const {mutations} = await runSignal({
+      eventName: 'pull_request_target',
+      author: {login: 'engineer', type: 'User'},
+      files: [
+        {
+          filename: 'packages/core/src/theme/tokens.stylex.ts',
+          status: 'modified',
+        },
+      ],
+      reviewApp: APP,
+    });
+    expect(mutations.createCommitStatus.mock.calls.at(-1)[0].state).toBe(
+      'success',
+    );
   });
 });

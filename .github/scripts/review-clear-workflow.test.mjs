@@ -214,6 +214,7 @@ function harness(
   const processValue = {
     env: {
       ENG_OWNERS: '@engineer',
+      DESIGN_OWNERS: '@designer',
       REVIEW_APP: reviewApp,
       RUNNER_TEMP: '/tmp',
     },
@@ -955,4 +956,84 @@ describe("review-clear re-gates a trainer pass on the review app's own pull requ
       });
     },
   );
+});
+
+describe("review-clear: a design owner's engineer-only change waits for an engineer (spec:AST-030 DEC-36)", () => {
+  const designer = {login: 'designer', type: 'User'};
+  const statusesOf = calls =>
+    calls.filter(call => call?.type === 'status').map(call => call.input);
+
+  it.each([
+    'packages/cli/api/doctor/doctor.mjs',
+    'packages/core/src/theme/tokens.stylex.ts',
+    'packages/core/src/theme/syntax/tokens.ts',
+    'packages/native/apple/Sources/Astryx/Avatar/Avatar.swift',
+    'packages/richtext/src/ChangelogView.tsx',
+  ])(
+    "neither clears nor fails %s on the review app's verdict",
+    async filename => {
+      for (const state of ['APPROVED', 'CHANGES_REQUESTED']) {
+        const h = harness([appReview(state)], {
+          reviewApp: APP,
+          author: designer,
+          files: [{filename, status: 'modified'}],
+        });
+
+        await run(h);
+
+        expect(h.calls).toContain('files');
+        expect(mutations(h.calls), state).toEqual([]);
+      }
+    },
+  );
+
+  it("clears a design owner's engineer-only change on an engineering owner's approval", async () => {
+    const h = harness([review('APPROVED')], {
+      reviewApp: APP,
+      author: designer,
+      files: [
+        {filename: 'packages/cli/api/doctor/doctor.mjs', status: 'modified'},
+      ],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toContainEqual(
+      expect.objectContaining({
+        state: 'success',
+        description: 'Cleared by code-owner approval.',
+      }),
+    );
+  });
+
+  it("leaves the review app's verdict without effect when the design-owner list is empty", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      author: designer,
+      files: [
+        {filename: 'packages/themes/neutral/src/theme.ts', status: 'modified'},
+      ],
+    });
+    h.processValue.env.DESIGN_OWNERS = '';
+
+    await run(h);
+
+    expect(mutations(h.calls)).toEqual([]);
+  });
+
+  it("clears a design owner's theme change on the review app's approval", async () => {
+    const h = harness([appReview('APPROVED')], {
+      reviewApp: APP,
+      author: designer,
+      files: [
+        {filename: 'packages/themes/neutral/src/theme.ts', status: 'modified'},
+      ],
+    });
+
+    await run(h);
+
+    expect(statusesOf(h.calls)).toContainEqual(
+      expect.objectContaining({state: 'success', description: APP_CLEARED}),
+    );
+  });
 });

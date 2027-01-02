@@ -12,10 +12,11 @@
 #                         React Native lab, NOT confined to
 #                         low-risk areas (themes, templates, sandbox, storybook,
 #                         docsite). Requests review from CODEOWNERS. ENGOWNERS
-#                         self-serve code. A DESIGNOWNER author also self-serves
-#                         an existing-file Core diff only when the trusted-base
-#                         classifier proves every runtime line appearance-only
-#                         and no other code reason applies.
+#                         self-serve code. A DESIGNOWNER author's change outside
+#                         the safe spaces waits for the review app's approval of
+#                         its exact head; their code outside Core, Lab and the
+#                         themes, and the token files, wait for an ENGOWNER
+#                         (spec:AST-030 DEC-36).
 #
 #   needs:design-review — DESIGN-AFFECTING changes anywhere: StyleX styling,
 #                         theme/token files, or a template's .tsx. Keyed on
@@ -34,8 +35,9 @@
 # owner approves (code → CODEOWNER; design → DESIGNOWNER
 # or CODEOWNER). For an author with write or admin permission, the review
 # app named in vars.REVIEW_APP also clears the code gate with its latest
-# approval on the exact head outside React Native lab, where only an
-# engineering owner's approval clears it. Code detection is path-based and deterministic; design adds a
+# approval on the exact head outside React Native lab and a design owner's
+# engineer-only change (DEC-36), where only an engineering owner's approval
+# clears it. Code detection is path-based and deterministic; design adds a
 # content-based diff score (deterministic too — same diff, same score).
 #
 # HARD GATE (code review only): this emits a "review-required" COMMIT STATUS.
@@ -49,8 +51,8 @@
 # Design review is ADVISORY: a design-affecting change is labeled
 # needs:design-review and design owners are requested, but it does NOT block
 # the merge. All contributor (non-owner) PRs require code review; engineering
-# owners self-serve code, and design owners self-serve only classifier-proven
-# appearance-only Core runtime changes.
+# owners self-serve code, and design owners' changes outside the safe spaces
+# wait for the review app's approval or an engineering owner's.
 #
 # Uses pull_request_target so it can label / request reviewers / disable
 # auto-merge on fork PRs. An engineering owner's owner command
@@ -699,8 +701,14 @@ jobs:
             }
             // In React Native lab only an engineering owner clears a change, so
             // a change there is high-risk whatever it changes.
-            const engineeringOwnerOnly = reviewDecision.touchesReactNativeLab(paths);
-            if (engineeringOwnerOnly) codeReasons.push('React Native lab');
+            // A design owner's code outside Core, Lab and the themes, and
+            // the token files, need an engineering owner (spec:AST-030 DEC-36).
+            const designOwnerNeedsEngineer =
+              authorIsDesign && !authorIsEng && reviewDecision.designOwnerNeedsEngineer(paths);
+            const engineeringOwnerOnly =
+              reviewDecision.touchesReactNativeLab(paths) || designOwnerNeedsEngineer;
+            if (reviewDecision.touchesReactNativeLab(paths)) codeReasons.push('React Native lab');
+            if (designOwnerNeedsEngineer) codeReasons.push('design owner code or token change');
             const coreChange = paths.some(isCoreRuntime);
 
             // ============ DESIGN-AFFECTING ============
@@ -724,10 +732,10 @@ jobs:
             if (paths.some(isDocsiteVisual)) designReasons.push('docsite visual change');
 
             // Content-based visual signal (#3667). The classifier also proves
-            // the narrower appearance-only exception for DESIGNOWNER authors.
+            // a Core change appearance-only, which names the gate's reason.
             // It and the diff both come from the API: trusted BASE-ref source,
-            // inert PR diff text. Any fetch or parse failure keeps the exception
-            // false, so Core runtime changes continue to require engineering.
+            // inert PR diff text. Any fetch or parse failure names the reason
+            // a Core change.
             // A diff of more files than a compare names is never classified,
             // so the exception stays false.
             let visualClassification = null;
@@ -769,10 +777,10 @@ jobs:
                   }
                   return Buffer.from(data.content, 'base64').toString('utf8');
                 }
-                // The source bytes only prove the appearance-only exception
-                // a design owner may self-serve; an engineering owner
-                // self-serves every code change, so their pull requests skip
-                // these reads (two per changed Core file).
+                // The source bytes prove a Core change appearance-only for the
+                // gate's reason; an engineering owner self-serves every code
+                // change, so their pull requests skip these reads (two per
+                // changed Core file).
                 for (const file of authorIsEng ? [] : coreRuntimeFiles) {
                   const previousPath = file.previous_filename || file.filename;
                   if (file.status !== 'modified' || previousPath !== file.filename) {
@@ -842,22 +850,18 @@ jobs:
               codeReasons.push(appearanceOnly ? 'core visual change' : 'core change');
             }
 
-            // ALL contributor (non-owner) PRs require code review. The narrow
-            // appearance-only exception below is available only to a DESIGNOWNER;
-            // external contributors stay in the normal contribution flow.
+            // ALL contributor (non-owner) PRs require code review; external
+            // contributors stay in the normal contribution flow.
             const authorIsOwner = authorIsEng || authorIsDesign;
             if (!authorIsOwner && !authorIsBot) codeReasons.push('community contribution');
 
-            const onlyCoreVisualChange =
-              codeReasons.length === 1 && codeReasons[0] === 'core visual change';
-            const designOwnerAppearanceSelfServe =
-              authorIsDesign && appearanceOnly && onlyCoreVisualChange;
-            // Eng owners self-serve all code. Design owners self-serve only the
-            // classifier-proven appearance-only Core case above.
-            const codeHighRisk =
-              codeReasons.length > 0 &&
-              !authorIsEng &&
-              !designOwnerAppearanceSelfServe;
+            // A design owner's change outside the safe spaces waits for the
+            // review app's approval of its exact head (spec:AST-030 DEC-36).
+            if (authorIsDesign && !authorIsEng && files.length > 0 && codeReasons.length === 0) {
+              codeReasons.push('design owner change');
+            }
+            // Eng owners self-serve all code.
+            const codeHighRisk = codeReasons.length > 0 && !authorIsEng;
 
             // Design owners self-serve design — no design tag for them.
             const designAffecting = designReasons.length > 0 && !authorIsDesign;
@@ -876,7 +880,7 @@ jobs:
             //   code gate   → an ENGOWNER approval, or — for an author with
             //                 write or admin permission — the review app's
             //                 (vars.REVIEW_APP) latest verdict, when it approves,
-            //                 outside React Native lab, where only an ENGOWNER
+            //                 outside React Native lab and a design owner's engineer-only change (DEC-36), where only an ENGOWNER
             //                 approval clears
             //   design gate → a DESIGNOWNER approval
             // Only reviews whose commit_id equals this current PR head count.

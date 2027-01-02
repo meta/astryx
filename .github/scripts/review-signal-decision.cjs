@@ -32,6 +32,43 @@ function touchesReactNativeLab(paths) {
   );
 }
 
+// Docs, text, images and fonts, matched by extension; a license or changelog
+// only by its exact file name.
+const NOT_CODE =
+  /(?:\.(?:md|mdx|markdown|txt|png|jpe?g|gif|webp|avif|ico|svg|woff2?|ttf|otf)|\.doc\.mjs|(?:^|\/)(?:LICENSE|CHANGELOG))$/;
+
+/**
+ * Whether a design owner's change needs an engineering owner, so the review
+ * app's approval does not clear it (spec:AST-030 DEC-36): code in a package
+ * other than Core, Lab and the themes, in any language (docs, text files,
+ * images, fonts, license and changelog files and templates under
+ * `packages/cli/assets/templates/` are not code there), or a file that defines
+ * tokens (Core's token files and the syntax token vocabulary,
+ * `architecture:theme-tokens`). Any edit to a token file counts, so an added,
+ * removed or renamed token never reaches the review app alone.
+ * @param {string[]} paths
+ */
+function designOwnerNeedsEngineer(paths) {
+  return paths.some(filePath => {
+    if (typeof filePath !== 'string') return false;
+    if (
+      /^packages\/core\/src\/theme\/(?:data)?[tT]okens\.stylex\.ts$/.test(
+        filePath,
+      ) ||
+      filePath === 'packages/core/src/theme/syntax/tokens.ts'
+    )
+      return true;
+    const pkg = /^packages\/([^/]+)\//.exec(filePath)?.[1];
+    return (
+      pkg != null &&
+      !['core', 'lab', 'themes'].includes(pkg) &&
+      !isReactNativeLabPath(filePath) &&
+      !filePath.startsWith('packages/cli/assets/templates/') &&
+      !NOT_CODE.test(filePath)
+    );
+  });
+}
+
 function classifyReviewSignalPaths(changedFiles) {
   let hasSafeBoundaryRename = false;
   const files = changedFiles.filter(file => {
@@ -596,6 +633,7 @@ function composeReviewGate({codeGated, codeDescription, spec, codeRejected}) {
 }
 
 module.exports = {
+  designOwnerNeedsEngineer,
   CODE_REJECTED_PREFIX,
   rejectedDescription,
   REVIEW_GATE_CONTEXT,

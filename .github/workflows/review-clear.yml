@@ -10,7 +10,8 @@
 # gate for a head that review-signal did not mark as code-gated.
 #
 # Entitled approvals: any ENGOWNER, or — only when the PR author has write or
-# admin permission and the PR changes nothing in React Native lab —
+# admin permission, the PR changes nothing in React Native lab, and it is not
+# a design owner's engineer-only change (spec:AST-030 DEC-36) —
 # the review app named in vars.REVIEW_APP, judged by its latest exact-head
 # verdict. Statuses are written with this workflow's own token. A non-author
 # ENGOWNER's exact-head approval also dismisses the review app's earlier
@@ -52,6 +53,7 @@ jobs:
         uses: actions/github-script@v9
         env:
           ENG_OWNERS: ${{ vars.ENGOWNERS }}
+          DESIGN_OWNERS: ${{ vars.DESIGNOWNERS }}
           REVIEW_APP: ${{ vars.REVIEW_APP }}
         with:
           # See review-signal.yml — a transient 503 on the status POST must not
@@ -188,7 +190,8 @@ jobs:
               }
             }
 
-            // In React Native lab only an engineering owner clears a change, so
+            // In React Native lab, and for a design owner's engineer-only change
+            // (spec:AST-030 DEC-36), only an engineering owner clears a change, so
             // the app's verdict counts only once the full file list shows no
             // path there. A list that cannot be read in full leaves the
             // app's reviews without effect (fail closed).
@@ -220,9 +223,25 @@ jobs:
                 if (files.length !== full.changed_files) {
                   throw new Error(`GitHub returned ${files.length} of ${full.changed_files} changed files`);
                 }
-                engineeringOwnerOnly = decision.touchesReactNativeLab(
-                  files.flatMap((f) => [f.filename, f.previous_filename]),
+                const paths = files.flatMap((f) => [f.filename, f.previous_filename]);
+                // A design owner's code outside Core, Lab and the themes, and
+                // the token files, need an engineering owner, as in the flag
+                // job (spec:AST-030 DEC-36).
+                const author = full.user.login.toLowerCase();
+                const designOwners = new Set(
+                  ((process.env.DESIGN_OWNERS || '').match(/@?[A-Za-z0-9-]+/g) || [])
+                    .map((h) => h.replace(/^@/, '').toLowerCase()),
                 );
+                // An empty design-owner list cannot tell a design owner apart,
+                // so the app's verdict has no effect, as the flag job refuses
+                // an empty list.
+                const designOwnerNeedsEngineer =
+                  designOwners.size === 0 ||
+                  (designOwners.has(author) &&
+                    !codeApprovers.has(author) &&
+                    decision.designOwnerNeedsEngineer(paths));
+                engineeringOwnerOnly =
+                  decision.touchesReactNativeLab(paths) || designOwnerNeedsEngineer;
               } catch (e) {
                 core.warning(`Could not read the changed files; review-app approval does not apply: ${e.message}`);
               }
