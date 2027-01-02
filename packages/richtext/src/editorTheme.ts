@@ -395,6 +395,12 @@ const editorTheme = stylex.create({
     paddingInline: spacingVars['--spacing-2'],
     textAlign: 'start',
     verticalAlign: 'middle',
+    // The editable root sets `word-break: break-word`. It lets a column
+    // shrink below its longest word, so a narrow table breaks words such as
+    // "Monday" in the middle. `normal` keeps each column at least as wide as
+    // its longest word, as in core Markdown's tables, and the wrapper scrolls.
+    // `overflow-wrap` still breaks a word that cannot fit a line on its own.
+    wordBreak: 'normal',
     overflowWrap: 'break-word',
     // A line on every cell edge, as core Markdown's table draws with
     // `dividers="grid"`. The row lines come from `tableRow`; this is the

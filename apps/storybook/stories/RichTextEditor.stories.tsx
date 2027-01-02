@@ -409,6 +409,33 @@ export const WithTable: Story = {
   },
 };
 
+const WIDE_TABLE = markdownToEditorStateJSON(
+  [
+    '| Step | Owner | Due | Status | Region | Team | Budget | Notes |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Draft the plan | Ana Ortiz | Monday | In progress | North America | Design systems | 12,000 | Waiting on review |',
+    '| Review | Ben Li | Wednesday | Not started | Europe | Platform | 8,000 | Needs a second reader |',
+  ].join('\n'),
+);
+
+/**
+ * A table wider than a phone, in the editor and read-only. Each column is at
+ * least as wide as its longest word, so words stay whole and the table
+ * scrolls inside its own region.
+ */
+export const WideTableOnPhone: Story = {
+  render: () => (
+    <div style={{display: 'grid', gap: 16}}>
+      <RichTextEditor
+        label="Plan"
+        defaultValue={WIDE_TABLE}
+        plugins={{table: <RichTextEditorTablePlugin />}}
+      />
+      <RichTextView value={WIDE_TABLE} />
+    </div>
+  ),
+};
+
 /**
  * A seeded document with an English paragraph and a paragraph of digits only.
  * Each block takes the direction of its own text from the first frame; the
