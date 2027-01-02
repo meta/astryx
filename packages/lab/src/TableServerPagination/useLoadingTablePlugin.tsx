@@ -8,9 +8,9 @@
  *   paged Lab Table data adapter
  * @output A Table plugin that draws the pagination controls and the loading
  *   state
- * @position Private helper of one Lab Table data adapter
+ * @position Shared by the paged Lab Table data adapters
  */
-import {useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {useMemo, useRef} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {useTranslator} from '@astryxdesign/core/i18n';
 import {Pagination} from '@astryxdesign/core/Pagination';
@@ -103,36 +103,15 @@ export interface LoadingTablePluginConfig {
   formatLoadingLabel: (page: number) => string;
 }
 
-/**
- * Table subscribes to this source in every table. It hides the empty state
- * only in data mode, with flat rows and its own scroll wrapper.
- */
-function useLoadingSource(isLoading: boolean): TablePluginRenderState {
-  const [store] = useState(() => {
-    let snapshot = Object.freeze({isLoading});
-    const listeners = new Set<() => void>();
-    return {
-      set(next: boolean) {
-        if (snapshot.isLoading !== next) {
-          snapshot = Object.freeze({isLoading: next});
-          listeners.forEach(listener => listener());
-        }
-      },
-      source: {
-        subscribe(listener: () => void) {
-          listeners.add(listener);
-          return () => {
-            listeners.delete(listener);
-          };
-        },
-        getSnapshot: () => snapshot,
-        getServerSnapshot: () => snapshot,
-      },
-    };
-  });
-  // Publishes the request state to the loading store that Table subscribes to.
-  useLayoutEffect(() => store.set(isLoading), [store, isLoading]);
-  return store.source;
+// A change of loading state already changes the plugin that Table receives.
+// Each published source is immutable, including during server rendering.
+function loadingSourceFor(isLoading: boolean): TablePluginRenderState {
+  const snapshot = Object.freeze({isLoading});
+  return {
+    subscribe: () => () => {},
+    getSnapshot: () => snapshot,
+    getServerSnapshot: () => snapshot,
+  };
 }
 
 function PlaceholderRows({count}: {count: number}) {
@@ -191,7 +170,7 @@ export function useLoadingTablePlugin<T extends Record<string, unknown>>(
     (totalItems != null ? Math.ceil(totalItems / pageSize) : undefined);
   const placeholderCount = Math.min(pageSize, MAX_PLACEHOLDER_ROWS);
 
-  const loadingSource = useLoadingSource(isLoading);
+  const loadingSource = useMemo(() => loadingSourceFor(isLoading), [isLoading]);
   // True between a page-size pick and the page-1 change that Pagination
   // reports right after it. A page-size change already returns the table to
   // page 1.
