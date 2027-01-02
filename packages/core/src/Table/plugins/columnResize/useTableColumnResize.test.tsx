@@ -1025,7 +1025,10 @@ describe('useTableColumnResize', () => {
       expect(updates).toEqual([{name: 300, role: 200}]);
     });
 
-    it('stops the neighbor column at maxWidth when the dragged column shrinks', () => {
+    // Only the column whose own boundary is dragged wider stops at the
+    // maximum. Capping the neighbor too would leave two columns at the maximum
+    // with a boundary that never moves again.
+    it('lets the neighbor grow past maxWidth when the dragged column shrinks', () => {
       const updates: Record<string, number>[] = [];
       render(
         <ResizeTable
@@ -1039,7 +1042,50 @@ describe('useTableColumnResize', () => {
 
       dragHandle(getResizeHandles()[0], 200, 50);
 
-      expect(updates).toEqual([{name: 100, role: 300}]);
+      expect(updates).toEqual([{name: 50, role: 350}]);
+    });
+
+    it.each([
+      {at: 'at it', start: {name: 480, role: 480, team: 480}},
+      {at: 'under it', start: {name: 400, role: 400, team: 400}},
+    ])(
+      'narrows a column beside one $at the maximum and widens it back to the maximum',
+      ({start}) => {
+        const updates: Record<string, number>[] = [];
+        render(
+          <ResizeTable
+            columns={proportionalColumns}
+            columnWidths={start}
+            onUpdates={u => updates.push(u)}
+            minWidth={80}
+            maxWidth={480}
+          />,
+        );
+
+        dragHandle(getResizeHandles()[0], 400, 100);
+        dragHandle(getResizeHandles()[0], 100, 900);
+
+        expect(updates.map(u => u.name)).toEqual([start.name - 300, 480]);
+      },
+    );
+
+    it('keeps a boundary movable after two columns end up at the maximum', () => {
+      const updates: Record<string, number>[] = [];
+      render(
+        <ResizeTable
+          columns={flexibleColumns}
+          columnWidths={{name: 400, role: 400, team: 400}}
+          onUpdates={u => updates.push(u)}
+          minWidth={80}
+          maxWidth={300}
+        />,
+      );
+
+      dragHandle(getResizeHandles()[1], 800, 600); // role 400 → 200
+      dragHandle(getResizeHandles()[0], 400, 300); // name 400 → 300, role 300
+      dragHandle(getResizeHandles()[0], 300, 240); // narrows: role grows
+
+      expect(updates.at(-1)).toEqual({name: 240, role: 360});
     });
 
     it('stops a proportional column at maxWidth by keyboard, and announces it', () => {
@@ -1099,7 +1145,7 @@ describe('useTableColumnResize', () => {
       {columns: flexibleColumns, kind: 'width-less'},
       {columns: proportionalColumns, kind: 'proportional'},
     ])(
-      'drags $kind columns that start wider than maxWidth back to where they started',
+      'drags $kind columns that start wider than maxWidth back while they stay wider, and to maxWidth once narrowed below it',
       ({columns}) => {
         const updates: Record<string, number>[] = [];
         render(
@@ -1121,7 +1167,7 @@ describe('useTableColumnResize', () => {
           {name: 500, role: 700},
           {name: 600, role: 600},
           {name: 400, role: 800},
-          {name: 600, role: 600},
+          {name: 480, role: 720},
         ]);
       },
     );
@@ -1153,7 +1199,7 @@ describe('useTableColumnResize', () => {
       expect(updates.at(-1)).toEqual({name: 600, role: 600});
     });
 
-    it('drags the next-to-last column of a wide table back to where it started', () => {
+    it('drags the next-to-last column of a wide table back, up to maxWidth once below it', () => {
       const updates: Record<string, number>[] = [];
       render(
         <ResizeTable
@@ -1165,44 +1211,58 @@ describe('useTableColumnResize', () => {
         />,
       );
 
+      dragHandle(getResizeHandles()[1], 1200, 1100);
+      dragHandle(getResizeHandles()[1], 1100, 1200);
       dragHandle(getResizeHandles()[1], 1200, 1000);
       dragHandle(getResizeHandles()[1], 1000, 1200);
 
-      expect(updates.map(u => u.role)).toEqual([400, 600]);
+      expect(updates.map(u => u.role)).toEqual([500, 600, 400, 480]);
     });
 
-    it.each([
-      {
-        start: {name: 400, role: 300, team: 300},
-        toX: 150,
-        expected: {name: 350, role: 350},
-        which: 'dragged',
-      },
-      {
-        start: {name: 300, role: 400, team: 300},
-        toX: 250,
-        expected: {name: 350, role: 350},
-        which: 'neighbor',
-      },
-    ])(
-      'frees a drag when only the $which column starts wider than maxWidth, beside one at it',
-      ({start, toX, expected}) => {
-        const updates: Record<string, number>[] = [];
-        render(
-          <ResizeTable
-            columns={flexibleColumns}
-            columnWidths={start}
-            onUpdates={u => updates.push(u)}
-            minWidth={80}
-            maxWidth={300}
-          />,
-        );
+    it('frees a column that starts wider than maxWidth, beside one at it', () => {
+      const updates: Record<string, number>[] = [];
+      render(
+        <ResizeTable
+          columns={flexibleColumns}
+          columnWidths={{name: 400, role: 300, team: 300}}
+          onUpdates={u => updates.push(u)}
+          minWidth={80}
+          maxWidth={300}
+        />,
+      );
 
-        dragHandle(getResizeHandles()[0], 200, toX);
+      dragHandle(getResizeHandles()[0], 200, 150);
+      dragHandle(getResizeHandles()[0], 150, 200);
 
-        expect(updates).toEqual([expected]);
-      },
-    );
+      expect(updates).toEqual([
+        {name: 350, role: 350},
+        {name: 400, role: 300},
+      ]);
+    });
+
+    // A neighbor wider than the maximum frees nothing: otherwise narrowing a
+    // column, which pushes its neighbor past the maximum, would free the next
+    // drag to take the column past it.
+    it('stops a column at maxWidth after narrowing it pushed its neighbor past the maximum', () => {
+      const updates: Record<string, number>[] = [];
+      render(
+        <ResizeTable
+          columns={flexibleColumns}
+          columnWidths={{name: 200, role: 200, team: 200}}
+          onUpdates={u => updates.push(u)}
+          minWidth={80}
+          maxWidth={300}
+        />,
+      );
+
+      dragHandle(getResizeHandles()[0], 200, 50); // name 200 → 80, role 320
+      dragHandle(getResizeHandles()[0], 80, 480); // widen as far as it goes
+
+      expect(updates).toEqual([
+        {name: 80, role: 320},
+        {name: 300, role: 100},
+      ]);
+    });
 
     it('leaves a neighbor-resizing drag alone when there is no maximum', () => {
       const updates: Record<string, number>[] = [];

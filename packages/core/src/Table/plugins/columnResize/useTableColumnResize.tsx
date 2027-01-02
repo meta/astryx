@@ -100,9 +100,9 @@ export interface UseTableColumnResizeConfig {
   minWidth?: number;
 
   /**
-   * Global maximum column width in pixels during resize. A width-less or
-   * proportional column the layout already makes wider than the maximum can
-   * still be resized freely, and so can the column beside it.
+   * Global maximum column width in pixels during resize. Widening a column
+   * stops at it. A column that is already wider can be resized freely until it
+   * is narrowed below it. The column beside the one resized is not limited.
    * @default Infinity (no max)
    */
   maxWidth?: number;
@@ -187,9 +187,9 @@ function isProportionalColumn(colWidth: ColumnWidth | undefined): boolean {
  * all others stay at their snapshot values. The last column gets the
  * remainder (tableWidth - sum of others).
  *
- * A resize never takes a column below its minimum. It takes a column past its
- * maximum only when a column at the dragged boundary starts past it, or when
- * the column is the last one and takes the remainder. This is the single
+ * A resize never takes a column below its minimum. It widens the dragged
+ * column past its maximum only when that column starts past it; the neighbor
+ * and the last column take what the resize leaves, past the maximum if need be. This is the single
  * source of truth for column widths during drag — no other code path should
  * compute widths independently.
  */
@@ -203,22 +203,18 @@ function computeColumnWidths(drag: DragState, delta: number): number[] {
     const neighbor = snapshots[neighborIndex];
     const self = snapshots[resizeIndex];
 
-    // The delta moves both columns, so each end of its range holds one
-    // column's minimum and the other's maximum. The layout does not apply the
-    // maximum, so in a wide table a column can start out wider than it. When
-    // either column at this boundary does, the drag keeps only the minimums:
-    // capping it would let a narrowed column never grow back.
-    const startsPastMax =
-      self.initialWidth > self.maxWidth ||
-      neighbor.initialWidth > neighbor.maxWidth;
+    // The delta moves width between two columns. Only the column whose own
+    // boundary is dragged stops at its maximum, and only when it starts the
+    // drag at or under it: a column the layout already made wider stays free
+    // until it is narrowed below the maximum. The neighbor is never limited by
+    // the maximum, so a boundary can always move at least one way.
     const maxDelta = Math.min(
       neighbor.initialWidth - neighbor.minWidth,
-      startsPastMax ? Infinity : self.maxWidth - self.initialWidth,
+      self.initialWidth > self.maxWidth
+        ? Infinity
+        : self.maxWidth - self.initialWidth,
     );
-    const minDelta = Math.max(
-      self.minWidth - self.initialWidth,
-      startsPastMax ? -Infinity : neighbor.initialWidth - neighbor.maxWidth,
-    );
+    const minDelta = self.minWidth - self.initialWidth;
     const clampedDelta = Math.max(minDelta, Math.min(delta, maxDelta));
 
     widths[neighborIndex] = neighbor.initialWidth - clampedDelta;

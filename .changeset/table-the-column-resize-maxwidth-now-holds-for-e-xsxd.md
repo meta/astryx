@@ -2,5 +2,5 @@
 '@astryxdesign/core': patch
 ---
 
-[fix] Table: the column resize `maxWidth` now also holds for width-less and proportional columns, not only for a column declared with a pixel width. Dragging or keyboard-resizing such a column stops at the maximum, and so does the neighbor column that the resize widens. A width-less or proportional column the layout already makes wider than the maximum can still be resized freely, and so can the column beside it.
+[fix] Table: the column resize `maxWidth` now also holds for width-less and proportional columns, not only for a column declared with a pixel width. Widening a column stops at `maxWidth`. A column that is already wider can be resized freely until it is narrowed below the maximum. The column beside it is not limited.
 @xkjr
