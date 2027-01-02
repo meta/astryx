@@ -56,6 +56,7 @@ import {useIndicator} from '../Indicator/useIndicator';
 import {themeProps} from '../utils/themeProps';
 
 import {useMergedRefs} from '../hooks/useMergedRefs';
+import {useCommittedRef} from '../hooks/useCommittedRef';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {useTouchHitArea} from '../utils/touchHitArea';
 import {pressBoxProps} from '../privateAttributes/pressBox.stylex';
@@ -447,7 +448,7 @@ export function CheckboxInput({
   const isIndeterminate = optimisticValue === 'indeterminate';
   const isChecked = optimisticValue === true;
 
-  const committedIndeterminateRef = useRef(isIndeterminate);
+  const committedIndeterminateRef = useCommittedRef(isIndeterminate);
 
   // Sync the native indeterminate DOM property (can't be set via JSX
   // attribute). On a native checkbox this is the authoritative way to expose
@@ -456,7 +457,6 @@ export function CheckboxInput({
   const indeterminateRef = useCallback(
     (el: HTMLInputElement | null) => {
       if (el) {
-        committedIndeterminateRef.current = isIndeterminate;
         el.indeterminate = isIndeterminate;
       }
     },
