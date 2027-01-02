@@ -12,7 +12,8 @@
 // Authored to the template contract: the page composes from core components
 // and every value rides a token or a component prop. The custom styles are
 // the sticky purchase rail below — Astryx layout primitives expose no sticky
-// prop yet (core issue #2613) — and one fixed width for the rating counts;
+// prop yet (core issue #2613) — one fixed width for the rating counts, the
+// size container on the next-course rail, and the lesson rows' title widths;
 // nothing else in the file is styled by hand. Every glyph goes through the Icon wrapper, each icon chosen for its
 // meaning so an icon set can draw it; directional icons mirror under RTL;
 // the images are sample fixtures a copy replaces with its own.
@@ -77,8 +78,20 @@ import {
 } from '@astryxdesign/template-icons/24/solid';
 
 // Custom styling: the sticky rail, because Astryx layout primitives expose no
-// sticky prop yet and a rail that scrolls away stops being the rail, and one
-// width for the rating counts.
+// sticky prop yet and a rail that scrolls away stops being the rail; one width
+// for the rating counts; a size container so the next-course cards size from
+// their rail; and the lesson rows' title widths.
+
+// A lesson row stays on one line while its title column keeps this much
+// room, and stacks once larger text would squeeze it narrower.
+const lessonStyles = stylex.create({
+  main: {
+    flexBasis: '12rem',
+  },
+  title: {
+    flexBasis: '6rem',
+  },
+});
 
 const railStyles = stylex.create({
   sticky: {
@@ -90,6 +103,10 @@ const railStyles = stylex.create({
   starCount: {
     minWidth: '4ch',
     textAlign: 'end',
+  },
+  // Lets the related-course cards size from the rail they sit in.
+  relatedRail: {
+    containerType: 'inline-size',
   },
 });
 
@@ -522,14 +539,12 @@ function CourseHead() {
           />
         </AspectRatio>
         <HStack gap={2} vAlign="center" wrap="wrap">
-          <StackItem>
-            <Button
-              label="See the preview lessons"
-              variant="secondary"
-              icon={<Icon icon={BookIcon} size="sm" />}
-              onClick={() => setPreviewOpen(true)}
-            />
-          </StackItem>
+          <Button
+            label="See the preview lessons"
+            variant="secondary"
+            icon={<Icon icon={BookIcon} size="sm" />}
+            onClick={() => setPreviewOpen(true)}
+          />
           <Text type="supporting" color="secondary">
             {`${capitalize(previewLessons(PREVIEW_LESSONS.length))} · no card needed`}
           </Text>
@@ -693,21 +708,30 @@ function SyllabusSection() {
                       key={lesson.title}
                       gap={2}
                       vAlign="center"
-                      hAlign="between">
-                      <HStack gap={2} vAlign="center">
-                        <Icon icon={PlayIcon} size="sm" />
-                        <Text type="body">{lesson.title}</Text>
-                        {lesson.badge && (
-                          <StackItem>
-                            <Badge
-                              label={lesson.badge}
-                              variant={
-                                lesson.badge === 'Project' ? 'warning' : 'info'
-                              }
-                            />
-                          </StackItem>
-                        )}
-                      </HStack>
+                      hAlign="between"
+                      wrap="wrap">
+                      <StackItem size="fill" xstyle={lessonStyles.main}>
+                        <HStack gap={2} vAlign="center">
+                          <Icon icon={PlayIcon} size="sm" />
+                          <HStack gap={2} vAlign="center" wrap="wrap">
+                            <StackItem size="fill" xstyle={lessonStyles.title}>
+                              <Text type="body">{lesson.title}</Text>
+                            </StackItem>
+                            {lesson.badge && (
+                              <StackItem>
+                                <Badge
+                                  label={lesson.badge}
+                                  variant={
+                                    lesson.badge === 'Project'
+                                      ? 'warning'
+                                      : 'info'
+                                  }
+                                />
+                              </StackItem>
+                            )}
+                          </HStack>
+                        </HStack>
+                      </StackItem>
                       <Text
                         type="supporting"
                         color="secondary"
@@ -744,19 +768,21 @@ function InstructorSection() {
                 size="xl"
                 tooltip={false}
               />
-              <VStack gap={1}>
-                <Text type="large" weight="bold">
-                  {INSTRUCTOR.name}
-                </Text>
-                <Text type="body" color="secondary">
-                  {INSTRUCTOR.role}
-                </Text>
-                <HStack gap={2} wrap="wrap">
-                  {INSTRUCTOR.credentials.map(credential => (
-                    <Badge key={credential} label={credential} />
-                  ))}
-                </HStack>
-              </VStack>
+              <StackItem size="fill">
+                <VStack gap={1}>
+                  <Text type="large" weight="bold">
+                    {INSTRUCTOR.name}
+                  </Text>
+                  <Text type="body" color="secondary">
+                    {INSTRUCTOR.role}
+                  </Text>
+                  <HStack gap={2} wrap="wrap">
+                    {INSTRUCTOR.credentials.map(credential => (
+                      <Badge key={credential} label={credential} />
+                    ))}
+                  </HStack>
+                </VStack>
+              </StackItem>
             </HStack>
             <HStack gap={5} vAlign="center" wrap="wrap">
               <HStack gap={1} vAlign="center">
@@ -1181,13 +1207,18 @@ function RelatedRail() {
             </Link>
           }
         />
-        <Carousel hasSnap hasEdgeFade gap={3} aria-label="More courses">
+        <Carousel
+          hasSnap
+          hasEdgeFade
+          gap={3}
+          aria-label="More courses"
+          xstyle={railStyles.relatedRail}>
           {RELATED.map(course => (
             // A slide sizes to its content, so a long title would make the
             // card wider than a phone's rail. A set width keeps the card and
             // its price inside the rail; a longer title ends in an ellipsis
             // after two lines.
-            <Card key={course.title} padding={4} width="min(18rem, 80vw)">
+            <Card key={course.title} padding={4} width="min(18rem, 100cqw)">
               <VStack gap={2}>
                 <Badge label={course.topic} />
                 <Text type="large" weight="bold" maxLines={2}>
