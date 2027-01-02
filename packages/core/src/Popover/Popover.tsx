@@ -958,7 +958,9 @@ export function Popover({
     (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        handleTriggerClick(e);
+        if (!e.repeat) {
+          handleTriggerClick(e);
+        }
       }
     },
     [handleTriggerClick],

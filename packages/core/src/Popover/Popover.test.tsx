@@ -749,6 +749,27 @@ describe('Popover', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 
+  it.each([
+    ['Enter', 'Enter'],
+    ['Space', ' '],
+  ])('toggles once for a held %s on a role="button" element', (_name, key) => {
+    render(
+      <Popover content={<span>Content</span>} label="Test">
+        <div role="button" tabIndex={0}>
+          Custom trigger
+        </div>
+      </Popover>,
+    );
+    const trigger = screen.getByRole('button', {name: 'Custom trigger'});
+    fireEvent.keyDown(trigger, {key});
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    // fireEvent returns false when the default action was prevented.
+    expect(fireEvent.keyDown(trigger, {key, repeat: true})).toBe(false);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(trigger, {key});
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('warns in dev when children have no button', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(
