@@ -437,18 +437,33 @@ export function Timestamp({
   }
 
   const date = parseValue(value);
+  const instant = date.getTime();
   // An unparseable value (a malformed date string, or a NaN timestamp from
   // missing data) yields an Invalid Date, and formatting one throws "Invalid
   // time value" — crashing the whole tree. Compute nothing from it here and
   // bail out below (after the hooks) instead.
-  const isValidDate = !Number.isNaN(date.getTime());
+  const isValidDate = !Number.isNaN(instant);
   const isoString = isValidDate ? date.toISOString() : '';
+
+  // Only the live timer moves `now` after the first reading, so a new `value`
+  // would be read against a clock from the past: on a timestamp mounted three
+  // hours ago, a value set to the current time reads "in 3 hours". A new
+  // instant takes a new reading. `Object.is` compares the instants, so an
+  // unparseable value (NaN) does not read the clock again on every render.
+  const [readInstant, setReadInstant] = useState(instant);
+  if (!Object.is(readInstant, instant)) {
+    setReadInstant(instant);
+    if (needsClock && canReadClock) {
+      // eslint-disable-next-line @eslint-react/purity -- re-reads the clock for a new value, like the seed above; never runs on the server or while hydrating
+      setNow(new Date());
+    }
+  }
 
   // Determine effective format. Until the clock is read, a clock-dependent
   // format renders as the full date and time.
   const isClockPending = needsClock && now === null;
   const diffSeconds =
-    now === null ? 0 : Math.round((now.getTime() - date.getTime()) / 1000);
+    now === null ? 0 : Math.round((now.getTime() - instant) / 1000);
   const effectiveFormat: TimestampFormat = isClockPending
     ? 'date_time'
     : format === 'auto'
