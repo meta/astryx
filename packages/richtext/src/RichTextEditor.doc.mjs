@@ -237,6 +237,11 @@ export const docs = {
       {
         guidance: true,
         description:
+          'An editor.update() you run through getEditor() that changes the content or a format while focus is elsewhere, such as an autosave or a remote change, moves focus into the editor, as it does in Lexical. To keep focus where the person is, pass {tag: SKIP_DOM_SELECTION_TAG} from lexical; SKIP_SELECTION_FOCUS_TAG alone is not enough, because writing the DOM selection into the editor moves focus too.',
+      },
+      {
+        guidance: true,
+        description:
           'GFM pipe tables import, edit, and export by default. The first row renders as header cells, delimiter-row colons set each column alignment, rows shorter than the widest row gain empty cells, and a wide table scrolls inside its own wrapper. Arrow keys move between cells; Tab keeps its editor meaning, so Escape then Tab still leaves the editor. Pasting a table into a table fills its cells one by one from the cell holding the caret, or within the selected cells, adding rows and columns as needed; a cell the paste does not fill keeps its text, and a table pasted with other content goes into the cell as text. Tables export in the canonical form: outer pipes and three-dash delimiters. RichTextView renders the same tables. Install @lexical/table with the other lexical peers.',
       },
       {
