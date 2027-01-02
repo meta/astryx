@@ -453,7 +453,9 @@ function CallRow({
           ? (e: React.KeyboardEvent) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                toggleDetail?.();
+                if (!e.repeat) {
+                  toggleDetail?.();
+                }
               }
             }
           : undefined
@@ -650,7 +652,9 @@ export function ChatToolCalls(props: ChatToolCallsProps) {
         onKeyDown={e => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
-            toggle();
+            if (!e.repeat) {
+              toggle();
+            }
           }
         }}
         {...focusOutlineProps.focusVisible(
