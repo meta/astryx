@@ -658,6 +658,14 @@ describe('streaming structural suppression', () => {
         '- > | a | b |\n  > |---|---|\n  > | 1 | 2 |\n',
       ],
       [
+        'in a quote in a nested list item',
+        '- a\n  - > | a | b |\n    > |---|---|\n    > | 1 | 2 |\n',
+      ],
+      [
+        'in a quote after a wide list marker',
+        '10. > | a | b |\n    > |---|---|\n    > | 1 | 2 |\n',
+      ],
+      [
         'with no space after the marker',
         '>| a | b |\n>|---|---|\n>| 1 | 2 |\n',
       ],

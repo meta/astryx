@@ -4698,8 +4698,9 @@ function trimOpenDisplayMath(text: string): string {
 function trimUnsettledStructural(text: string): string {
   const lines = text.split('\n');
   // A table in a blockquote keeps its `>` markers on every row, so each row is
-  // read without them.
-  const rowOf = (line: string) => line.replace(/^(?: {0,3}> ?)+/, '');
+  // read without them. Any indentation before a marker goes too: a quote in a
+  // nested list item, or after a marker such as `10. `, starts further in.
+  const rowOf = (line: string) => line.replace(/^(?: *> ?)+/, '');
 
   // Walk backwards, but only trim clearly-incomplete trailing lines
   while (lines.length > 0) {
