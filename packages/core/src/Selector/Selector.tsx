@@ -1408,6 +1408,22 @@ export function Selector<T extends SelectorOptionType>(
   // The busy Spinner is decorative; this control announces its busy start.
   useBusyAnnouncement(isBusy, t('@astryx.spinner.loading'), triggerRef);
   const announce = useAnnounce();
+  // An empty message clears the whole shared region, with any message that the
+  // app announced there. So the list clears it only after it put a status of
+  // its own there: a result count or the empty panel's message.
+  const hasListStatusRef = useRef(false);
+  const announceListStatus = useCallback(
+    (message: string) => {
+      hasListStatusRef.current = message !== '';
+      announce(message);
+    },
+    [announce],
+  );
+  const clearListStatus = useCallback(() => {
+    if (hasListStatusRef.current) {
+      announceListStatus('');
+    }
+  }, [announceListStatus]);
 
   // Disabled-reason tooltip. The container receives hover and bubbled focus
   // while the trigger stays focusable via aria-disabled. Opening and selection
@@ -1529,8 +1545,8 @@ export function Selector<T extends SelectorOptionType>(
     resetTypeaheadRef.current();
     // Clear any lingering result count when the popover closes so stale status
     // text does not linger in the a11y tree.
-    announce('');
-  }, [announce, cancelOpenFocus]);
+    clearListStatus();
+  }, [clearListStatus, cancelOpenFocus]);
 
   const handleLayerShow = useCallback(
     (activePresentation: 'popover' | 'bottom-sheet') => {
@@ -1630,14 +1646,14 @@ export function Selector<T extends SelectorOptionType>(
     (nextQuery: string) => {
       if (nextQuery.length === 0) {
         // Emptying the query clears the region rather than announcing a count.
-        announce('');
+        announceListStatus('');
         return;
       }
       // While isLoading the panel deliberately shows nothing, so announcing a
       // result would put a claim in the one channel the screen has gone quiet
       // for.
       if (isLoading) {
-        announce('');
+        announceListStatus('');
         return;
       }
       const count = filterOptionsByQuery(selectableItems, nextQuery).length;
@@ -1648,9 +1664,9 @@ export function Selector<T extends SelectorOptionType>(
         // keystroke — an async load landing with nothing that matches.
         return;
       }
-      announce(t('@astryx.selector.resultCount', {count}));
+      announceListStatus(t('@astryx.selector.resultCount', {count}));
     },
-    [announce, isLoading, selectableItems, t],
+    [announceListStatus, isLoading, selectableItems, t],
   );
 
   const handleSearchChange = useCallback(
@@ -1674,7 +1690,9 @@ export function Selector<T extends SelectorOptionType>(
   // region silent.
   const isListEmpty = !isLoading && filteredItems.length === 0;
   const isPanelEmpty = surface.isOpen && isListEmpty;
-  useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery);
+  useAnnounceRenderedText(emptyStateRef, isPanelEmpty, searchQuery, {
+    announce: announceListStatus,
+  });
 
   const popoverPlacement = placement ?? 'below';
 
@@ -1715,6 +1733,9 @@ export function Selector<T extends SelectorOptionType>(
       if (isDisabled || isEffectivelyReadOnly) {
         return;
       }
+      // Before `onChange`, so that the close after it has nothing to clear and
+      // keeps a message that the app announces there.
+      clearListStatus();
       onChange?.(newValue);
       if (changeAction) {
         startTransition(async () => {
@@ -1726,6 +1747,7 @@ export function Selector<T extends SelectorOptionType>(
     [
       isDisabled,
       isEffectivelyReadOnly,
+      clearListStatus,
       onChange,
       changeAction,
       startTransition,
