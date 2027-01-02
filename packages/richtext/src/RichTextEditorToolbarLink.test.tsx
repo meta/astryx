@@ -41,6 +41,9 @@ import {
   type TextNode,
 } from 'lexical';
 import {RichTextEditor} from './RichTextEditor';
+import {RichTextEditorAutoLinkPlugin} from './RichTextEditorAutoLinkPlugin';
+import {editorStateJSONToMarkdown, markdownToEditorStateJSON} from './markdown';
+import {$linkOf} from './linkEditing';
 import {
   RICHTEXT_ICON_KEYS,
   RichTextEditorToolbar,
@@ -807,5 +810,164 @@ describe('RichTextEditorToolbar link popover', () => {
     } finally {
       restore();
     }
+  });
+  it('makes a re-pointed auto-link a regular link, so the Markdown export keeps its new address', async () => {
+    const editor = await renderEditor();
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('https://example.com/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('https://example.com/').append(words),
+                $createTextNode(' today.'),
+              ),
+            );
+          words.select(0, 0);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+
+    await waitFor(() =>
+      expect(
+        editor.read(() =>
+          $getRoot()
+            .getFirstChildOrThrow<ElementNode>()
+            .getChildren()
+            .map(node => node.getType()),
+        ),
+      ).toEqual(['text', 'link', 'text']),
+    );
+    const markdown = editorStateJSONToMarkdown(
+      JSON.stringify(editor.getEditorState().toJSON()),
+    );
+    expect(markdown).toContain(
+      '[https://example.com/](https://valid.example/)',
+    );
+    const reloaded = markdownToEditorStateJSON(markdown);
+    expect(reloaded).toContain('https://valid.example/');
+  });
+
+  it('removes a re-pointed auto-link for good while the auto-link plugin runs', async () => {
+    const editor = await renderEditor(
+      <RichTextEditorToolbar />,
+      <RichTextEditorAutoLinkPlugin />,
+    );
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('https://example.com/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('https://example.com/').append(words),
+              ),
+            );
+          words.select(3, 3);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+      ]),
+    );
+
+    await openFromLinkButton();
+    fireEvent.click(screen.getByRole('button', {name: 'Remove link', ...h}));
+
+    await waitFor(() =>
+      expect(
+        editor.read(() =>
+          $getRoot()
+            .getAllTextNodes()
+            .map(node => $linkOf(node)?.getURL() ?? null),
+        ),
+      ).toEqual([null, null]),
+    );
+    const markdown = editorStateJSONToMarkdown(
+      JSON.stringify(editor.getEditorState().toJSON()),
+    );
+    expect(markdown).toBe('See https://example.com/');
+  });
+
+  it('leaves the regular link alone when the auto-link plugin runs and typing goes on', async () => {
+    const editor = await renderEditor(
+      <RichTextEditorToolbar />,
+      <RichTextEditorAutoLinkPlugin />,
+    );
+    act(() => editor.getRootElement()?.focus());
+    await act(async () => {});
+    act(() => {
+      editor.update(
+        () => {
+          const words = $createTextNode('https://example.com/');
+          $getRoot()
+            .clear()
+            .append(
+              $createParagraphNode().append(
+                $createTextNode('See '),
+                $createAutoLinkNode('https://example.com/').append(words),
+              ),
+            );
+          words.select(0, 0);
+        },
+        {discrete: true},
+      );
+    });
+    await act(async () => {});
+    const {field} = await openFromLinkButton();
+
+    fireEvent.change(field, {target: {value: 'https://valid.example/'}});
+    fireEvent.keyDown(field, {key: 'Enter'});
+    await waitFor(() =>
+      expect(linksIn(editor).map(link => link.url)).toEqual([
+        'https://valid.example/',
+      ]),
+    );
+    act(() => {
+      editor.update(
+        () => {
+          $getRoot().selectEnd();
+          const selection = $getSelection();
+          if ($isRangeSelection(selection)) {
+            selection.insertText(' and more');
+          }
+        },
+        {discrete: true},
+      );
+    });
+
+    expect(
+      editor.read(() =>
+        $getRoot()
+          .getFirstChildOrThrow<ElementNode>()
+          .getChildren()
+          .map(node => node.getType()),
+      ),
+    ).toEqual(['text', 'link', 'text']);
+    expect(linksIn(editor).map(link => link.url)).toEqual([
+      'https://valid.example/',
+    ]);
   });
 });

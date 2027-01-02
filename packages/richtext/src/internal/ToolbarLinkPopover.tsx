@@ -22,7 +22,7 @@
  */
 
 import {useCallback, useEffect, useRef, useState, type RefObject} from 'react';
-import {mergeRegister} from '@lexical/utils';
+import {$dfs, mergeRegister} from '@lexical/utils';
 import {
   TOGGLE_LINK_COMMAND,
   $isAutoLinkNode,
@@ -47,7 +47,7 @@ import {
   type LexicalEditor,
   type RangeSelection,
 } from 'lexical';
-import {$linkOf, toLinkHref} from '../linkEditing';
+import {$linkOf, $unlinkKeepingAddressWords, toLinkHref} from '../linkEditing';
 import {LinkForm} from '../linkForm';
 
 /**
@@ -144,6 +144,42 @@ export interface ToolbarLink {
   readonly cancel: () => void;
 }
 
+/** The URL of every live auto-link in the document, by node key. */
+function $liveAutoLinkUrls(): Map<string, string> {
+  const urls = new Map<string, string>();
+  for (const {node} of $dfs()) {
+    if ($isAutoLinkNode(node) && !node.getIsUnlinked()) {
+      urls.set(node.getKey(), node.getURL());
+    }
+  }
+  return urls;
+}
+
+/**
+ * The Markdown export writes an auto-link as its text, so an auto-link the
+ * Apply points at a new address would lose that address on export. Each one
+ * becomes a regular link with the same fields and children.
+ */
+function $makeRepointedAutoLinksLinks(urlsBefore: Map<string, string>): void {
+  for (const {node} of $dfs()) {
+    if (
+      $isAutoLinkNode(node) &&
+      !node.getIsUnlinked() &&
+      urlsBefore.has(node.getKey()) &&
+      urlsBefore.get(node.getKey()) !== node.getURL()
+    ) {
+      node.replace(
+        $createLinkNode(node.getURL(), {
+          target: node.getTarget(),
+          rel: node.getRel(),
+          title: node.getTitle(),
+        }),
+        true,
+      );
+    }
+  }
+}
+
 /**
  * The link popover's state for `editor`. It remembers the selection the
  * popover opened for, because focus in the field takes the page's selection
@@ -224,6 +260,16 @@ export function useToolbarLink(
       lastLinkContextRef.current,
     [$noteSelection, editor],
   );
+
+  const unlinkSelection = useCallback(() => {
+    editor.update(() => {
+      const links = $getSelection()?.getNodes().map($linkOf) ?? [];
+      const unique = [...new Set(links)].filter(link => link != null);
+      $unlinkKeepingAddressWords(unique, () =>
+        editor.dispatchCommand(TOGGLE_LINK_COMMAND, null),
+      );
+    });
+  }, [editor]);
 
   const restoreLinkSelection = useCallback(() => {
     const savedSelection = savedSelectionRef.current;
@@ -313,10 +359,12 @@ export function useToolbarLink(
             return;
           }
         }
+        const autoLinkUrlsBefore = $liveAutoLinkUrls();
         editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
           url: href,
           ...linkAttributes,
         });
+        $makeRepointedAutoLinksLinks(autoLinkUrlsBefore);
       });
       return true;
     },
@@ -334,7 +382,7 @@ export function useToolbarLink(
       // already provide their own URL UI.
       if (context.isLink) {
         restoreLinkSelection();
-        editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+        unlinkSelection();
         return;
       }
       const entered = promptForUrl(context.selectedText);
@@ -369,6 +417,7 @@ export function useToolbarLink(
     promptForUrl,
     readLinkContext,
     restoreLinkSelection,
+    unlinkSelection,
   ]);
 
   const close = useCallback(() => {
@@ -415,9 +464,9 @@ export function useToolbarLink(
 
   const remove = useCallback(() => {
     restoreLinkSelection();
-    editor.dispatchCommand(TOGGLE_LINK_COMMAND, null);
+    unlinkSelection();
     closeToEditor();
-  }, [closeToEditor, editor, restoreLinkSelection]);
+  }, [closeToEditor, restoreLinkSelection, unlinkSelection]);
 
   const onUrlChange = useCallback((value: string) => {
     setUrl(value);
