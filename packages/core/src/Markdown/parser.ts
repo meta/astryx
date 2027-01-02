@@ -4697,6 +4697,9 @@ function trimOpenDisplayMath(text: string): string {
 
 function trimUnsettledStructural(text: string): string {
   const lines = text.split('\n');
+  // A table in a blockquote keeps its `>` markers on every row, so each row is
+  // read without them.
+  const rowOf = (line: string) => line.replace(/^(?: {0,3}> ?)+/, '');
 
   // Walk backwards, but only trim clearly-incomplete trailing lines
   while (lines.length > 0) {
@@ -4721,14 +4724,14 @@ function trimUnsettledStructural(text: string): string {
     // table above (header + separator pair), hold it back. An escaped `\|` is
     // ordinary prose, not a cell delimiter, so a line carrying only those is
     // never held back — holding it back blanks the text while it streams.
-    if (hasUnescapedPipe(trimmed) && !isTableSeparator(last)) {
+    if (hasUnescapedPipe(trimmed) && !isTableSeparator(rowOf(last))) {
       // Is there a separator anywhere above that would make this part of
       // an established table? Walk up to find header+separator pair. The
       // header test mirrors the block parser's own `includes('|')`, which
       // accepts an escaped-only header line once its separator arrives.
       let tableEstablished = false;
       for (let i = lines.length - 2; i >= 1; i--) {
-        if (isTableSeparator(lines[i]) && lines[i - 1].includes('|')) {
+        if (isTableSeparator(rowOf(lines[i])) && lines[i - 1].includes('|')) {
           tableEstablished = true;
           break;
         }
@@ -4741,7 +4744,7 @@ function trimUnsettledStructural(text: string): string {
     }
 
     // Separator line without a header above it
-    if (isTableSeparator(last)) {
+    if (isTableSeparator(rowOf(last))) {
       if (lines.length < 2 || !lines[lines.length - 2].includes('|')) {
         lines.pop();
         continue;

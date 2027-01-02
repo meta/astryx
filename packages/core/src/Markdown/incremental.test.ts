@@ -644,6 +644,48 @@ describe('streaming structural suppression', () => {
     }
   });
 
+  // A table in a blockquote keeps its `>` markers on every row. When it was
+  // the last block, its rows were read with the markers, so the separator was
+  // never found and every row was held back: the quote showed nothing.
+  describe('a table in a blockquote as the last block', () => {
+    const crlf = (text: string) => text.replace(/\n/g, '\r\n');
+    it.each([
+      ['a quoted table', '> | a | b |\n> |---|---|\n> | 1 | 2 |\n'],
+      ['without a final line break', '> | a | b |\n> |---|---|\n> | 1 | 2 |'],
+      ['in a nested quote', '> > | a | b |\n> > |---|---|\n> > | 1 | 2 |\n'],
+      [
+        'in a quote in a list item',
+        '- > | a | b |\n  > |---|---|\n  > | 1 | 2 |\n',
+      ],
+      [
+        'with no space after the marker',
+        '>| a | b |\n>|---|---|\n>| 1 | 2 |\n',
+      ],
+      ['after a paragraph', 'text\n\n> | a | b |\n> |---|---|\n> | 1 | 2 |\n'],
+    ])('reads %s as the full parse does (LF and CRLF)', (_, lf) => {
+      for (const text of [lf, crlf(lf)]) {
+        const full = parseMarkdown(text);
+        expect(
+          parseMarkdownIncremental(text, createIncrementalState()),
+        ).toEqual(full);
+        const state = createIncrementalState();
+        let streamed: BlockNode[] = [];
+        for (let end = 1; end <= text.length; end++) {
+          streamed = parseMarkdownIncremental(text.slice(0, end), state);
+        }
+        expect(streamed).toEqual(full);
+      }
+    });
+
+    it('still holds back a quoted header that has no separator yet', () => {
+      const blocks = parseMarkdownIncremental(
+        'Intro\n\n> | Col1 | Col2 |',
+        createIncrementalState(),
+      );
+      expect(blocks).toEqual(parseMarkdown('Intro'));
+    });
+  });
+
   // A `\|` is literal text, not a cell delimiter, so an unfinished line
   // carrying only escaped pipes is ordinary prose. Holding it back hid the
   // text — and when it was the whole document, rendered nothing at all.
