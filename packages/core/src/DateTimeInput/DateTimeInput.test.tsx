@@ -1872,6 +1872,30 @@ describe('DateTimeInput', () => {
       expect(onChange.mock.calls[0][0]).toContain('14:45');
     });
 
+    it.each(['altKey', 'ctrlKey', 'metaKey', 'shiftKey'])(
+      'leaves an arrow with %s to the time text',
+      modifier => {
+        const onChange = vi.fn();
+        render(
+          <DateTimeInput
+            label="Meeting"
+            value={'2026-03-15T14:30' as ISODateTimeString}
+            onChange={onChange}
+          />,
+        );
+        const timeInput = screen.getByLabelText('Meeting time');
+
+        for (const key of ['ArrowUp', 'ArrowDown']) {
+          // true: not cancelled, so the caret and selection still move.
+          expect(fireEvent.keyDown(timeInput, {key, [modifier]: true})).toBe(
+            true,
+          );
+        }
+        expect(onChange).not.toHaveBeenCalled();
+        expect(timeInput).toHaveValue('2:30 PM');
+      },
+    );
+
     it('defaults to a 1-minute increment', () => {
       const onChange = vi.fn();
       render(
