@@ -260,16 +260,14 @@ export function parseTimeInput(
     return null;
   }
 
-  // Handle colon-separated formats
-  const colonParts = timeStr.split(':');
-  if (colonParts.length >= 2 && colonParts.length <= 3) {
-    let hour = parseInt(colonParts[0], 10);
-    const minute = parseInt(colonParts[1], 10);
-    const second = colonParts.length === 3 ? parseInt(colonParts[2], 10) : 0;
+  // Match the entire time so parseInt cannot accept a prefix of a range or suffix.
+  const colonTime =
+    /^(\d{1,2})\s*:\s*(\d{1,2})(?:\s*:\s*(\d{1,2})(?:\.\d+)?)?$/.exec(timeStr);
+  if (colonTime) {
+    let hour = parseInt(colonTime[1], 10);
+    const minute = parseInt(colonTime[2], 10);
+    const second = colonTime[3] === undefined ? 0 : parseInt(colonTime[3], 10);
 
-    if (isNaN(hour) || isNaN(minute) || isNaN(second)) {
-      return null;
-    }
     if (minute < 0 || minute > 59 || second < 0 || second > 59) {
       return null;
     }
