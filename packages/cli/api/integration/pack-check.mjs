@@ -322,7 +322,7 @@ function runNpmPack(packageDir, destDir) {
  * directory that npm tarballs wrap files in. Uses spawnSync with an args
  * array — no shell. The archive goes in on stdin and the target is the working
  * directory, so tar gets no path: GNU tar (the one Git Bash puts first on
- * Windows) reads the `C:` of `C:\\...` as a remote host.
+ * Windows) reads the `C:` of `C:\...` as a remote host.
  *
  * @param {string} tgzPath
  * @param {string} extractDir
@@ -335,7 +335,10 @@ function extractTarball(tgzPath, extractDir) {
     encoding: 'utf-8',
     timeout: 30_000,
   });
-  if (result.error) {
+  // A tar that stops reading a bad archive early leaves an EPIPE error beside
+  // its exit status and its own message. An error with no exit status is a tar
+  // that never started or that the timeout stopped.
+  if (result.error && result.status === null) {
     throw new Error(`Could not start tar extraction: ${result.error.message}`);
   }
   if (result.status !== 0) {
