@@ -121,6 +121,18 @@ describe('menu semantics (APG)', () => {
 });
 
 describe('keyboard navigation (APG menu pattern)', () => {
+  it('keeps the tab stop in place when script focuses another menu item', async () => {
+    const user = userEvent.setup();
+    render(<TopNavMenu label="Products" items={mockItems} />);
+    await user.click(screen.getByRole('button', {name: 'Products'}));
+    const items = screen.getAllByRole('menuitem', {hidden: true});
+    const holder = items.find(el => el.getAttribute('tabindex') === '0')!;
+    const other = items.find(el => el !== holder)!;
+    act(() => other.focus());
+    expect(holder).toHaveAttribute('tabindex', '0');
+    expect(other).toHaveAttribute('tabindex', '-1');
+  });
+
   it('exposes exactly one tab stop among menu items (roving tabindex)', async () => {
     const user = userEvent.setup();
     render(<TopNavMenu label="Products" items={mockItems} />);

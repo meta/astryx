@@ -23,8 +23,11 @@ import {Pagination} from '../Pagination/Pagination';
 import {SegmentedControl} from '../SegmentedControl/SegmentedControl';
 import {SegmentedControlItem} from '../SegmentedControl/SegmentedControlItem';
 import {Slider} from '../Slider/Slider';
+import {Avatar} from '../Avatar/Avatar';
+import {AvatarGroup} from '../AvatarGroup/AvatarGroup';
 import {Tab} from '../TabList/Tab';
 import {TabList} from '../TabList/TabList';
+import {TabMenu} from '../TabList/TabMenu';
 import {
   paddingBlockStyles,
   paddingInlineStyles,
@@ -390,6 +393,87 @@ describe('Toolbar', () => {
     expect(buttons[0]).toHaveAttribute('tabindex', '0');
     expect(buttons[1]).toHaveAttribute('tabindex', '-1');
     expect(buttons[2]).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('moves its tab stop to a control a click focuses, so Shift+Tab leaves the row', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <button type="button">Cut</button>
+              <button type="button">Copy</button>
+              <button type="button">Paste</button>
+            </>
+          }
+        />
+      </>,
+    );
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    await user.click(paste);
+    expect(paste).toHaveFocus();
+    expect(paste).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', {name: 'Cut'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+  });
+
+  it('gives its tab stop to a disabled control a click focuses, so Shift+Tab leaves the row', async () => {
+    const user = userEvent.setup();
+    render(
+      <>
+        <button type="button">Before</button>
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <Button label="Cut" />
+              <Button label="Paste" isDisabled />
+            </>
+          }
+        />
+      </>,
+    );
+    const paste = screen.getByRole('button', {name: 'Paste'});
+    await user.click(paste);
+    expect(paste).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('button', {name: 'Cut'})).toHaveAttribute(
+      'tabindex',
+      '-1',
+    );
+    await user.tab({shift: true});
+    expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+  });
+
+  it('leaves a TabList it holds on its selected tab when a disabled tab takes focus', () => {
+    render(
+      <Toolbar
+        label="Actions"
+        startContent={
+          <>
+            <Button label="Back" />
+            <TabList value="beta" onChange={() => {}}>
+              <Tab value="alpha" label="Alpha" />
+              <Tab value="beta" label="Beta" />
+              <Tab value="gamma" label="Gamma" aria-disabled />
+            </TabList>
+          </>
+        }
+      />,
+    );
+    const beta = screen.getByRole('button', {name: 'Beta'});
+    const gamma = screen.getByRole('button', {name: 'Gamma'});
+    act(() => gamma.focus());
+    expect(beta).toHaveAttribute('tabindex', '0');
+    expect(gamma).toHaveAttribute('tabindex', '-1');
+    act(() => screen.getByRole('button', {name: 'Alpha'}).focus());
+    expect(beta).toHaveAttribute('tabindex', '0');
   });
 
   it('stays a single tab stop when every control is a disabled Button', async () => {
@@ -889,6 +973,248 @@ describe('Toolbar', () => {
         expect(onChange).not.toHaveBeenCalled();
       },
     );
+
+    it.each(NESTED)(
+      'a click on a control beside a %s takes the tab stop, the arrow keys still pass through, and Shift+Tab leaves the row',
+      async (_name, Nested) => {
+        const user = userEvent.setup();
+        const onChange = vi.fn();
+        render(
+          <>
+            <button type="button">Before</button>
+            <Toolbar
+              label="Actions"
+              startContent={
+                <>
+                  <Button label="Back" />
+                  <Nested onChange={onChange} />
+                  <Button label="Share" />
+                </>
+              }
+            />
+          </>,
+        );
+        const back = screen.getByRole('button', {name: 'Back'});
+        const share = screen.getByRole('button', {name: 'Share'});
+
+        await user.click(share);
+        expect(share).toHaveFocus();
+        expect(share).toHaveAttribute('tabindex', '0');
+        expect(back).toHaveAttribute('tabindex', '-1');
+
+        await pressUntilFocused(user, '{ArrowLeft}', back);
+        expect(back).toHaveFocus();
+        expect(back).toHaveAttribute('tabindex', '0');
+        expect(share).toHaveAttribute('tabindex', '-1');
+        expect(onChange).not.toHaveBeenCalled();
+
+        await user.tab({shift: true});
+        expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+      },
+    );
+
+    function Strip() {
+      const [value, setValue] = useState('beta');
+      return (
+        <TabList value={value} onChange={setValue}>
+          <Tab label="Alpha" value="alpha" />
+          <Tab label="Beta" value="beta" />
+          <Tab label="Gamma" value="gamma" />
+        </TabList>
+      );
+    }
+    function Avatars() {
+      return (
+        <AvatarGroup>
+          <Avatar name="Alice" href="#alice" />
+          <Avatar name="Bob" href="#bob" />
+          <Avatar name="Carol" href="#carol" />
+        </AvatarGroup>
+      );
+    }
+    const CLICKS_AFTER_BACK = [
+      // Inside a toolbar, a tab renders as a button.
+      ['an unselected tab', Strip, 'button', 'Gamma', 'Gamma', true],
+      ['the selected tab', Strip, 'button', 'Beta', 'Beta', true],
+      ['an unchecked segment', View, 'radio', 'Board', 'Board', true],
+      ['a page dot', Pages, 'radio', 'Page 3', 'Page 3', true],
+      // AvatarGroup keeps its stop on its first avatar.
+      ['an avatar', Avatars, 'link', 'Carol', 'Alice', false],
+    ] as const;
+
+    it.each(CLICKS_AFTER_BACK)(
+      'after a click on Back, a click on %s leaves the row one tab stop, the nested control’s own',
+      async (_name, Nested, role, clickedName, stopName, leavesOnShiftTab) => {
+        const user = userEvent.setup();
+        render(
+          <>
+            <button type="button">Before</button>
+            <Toolbar
+              label="Actions"
+              startContent={
+                <>
+                  <Button label="Back" />
+                  <Nested />
+                  <Button label="Share" />
+                </>
+              }
+            />
+          </>,
+        );
+        await user.click(screen.getByRole('button', {name: 'Back'}));
+        const clicked = screen.getByRole(role, {name: clickedName});
+        await user.click(clicked);
+        expect(clicked).toHaveFocus();
+        const stops = Array.from(
+          screen.getByRole('toolbar').querySelectorAll('[tabindex="0"]'),
+        );
+        expect(stops).toEqual([screen.getByRole(role, {name: stopName})]);
+        if (leavesOnShiftTab) {
+          await user.tab({shift: true});
+          expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+        }
+      },
+    );
+
+    function rowStops() {
+      return Array.from(
+        screen.getByRole('toolbar').querySelectorAll('[tabindex="0"]'),
+      ).filter(el => el.closest('[popover]') == null);
+    }
+
+    it('keeps the row’s tab stop on a TabMenu trigger while its menu has focus, after Escape and after an outside dismissal', async () => {
+      const user = userEvent.setup();
+      function StripWithMenu() {
+        const [value, setValue] = useState('home');
+        return (
+          <TabList value={value} onChange={setValue}>
+            <Tab label="Home" value="home" />
+            <Tab label="Settings" value="settings" />
+            <TabMenu
+              label="More"
+              options={[
+                {value: 'analytics', label: 'Analytics'},
+                {value: 'reports', label: 'Reports'},
+              ]}
+            />
+          </TabList>
+        );
+      }
+      render(
+        <>
+          <button type="button">Before</button>
+          <Toolbar
+            label="Actions"
+            startContent={
+              <>
+                <Button label="Back" />
+                <StripWithMenu />
+                <Button label="Share" />
+              </>
+            }
+          />
+          <button type="button">After</button>
+        </>,
+      );
+      const more = screen.getByRole('button', {name: /More/});
+      const menuItem = () =>
+        screen.getByRole('menuitemradio', {name: 'Analytics', hidden: true});
+      act(() => screen.getByRole('button', {name: 'Back'}).focus());
+      await pressUntilFocused(user, '{ArrowRight}', more);
+      expect(more).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+
+      // Open the menu from the trigger; focus moves into it.
+      await user.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'true'),
+      );
+      await waitFor(() =>
+        expect(menuItem().closest('[popover]')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      await pressUntilFocused(user, '{ArrowDown}', menuItem());
+      expect(menuItem()).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+
+      // Escape closes the menu and returns focus to the trigger.
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(more).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+      await user.tab({shift: true});
+      expect(screen.getByRole('button', {name: 'Before'})).toHaveFocus();
+
+      // Reopen, then dismiss from outside: focus stays where it went.
+      act(() => more.focus());
+      await user.keyboard('{Enter}');
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'true'),
+      );
+      await waitFor(() =>
+        expect(menuItem().closest('[popover]')).toContainElement(
+          document.activeElement as HTMLElement,
+        ),
+      );
+      expect(rowStops()).toEqual([more]);
+      await user.click(screen.getByRole('button', {name: 'After'}));
+      // jsdom has no native light dismiss. Deliver the browser's close event
+      // after focus has moved outside, without restoring it to the trigger.
+      fireEvent(
+        menuItem().closest('[popover]')!,
+        Object.assign(new Event('toggle'), {newState: 'closed'}),
+      );
+      await waitFor(() =>
+        expect(more).toHaveAttribute('aria-expanded', 'false'),
+      );
+      expect(screen.getByRole('button', {name: 'After'})).toHaveFocus();
+      expect(rowStops()).toEqual([more]);
+      await user.tab({shift: true});
+      expect(more).toHaveFocus();
+    });
+
+    it('after a click on Share, a nested TabList that renders again puts its own stop back, a second stop in the row', async () => {
+      const user = userEvent.setup();
+      let renderStripAgain = () => {};
+      function Strip() {
+        const [value, setValue] = useState('beta');
+        const [, setRenders] = useState(0);
+        renderStripAgain = () => setRenders(count => count + 1);
+        return (
+          <TabList value={value} onChange={setValue}>
+            <Tab label="Alpha" value="alpha" />
+            <Tab label="Beta" value="beta" />
+            <Tab label="Gamma" value="gamma" />
+          </TabList>
+        );
+      }
+      render(
+        <Toolbar
+          label="Actions"
+          startContent={
+            <>
+              <Button label="Back" />
+              <Strip />
+              <Button label="Share" />
+            </>
+          }
+        />,
+      );
+      const share = screen.getByRole('button', {name: 'Share'});
+      await user.click(share);
+      expect(rowStops()).toEqual([share]);
+
+      // The documented gap (component:Toolbar FR4): the strip's own repair
+      // puts its stop back on its selected tab.
+      act(() => renderStripAgain());
+      const beta = screen.getByRole('button', {name: 'Beta'});
+      expect(rowStops()).toEqual([beta, share]);
+      await user.tab({shift: true});
+      expect(beta).toHaveFocus();
+    });
 
     it('under right-to-left ArrowLeft moves through a SegmentedControl to the next control and back, selecting nothing', async () => {
       const user = userEvent.setup();

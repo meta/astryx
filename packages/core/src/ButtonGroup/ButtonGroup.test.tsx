@@ -1049,6 +1049,30 @@ describe('ButtonGroup', () => {
       expect(screen.getByRole('button', {name: 'after'})).toHaveFocus();
     });
 
+    it('gives the tab stop to a disabled member a click focuses, so Shift+Tab leaves the group', async () => {
+      const user = userEvent.setup();
+      render(
+        <>
+          <button type="button">before</button>
+          <ButtonGroup label="Edit">
+            <Button label="Cut" />
+            <Button label="Copy" />
+            <Button label="Paste" isDisabled />
+          </ButtonGroup>
+        </>,
+      );
+      const cut = screen.getByRole('button', {name: 'Cut'});
+      const paste = screen.getByRole('button', {name: 'Paste'});
+      await user.click(cut);
+      expect(cut).toHaveAttribute('tabindex', '0');
+      await user.click(paste);
+      expect(paste).toHaveFocus();
+      expect(paste).toHaveAttribute('tabindex', '0');
+      expect(cut).toHaveAttribute('tabindex', '-1');
+      await user.tab({shift: true});
+      expect(screen.getByRole('button', {name: 'before'})).toHaveFocus();
+    });
+
     it('leaves the tab stop on its own members when a member owns an open menu', async () => {
       const user = userEvent.setup();
       render(
@@ -1069,13 +1093,15 @@ describe('ButtonGroup', () => {
       await user.click(trigger);
 
       // The menu's own items are a different list level (the boundary), so the
-      // group must not stamp them or hand them its tab stop.
+      // group must not stamp them or hand them its tab stop. The stop stays on
+      // a member of its own: the trigger the click focused.
       const item = screen.getByRole('menuitem', {
         name: 'Allow for 30 minutes',
         hidden: true,
       });
       expect(item.getAttribute('tabindex')).not.toBe('0');
-      expect(tabIndexOf('Allow once')).toBe('0');
+      expect(trigger.getAttribute('tabindex')).toBe('0');
+      expect(tabIndexOf('Allow once')).toBe('-1');
     });
   });
 });

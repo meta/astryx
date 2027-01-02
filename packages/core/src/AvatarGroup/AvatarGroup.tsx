@@ -33,7 +33,7 @@ import {mergeProps} from '../utils';
 import {composeEventHandlers} from '../utils/composeEventHandlers';
 import {AvatarGroupContext} from './AvatarGroupContext';
 import {themeProps} from '../utils/themeProps';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
 import {VisuallyHidden} from '../VisuallyHidden';
 
@@ -149,11 +149,15 @@ export function AvatarGroup({
   // interactive avatars (their rendered <a>/<button>) and on the overflow
   // button — NOT a tag/role selector — so roving never catches a nested button
   // inside a custom status/badge slot (O5).
-  const {listRef, handleKeyDown, handleFocus} = useListFocus<HTMLDivElement>({
-    itemSelector: '[data-avatar-item]',
-    orientation: 'horizontal',
-    hasRovingTabIndex: true,
-  });
+  const {listRef, handleKeyDown, handleFocus} =
+    useInternalListFocus<HTMLDivElement>({
+      itemSelector: '[data-avatar-item]',
+      orientation: 'horizontal',
+      hasRovingTabIndex: true,
+      // The stop stays on the selected or current item: a click or script
+      // focus does not move it.
+      stopFollowsFocus: false,
+    });
 
   useIsomorphicLayoutEffect(() => {
     const root = listRef.current;

@@ -38,7 +38,7 @@ import {
   MENU_ITEM_SELECTOR,
   takeMenuActivationKey,
 } from '../DropdownMenu/menuItemRoles';
-import {useListFocus} from '../hooks/useListFocus';
+import {useInternalListFocus} from '../hooks/useListFocus';
 import {useMenuPress} from '../hooks/useMenuPress';
 import {menuTouchActionStyles} from '../DropdownMenu/menuTouchAction.stylex';
 import {useMenuOverflow} from '../DropdownMenu/useMenuOverflow';
@@ -352,8 +352,11 @@ export function TabMenu({
     handleKeyDown: handleListKeyDown,
     handleFocus,
     focusFirst,
-  } = useListFocus<HTMLDivElement>({
+  } = useInternalListFocus<HTMLDivElement>({
     hasRovingTabIndex: true,
+    // The stop stays on the selected or current item: a click or script
+    // focus does not move it.
+    stopFollowsFocus: false,
     // Options render as menuitemradio (single-select menu), which the
     // default '[role="menuitem"]' selector would not match.
     itemSelector: MENU_ITEM_SELECTOR,

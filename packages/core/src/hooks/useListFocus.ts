@@ -23,6 +23,7 @@ import {isRtlElement} from './isRtlElement';
 import {useIsomorphicLayoutEffect} from './useIsomorphicLayoutEffect';
 import {focusForLastInput, hideRingBeforeInput} from '../utils/focusReturn';
 import {enclosingToolbar} from '../utils/enclosingToolbar';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 /**
  * Navigation orientation for a linear list.
@@ -160,6 +161,22 @@ export interface InternalListFocusOptions extends UseListFocusOptions {
    * items.
    */
   reachesDisabledItems?: boolean;
+  /**
+   * With `hasRovingTabIndex`, whether the item that takes focus without a key,
+   * from a click or script, also takes the tab stop. Set it to `false` for a
+   * list whose record keeps the stop on its selected or current item, such as
+   * a tab strip. An inner list still keeps an outer list from moving its stop.
+   * @default true
+   */
+  stopFollowsFocus?: boolean;
+  /**
+   * With `hasRovingTabIndex`, the item that takes the stop when no item holds
+   * it, such as after an outer list held the row's one stop. Unset: the first
+   * enabled item.
+   */
+  restingStop?: (
+    enabled: ReadonlyArray<HTMLElement>,
+  ) => HTMLElement | undefined;
 }
 
 /**
@@ -177,9 +194,13 @@ export interface UseListFocusReturn<T extends HTMLElement = HTMLElement> {
   handleKeyDown: (e: React.KeyboardEvent) => void;
 
   /**
-   * Focus handler to attach to the container's `onFocus`. Keeps the roving tab
-   * stop in sync when `hasRovingTabIndex` is enabled; a no-op otherwise, so it is
-   * always safe to attach.
+   * Focus handler to attach to the container's `onFocus`. With
+   * `hasRovingTabIndex`, the focused item takes the tab stop however it took
+   * focus (a key, a click, script), so Tab returns to it. A disabled item
+   * takes it only when the list keeps a disabled stop. When roving lists
+   * nest, the innermost one places the stop, and an outer list that follows
+   * focus keeps no other stop. A no-op otherwise, so it is always safe to
+   * attach.
    */
   handleFocus: (e: React.FocusEvent) => void;
 
@@ -420,6 +441,16 @@ export function oneTabStopAmong(
 }
 
 /**
+ * For each focus event an inner roving list owns, that list's container. The
+ * event reaches the innermost list first. Shared by every copy of Core, so
+ * nested lists from two copies agree.
+ */
+const innerListOfFocus = sharedWeakMap<Event, Element>(
+  'hooks/use-list-focus/inner-list-of-focus',
+  1,
+);
+
+/**
  * Whether `key` moves focus along a toolbar that holds `list` among its own
  * controls. A list in a popover or a dialog, or a toolbar itself, is not in
  * that row.
@@ -457,6 +488,8 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
     hasCaretGuard = false,
     focusFollowsLastInput = false,
     reachesDisabledItems = false,
+    stopFollowsFocus = true,
+    restingStop,
   } = options;
 
   const listRef = useRef<T>(null);
@@ -601,11 +634,11 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
       return;
     }
     const current = enabled.find(el => el.getAttribute('tabindex') === '0');
-    const tabbable = current ?? enabled[0];
+    const tabbable = current ?? restingStop?.(enabled) ?? enabled[0];
     for (const el of items) {
       setTabIndex(el, el === tabbable ? 0 : -1);
     }
-  }, [getItems, isItemDisabled, setTabIndex, tabStopOrder]);
+  }, [getItems, isItemDisabled, setTabIndex, tabStopOrder, restingStop]);
 
   // Keep the tab stop valid across renders (items added/removed, disabled
   // toggled). Runs after every commit but only when roving tabindex is on.
@@ -769,15 +802,73 @@ export function useInternalListFocus<T extends HTMLElement = HTMLElement>(
   );
 
   /**
-   * Keep the roving stop pointing at whatever ended up focused (e.g. a click
-   * or programmatic focus) so the next Tab behaves correctly. No-op unless
-   * roving tabindex is enabled.
+   * Moves the roving stop to the item that took focus (from a key, a click
+   * or script), so the next Tab returns to it. No-op unless roving tabindex
+   * is enabled.
    */
-  const handleFocus = useCallback(() => {
-    if (hasRovingTabIndex) {
+  const handleFocus = useCallback(
+    (e: React.FocusEvent) => {
+      if (!hasRovingTabIndex) {
+        return;
+      }
+      // The innermost roving list that owns the focused item places its stop.
+      // An owner's tabStopOrder still decides in syncTabStops below.
+      const listEl = listRef.current;
+      const inner = innerListOfFocus.get(e.nativeEvent);
+      if (inner == null) {
+        const target = e.target as Node;
+        const items = getItems();
+        const focused = items.find(
+          item => item === target || item.contains(target),
+        );
+        if (focused != null && listEl != null) {
+          innerListOfFocus.set(e.nativeEvent, listEl);
+          if (stopFollowsFocus) {
+            const holder = items.find(
+              el => el.getAttribute('tabindex') === '0',
+            );
+            const stampStop = (stop: HTMLElement) => {
+              for (const el of items) {
+                setTabIndex(el, el === stop ? 0 : -1);
+              }
+            };
+            stampStop(focused);
+            // A disabled item keeps the stop only when the owner's order keeps
+            // it; otherwise the stop stays where it was.
+            if (isItemDisabled(focused) && holder != null) {
+              syncTabStops();
+              if (focused.getAttribute('tabindex') !== '0') {
+                stampStop(holder);
+              }
+            }
+          }
+        }
+      } else if (stopFollowsFocus && listEl != null && listEl.contains(inner)) {
+        // An outer list that follows focus moves its one stop into the inner
+        // list: no item outside the inner list keeps a stop. The inner list
+        // keeps the stop it placed. Focus beyond the outer list's boundary,
+        // such as in a menu it holds, is not in its row, so its stop stays.
+        const target = e.target as Node;
+        const items = getItems();
+        if (items.some(item => item === target || item.contains(target))) {
+          for (const el of items) {
+            if (!inner.contains(el)) {
+              setTabIndex(el, -1);
+            }
+          }
+        }
+      }
       syncTabStops();
-    }
-  }, [hasRovingTabIndex, syncTabStops]);
+    },
+    [
+      hasRovingTabIndex,
+      getItems,
+      setTabIndex,
+      syncTabStops,
+      stopFollowsFocus,
+      isItemDisabled,
+    ],
+  );
 
   /**
    * Handle keyboard navigation.

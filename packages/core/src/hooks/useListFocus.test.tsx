@@ -12,8 +12,12 @@
 
 import {describe, it, expect, vi} from 'vitest';
 import type {KeyboardEvent as ReactKeyboardEvent} from 'react';
-import {render, screen, fireEvent} from '@testing-library/react';
-import {useInternalListFocus, useListFocus} from './useListFocus';
+import {act, render, screen, fireEvent} from '@testing-library/react';
+import {
+  oneTabStopAmong,
+  useInternalListFocus,
+  useListFocus,
+} from './useListFocus';
 
 const NO_DISABLED: string[] = [];
 
@@ -276,6 +280,186 @@ describe('useListFocus roving tabindex (hasRovingTabIndex)', () => {
     fireEvent.keyDown(toolbar, {key: 'ArrowRight'});
     // ArrowRight is inert in vertical mode.
     expect(screen.getByTestId('B')).toHaveFocus();
+  });
+
+  it('moves the tab stop to an item that takes focus without a key, such as from a click', () => {
+    render(<RovingToolbar />);
+    act(() => screen.getByTestId('C').focus());
+    expect(screen.getByTestId('C')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '-1');
+    expect(screen.getByTestId('B')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('lets a tabStopOrder keep the last word when an item takes focus', () => {
+    // An order that keeps the item holding the stop moves it with focus.
+    const {unmount} = render(
+      <RovingToolbar
+        tabStopOrder={oneTabStopAmong('button', '[role="toolbar"]')}
+      />,
+    );
+    act(() => screen.getByTestId('B').focus());
+    expect(screen.getByTestId('B')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '-1');
+    unmount();
+    // An order that pins the stop, such as a checked radio, keeps it there.
+    render(<RovingToolbar tabStopOrder={orderBy('A')} />);
+    act(() => screen.getByTestId('C').focus());
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('C')).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('leaves the stop in place when stopFollowsFocus is false', () => {
+    render(<RovingToolbar stopFollowsFocus={false} />);
+    act(() => screen.getByTestId('C').focus());
+    expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '0');
+    expect(screen.getByTestId('C')).toHaveAttribute('tabindex', '-1');
+  });
+
+  describe('a disabled item that takes focus', () => {
+    function DisabledMiddle(opts: Parameters<typeof useInternalListFocus>[0]) {
+      const {listRef, handleKeyDown, handleFocus} =
+        useInternalListFocus<HTMLDivElement>({
+          itemSelector: 'button',
+          hasRovingTabIndex: true,
+          orientation: 'horizontal',
+          ...opts,
+        });
+      return (
+        <div
+          ref={listRef}
+          role="toolbar"
+          onKeyDown={handleKeyDown}
+          onFocus={handleFocus}>
+          {['A', 'B', 'C'].map(label => (
+            <button
+              key={label}
+              type="button"
+              aria-disabled={label === 'B' ? true : undefined}
+              data-testid={label}>
+              {label}
+            </button>
+          ))}
+        </div>
+      );
+    }
+
+    it('leaves the stop with the item that held it when the list keeps no disabled stop', () => {
+      render(<DisabledMiddle />);
+      act(() => screen.getByTestId('C').focus());
+      act(() => screen.getByTestId('B').focus());
+      expect(screen.getByTestId('C')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('B')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it('takes the stop when the list keeps a disabled stop', () => {
+      render(
+        <DisabledMiddle
+          tabStopOrder={oneTabStopAmong('button', '[role="toolbar"]', {
+            keepsDisabledStop: true,
+          })}
+        />,
+      );
+      act(() => screen.getByTestId('B').focus());
+      expect(screen.getByTestId('B')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('A')).toHaveAttribute('tabindex', '-1');
+    });
+  });
+
+  describe('nested roving lists', () => {
+    type Hook = typeof useInternalListFocus;
+
+    /** An outer toolbar around an inner group whose stop is pinned on Y. */
+    function renderNested(
+      outerHook: Hook = useInternalListFocus,
+      innerHook: Hook = useInternalListFocus,
+    ) {
+      function Inner() {
+        const {listRef, handleKeyDown, handleFocus} = innerHook<HTMLDivElement>(
+          {
+            itemSelector: 'button[data-item]',
+            hasRovingTabIndex: true,
+            orientation: 'horizontal',
+            // A pinned stop, such as a checked radio's.
+            tabStopOrder: orderBy('Y'),
+          },
+        );
+        return (
+          <div
+            ref={listRef}
+            role="radiogroup"
+            onKeyDown={handleKeyDown}
+            onFocus={handleFocus}>
+            {['X', 'Y', 'Z'].map(label => (
+              <button key={label} type="button" data-item data-testid={label}>
+                {label}
+              </button>
+            ))}
+            {/* Inside the group's element but not one of its items. */}
+            <button type="button" data-testid="Help">
+              Help
+            </button>
+          </div>
+        );
+      }
+      function Outer() {
+        const {listRef, handleKeyDown, handleFocus} = outerHook<HTMLDivElement>(
+          {
+            itemSelector: 'button',
+            hasRovingTabIndex: true,
+            orientation: 'horizontal',
+          },
+        );
+        return (
+          <div
+            ref={listRef}
+            role="toolbar"
+            onKeyDown={handleKeyDown}
+            onFocus={handleFocus}>
+            <button type="button" data-testid="Out">
+              Out
+            </button>
+            <Inner />
+          </div>
+        );
+      }
+      return render(<Outer />);
+    }
+
+    function expectInnerPinKept() {
+      act(() => screen.getByTestId('Z').focus());
+      expect(screen.getByTestId('Y')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('Z')).toHaveAttribute('tabindex', '-1');
+    }
+
+    it('lets the innermost list move the stop when an item takes focus', () => {
+      renderNested();
+      expectInnerPinKept();
+      // The outer list's own control takes the stop when it takes focus.
+      act(() => screen.getByTestId('Out').focus());
+      expect(screen.getByTestId('Out')).toHaveAttribute('tabindex', '0');
+    });
+
+    it('lets the outer list place a control inside the inner element that is not an inner item', () => {
+      renderNested();
+      act(() => screen.getByTestId('Help').focus());
+      expect(screen.getByTestId('Help')).toHaveAttribute('tabindex', '0');
+      expect(screen.getByTestId('Out')).toHaveAttribute('tabindex', '-1');
+    });
+
+    it.each([
+      ['an outer list from another copy of Core', 'outer'],
+      ['an inner list from another copy of Core', 'inner'],
+    ] as const)('keeps the inner pin with %s', async (_name, which) => {
+      vi.resetModules();
+      const {useInternalListFocus: otherCopy} = await import('./useListFocus');
+      expect(otherCopy).not.toBe(useInternalListFocus);
+      if (which === 'outer') {
+        renderNested(otherCopy, useInternalListFocus);
+      } else {
+        renderNested(useInternalListFocus, otherCopy);
+      }
+      expectInnerPinKept();
+    });
   });
 
   it('does not manage tabindex when hasRovingTabIndex is off', () => {
