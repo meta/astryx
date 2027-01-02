@@ -141,10 +141,16 @@ const read = async () =>
       /** @type {[string, unknown]} */ ([name, view?.keywords ?? null]),
   );
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe('Core component views', () => {
   it(
     'are kept, and a warm read takes them back without reading a doc',
-    async () => {
+    async ({skip}) => {
+      skip(keepsNoCache);
       await sleep(SETTLE_WAIT_MS);
       const expected = [
         ['Glint', ['shine']],

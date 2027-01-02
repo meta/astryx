@@ -125,10 +125,16 @@ const keptKeywords = () => {
   return {file: files[0], ino: fs.statSync(files[0]).ino};
 };
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe('Core hook keywords', () => {
   it(
     'are kept, and a warm read takes them back without reading a hook doc',
-    async () => {
+    async ({skip}) => {
+      skip(keepsNoCache);
       await sleep(SETTLE_WAIT_MS);
       const expected = [
         {name: 'useGlimmer', keywords: ['twirl strip']},

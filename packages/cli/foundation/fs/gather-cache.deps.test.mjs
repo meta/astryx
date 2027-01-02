@@ -131,6 +131,11 @@ async function runOnce() {
   });
 }
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe.skipIf(!hasModuleHooks || process.platform === 'win32')(
   'kept entries that build on kept entries',
   () => {
@@ -429,7 +434,8 @@ describe.skipIf(!hasModuleHooks)('storing a kept value', () => {
       cache.persistedGather(['store-test', name], async () => value, codec),
     );
 
-  it('stores an exact value as the text its check read', async () => {
+  it('stores an exact value as the text its check read', async ({skip}) => {
+    skip(keepsNoCache);
     const value = {a: [1, 'two', null], b: undefined, c: {d: true}};
     await keep('exact', value, EXACT_CODEC);
     const stored = entries().get('store-test/exact');
@@ -441,7 +447,10 @@ describe.skipIf(!hasModuleHooks)('storing a kept value', () => {
     expect(EXACT_CODEC.decode(stored.value)).toEqual(value);
   });
 
-  it('stores a derived value as the text its check read, inside the entry a whole-entry write gives', async () => {
+  it('stores a derived value as the text its check read, inside the entry a whole-entry write gives', async ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     const value = {
       rows: [
         ['a', 1],

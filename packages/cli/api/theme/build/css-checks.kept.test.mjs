@@ -197,8 +197,14 @@ afterAll(() => {
   fs.rmSync(TEMP_ROOT, {recursive: true, force: true});
 });
 
+// The CLI keeps nothing on a system with no user ids (Windows), where it cannot
+// check who owns its cache folder, so a case that reads a kept value back cannot
+// run there.
+const keepsNoCache = process.getuid == null;
+
 describe("theme build's checks of a theme's pseudo keys", () => {
-  it('are read back without css-tree, the same as a fresh check', () => {
+  it('are read back without css-tree, the same as a fresh check', ({skip}) => {
+    skip(keepsNoCache);
     const theme = themeWith(PSEUDO);
     const first = check(theme);
     expect(first.asked).toBeGreaterThan(0);
@@ -219,7 +225,10 @@ describe("theme build's checks of a theme's pseudo keys", () => {
     expect(keptChecks()).toHaveLength(0);
   });
 
-  it('check again after a pseudo key is added, edited or removed, or a file of css-tree changes', () => {
+  it('check again after a pseudo key is added, edited or removed, or a file of css-tree changes', ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     check(themeWith(PSEUDO));
     /** @type {Array<[string, Record<string, unknown>]>} */
     const changes = [
@@ -282,7 +291,10 @@ describe("theme build's checks of a theme's pseudo keys", () => {
     expect(check(theme).asked).toBeGreaterThan(0);
   });
 
-  it('check again after a reinstall points css-tree at another copy of mdn-data', () => {
+  it('check again after a reinstall points css-tree at another copy of mdn-data', ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     const theme = themeWith(PSEUDO);
     check(theme);
     const [name] = keptChecks();
@@ -309,7 +321,8 @@ describe("theme build's checks of a theme's pseudo keys", () => {
     expect(keptChecks()).toHaveLength(0);
   });
 
-  it("stamp css-tree's files and the selector data it read", () => {
+  it("stamp css-tree's files and the selector data it read", ({skip}) => {
+    skip(keepsNoCache);
     check(themeWith(PSEUDO));
     const [name] = keptChecks();
     const {stamps} = JSON.parse(
@@ -363,7 +376,10 @@ const checkValues = (theme, options = {}) => {
 };
 
 describe("theme build's check of which token names are CSS properties'", () => {
-  it('is read back without css-tree, the same as a fresh check, and asked again for other names', () => {
+  it('is read back without css-tree, the same as a fresh check, and asked again for other names', ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     const theme = {
       tokens: {'color-scheme': 'light dark', 'colour-accent': 'red'},
       onDark: {tokens: {'--color-accent': 'blue', accent: 'green'}},
@@ -418,7 +434,8 @@ describe("theme build's check of a theme's [light, dark] pairs", () => {
         ).includes('light-dark-non-colors'),
       );
 
-  it('is read back without css-tree, the same as a fresh check', () => {
+  it('is read back without css-tree, the same as a fresh check', ({skip}) => {
+    skip(keepsNoCache);
     const theme = {
       tokens: {
         '--color-accent': ['#fff', '#000'],
@@ -480,7 +497,10 @@ describe("theme build's check of settings that do not show as written", () => {
     layer: 0,
   });
 
-  it("reads a theme's rules back without css-tree, the same as a fresh check", () => {
+  it("reads a theme's rules back without css-tree, the same as a fresh check", ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     const issues = () => settingEffects.settingEffectIssues(rules, writtenAt);
     const first = measure(issues);
     expect(first.asked).toBeGreaterThan(0);
@@ -492,7 +512,10 @@ describe("theme build's check of settings that do not show as written", () => {
     expect(again.value).toEqual(first.value);
   });
 
-  it('reads back which block writes each declaration without css-tree, the same as a fresh read', () => {
+  it('reads back which block writes each declaration without css-tree, the same as a fresh read', ({
+    skip,
+  }) => {
+    skip(keepsNoCache);
     const components = {button: {base: {paddingTop: '4px'}}};
     /** @param {Record<string, Record<string, any>>} parts */
     const generate = parts => [
