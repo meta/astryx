@@ -112,6 +112,28 @@ describe('tokenize', () => {
     expect(strings).toEqual([['f"""a "b" # c"""'], []]);
   });
 
+  it('starts no bash string at an escaped quote', () => {
+    const strings = (code: string) =>
+      tokenize(code, 'bash').flatMap((line, i) =>
+        line
+          .filter(t => t.type === 'string')
+          .map(t => code.split('\n')[i].slice(t.start, t.end)),
+      );
+    expect(strings("echo it\\'s up\nexport A=1\necho 'done'")).toEqual([
+      "'done'",
+    ]);
+    expect(strings('echo \\"a\\" # note\necho "b"')).toEqual(['"b"']);
+    // The usual way to put an apostrophe in a single-quoted string.
+    expect(strings("echo 'it'\\''s up'\nexport A=1\necho 'done'")).toEqual([
+      "'it'",
+      "'s up'",
+      "'done'",
+    ]);
+    // An escaped backslash escapes no quote, and inside single quotes a
+    // backslash is text.
+    expect(strings("echo \\\\'a' 'b\\' c")).toEqual(["'a'", "'b\\'"]);
+  });
+
   it('tokenizes JSON correctly', () => {
     const code = '{"key": "value", "num": 42}';
     const result = tokenize(code, 'json');

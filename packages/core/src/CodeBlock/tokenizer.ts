@@ -334,6 +334,8 @@ function buildLanguagePatterns(lang: string): Grammar | null {
       return {
         defaultType: 'variable',
         patterns: [
+          // Outside quotes, a backslash makes the quote after it text.
+          {type: 'variable', regex: /\\[\\'"]/},
           // A # inside a word, as in a URL fragment, starts no comment. An
           // operator such as ; or & ends the word before it.
           {type: 'comment', regex: /(?<![^\s;&|<>(])#[^\n]*/},
