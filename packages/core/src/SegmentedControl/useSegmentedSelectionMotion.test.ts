@@ -504,6 +504,18 @@ describe('the selection slide', () => {
     );
   });
 
+  it('a clear the parent makes mid-slide (a null value) hands the surface back at once', () => {
+    const ctx = setup('grid');
+    select(ctx, 'grid', 'list');
+    expect(ctx.motion.isSliding).toBe(true);
+    paint(ctx.segments, '');
+    ctx.motion.select(ctx.track, 'list', null);
+    expect(ctx.motion.isSliding).toBe(false);
+    expect(ctx.segments.list.style.getPropertyValue('background-color')).toBe(
+      '',
+    );
+  });
+
   it('does not slide a control that is not laid out', () => {
     const ctx = setup('grid');
     ctx.segments.table.getBoundingClientRect = () => rect(0, 0, 0, 0);

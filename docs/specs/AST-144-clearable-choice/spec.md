@@ -209,10 +209,8 @@ clicks.
 
 ## Current-state impact
 
-- `component:SegmentedControl` never clears a single choice; it gains
-  `isClearable` (FR1–FR4). `component:RadioList` FR10 records RadioList's
-  `isClearable`. SelectableCardGroup's `type` includes `'singleClearable'`
-  (`component:SelectableCardGroup` FR3).
+- `component:RadioList` FR10 records RadioList's `isClearable`. SelectableCardGroup's
+  `type` includes `'singleClearable'` (`component:SelectableCardGroup` FR3).
   `component:SegmentedControlItem` FR2 records that a segment's click from a
   pointer or Space clears in a clearable control, and Enter or a drag that
   lifts on the selected segment (`component:SegmentedControl` FR13) does not.

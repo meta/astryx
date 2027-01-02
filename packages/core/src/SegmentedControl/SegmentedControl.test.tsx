@@ -12,7 +12,7 @@
  * SYNC: When SegmentedControl components change, update tests to match new behavior
  */
 
-import {StrictMode, useState} from 'react';
+import {StrictMode, useState, type ComponentProps} from 'react';
 import * as stylex from '@stylexjs/stylex';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
 import {
@@ -26,7 +26,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import {hasPressedArm} from '../__tests__/pressState';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
-import {SegmentedControl} from './SegmentedControl';
+import {SegmentedControl, type SegmentedControlProps} from './SegmentedControl';
+import type {SegmentedControlContextValue} from './SegmentedControlContext';
 import {SegmentedControlItem} from './SegmentedControlItem';
 import {SizeProvider} from '../SizeContext/SizeContext';
 import {Toolbar} from '../Toolbar/Toolbar';
@@ -2297,5 +2298,177 @@ describe('SegmentedControl focus handlers cannot cancel built-in focus behavior 
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('radio', {name: 'Grid'})).toHaveFocus();
     expect(hintIsOpen()).toBe(false);
+  });
+});
+
+describe('isClearable (FR15)', () => {
+  function Clearable({
+    initial = 'list',
+    onChange,
+    onItemClick,
+  }: {
+    initial?: string | null;
+    onChange?: (value: string | null) => void;
+    onItemClick?: () => void;
+  }) {
+    const [value, setValue] = useState<string | null>(initial);
+    return (
+      <SegmentedControl
+        label="View"
+        isClearable
+        value={value}
+        onChange={next => {
+          onChange?.(next);
+          setValue(next);
+        }}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" onClick={onItemClick} />
+        <SegmentedControlItem value="table" label="Table" />
+      </SegmentedControl>
+    );
+  }
+
+  it('a click on the selected segment clears it once, after the caller onClick', () => {
+    const calls: string[] = [];
+    render(
+      <Clearable
+        onChange={value => calls.push(`change:${value}`)}
+        onItemClick={() => calls.push('click')}
+      />,
+    );
+    const list = screen.getByRole('radio', {name: 'List'});
+    fireEvent.click(list, {detail: 1});
+    expect(calls).toEqual(['click', 'change:null']);
+    expect(list).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('radio', {checked: true})).toBeNull();
+  });
+
+  it('Space on the selected segment clears it; Enter does not', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    const list = screen.getByRole('radio', {name: 'List'});
+    // Cancelling Enter's keydown cancels the click the button would make.
+    expect(fireEvent.keyDown(list, {key: 'Enter'})).toBe(false);
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(list, {key: ' '});
+    fireEvent.click(list, {detail: 0});
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('Enter is cancelled only on the selected segment of a clearable control; a click with no pointer clears', () => {
+    const onChange = vi.fn();
+    render(<Clearable onChange={onChange} />);
+    expect(
+      fireEvent.keyDown(screen.getByRole('radio', {name: 'Grid'}), {
+        key: 'Enter',
+      }),
+    ).toBe(true);
+    // A screen reader's browse-mode activation, or element.click().
+    fireEvent.click(screen.getByRole('radio', {name: 'List'}), {detail: 0});
+    expect(onChange).toHaveBeenCalledWith(null);
+  });
+
+  it('a segment valued an empty string is not selected after a clear', () => {
+    function EmptyValued() {
+      const [value, setValue] = useState<string | null>('');
+      return (
+        <SegmentedControl
+          label="Filter"
+          isClearable
+          value={value}
+          onChange={setValue}>
+          <SegmentedControlItem value="" label="All" />
+          <SegmentedControlItem value="open" label="Open" />
+        </SegmentedControl>
+      );
+    }
+    render(<EmptyValued />);
+    const all = screen.getByRole('radio', {name: 'All'});
+    expect(all).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(all, {detail: 1});
+    expect(all).toHaveAttribute('aria-checked', 'false');
+    expect(screen.queryByRole('radio', {checked: true})).toBeNull();
+  });
+
+  it('after a clear, a click picks a segment again, and the first segment is the Tab stop', () => {
+    const onChange = vi.fn();
+    render(<Clearable initial={null} onChange={onChange} />);
+    expect(screen.getByRole('radio', {name: 'Grid'})).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    fireEvent.click(screen.getByRole('radio', {name: 'Table'}), {detail: 1});
+    expect(onChange).toHaveBeenLastCalledWith('table');
+  });
+
+  it('only a clearable control keeps the stop on a focused segment while nothing is selected', () => {
+    const {rerender} = render(
+      <SegmentedControl label="View" value="none" onChange={() => {}}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    const grid = screen.getByRole('radio', {name: 'Grid'});
+    const list = screen.getByRole('radio', {name: 'List'});
+    act(() => list.focus());
+    expect(grid).toHaveAttribute('tabindex', '0');
+    expect(list).toHaveAttribute('tabindex', '-1');
+    rerender(
+      <SegmentedControl
+        label="View"
+        isClearable
+        value={null}
+        onChange={() => {}}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    act(() => list.focus());
+    expect(list).toHaveAttribute('tabindex', '0');
+    expect(grid).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('a disabled control never clears', () => {
+    const onChange = vi.fn();
+    render(
+      <SegmentedControl
+        label="View"
+        isClearable
+        isDisabled
+        value="list"
+        onChange={onChange}>
+        <SegmentedControlItem value="grid" label="Grid" />
+        <SegmentedControlItem value="list" label="List" />
+      </SegmentedControl>,
+    );
+    fireEvent.click(screen.getByRole('radio', {name: 'List'}), {detail: 1});
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('SegmentedControl types without isClearable', () => {
+  it('keeps the string-only props and context a caller already uses', () => {
+    interface Wrapped extends SegmentedControlProps {
+      hint?: string;
+    }
+    const handler: (value: string) => void = vi.fn();
+    const props: Wrapped = {
+      label: 'View',
+      value: 'grid',
+      onChange: handler,
+      children: null,
+    };
+    const context: Pick<SegmentedControlContextValue, 'value' | 'onChange'> = {
+      value: 'grid',
+      onChange: handler,
+    };
+    expect(props.onChange).toBe(context.onChange);
+    // ComponentProps of the component keeps the string-only shape too.
+    const inferred: Omit<
+      ComponentProps<typeof SegmentedControl>,
+      'children'
+    > = {label: 'View', value: 'grid', onChange: handler};
+    expect(inferred.value).toBe('grid');
   });
 });

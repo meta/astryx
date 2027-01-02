@@ -232,9 +232,14 @@ export function SegmentedControlItem({
   // disabled with a reason, which stays focusable.
   const handleClick = composeEventHandlers(
     isItemDisabled ? undefined : onClickProp,
-    () => {
-      if (!isItemDisabled && !isSelected) {
+    (event: React.MouseEvent<HTMLButtonElement>) => {
+      if (isItemDisabled) {
+        return;
+      }
+      if (!isSelected) {
         ctx.onChange(value);
+      } else {
+        ctx.clear?.(event.currentTarget);
       }
     },
   );
@@ -288,7 +293,11 @@ export function SegmentedControlItem({
           isItemDisabled && styles.disabled,
           hasHitArea && touchHitAreaStyles.layer,
           hasHitArea && touchHitAreaStyles.member,
-          ctx.isTouchPresentation === true && styles.touchPresentation,
+          // A cleared control has no surface to slide, so the segment keeps its
+          // CSS transition and the cleared surface fades out.
+          ctx.isTouchPresentation === true &&
+            ctx.value != null &&
+            styles.touchPresentation,
           xstyle,
         ),
         className,

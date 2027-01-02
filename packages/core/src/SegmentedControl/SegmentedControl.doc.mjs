@@ -138,16 +138,24 @@ function WorkspaceCard() {
   props: [
     {
       name: 'value',
-      type: 'string',
-      description: 'The currently selected value (controlled).',
+      type: 'string | null',
+      description:
+        'The currently selected value (controlled). `null` is accepted only with `isClearable`, while no segment is selected.',
       required: true,
     },
     {
       name: 'onChange',
-      type: '(value: string) => void',
+      type: '((value: string) => void) | ((value: string | null) => void)',
       description:
-        "Callback fired when a segment is selected. The arrow keys select the segment they land on, except in a Toolbar's row (not in a popover or dialog it opens): there they only move focus, through the segments and on to the next control, and Space or Enter selects.",
+        "Callback fired when a segment is selected. The arrow keys select the segment they land on, except in a Toolbar's row (not in a popover or dialog it opens): there they only move focus, through the segments and on to the next control, and Space or Enter selects. With `isClearable`, it receives `null` when a click, a tap, or Space on the selected segment clears the control.",
       required: true,
+    },
+    {
+      name: 'isClearable',
+      type: 'boolean',
+      description:
+        'Whether a click, a tap, or Space on the selected segment clears the control. Enter, the arrow keys, Home, End and a drag that lifts on the selected segment never clear; the selected surface fades out in place, and after a clear the control is one Tab stop.',
+      default: 'false',
     },
     {
       name: 'label',
@@ -280,7 +288,7 @@ function WorkspaceCard() {
       {
         guidance: false,
         description:
-          'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.',
+          'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input with one selected option, or none after a clear with `isClearable`.',
       },
       {
         guidance: false,
@@ -316,7 +324,7 @@ export const docsZh = {
       {
         guidance: false,
         description:
-          'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.',
+          'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input with one selected option, or none after a clear with `isClearable`.',
       },
       {
         guidance: false,
@@ -352,7 +360,7 @@ export const docsDense = {
       {
         guidance: false,
         description:
-          'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input that always has exactly one selected option.',
+          'Use for page-level navigation; use TabList instead. TabList is a navigation component, while SegmentedControl is an input with one selected option, or none after a clear with `isClearable`.',
       },
       {
         guidance: false,
