@@ -30,7 +30,8 @@ export const docs = {
     {
       name: 'maxWidth',
       type: 'number',
-      description: 'Global maximum column width in pixels during resize.',
+      description:
+        'Global maximum column width in pixels during resize. A width-less or proportional column the layout already makes wider than the maximum can still be resized freely, and so can the column beside it.',
       default: 'Infinity',
     },
     {
@@ -68,7 +69,8 @@ export const docsZh = {
     {
       name: 'maxWidth',
       type: 'number',
-      description: '调整期间的全局最大列宽（像素）。',
+      description:
+        '调整期间的全局最大列宽（像素）。布局已使其宽于最大值的无宽度列或比例列仍可自由调整，其相邻列也一样。',
       default: 'Infinity',
     },
     {
@@ -90,7 +92,8 @@ export const docsDense = {
     onColumnResizeEnd:
       'Called on drag pointerup + each Arrow/Home/End key without Alt/Ctrl/Meta (10px, Shift 50px; End needs finite maxWidth); not on pointercancel. Receives px widths of every rendered resizable header column (any not marked resizable: false in columns, plugin-added ones included; only mounted ones under column virtualization) except last (flexes), changed or not; merge into state. None left → not called.',
     minWidth: 'Global min column width (px) during resize.',
-    maxWidth: 'Global max column width (px) during resize. Default Infinity.',
+    maxWidth:
+      'Global max column width (px) during resize; a width-less/proportional column already wider by layout (and its neighbor) still resizes freely. Default Infinity.',
     columns:
       'Column defs: derive per-column mins + proportional/pixel detection for neighbor/last-column behavior.',
   },

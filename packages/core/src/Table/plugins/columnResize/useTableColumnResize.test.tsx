@@ -1067,11 +1067,13 @@ describe('useTableColumnResize', () => {
       expect(handle).toHaveAttribute('aria-valuemax', '300');
     });
 
-    // The layout does not apply `maxWidth`, so width-less columns in a wide
-    // table start out wider than it. The maximum stops growth there. It must
-    // not move a column by itself, or stop the user narrowing one.
+    // The layout does not apply `maxWidth`, so in a wide table a column can
+    // start out wider than it. When either column at the dragged boundary
+    // does, the drag keeps only the minimums, as it did before `maxWidth`
+    // applied to these columns: a cap there would let a narrowed column never
+    // grow back.
     it.each([
-      {direction: 'wider', toX: 450, expected: {name: 400, role: 400}},
+      {direction: 'wider', toX: 450, expected: {name: 650, role: 150}},
       {direction: 'narrower', toX: 150, expected: {name: 350, role: 450}},
     ])(
       'handles a drag $direction when every column starts wider than maxWidth',
@@ -1089,7 +1091,116 @@ describe('useTableColumnResize', () => {
 
         dragHandle(getResizeHandles()[0], 200, toX);
 
-        expect(updates.at(-1) ?? {name: 400, role: 400}).toEqual(expected);
+        expect(updates.at(-1)).toEqual(expected);
+      },
+    );
+
+    it.each([
+      {columns: flexibleColumns, kind: 'width-less'},
+      {columns: proportionalColumns, kind: 'proportional'},
+    ])(
+      'drags $kind columns that start wider than maxWidth back to where they started',
+      ({columns}) => {
+        const updates: Record<string, number>[] = [];
+        render(
+          <ResizeTable
+            columns={columns}
+            columnWidths={{name: 600, role: 600, team: 600}}
+            onUpdates={u => updates.push(u)}
+            minWidth={80}
+            maxWidth={480}
+          />,
+        );
+
+        dragHandle(getResizeHandles()[0], 600, 500);
+        dragHandle(getResizeHandles()[0], 500, 600);
+        dragHandle(getResizeHandles()[0], 600, 400);
+        dragHandle(getResizeHandles()[0], 400, 600);
+
+        expect(updates).toEqual([
+          {name: 500, role: 700},
+          {name: 600, role: 600},
+          {name: 400, role: 800},
+          {name: 600, role: 600},
+        ]);
+      },
+    );
+
+    it('resizes columns that start wider than maxWidth back by keyboard', () => {
+      const updates: Record<string, number>[] = [];
+      render(
+        <ResizeTable
+          columns={proportionalColumns}
+          columnWidths={{name: 600, role: 600, team: 600}}
+          onUpdates={u => updates.push(u)}
+          minWidth={80}
+          maxWidth={480}
+        />,
+      );
+
+      // 50px a press: 600 → 500 → 600.
+      for (const key of [
+        'ArrowLeft',
+        'ArrowLeft',
+        'ArrowRight',
+        'ArrowRight',
+      ]) {
+        const handle = getResizeHandles()[0];
+        handle.focus();
+        fireEvent.keyDown(handle, {key, shiftKey: true});
+      }
+
+      expect(updates.at(-1)).toEqual({name: 600, role: 600});
+    });
+
+    it('drags the next-to-last column of a wide table back to where it started', () => {
+      const updates: Record<string, number>[] = [];
+      render(
+        <ResizeTable
+          columns={flexibleColumns}
+          columnWidths={{name: 600, role: 600, team: 600}}
+          onUpdates={u => updates.push(u)}
+          minWidth={80}
+          maxWidth={480}
+        />,
+      );
+
+      dragHandle(getResizeHandles()[1], 1200, 1000);
+      dragHandle(getResizeHandles()[1], 1000, 1200);
+
+      expect(updates.map(u => u.role)).toEqual([400, 600]);
+    });
+
+    it.each([
+      {
+        start: {name: 400, role: 300, team: 300},
+        toX: 150,
+        expected: {name: 350, role: 350},
+        which: 'dragged',
+      },
+      {
+        start: {name: 300, role: 400, team: 300},
+        toX: 250,
+        expected: {name: 350, role: 350},
+        which: 'neighbor',
+      },
+    ])(
+      'frees a drag when only the $which column starts wider than maxWidth, beside one at it',
+      ({start, toX, expected}) => {
+        const updates: Record<string, number>[] = [];
+        render(
+          <ResizeTable
+            columns={flexibleColumns}
+            columnWidths={start}
+            onUpdates={u => updates.push(u)}
+            minWidth={80}
+            maxWidth={300}
+          />,
+        );
+
+        dragHandle(getResizeHandles()[0], 200, toX);
+
+        expect(updates).toEqual([expected]);
       },
     );
 
