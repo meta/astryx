@@ -525,3 +525,67 @@ describe('useTableSelection', () => {
     row.remove();
   });
 });
+
+describe('useTableSelection: a row that renders with a config change', () => {
+  function Appending() {
+    const [rows, setRows] = useState(selectableUsers.slice(0, 2));
+    const [locked, setLocked] = useState<ReadonlySet<string>>(new Set());
+    const [prefix, setPrefix] = useState('Member');
+    const selection = useTableSelection<SelectableUser>({
+      getIsItemSelected: () => false,
+      onSelectItem: () => {},
+      onSelectAll: () => {},
+      getIsAllSelected: () => false,
+      getIsItemEnabled: item => !locked.has(item.id),
+      getRowLabel: item => `${prefix} ${item.name}`,
+    });
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setRows(previous => [...previous, selectableUsers[2]]);
+            setLocked(new Set([selectableUsers[2].id]));
+          }}>
+          Add locked
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setRows(previous => [...previous, selectableUsers[2]]);
+            setPrefix('Person');
+          }}>
+          Add renamed
+        </button>
+        <Table
+          data={rows}
+          columns={selectableColumns}
+          idKey="id"
+          plugins={{selection}}
+          aria-label="Appending users"
+        />
+      </>
+    );
+  }
+
+  it('disables a row added together with its lock', async () => {
+    const user = userEvent.setup();
+    render(<Appending />);
+    await user.click(screen.getByRole('button', {name: 'Add locked'}));
+    const table = screen.getByRole('table', {name: 'Appending users'});
+    const checkbox = within(table).getByRole('checkbox', {
+      name: 'Select Member Charlie',
+    });
+    expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('names a row added together with a new row label', async () => {
+    const user = userEvent.setup();
+    render(<Appending />);
+    await user.click(screen.getByRole('button', {name: 'Add renamed'}));
+    const table = screen.getByRole('table', {name: 'Appending users'});
+    expect(
+      within(table).getByRole('checkbox', {name: 'Select Person Charlie'}),
+    ).toBeInTheDocument();
+  });
+});

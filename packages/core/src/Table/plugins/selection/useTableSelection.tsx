@@ -367,6 +367,9 @@ export function useTableSelection<T extends Record<string, unknown>>(
   config: UseTableSelectionConfig<T>,
 ): TablePlugin<T> {
   const configRef = useRef(config);
+  // Written during render on purpose, an accepted exception to the ref rule.
+  // Row cells read it while they render, so a row added with a new lock or
+  // label renders from the current config.
   configRef.current = config;
 
   const storeRef = useRef<SelectionStore<T> | null>(null);

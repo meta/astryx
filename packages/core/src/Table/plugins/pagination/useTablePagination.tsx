@@ -259,6 +259,9 @@ export function useTablePagination<T extends Record<string, unknown>>(
     labelAbove,
     labelBelow,
   });
+  // Written during render on purpose, an accepted exception to the ref rule.
+  // The plugin object stays stable, so a new config object with the same
+  // values re-renders no row.
   configRef.current = {
     paginationProps,
     position,

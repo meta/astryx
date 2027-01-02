@@ -26,6 +26,11 @@ verified_by:
     packages/core/src/Table/__tests__/TableSingleSelection.a11y.chromium.spec.ts,
     packages/core/src/Table/plugins/sortable/useTableSortable.test.tsx,
     packages/core/src/Table/plugins/sortable/useTableSortableState.test.tsx,
+    packages/core/src/Table/plugins/filtering/useTableFiltering.test.tsx,
+    packages/core/src/Table/plugins/pagination/useTablePagination-perf.test.tsx,
+    packages/core/src/Table/plugins/selection/useTableSelection-perf.test.tsx,
+    packages/core/src/Table/plugins/tree/useTableTreeData-perf.test.tsx,
+    packages/core/src/Table/plugins/stickyColumns/useTableStickyColumns.test.tsx,
     packages/core/src/Table/plugins/sortable/__tests__/useTableSortable.a11y.test.tsx,
     packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.test.tsx,
     packages/core/src/Table/plugins/rowExpansion/useTableRowExpansion.glide.test.tsx,
@@ -61,6 +66,7 @@ architecture:
     architecture:interaction-modality,
     architecture:public-component-api,
     architecture:icon-resolution-and-component-slots,
+    architecture:react-component-runtime,
   ]
 contributing: []
 system_specs: [spec:AST-025, spec:AST-025/FR12]
@@ -843,6 +849,33 @@ Rejected: a bag of the control's props, because it would let a caller change its
 name or press handling (INV18) or style it outside INV15's part inputs.
 Rejected: a render prop for the control, because its name, description and press
 handling are Table's contract.
+
+### DEC-15 — Plugin hooks keep their latest config in refs written during render
+
+**Reference:** `component:Table/DEC-15`
+**Decider:** `cixzhang`, pending
+
+Table's plugin hooks keep their latest config in refs written during render:
+the filtering, pagination, selection, sortable and tree data configs, the
+sticky columns' resolved keys, and the sort state's comparators. A per-site
+audit found that a committed ref breaks each of them, because each is read
+during a render: Table's, a cell's, or for the comparators the caller's,
+through `applySort`. `architecture:react-component-runtime` INV3, INV4 and
+INV17 record this exception, and INV1 records the comparators' part.
+
+The refs keep each plugin object stable, so a new config object with the same
+values re-renders no row. Changed sticky keys give the plugin a new object, so
+header and body cells re-pin together. Selection and tree cells read their
+config during render. A tree cell re-renders after a commit when its row meta or
+label changes; a selection cell re-renders only when its checked state changes,
+so a new lock or row label reaches a selection row already shown when that row
+renders again.
+`sortedData` applies a new comparator on the next change to the data, the sort
+or the locale; `applySort` keeps its identity and sorts with the newest
+comparators.
+
+Rejected: moving the config into state or memo dependencies, which re-creates
+the plugin object and re-renders every row on each change.
 
 ### DEC-16 - `scrollContainer` names the scroll container
 
