@@ -24,6 +24,7 @@ export type SwatchTextToken =
 export type InlineToken =
   | SwatchTextToken
   | {type: 'code'; value: string}
+  | {type: 'strong'; value: string}
   | {
       type: 'link';
       href: string;
@@ -49,10 +50,10 @@ export function unescapedSwatch(extraAts: string): string {
   return `{@${extraAts}swatch`;
 }
 
-// Group order: code, link label, link href, swatch token, swatch mode,
+// Group order: code, strong, link label, link href, swatch token, swatch mode,
 // escaped tag's extra `@`s. The swatch groups come from the CLI's grammar.
 const TOKEN = new RegExp(
-  `\`([^\`]+)\`|\\[([^\\]]+)\\]\\(([^)]+)\\)|${SWATCH_GRAMMAR.tag}|${SWATCH_GRAMMAR.escaped}`,
+  `\`([^\`]+)\`|\\*\\*([^\\s*](?:[^*]*[^\\s*])?)\\*\\*|\\[([^\\]]+)\\]\\(([^)]+)\\)|${SWATCH_GRAMMAR.tag}|${SWATCH_GRAMMAR.escaped}`,
   'g',
 );
 
@@ -81,13 +82,16 @@ export function tokenizeInline(text: string): InlineToken[] {
       pushText(text.slice(lastIndex, match.index));
     }
 
-    const [whole, code, linkLabel, linkHref, token, mode, escapedAts] = match;
+    const [whole, code, strong, linkLabel, linkHref, token, mode, escapedAts] =
+      match;
     if (token != null && mode != null) {
       tokens.push({type: 'swatch', token, mode: mode as 'light' | 'dark'});
     } else if (escapedAts != null) {
       pushText(unescapedSwatch(escapedAts));
     } else if (code != null) {
       tokens.push({type: 'code', value: code});
+    } else if (strong != null) {
+      tokens.push({type: 'strong', value: strong});
     } else if (linkLabel != null && linkHref != null) {
       const codeLabel = CODE_LABEL.exec(linkLabel);
       tokens.push({
@@ -129,6 +133,8 @@ export function tokenizeLinkLabel(label: string): SwatchTextToken[] {
       tokens.push(token);
     } else if (token.type === 'code') {
       pushText(`\`${token.value}\``);
+    } else if (token.type === 'strong') {
+      pushText(`**${token.value}**`);
     } else if (token.type === 'text') {
       pushText(token.value);
     }

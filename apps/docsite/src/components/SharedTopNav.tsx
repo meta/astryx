@@ -18,15 +18,17 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {HStack} from '@astryxdesign/core/Layout';
 import {spacingVars} from '@astryxdesign/core/theme/tokens.stylex';
-import {Search, HeartHandshake, Sun, Moon, Menu} from 'lucide-react';
+import {Search, HeartHandshake, Menu} from 'lucide-react';
 import {GITHUB_REPO} from '../constants';
+import {ThemeModeIcon} from './ThemeModeIcon';
+import type * as SearchPalette from './SearchPalette';
 import {AstryxIcon} from './logos';
 import {useThemeMode} from '../app/providers';
 import {trackSearch, trackClickCta} from '../lib/analytics';
 import {useAppShellHeaderHeight} from '../lib/useAppShellHeaderHeight';
 import {warmSearch, whenIdle} from '../lib/searchWarmup';
 
-type SearchPaletteModule = typeof import('./SearchPalette');
+type SearchPaletteModule = typeof SearchPalette;
 let searchPaletteModule: Promise<SearchPaletteModule> | undefined;
 
 /** The palette's code, requested once; a failed load is tried again. */
@@ -95,28 +97,6 @@ const styles = stylex.create({
     flexDirection: 'column',
     gap: spacingVars['--spacing-0-5'],
   },
-  // Theme-toggle icons. Both Moon and Sun are always in the DOM; while the mode
-  // is still unresolved ('system'), a pure CSS prefers-color-scheme query decides
-  // which one shows so the first paint matches the OS — otherwise the icon starts
-  // as Moon (resolvedMode's 'light' default) and visibly swaps to Sun on a
-  // dark-OS machine after hydration. Once the mode resolves to a concrete value
-  // (OS-detected or a manual toggle) React forces the icon explicitly; for the
-  // OS-following case that matches what the media query already showed, so
-  // nothing visibly changes.
-  moonWhenSystem: {
-    display: {
-      default: 'inline-flex',
-      '@media (prefers-color-scheme: dark)': 'none',
-    },
-  },
-  sunWhenSystem: {
-    display: {
-      default: 'none',
-      '@media (prefers-color-scheme: dark)': 'inline-flex',
-    },
-  },
-  iconShown: {display: 'inline-flex'},
-  iconHidden: {display: 'none'},
 });
 
 // Primary navigation links, shared by the desktop bar and the mobile drawer.
@@ -272,30 +252,7 @@ export function SharedTopNav() {
                 }
                 variant="ghost"
                 isIconOnly
-                icon={
-                  <>
-                    <Moon
-                      size={20}
-                      {...stylex.props(
-                        themeMode === 'system'
-                          ? styles.moonWhenSystem
-                          : mode === 'light'
-                            ? styles.iconShown
-                            : styles.iconHidden,
-                      )}
-                    />
-                    <Sun
-                      size={20}
-                      {...stylex.props(
-                        themeMode === 'system'
-                          ? styles.sunWhenSystem
-                          : mode === 'dark'
-                            ? styles.iconShown
-                            : styles.iconHidden,
-                      )}
-                    />
-                  </>
-                }
+                icon={<ThemeModeIcon mode={themeMode} size={20} />}
                 onClick={toggleMode}
               />
               <Button

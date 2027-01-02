@@ -87,6 +87,8 @@ function renderInline(
     <Fragment key={i}>
       {token.type === 'code' ? (
         <InlineCode breaksBetweenPieces={isTableCell}>{token.value}</InlineCode>
+      ) : token.type === 'strong' ? (
+        <strong>{token.value}</strong>
       ) : token.type === 'link' ? (
         renderLink(token, swatchXstyle, isTableCell)
       ) : token.type === 'swatch' ? (
@@ -102,7 +104,7 @@ function renderInline(
   ));
 }
 
-// Render a small inline markdown subset for authored docs: code spans, links,
+// Render a small subset for authored docs: code spans, bold text, links,
 // a code span used as a whole link label ([`Name`](href)), and swatch tags.
 // `swatchXstyle` styles each swatch tag, in a link label too.
 export function renderInlineMarkdown(

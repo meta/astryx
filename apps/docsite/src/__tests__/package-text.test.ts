@@ -20,6 +20,9 @@ import {packageText} from '../lib/packageText';
 
 // The page's views use StyleX, which this suite does not compile. The test
 // reads the props that the page gives its view.
+vi.mock('../components/docs/BrandGuideDocView', () => ({
+  BrandGuideDocView: () => null,
+}));
 vi.mock('../components/docs/PackageStubPage', () => ({
   PackageStubPage: () => null,
 }));

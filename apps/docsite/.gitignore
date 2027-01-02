@@ -33,6 +33,12 @@ src/themes/astryx.css
 src/themes/astryx.css.d.ts
 src/themes/astryx.d.ts
 
+# The branding guide's theme family, built by scripts/generate-data.mjs
+src/themes/brandGuide/brand-guide.css
+src/themes/brandGuide/brand-guide.css.d.ts
+src/themes/brandGuide/brand-guide.js
+src/themes/brandGuide/brand-guide.d.ts
+
 # The MCP endpoint's CLI folder, written by scripts/build-mcp-runtime.mjs
 .mcp-runtime/
 

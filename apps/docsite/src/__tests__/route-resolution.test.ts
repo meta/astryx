@@ -119,6 +119,7 @@ describe('route resolution', () => {
         'internationalization',
         'is-my-code-good',
         'layout',
+        'make-astryx-match-your-brand',
         'migration',
         'principles',
         'styling',

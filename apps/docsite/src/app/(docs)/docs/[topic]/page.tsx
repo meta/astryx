@@ -2,9 +2,8 @@
 
 /**
  * Unified docs-section template. Serves two kinds of slug:
- * - long-form-doc: guide/foundation topics from docsRegistry, rendered via
- *   ContentBlockRenderer (TokensDocView for live token tables, otherwise
- *   ReferenceDocView).
+ * - long-form-doc: guide/foundation topics from docsRegistry. The branding
+ *   guide and token pages add interactive examples to ReferenceDocView.
  * - package: non-theme @astryxdesign packages (e.g. @astryxdesign/core, @astryxdesign/cli), rendered as
  *   a README stub via PackageStubPage with install steps and an optional CTA.
  * Theme packages are NOT served here — they live at /themes/<name>.
@@ -16,6 +15,7 @@ import {docTopics} from '../../../../generated/docsRegistry';
 import {packages} from '../../../../generated/packageRegistry';
 import {components} from '../../../../generated/componentRegistry';
 import {ReferenceDocView} from '../../../../components/docs/ReferenceDocView';
+import {BrandGuideDocView} from '../../../../components/docs/BrandGuideDocView';
 import {TokensDocView} from '../../../../components/docs/TokensDocView';
 import {PackageStubPage} from '../../../../components/docs/PackageStubPage';
 import {getInstallSteps} from '../../../../components/docs/packageInstallSteps';
@@ -99,6 +99,15 @@ export default async function DocPage({
 
   const topic = docTopics.find(d => d.topic === slug);
   if (topic) {
+    if (topic.topic === 'make-astryx-match-your-brand') {
+      return (
+        <BrandGuideDocView
+          title={topic.title}
+          description={topic.description}
+          sections={topic.sections}
+        />
+      );
+    }
     const isTokenTopic =
       topic.category === 'foundations' && TOKEN_TOPICS.has(topic.topic);
     return isTokenTopic ? (
