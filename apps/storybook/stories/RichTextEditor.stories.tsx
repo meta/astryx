@@ -425,14 +425,14 @@ const WIDE_TABLE = markdownToEditorStateJSON(
  */
 export const WideTableOnPhone: Story = {
   render: () => (
-    <>
+    <div style={{display: 'grid', gap: 16}}>
       <RichTextEditor
         label="Plan"
         defaultValue={WIDE_TABLE}
         plugins={{table: <RichTextEditorTablePlugin />}}
       />
       <RichTextView value={WIDE_TABLE} />
-    </>
+    </div>
   ),
 };
 
