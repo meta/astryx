@@ -717,6 +717,25 @@ function SelectAllMatchingExample() {
 }
 
 /**
+ * Ends with every matching record selected, so the accessibility audit scans
+ * that state: the Select All Matching story's play function goes on to undo it.
+ */
+export const SelectAllMatchingSelected: Story = {
+  name: 'Select All Matching (all selected)',
+  render: () => <SelectAllMatchingExample />,
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByLabelText('Select all rows'));
+    await userEvent.click(
+      canvas.getByRole('button', {name: 'Select all 248 matching'}),
+    );
+    await expect(
+      canvas.getByRole('button', {name: 'Select only this page'}),
+    ).toHaveFocus();
+  },
+};
+
+/**
  * Recipe: select every row that matches a query across server pages, then
  * untick a few, with today's API. The app keeps "all matching minus
  * exclusions" and passes its own count and label to the toolbar. In this mode

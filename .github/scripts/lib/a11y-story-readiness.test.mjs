@@ -74,8 +74,16 @@ describe('waitForStoryReadiness', () => {
           time += ms;
         },
       }),
-    ).rejects.toThrow('story core-button--default never rendered within 60 s');
+    ).rejects.toThrow(
+      'story core-button--default rendered, but Storybook did not end its render (playing) within 60 s',
+    );
     expect(time).toBe(60000);
+  });
+
+  it('scans a story whose play function threw, once Storybook ends the render', async () => {
+    await expect(
+      waitForStoryReadiness(async () => ({...ready, renderPhase: 'errored'})),
+    ).resolves.toBeUndefined();
   });
 
   it('fails a story that never renders at the 60 s backstop, naming it', async () => {
@@ -114,14 +122,14 @@ describe('waitForStoryReadiness', () => {
 
   it('rejects a redirect away from the selected Storybook iframe', async () => {
     await expect(
-      waitForStoryReadiness(
-        async () => ({
-          ...waiting,
-          url: 'chrome-error://chromewebdata/',
-          urlMatches: false,
-        }),
-      ),
-    ).rejects.toThrow('story navigation ended at chrome-error://chromewebdata/');
+      waitForStoryReadiness(async () => ({
+        ...waiting,
+        url: 'chrome-error://chromewebdata/',
+        urlMatches: false,
+      })),
+    ).rejects.toThrow(
+      'story navigation ended at chrome-error://chromewebdata/',
+    );
   });
 
   it('rejects Storybook render errors before baseline reconciliation', async () => {

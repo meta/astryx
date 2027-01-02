@@ -81,7 +81,9 @@ async function waitForStoryReadiness(
     if (now() >= backstop) {
       const subject = storyId == null ? 'the story' : `story ${storyId}`;
       throw new Error(
-        `${subject} never rendered within ${backstopMs / 1000} s`,
+        state.hasContent
+          ? `${subject} rendered, but Storybook did not end its render (${state.renderPhase}) within ${backstopMs / 1000} s`
+          : `${subject} never rendered within ${backstopMs / 1000} s`,
       );
     }
     await sleep(pollMs);
