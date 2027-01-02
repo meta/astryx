@@ -45,7 +45,11 @@ import type {SelectorOptionData} from './types';
 import {Icon} from '../Icon';
 import {RadioIndicator} from '../Indicator';
 import {InputGroup, InputGroupText} from '../InputGroup';
-import {__resetLiveRegionsForTest} from '../hooks/useAnnounce';
+import {
+  __resetLiveRegionsForTest,
+  useAnnounce,
+  type AnnounceFn,
+} from '../hooks/useAnnounce';
 import {__resetInteractionModalityForTest} from '../utils/interactionModality';
 import {InternationalizationProvider} from '../i18n';
 import {defineTheme} from '../theme/defineTheme';
@@ -7134,5 +7138,185 @@ describe('Selector renderTrigger', () => {
     fireEvent.transitionEnd(panel!, {propertyName: 'transform'});
     await waitFor(() => expect(pill).toHaveFocus());
     expect(pill).toHaveAttribute('aria-expanded', 'false');
+  });
+});
+
+describe('Selector beside another announcer', () => {
+  /** An app that reports the new sort order from the Selector's `onChange`. */
+  function SortPicker({hasSearch = false}: {hasSearch?: boolean}) {
+    const announce = useAnnounce();
+    const [value, setValue] = useState('Apple');
+    return (
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value={value}
+        hasSearch={hasSearch}
+        onChange={next => {
+          setValue(next);
+          announce(`Sorted by ${next}`);
+        }}
+      />
+    );
+  }
+
+  it('keeps the app’s onChange announcement when a mouse pick closes it', async () => {
+    const user = userEvent.setup();
+    render(<SortPicker />);
+    await user.click(screen.getByRole('combobox'));
+    await user.click(screen.getByRole('option', {name: /Banana/, ...h}));
+    await waitFor(() => {
+      expect(politeRegion()).toHaveTextContent('Sorted by Banana');
+    });
+  });
+
+  it('keeps the app’s onChange announcement when a keyboard pick closes it', async () => {
+    const user = userEvent.setup();
+    render(<SortPicker />);
+    await user.tab();
+    await user.keyboard('{ArrowDown}');
+    await screen.findByRole('listbox', h);
+    await user.keyboard('{ArrowDown}{Enter}');
+    await waitFor(() => {
+      expect(politeRegion()).toHaveTextContent('Sorted by Banana');
+    });
+  });
+
+  it('keeps the app’s onChange announcement when a search pick closes it', async () => {
+    const user = userEvent.setup();
+    render(<SortPicker hasSearch />);
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+    await enterQuery(user, screen.getByRole('combobox', h), 'ban');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent).toBe('1 result');
+    });
+    await user.click(screen.getByRole('option', {name: /Banana/, ...h}));
+    await waitFor(() => {
+      expect(politeRegion()?.textContent).toBe('Sorted by Banana');
+    });
+  });
+
+  /** A component elsewhere on the page, announcing on its own occasions. */
+  let fromSidebar: AnnounceFn = () => {};
+  function Sidebar() {
+    fromSidebar = useAnnounce();
+    return null;
+  }
+
+  function SidebarAndField() {
+    return (
+      <>
+        <Sidebar />
+        <Selector
+          label="Fruit"
+          options={OPTIONS}
+          value="Apple"
+          onChange={() => {}}
+        />
+      </>
+    );
+  }
+
+  it('keeps an announcement made before it opens', async () => {
+    const user = userEvent.setup();
+    render(<SidebarAndField />);
+    act(() => fromSidebar('Sorted by date'));
+    await waitFor(() => {
+      expect(politeRegion()).toHaveTextContent('Sorted by date');
+    });
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(politeRegion()).toHaveTextContent('Sorted by date');
+  });
+
+  it('keeps another component’s announcement when Escape closes it', async () => {
+    const user = userEvent.setup();
+    render(<SidebarAndField />);
+    const trigger = screen.getByRole('combobox');
+    await user.click(trigger);
+    act(() => fromSidebar('Filter applied'));
+    await waitFor(() => {
+      expect(politeRegion()).toHaveTextContent('Filter applied');
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    });
+    expect(politeRegion()).toHaveTextContent('Filter applied');
+  });
+
+  it('takes back its own result count when Escape closes it', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        onChange={() => {}}
+        hasSearch
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+    await enterQuery(user, screen.getByRole('combobox', h), 'a');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent).toBe('2 results');
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent ?? '').toBe('');
+    });
+  });
+
+  it('takes back its own result count when a click outside closes it', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        onChange={() => {}}
+        hasSearch
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+    await enterQuery(user, screen.getByRole('combobox', h), 'a');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent).toBe('2 results');
+    });
+    // The browser's light dismiss on a press outside.
+    act(() => {
+      document.querySelector('[popover]')?.dispatchEvent(
+        Object.assign(new Event('toggle'), {
+          oldState: 'open',
+          newState: 'closed',
+        }),
+      );
+    });
+    await waitFor(() => {
+      expect(politeRegion()?.textContent ?? '').toBe('');
+    });
+  });
+
+  it('takes back its own empty-panel message when Escape closes it', async () => {
+    const user = userEvent.setup();
+    render(
+      <Selector
+        label="Fruit"
+        options={OPTIONS}
+        value="Apple"
+        onChange={() => {}}
+        hasSearch
+      />,
+    );
+    await user.click(screen.getByRole('button', {name: SEARCH_TRIGGER_NAME}));
+    await enterQuery(user, screen.getByRole('combobox', h), 'xyz');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent).toBe('No results found');
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(politeRegion()?.textContent ?? '').toBe('');
+    });
   });
 });
