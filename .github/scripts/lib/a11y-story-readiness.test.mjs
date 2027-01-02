@@ -22,7 +22,7 @@ const waiting = {
   renderPhase: 'rendering',
 };
 
-const ready = {...waiting, hasContent: true};
+const ready = {...waiting, hasContent: true, renderPhase: 'finished'};
 
 describe('waitForStoryReadiness', () => {
   it('waits for delayed story content instead of sampling the root once', async () => {
@@ -47,6 +47,43 @@ describe('waitForStoryReadiness', () => {
       }),
     ).resolves.toBeUndefined();
     expect(time).toBe(30000);
+  });
+
+  it('keeps waiting while the story play function is running, even with content in the root', async () => {
+    const playing = {...ready, renderPhase: 'playing'};
+    const states = [playing, playing, ready];
+    let reads = 0;
+    await expect(
+      waitForStoryReadiness(
+        async () => states[Math.min(reads++, states.length - 1)],
+        {pollMs: 0, sleep: async () => {}},
+      ),
+    ).resolves.toBeUndefined();
+    expect(reads).toBe(3);
+  });
+
+  it('fails a story whose play function never settles at the 60 s backstop, naming it', async () => {
+    let time = 0;
+    const playing = {...ready, renderPhase: 'playing'};
+    await expect(
+      waitForStoryReadiness(async () => playing, {
+        storyId: 'core-button--default',
+        pollMs: 1000,
+        now: () => time,
+        sleep: async ms => {
+          time += ms;
+        },
+      }),
+    ).rejects.toThrow(
+      'story core-button--default rendered, but Storybook did not end its render (playing) within 60 s',
+    );
+    expect(time).toBe(60000);
+  });
+
+  it('scans a story whose play function threw, once Storybook ends the render', async () => {
+    await expect(
+      waitForStoryReadiness(async () => ({...ready, renderPhase: 'errored'})),
+    ).resolves.toBeUndefined();
   });
 
   it('fails a story that never renders at the 60 s backstop, naming it', async () => {
@@ -85,14 +122,14 @@ describe('waitForStoryReadiness', () => {
 
   it('rejects a redirect away from the selected Storybook iframe', async () => {
     await expect(
-      waitForStoryReadiness(
-        async () => ({
-          ...waiting,
-          url: 'chrome-error://chromewebdata/',
-          urlMatches: false,
-        }),
-      ),
-    ).rejects.toThrow('story navigation ended at chrome-error://chromewebdata/');
+      waitForStoryReadiness(async () => ({
+        ...waiting,
+        url: 'chrome-error://chromewebdata/',
+        urlMatches: false,
+      })),
+    ).rejects.toThrow(
+      'story navigation ended at chrome-error://chromewebdata/',
+    );
   });
 
   it('rejects Storybook render errors before baseline reconciliation', async () => {

@@ -450,6 +450,13 @@ const TARGETS = [
   },
   {
     component: 'TabList',
+    story: 'core-tablist--keyboard-hint-shown',
+    guards:
+      'keyboard focus on the first tab opens its arrow-key hint, so the ' +
+      'accessibility audit scans the hint open',
+  },
+  {
+    component: 'TabList',
     story: 'core-tablist--edge-outset-geometry',
     guards:
       'the outset values of edge put the first label and indicator on the ' +
@@ -490,6 +497,13 @@ const TARGETS = [
     story: 'core-typeahead--incremental-results-resting-pointer',
     guards:
       'rows appended under a resting pointer do not take the highlight; Enter selects the highlighted row (spec:AST-092 FR6)',
+  },
+  {
+    component: 'TableSelection',
+    story: 'core-tableselection--select-all-matching-selected',
+    guards:
+      'selecting every matching record shows the all-matching state with ' +
+      'focus on "Select only this page", so the accessibility audit scans it',
   },
   {
     component: 'Timer',

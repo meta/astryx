@@ -3,6 +3,7 @@
 import {useRef, useState, type CSSProperties} from 'react';
 import type {Meta, StoryObj} from '@storybook/react';
 import * as stylex from '@stylexjs/stylex';
+import {expect, userEvent, waitFor, within} from 'storybook/test';
 import {TabList, Tab, TabMenu} from '@astryxdesign/core/TabList';
 import type {TabListEdge} from '@astryxdesign/core/TabList';
 import {Toolbar} from '@astryxdesign/core/Toolbar';
@@ -119,6 +120,39 @@ const resolvedPx = (element: HTMLElement, name: string) => {
   const width = px(getComputedStyle(probe).width);
   probe.remove();
   return width;
+};
+
+/**
+ * Ends with the first tab keyboard-focused and its arrow-key hint open, so
+ * the accessibility audit scans that state: the geometry stories' play
+ * functions blur the tab again before they end.
+ */
+export const KeyboardHintShown: Story = {
+  name: 'Keyboard hint shown',
+  render: () => {
+    const [value, setValue] = useState('home');
+    return (
+      <TabList value={value} onChange={setValue}>
+        <Tab value="home" label="Home" />
+        <Tab value="projects" label="Projects" />
+        <Tab value="settings" label="Settings" />
+      </TabList>
+    );
+  },
+  play: async ({canvasElement}) => {
+    const canvas = within(canvasElement);
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', {name: 'Home'})).toHaveFocus();
+    // The hint is aria-hidden in the top layer, so it is found by its open
+    // popover, not by role.
+    await waitFor(() =>
+      expect(
+        [...document.querySelectorAll(':popover-open')].some(el =>
+          el.textContent?.includes('to navigate'),
+        ),
+      ).toBe(true),
+    );
+  },
 };
 
 /**

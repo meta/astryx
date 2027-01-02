@@ -7,8 +7,9 @@
  * @file Readiness gate for one Storybook accessibility scan.
  * @input Repeated snapshots of the page's URL and load state, the Storybook
  *   shell's classes, the selected story's render phase, and the root content.
- * @output Resolves once the intended story has rendered content; rejects on an
- *   outcome the page or Storybook reports: a redirect, a Storybook error
+ * @output Resolves once the intended story has rendered content and its render
+ *   phase is not one Storybook's `isPending` names; rejects on
+ *   an outcome the page or Storybook reports: a redirect, a Storybook error
  *   display, a page that finished loading without starting the preview, or a
  *   story render that ended with an empty root; and rejects, by name, a story
  *   that reaches none of these within the backstop.
@@ -29,6 +30,18 @@ const defaultSleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Render phases after which Storybook does no more work on the story.
 const ENDED_PHASES = new Set(['finished', 'errored', 'aborted']);
 
+// Render phases during which Storybook still has work queued for the story
+// (the phases its own `isPending` names). The root can already show content
+// in any of them — a play function that opens a menu, for example — so
+// content alone does not prove the story is done.
+const PENDING_PHASES = new Set([
+  'loading',
+  'beforeEach',
+  'rendering',
+  'playing',
+  'afterEach',
+]);
+
 async function waitForStoryReadiness(
   readState,
   {
@@ -48,7 +61,11 @@ async function waitForStoryReadiness(
     if (state.errorVisible) {
       throw new Error('Storybook reported a story render error');
     }
-    if (state.mainVisible && state.hasContent) {
+    if (
+      state.mainVisible &&
+      state.hasContent &&
+      !PENDING_PHASES.has(state.renderPhase)
+    ) {
       return;
     }
     if (ENDED_PHASES.has(state.renderPhase)) {
@@ -64,7 +81,9 @@ async function waitForStoryReadiness(
     if (now() >= backstop) {
       const subject = storyId == null ? 'the story' : `story ${storyId}`;
       throw new Error(
-        `${subject} never rendered within ${backstopMs / 1000} s`,
+        state.hasContent
+          ? `${subject} rendered, but Storybook did not end its render (${state.renderPhase}) within ${backstopMs / 1000} s`
+          : `${subject} never rendered within ${backstopMs / 1000} s`,
       );
     }
     await sleep(pollMs);
