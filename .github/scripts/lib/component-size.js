@@ -145,7 +145,8 @@ function splitBuild(input, workingDir) {
   const result = esbuild.buildSync({...sizeBuildOptions(workingDir), ...input});
   const byPath = new Map(
     result.outputFiles.map(file => [
-      path.relative(workingDir, file.path),
+      // esbuild names its outputs with forward slashes on every OS.
+      path.relative(workingDir, file.path).split(path.sep).join('/'),
       file.text,
     ]),
   );

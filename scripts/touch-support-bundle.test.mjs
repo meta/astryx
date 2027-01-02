@@ -32,6 +32,8 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 const REPO = path.resolve(import.meta.dirname, '..');
 const CORE_SRC = path.join(REPO, 'packages/core/src');
 const require = createRequire(path.join(REPO, 'package.json'));
+/** `file` as esbuild names it: repository-relative, with forward slashes. */
+const repoPath = file => path.relative(REPO, file).split(path.sep).join('/');
 const esbuild = require('esbuild');
 
 /** The gesture core the internal entry re-exports. */
@@ -124,8 +126,8 @@ const DEPRECATED_SWIPE_LOADED_LATER = {
   setup(build) {
     build.onResolve({filter: /SwipeActionsLayer$/}, args =>
       args.kind === 'dynamic-import' &&
-      path.relative(REPO, args.importer) === DEPRECATED_SWIPE_LOADER.importer &&
-      path.relative(REPO, path.resolve(args.resolveDir, args.path)) ===
+      repoPath(args.importer) === DEPRECATED_SWIPE_LOADER.importer &&
+      repoPath(path.resolve(args.resolveDir, args.path)) ===
         DEPRECATED_SWIPE_LOADER.target
         ? {path: args.path, external: true}
         : undefined,
@@ -233,7 +235,7 @@ function eagerBytesOf(entry) {
   // An import() target is an entry point of its own in the metafile: start
   // from this entry's output only.
   const pending = Object.keys(outputs).filter(
-    file => outputs[file].entryPoint === path.relative(REPO, entry),
+    file => outputs[file].entryPoint === repoPath(entry),
   );
   expect(pending).toHaveLength(1);
   const eager = new Set();
@@ -412,7 +414,7 @@ function publicImports() {
 /** The names a module exports at runtime, read from its build. */
 function exportNamesOf(file) {
   const result = esbuild.buildSync({...BUILD_OPTIONS, entryPoints: [file]});
-  const entry = path.relative(REPO, file);
+  const entry = repoPath(file);
   return Object.values(result.metafile.outputs).find(
     output => output.entryPoint === entry,
   ).exports;
@@ -430,7 +432,7 @@ async function gestureCarriers(imports) {
   const entries = imports.map(({source}, index) => {
     const file = path.join(dir, `${index}.ts`);
     fs.writeFileSync(file, source);
-    return path.relative(REPO, file);
+    return repoPath(file);
   });
   const {metafile} = await esbuild.build({
     ...BUILD_OPTIONS,
@@ -605,7 +607,7 @@ describe('the swipe modules in bundles (spec:AST-057 FR10)', () => {
   ])('put no byte in what %s alone loads at once', (name, source) => {
     const bytes = eagerBytesOf(entryWith(`fr10-${name}.ts`, source));
     // The row is in the build, so a swipe module would be found if it were.
-    expect(bytes[`${path.relative(REPO, ITEM)}.tsx`]).toBeGreaterThan(0);
+    expect(bytes[`${repoPath(ITEM)}.tsx`]).toBeGreaterThan(0);
     expect(bytesOf(bytes, SWIPE_MODULE)).toEqual([]);
   });
 
@@ -670,7 +672,7 @@ describe('the touch module internals', () => {
         fs.readFileSync(file, 'utf8'),
       ),
     );
-    expect(naming.map(file => path.relative(REPO, file))).toEqual([]);
+    expect(naming.map(file => repoPath(file))).toEqual([]);
   });
 
   it('are never loaded through an import() in Core or Lab source', () => {
@@ -683,7 +685,7 @@ describe('the touch module internals', () => {
         fs.readFileSync(file, 'utf8'),
       ),
     );
-    expect(dynamic.map(file => path.relative(REPO, file))).toEqual([]);
+    expect(dynamic.map(file => repoPath(file))).toEqual([]);
   });
 
   it('reach Core only through DEP-0017\u2019s loader by import(): the one loader of swipe code', () => {
@@ -695,8 +697,8 @@ describe('the touch module internals', () => {
             .readFileSync(file, 'utf8')
             .matchAll(/\bimport\(\s*['"]([^'"]+)['"]/g),
         ].map(([, specifier]) => [
-          path.relative(REPO, file),
-          path.relative(REPO, path.resolve(path.dirname(file), specifier)),
+          repoPath(file),
+          repoPath(path.resolve(path.dirname(file), specifier)),
         ]),
       )
       .filter(([, target]) => target.startsWith('packages/core/src/Swipe/'));
@@ -718,8 +720,8 @@ describe('the touch module internals', () => {
             .readFileSync(file, 'utf8')
             .matchAll(/^import\s+(?!type\b)[^;]*?from\s+['"]([^'"]+)['"]/gm),
         ].map(([, specifier]) => [
-          path.relative(REPO, file),
-          path.relative(REPO, path.resolve(path.dirname(file), specifier)),
+          repoPath(file),
+          repoPath(path.resolve(path.dirname(file), specifier)),
         ]),
       )
       .filter(([, target]) => target.startsWith('packages/core/src/Swipe/'));

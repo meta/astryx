@@ -20,6 +20,8 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 const REPO = path.resolve(import.meta.dirname, '..');
 const CORE_SRC = path.join(REPO, 'packages/core/src');
 const require = createRequire(path.join(REPO, 'package.json'));
+/** `file` as esbuild names it: repository-relative, with forward slashes. */
+const repoPath = file => path.relative(REPO, file).split(path.sep).join('/');
 const esbuild = require('esbuild');
 
 const TOAST_MODULE = /^packages\/core\/src\/Toast\//;
@@ -86,7 +88,7 @@ function modulesLoadedBy(name, source) {
   };
   load(
     Object.keys(outputs).find(
-      output => outputs[output].entryPoint === path.relative(REPO, file),
+      output => outputs[output].entryPoint === repoPath(file),
     ),
   );
   const modules = new Set();
