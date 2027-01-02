@@ -15,7 +15,8 @@ export const docs = {
     {
       name: 'options.isLocked',
       type: 'boolean',
-      description: 'Whether the scroll follows the content. While locked, new messages are not flagged.',
+      description:
+        'Whether the scroll follows the content. While locked, new messages are not flagged.',
       required: true,
     },
     {
@@ -28,7 +29,8 @@ export const docs = {
     {
       name: 'hasNewMessages',
       type: 'boolean',
-      description: 'Whether new messages arrived since the scroll was unlocked. Clears when the scroll locks again.',
+      description:
+        'Whether new messages arrived since the scroll was unlocked. Clears when the scroll locks again.',
     },
     {
       name: 'dismiss',

@@ -389,4 +389,33 @@ describe('useChatNewMessages — back at the newest message', () => {
     scrollTo(layout, 200);
     expect(screen.queryByLabelText('New messages')).toBeNull();
   });
+
+  it('keeps the flag clear, with one render per message, while messages stream in locked', () => {
+    let renders = 0;
+    function Content({messages}: {messages: number}) {
+      renders++;
+      const {contentRef, hasNewMessages} = useChatNewMessages({isLocked: true});
+      return (
+        <div
+          ref={contentRef}
+          data-testid="content"
+          data-new-messages={String(hasNewMessages)}>
+          {Array.from({length: messages}, (_, i) => (
+            <div key={i} className="astryx-chat-message">
+              {i}
+            </div>
+          ))}
+        </div>
+      );
+    }
+    const {getByTestId, rerender} = render(<Content messages={1} />);
+    for (let messages = 2; messages <= 6; messages++) {
+      const before = renders;
+      rerender(<Content messages={messages} />);
+      growContent();
+      expect(getByTestId('content').dataset.newMessages).toBe('false');
+      // One render for the new message; the flag never flips to set and back.
+      expect(renders - before).toBe(1);
+    }
+  });
 });
