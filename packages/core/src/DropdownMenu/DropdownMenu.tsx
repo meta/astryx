@@ -1288,7 +1288,8 @@ function DropdownMenuPopover({
   // ArrowUp opens with the LAST enabled row highlighted.
   const focusLastOnOpenRef = useRef(false);
   // True while the layer holds an open that it accepted, until the trigger is
-  // a valid anchor (useLayer's `onOpenPendingChange`).
+  // a valid anchor and the layer has mounted (useLayer's
+  // `onOpenPendingChange`).
   const openPendingRef = useRef(false);
   const handleOpenPendingChange = useCallback((isPending: boolean) => {
     openPendingRef.current = isPending;
@@ -1683,7 +1684,8 @@ function DropdownMenuPopover({
         return 'open';
       }
       // The layer can accept the open and hold it until the trigger is a
-      // valid anchor. The armed focus and click then wait for that open.
+      // valid anchor and the layer has mounted. The armed focus and click then
+      // wait for that open.
       if (openPendingRef.current) {
         // A finger's open still grows when it shows, also after a key press
         // has started another gesture.

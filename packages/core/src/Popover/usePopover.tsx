@@ -520,7 +520,8 @@ export interface InternalPopoverOptions extends UsePopoverOptions {
   getOpener?: () => HTMLElement | null;
   /**
    * useLayer's `onOpenPendingChange`: true when a `show()` that the layer
-   * accepted starts to wait for a valid anchor, false when that wait ends.
+   * accepted starts to wait for a valid anchor or for the layer to mount,
+   * false when that wait ends.
    */
   onOpenPendingChange?: (isPending: boolean) => void;
   /**

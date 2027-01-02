@@ -660,8 +660,9 @@ interface InternalContextLayerOptions extends ContextLayerOptions {
   watchesOutside?: (layer: HTMLElement, dismiss: () => void) => () => void;
   /**
    * Called with true when a `show()` that the layer accepted starts to wait
-   * for a valid anchor, and with false when that wait ends. The owner reads
-   * it right after `show()`, to tell an open that waits from a refused one.
+   * for a valid anchor or for the layer's own element to mount, and with false
+   * when that wait ends. The owner reads it right after `show()`, to tell an
+   * open that waits from a refused one.
    */
   onOpenPendingChange?: (isPending: boolean) => void;
   /**
@@ -1734,6 +1735,9 @@ function useLayerImplementation(
       candidate && isCurrentContextPopover(candidate) ? candidate : null;
     if (!popover) {
       pendingShowRef.current = true;
+      if (!isOpenRef.current) {
+        onOpenPendingChange?.(true);
+      }
       requestContextMount();
       return;
     }
@@ -1820,6 +1824,7 @@ function useLayerImplementation(
     postAdjustRef,
     dismissFromOutside,
     requestContextMount,
+    onOpenPendingChange,
     applyDeferredWritingContext,
     showPopoverElement,
     isCurrentContextPopover,
@@ -2063,7 +2068,10 @@ function useLayerImplementation(
     cancelAfterReleaseRef.current?.();
     cancelAfterReleaseRef.current = null;
     cancelPendingAnchorWait();
-    pendingShowRef.current = false;
+    if (pendingShowRef.current) {
+      pendingShowRef.current = false;
+      onOpenPendingChange?.(false);
+    }
     if (isOpenRef.current) {
       const el = popoverRef.current;
       // A close that plays out after the layer is hidden starts here, while
@@ -2105,6 +2113,7 @@ function useLayerImplementation(
     stopOutsideWatch,
     stopScrollStop,
     onCloseStartRef,
+    onOpenPendingChange,
   ]);
 
   // A deferred show() replays through a ref so the queued closure reaches the
@@ -2465,6 +2474,10 @@ function useLayerImplementation(
       bindToggleListener(el, handleToggle);
       if (el && pendingShowRef.current) {
         pendingShowRef.current = false;
+        // An anchor wait that a later show() started still holds the open.
+        if (pendingAnchorWaitRef.current == null) {
+          onOpenPendingChange?.(false);
+        }
         show();
       } else if (
         el &&
@@ -2529,6 +2542,7 @@ function useLayerImplementation(
       dismissFromOutside,
       postAdjustRef,
       stopPostAdjust,
+      onOpenPendingChange,
     ],
   );
 
