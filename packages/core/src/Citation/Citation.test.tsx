@@ -129,35 +129,48 @@ describe('Citation', () => {
       'data-owner': 'citation-consumer',
       'data-testid': 'citation',
     } as const;
-    const {rerender} = render(
-      <Citation source={source} number={1} {...rootProps} />,
-    );
+    for (const variant of ['label', 'number'] as const) {
+      const {rerender, unmount} = render(
+        <Citation
+          source={source}
+          number={1}
+          variant={variant}
+          {...rootProps}
+        />,
+      );
 
-    let el = screen.getByTestId('citation');
-    expect(el.tagName).toBe('A');
-    expect(ref.current).toBe(el);
-    expect(el).toHaveAttribute('role', 'button');
-    expect(el).toHaveAccessibleName('Caller label');
-    expect(el).toHaveClass('consumer-class');
-    expect(el).toHaveStyle({opacity: 0.5});
-    expect(el).toHaveAttribute('data-owner', 'citation-consumer');
-    for (const cls of atomicClasses(probe.consumerOverride)) {
-      expect(el.classList.contains(cls)).toBe(true);
-    }
+      let el = screen.getByTestId('citation');
+      expect(el.tagName).toBe('A');
+      expect(ref.current).toBe(el);
+      expect(el).toHaveAttribute('role', 'button');
+      expect(el).toHaveAccessibleName('Caller label');
+      expect(el).toHaveClass('consumer-class');
+      expect(el).toHaveStyle({opacity: 0.5});
+      expect(el).toHaveAttribute('data-owner', 'citation-consumer');
+      for (const cls of atomicClasses(probe.consumerOverride)) {
+        expect(el.classList.contains(cls)).toBe(true);
+      }
 
-    rerender(
-      <Citation source={{title: 'No link'}} number={1} {...rootProps} />,
-    );
-    el = screen.getByTestId('citation');
-    expect(el.tagName).toBe('SPAN');
-    expect(ref.current).toBe(el);
-    expect(el).toHaveAttribute('role', 'button');
-    expect(el).toHaveAccessibleName('Caller label');
-    expect(el).toHaveClass('consumer-class');
-    expect(el).toHaveStyle({opacity: 0.5});
-    expect(el).toHaveAttribute('data-owner', 'citation-consumer');
-    for (const cls of atomicClasses(probe.consumerOverride)) {
-      expect(el.classList.contains(cls)).toBe(true);
+      rerender(
+        <Citation
+          source={{title: 'No link'}}
+          number={1}
+          variant={variant}
+          {...rootProps}
+        />,
+      );
+      el = screen.getByTestId('citation');
+      expect(el.tagName).toBe('SPAN');
+      expect(ref.current).toBe(el);
+      expect(el).toHaveAttribute('role', 'button');
+      expect(el).toHaveAccessibleName('Caller label');
+      expect(el).toHaveClass('consumer-class');
+      expect(el).toHaveStyle({opacity: 0.5});
+      expect(el).toHaveAttribute('data-owner', 'citation-consumer');
+      for (const cls of atomicClasses(probe.consumerOverride)) {
+        expect(el.classList.contains(cls)).toBe(true);
+      }
+      unmount();
     }
   });
 
