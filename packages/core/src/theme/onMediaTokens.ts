@@ -61,6 +61,8 @@ export const defaultOnDarkTokens: Record<string, string> = {
 
   // Accent collapses to on-color in inverted context
   '--color-accent': 'var(--color-on-dark)',
+  // A primary control's label pairs with that accent.
+  '--color-on-accent': 'var(--color-on-light)',
 };
 
 /**
@@ -75,6 +77,8 @@ export const defaultOnLightTokens: Record<string, string> = {
 
   // Accent collapses to on-color
   '--color-accent': 'var(--color-on-light)',
+  // A primary control's label pairs with that accent.
+  '--color-on-accent': 'var(--color-on-dark)',
 };
 
 /**

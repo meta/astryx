@@ -82,8 +82,17 @@ function declarations(body) {
   return map;
 }
 
+/**
+ * A side's rule also matches a surface marked `inverted`, as
+ * `:is([data-astryx-media="light"], [data-astryx-media="inverted"]…)`. Reads
+ * it as the side's own selector.
+ */
+const INVERTED_ALIAS =
+  /:is\((\[data-astryx-media="(?:dark|light)"\]),\s*\[data-astryx-media="inverted"\](?::where\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\)/g;
+
 /** The theme root's token declarations and each media surface's. */
-function blocks(css) {
+function blocks(builtCss) {
+  const css = builtCss.replace(INVERTED_ALIAS, '$1');
   const root = css.match(/:scope\s*\{([^}]*--color-text-primary[^}]*)\}/);
   /** @type {Record<string, Record<string, string>>} */
   const surfaces = {};

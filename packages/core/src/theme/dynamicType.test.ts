@@ -21,7 +21,13 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {typography} from './uikitTypography';
 import {defineTheme} from './defineTheme';
 import {generateThemeCSS} from './generateThemeRules';
-import {generateOnMediaCSS} from './generateThemeRules';
+import {generateOnMediaCSS as generateOnMediaCSSWithInverted} from './generateThemeRules';
+import {stripInvertedAlias} from './__tests__/stripInvertedAlias';
+
+// These tests read each side's own selectors.
+const generateOnMediaCSS = (
+  ...args: Parameters<typeof generateOnMediaCSSWithInverted>
+) => stripInvertedAlias(generateOnMediaCSSWithInverted(...args));
 import {
   FONT_SIZE_STEP_STYLES,
   TEXT_SIZE_CATEGORIES,

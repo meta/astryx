@@ -12,7 +12,7 @@ import {
   defineTheme,
   generateAdaptationCSS,
   generateThemeCSS,
-  generateOnMediaCSS,
+  generateOnMediaCSS as generateOnMediaCSSWithInverted,
   generateThemeRules,
   type DefinedTheme,
 } from './index';
@@ -22,6 +22,13 @@ import {inlinePaddingSides, radiusCorners} from './generateThemeRules';
  * Inverted surfaces that keep one side in both page modes, so a test about
  * other rules sees no dark-page scoping (INV21 has its own tests).
  */
+import {stripInvertedAlias} from './__tests__/stripInvertedAlias';
+
+// Most tests here read each side's own selectors.
+const generateOnMediaCSS = (
+  ...args: Parameters<typeof generateOnMediaCSSWithInverted>
+) => stripInvertedAlias(generateOnMediaCSSWithInverted(...args));
+
 const KEEPS_SIDE = {
   '--color-background-inverted': '#0a1317',
   '--color-background-error-inverted': '#a8071e',
@@ -2919,7 +2926,7 @@ describe('declaration assembly keeps values as values', () => {
     );
     expect(css).not.toContain('example.com');
     expect(css).toContain(
-      ':is([data-astryx-media="dark"]) :is(.astryx-heading[data-weight="bold"]) { font-weight: var(--font-weight-bold); }',
+      ':is(:is([data-astryx-media="dark"], [data-astryx-media="inverted"])) :is(.astryx-heading[data-weight="bold"]) { font-weight: var(--font-weight-bold); }',
     );
   });
 
@@ -3033,6 +3040,118 @@ describe('a media surface that flips with the page', () => {
     );
   });
 
+  it("marks a surface inverted with the side the theme's inverted fill takes in each page mode", () => {
+    const flips = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-flips',
+        tokens: {
+          '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+      }),
+    ).component;
+    // Dark on a light page, outside a dark surface...
+    expect(flips).toContain(
+      '[data-astryx-media="inverted"]:where(:not([data-astryx-media="dark"] *))',
+    );
+    // ...and light on a dark page, outside a light surface.
+    expect(flips).toContain(
+      ':is([data-astryx-media-dark-page="light"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="light"] *)))',
+    );
+    const keeps = generateThemeCSS(
+      defineTheme({name: 'inverted-keeps', tokens: KEEPS_SIDE}),
+    ).component;
+    expect(keeps).toContain(
+      ':is([data-astryx-media="dark"], [data-astryx-media="inverted"])',
+    );
+    const unread = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-unread',
+        tokens: {'--color-background-inverted': 'var(--app-fill)'},
+      }),
+    ).component;
+    expect(unread).not.toContain('[data-astryx-media="inverted"]');
+    // A flipping theme with its own dark-side component rules writes them for
+    // the marked surface too, on a light page, where the fill is dark.
+    const flipsWithRules = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-flips-rules',
+        tokens: {
+          '--color-background-inverted': ['#0a1317', '#f4f0e8'],
+          '--color-on-dark': ['#ffffff', '#ffffff'],
+          '--color-on-light': ['#111111', '#111111'],
+        },
+        onDark: {components: {button: {base: {backgroundColor: '#123456'}}}},
+      }),
+    ).component;
+    const darkRules = flipsWithRules
+      .split('}')
+      .filter(rule => rule.includes('background-color: #123456'));
+    expect(darkRules.length).toBeGreaterThan(0);
+    // Every form of the dark side's rule, the unflipped one included, names
+    // the marked surface beside the dark one.
+    expect(
+      darkRules.every(rule =>
+        rule.includes(
+          ':is([data-astryx-media="dark"], [data-astryx-media="inverted"]',
+        ),
+      ),
+    ).toBe(true);
+    // A theme that colors the tooltip itself keeps its colors: a fill...
+    const ownFill = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-own-tooltip-fill',
+        tokens: KEEPS_SIDE,
+        components: {
+          tooltip: {base: {backgroundColor: '#f9bc43', color: '#183508'}},
+        },
+      }),
+    ).component;
+    expect(ownFill).not.toContain('[data-astryx-media="inverted"]');
+    // So does one that sets only the tooltip's text color, or a text role.
+    for (const base of [
+      {color: '#1d1d1f'},
+      {'--color-text-primary': 'currentColor'},
+    ] as Record<string, string>[]) {
+      const ownText = generateThemeCSS(
+        defineTheme({
+          name: 'inverted-own-tooltip-text',
+          tokens: KEEPS_SIDE,
+          components: {tooltip: {base}},
+        }),
+      ).component;
+      expect(ownText).not.toContain('[data-astryx-media="inverted"]');
+    }
+    // Where no side rule matches the marked surface, a color-mode block reaches
+    // inside it.
+    const ownWithBlock = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-own-tooltip-block',
+        tokens: KEEPS_SIDE,
+        components: {
+          tooltip: {base: {color: '#ffd166'}},
+          text: {base: {'@dark': {fontSize: '22px'}}},
+        },
+      }),
+    ).component;
+    expect(ownWithBlock).toContain(
+      ':where(:not(:scope [data-astryx-media]:not([data-astryx-media="inverted"]) *))',
+    );
+    expect(ownWithBlock).not.toContain(
+      ':where(:not(:scope [data-astryx-media] *))',
+    );
+    // A tooltip rule that colors nothing keeps the match.
+    const sizeOnly = generateThemeCSS(
+      defineTheme({
+        name: 'inverted-tooltip-size',
+        tokens: KEEPS_SIDE,
+        components: {tooltip: {base: {borderRadius: '4px'}}},
+      }),
+    ).component;
+    expect(sizeOnly).toContain('[data-astryx-media="inverted"]');
+  });
+
   it('draws a root color-mode block by the side a flipped surface takes on a dark page', () => {
     const css = generateThemeCSS(
       defineTheme({
@@ -3054,7 +3173,7 @@ describe('a media surface that flips with the page', () => {
     ).component;
     const rules = css.split('}').map(rule => rule.trim());
     const flipped =
-      ':scope[data-theme="dark"] [data-astryx-media-dark-page="light"] *';
+      ':scope[data-theme="dark"] :is([data-astryx-media-dark-page="light"], [data-astryx-media="inverted"]:where(:not([data-astryx-media="light"] *))) *';
     // Inside the flipped surface on a dark page the light block applies...
     expect(
       rules.some(
@@ -3214,8 +3333,14 @@ describe('Text size font sizes in later adaptation and media-surface blocks', ()
     return out;
   }
 
+  // Reads a side's own selectors.
   const supportingXsm = (css: string, media: string[], inDarkSurface = false) =>
-    textFontSize(css, {type: 'supporting', size: 'xsm', media, inDarkSurface});
+    textFontSize(stripInvertedAlias(css), {
+      type: 'supporting',
+      size: 'xsm',
+      media,
+      inDarkSurface,
+    });
 
   it("keeps an adaptation's size font size when a later adaptation restyles the type", () => {
     const css = generateThemeCSS(

@@ -2,7 +2,13 @@
 
 import {describe, it, expect, beforeAll} from 'vitest';
 import {defineTheme} from './defineTheme';
-import {generateOnMediaCSS} from './generateThemeRules';
+import {generateOnMediaCSS as generateOnMediaCSSWithInverted} from './generateThemeRules';
+import {stripInvertedAlias} from './__tests__/stripInvertedAlias';
+
+// These tests read each side's own selectors.
+const generateOnMediaCSS = (
+  ...args: Parameters<typeof generateOnMediaCSSWithInverted>
+) => stripInvertedAlias(generateOnMediaCSSWithInverted(...args));
 import {
   defaultOnDarkTokens,
   defaultOnLightTokens,
@@ -1275,5 +1281,28 @@ describe('generateOnMediaCSS overlapping rules on a card a dark page flips', () 
     for (const value of borders) {
       expect(value.trim()).not.toBe('light-dark(#123456, #456789)');
     }
+  });
+});
+
+describe('a primary control on a media surface', () => {
+  it("pairs its label with the side's accent: the other side's content colour", () => {
+    const css = generateOnMediaCSS(
+      defineTheme({
+        name: 'media-on-accent',
+        tokens: {'--color-on-dark': '#fafafa', '--color-on-light': '#121212'},
+      }),
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-accent']).toBe(
+      'var(--color-on-dark)',
+    );
+    expect(mediaDeclarations(css, 'dark')['--color-on-accent']).toBe(
+      'var(--color-on-light)',
+    );
+    expect(mediaDeclarations(css, 'light')['--color-accent']).toBe(
+      'var(--color-on-light)',
+    );
+    expect(mediaDeclarations(css, 'light')['--color-on-accent']).toBe(
+      'var(--color-on-dark)',
+    );
   });
 });

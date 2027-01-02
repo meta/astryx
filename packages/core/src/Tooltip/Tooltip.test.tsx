@@ -117,7 +117,9 @@ describe('Tooltip', () => {
         <button type="button">Trigger</button>
       </Tooltip>,
     );
-    const content = screen.getByText('Tooltip text');
+    const content = screen
+      .getByText('Tooltip text')
+      .closest<HTMLElement>('[data-astryx-media]')!;
     expect(getComputedStyle(content).maxWidth).toBe('300px');
   });
 
@@ -129,7 +131,9 @@ describe('Tooltip', () => {
           <button type="button">Trigger</button>
         </Tooltip>,
       );
-      const content = screen.getByText('Tooltip text');
+      const content = screen
+        .getByText('Tooltip text')
+        .closest<HTMLElement>('[data-astryx-media]')!;
       expect(content.getAttribute('style') ?? '').not.toContain('--x-maxWidth');
       expect(getComputedStyle(content).maxWidth).toBe('300px');
     },
@@ -170,7 +174,9 @@ describe('Tooltip', () => {
             <button type="button">Trigger</button>
           </Tooltip>,
         );
-        const content = screen.getByText('Tooltip text');
+        const content = screen
+          .getByText('Tooltip text')
+          .closest<HTMLElement>('[data-astryx-media]')!;
         expect(content.getAttribute('style') ?? '').not.toContain(
           '--x-maxWidth',
         );
@@ -1323,12 +1329,17 @@ describe('Tooltip layer mounts at its first show', () => {
               node.nodeType === Node.TEXT_NODE && node.textContent === text,
           ),
       );
+    // The layer's content holds its text in an inner wrapper.
+    const describer = (holder: Element | undefined) =>
+      holder?.closest('[data-astryx-media]') ?? holder;
     try {
       const {rerender} = render(<SaveField generation={0} />);
       const trigger = () => screen.getByRole('button', {name: 'Save'});
       // Before the first show: the hidden copy alone describes the trigger.
       expect(holders('Save changes')).toHaveLength(1);
-      expect(describedBy(trigger())).toBe(holders('Save changes')[0]);
+      expect(describedBy(trigger())).toBe(
+        describer(holders('Save changes')[0]),
+      );
       expect(describedBy(trigger())).toHaveAttribute('hidden');
       expect(trigger()).toHaveAccessibleDescription('Save changes');
 
@@ -1339,7 +1350,9 @@ describe('Tooltip layer mounts at its first show', () => {
         vi.advanceTimersByTime(0);
       });
       expect(holders('Save changes')).toHaveLength(1);
-      expect(describedBy(trigger())).toBe(holders('Save changes')[0]);
+      expect(describedBy(trigger())).toBe(
+        describer(holders('Save changes')[0]),
+      );
       expect(describedBy(trigger())?.closest('[role="tooltip"]')).not.toBe(
         null,
       );

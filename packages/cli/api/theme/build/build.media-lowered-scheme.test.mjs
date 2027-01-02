@@ -108,13 +108,22 @@ function selectorList(list) {
 }
 
 /**
+ * A side's rule also matches a surface marked `inverted`, as
+ * `:is([data-astryx-media="light"], [data-astryx-media="inverted"]…)`. Reads
+ * it as the side's own selector.
+ */
+const INVERTED_ALIAS =
+  /:is\((\[data-astryx-media="(?:dark|light)"\]),\s*\[data-astryx-media="inverted"\](?::where\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\)/g;
+
+/**
  * The theme root's token declarations and each media surface's, in order. A
  * surface's rules are those with a selector that starts with its own side
  * attribute, on its own or in a list: a minifier can join a band's rule with
  * another rule that holds the same declarations, such as its dark-page copy,
  * and the re-declarations both sides share are one rule for both.
  */
-function blocks(source) {
+function blocks(built) {
+  const source = built.replace(INVERTED_ALIAS, '$1');
   const root = source.match(/:scope\s*\{([^}]*--color-text-primary[^}]*)\}/);
   /** @type {Record<string, Record<string, string>>} */
   const surfaces = {dark: {}, light: {}};

@@ -481,6 +481,9 @@ function lineSpans(text, spans) {
 /** An Astryx media surface's side on the element a selector ends at. */
 const SURFACE_SIDE =
   /\[\s*data-astryx-media(?:-[\w-]+)?\s*=\s*["']?(light|dark)["']?\s*\]/i;
+/** A surface marked `inverted`, which a side's rule also matches. */
+const INVERTED_SURFACE =
+  /\[\s*data-astryx-media\s*=\s*["']?inverted["']?\s*\]/i;
 
 /** A list split at its top-level commas, or a selector at its combinators. */
 function splitTopLevel(text, separator) {
@@ -525,14 +528,36 @@ function isSurfaceSideArm(declaration, mode) {
   const selectors = splitTopLevel(prelude, /,/);
   return (
     selectors.length > 0 &&
-    selectors.every(selector => {
-      const compounds = splitTopLevel(selector.replace(/[>+~]/g, ' '), /\s/);
-      // Only the compound's own attributes count: one inside a functional
-      // pseudo-class (`:not(...)`, `:is(...)`) does not name the element.
-      const side = SURFACE_SIDE.exec(topLevelOnly(compounds.at(-1) ?? ''));
-      return side !== null && side[1].toLowerCase() === mode;
-    })
+    selectors.every(selector => endsAtSurfaceSide(selector, mode))
   );
+}
+
+/**
+ * Whether a selector ends at an element that names the surface's side. Only
+ * the compound's own attributes count: one inside `:not(...)` does not name
+ * the element. A compound that is `:is(...)` of that side's selector and the
+ * `inverted` surface it also matches names the side too.
+ */
+function endsAtSurfaceSide(selector, mode) {
+  const compounds = splitTopLevel(selector.replace(/[>+~]/g, ' '), /\s/);
+  const last = compounds.at(-1) ?? '';
+  const side = SURFACE_SIDE.exec(topLevelOnly(last));
+  if (side !== null) return side[1].toLowerCase() === mode;
+  const list = /^:is\((.*)\)$/s.exec(last.trim());
+  if (list === null) return false;
+  const parts = splitTopLevel(list[1], /,/);
+  const named = parts.filter(part => !isInvertedSurface(part));
+  return (
+    named.length > 0 &&
+    named.length < parts.length &&
+    named.every(part => endsAtSurfaceSide(part, mode))
+  );
+}
+
+/** Whether a selector ends at a surface marked `inverted`. */
+function isInvertedSurface(selector) {
+  const compounds = splitTopLevel(selector.replace(/[>+~]/g, ' '), /\s/);
+  return INVERTED_SURFACE.test(topLevelOnly(compounds.at(-1) ?? ''));
 }
 
 /**
