@@ -230,6 +230,7 @@
     "test": "jest -c jest.projects.cjs",
     "test:sharded": "node scripts/test-sharded.mjs",
     "check:source": "node --test scripts/format.test.mjs scripts/check-source-rules.test.mjs scripts/check-slice-in-loop.test.mjs scripts/check-rn-exports.test.mjs scripts/check-json-duplicate-keys.test.mjs scripts/check-js-motion.test.mjs scripts/check-motion-render.test.mjs scripts/check-app-imports.test.mjs && node scripts/check-source-rules.mjs && node scripts/check-js-motion.mjs && node scripts/check-motion-render.mjs && node scripts/check-app-imports.mjs && node scripts/check-shipped-names.mjs && node scripts/check-rn-exports.mjs && node scripts/check-json-duplicate-keys.mjs && node scripts/format.mjs --check",
+    "check:web-snapshots": "node --test --test-name-pattern=\"reviewed entry for its current types|exactly where neither core nor lab exports\" scripts/component-docs.test.mjs",
     "check:json-keys": "node --test scripts/check-json-duplicate-keys.test.mjs && node scripts/check-json-duplicate-keys.mjs",
     "template:gems": "node scripts/refresh-template-gemfile-lock.mjs",
     "template:gems:check": "node scripts/refresh-template-gemfile-lock.mjs --check",

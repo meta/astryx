@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Copyright (c) Meta Platforms, Inc. and affiliates.
 #
-# The React Native CI lane's steps: `js`, `ios` or `android`. Lint is the repository's own lint workflow. Run from the
-# repository root after `pnpm install`. No step starts a simulator, an
-# emulator or a device.
+# The React Native CI lane's steps: `js`, `ios` or `android`, and `web-snapshots` (the docs' check against core's and
+# lab's prop types and exports alone, for a core or lab change outside this package). Lint is the repository's own lint
+# workflow. Run from the repository root after `pnpm install`. No step starts a simulator, an emulator or a device.
 set -euo pipefail
 
 leg="${1:-}"
@@ -44,6 +44,9 @@ case "$leg" in
     rn platform:test:scripts
     rn platform:test:plugin
     pnpm -F @astryxdesign/react-native-expo run --if-present test
+    ;;
+  web-snapshots)
+    rn check:web-snapshots
     ;;
   ios)
     # The platform builds against the iOS 26 SDK (Xcode 26 or newer). On a runner whose default Xcode is older, the
@@ -90,7 +93,7 @@ case "$leg" in
     ASTRYX_JVM_APP="$dir" ASTRYX_JVM_REQUIRED=1 sh "$pkg/platform/scripts/android-jvm-tests.sh"
     ;;
   *)
-    echo "usage: react-native.sh js|ios|android" >&2
+    echo "usage: react-native.sh js|web-snapshots|ios|android" >&2
     exit 2
     ;;
 esac
