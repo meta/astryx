@@ -328,10 +328,9 @@ export function percent(value: unknown, locale: Locale): string | undefined {
  * string (ISO 8601, RFC 2822, …). Returns an invalid Date for anything else so
  * callers can pass the original value through unchanged.
  *
- * Date-only ISO strings (`YYYY-MM-DD`, and `YYYY-MM` for the first of that
- * month) are constructed at local midnight rather than the spec's UTC midnight,
- * so the calendar day survives local formatting in negative-offset timezones
- * (`"2024-01-05"` stays "Jan 5", not "Jan 4").
+ * A date-only ISO string (`YYYY-MM-DD`, or `YYYY-MM` for day 1) becomes local
+ * midnight, not UTC midnight. Then local formatting keeps its calendar day in a
+ * timezone behind UTC: `"2024-01-05"` stays "Jan 5", not "Jan 4".
  */
 function toDate(value: unknown): Date {
   if (value instanceof Date) {
