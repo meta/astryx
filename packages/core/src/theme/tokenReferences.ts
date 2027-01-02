@@ -145,11 +145,18 @@ export function resolveTokenReferences(
   raw: Readonly<Record<string, string>>,
   evaluate: (expr: string) => string = expr => expr,
 ): Record<string, string> {
-  const cache: Record<string, string> = {};
+  const cache = new Map<string, string>();
+  // A result that met a cycle depends on the chain that reached it, so it is
+  // not cached.
+  let cycleCount = 0;
 
   // `seen` tracks the reference chain, so a cycle resolves to the literal
   // reference instead of recursing forever.
   const substitute = (expr: string, seen: Set<string>): string => {
+    // The theme's CSS tokenizer (`substituteVarReferences`) reads `var()`
+    // exactly as CSS does, but every page loads this file, and the tokenizer
+    // would add about 2.3 KB gzip to each one. Token values do not hold the
+    // comments, `url()` or escaped names where the two readings differ.
     const start = expr.indexOf('var(');
     if (start === -1) {
       return expr;
@@ -167,8 +174,9 @@ export function resolveTokenReferences(
 
     let replacement: string;
     if (seen.has(name)) {
+      cycleCount++;
       replacement = expr.slice(start, closeIndex + 1);
-    } else if (name in raw) {
+    } else if (Object.hasOwn(raw, name)) {
       seen.add(name);
       replacement = reference(name, seen);
       seen.delete(name);
@@ -183,22 +191,27 @@ export function resolveTokenReferences(
   };
 
   const reference = (name: string, seen: Set<string>): string => {
-    if (name in cache) {
-      return cache[name];
+    const cached = cache.get(name);
+    if (cached !== undefined) {
+      return cached;
     }
     const value = raw[name];
     if (value === undefined) {
       return '';
     }
+    const cyclesBefore = cycleCount;
     const resolved = evaluate(
       value.includes('var(') ? substitute(value, seen) : value,
     );
-    cache[name] = resolved;
+    if (cycleCount === cyclesBefore) {
+      cache.set(name, resolved);
+    }
     return resolved;
   };
 
+  const result: Record<string, string> = {};
   for (const name of Object.keys(raw)) {
-    reference(name, new Set<string>());
+    result[name] = reference(name, new Set([name]));
   }
-  return cache;
+  return result;
 }

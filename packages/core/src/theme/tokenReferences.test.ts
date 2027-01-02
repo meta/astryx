@@ -7,7 +7,11 @@
  */
 
 import {describe, expect, it} from 'vitest';
-import {splitTopLevelComma, splitTopLevelWhitespace} from './tokenReferences';
+import {
+  resolveTokenReferences,
+  splitTopLevelComma,
+  splitTopLevelWhitespace,
+} from './tokenReferences';
 
 describe('splitTopLevelWhitespace', () => {
   it.each([
@@ -38,5 +42,67 @@ describe('splitTopLevelComma', () => {
   it('answers null when there is no top-level comma', () => {
     expect(splitTopLevelComma('rgba(0, 0, 0)')).toBeNull();
     expect(splitTopLevelComma('"a, b"')).toBeNull();
+  });
+});
+
+describe('resolveTokenReferences', () => {
+  it('does not duplicate prefixes on direct self-cycles', () => {
+    expect(resolveTokenReferences({'--a': '1px var(--a)'})).toEqual({
+      '--a': '1px var(--a)',
+    });
+  });
+
+  it('does not duplicate prefixes or poison cache on mutual cycles', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': '1px var(--b)',
+        '--b': '2px var(--a)',
+      }),
+    ).toEqual({
+      '--a': '1px 2px var(--a)',
+      '--b': '2px 1px var(--b)',
+    });
+  });
+
+  it('terminates cleanly on a lasso cycle', () => {
+    expect(
+      resolveTokenReferences({
+        '--entry': 'var(--a)',
+        '--a': 'var(--b)',
+        '--b': 'var(--a)',
+      }),
+    ).toEqual({
+      '--entry': 'var(--a)',
+      '--a': 'var(--a)',
+      '--b': 'var(--b)',
+    });
+  });
+
+  it('resolves diamond DAGs without false cycles', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': 'var(--b) var(--b)',
+        '--b': 'var(--c)',
+        '--c': 'red',
+      }),
+    ).toEqual({
+      '--a': 'red red',
+      '--b': 'red',
+      '--c': 'red',
+    });
+  });
+
+  it('ignores Object.prototype keys when resolving references', () => {
+    expect(
+      resolveTokenReferences({
+        '--a': 'var(toString, #000)',
+        '--b': 'var(constructor)',
+        '--c': 'var(__proto__, 4px)',
+      }),
+    ).toEqual({
+      '--a': '#000',
+      '--b': 'var(constructor)',
+      '--c': '4px',
+    });
   });
 });
