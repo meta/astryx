@@ -1,7 +1,8 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
+import * as stylex from '@stylexjs/stylex';
 import type {Meta, StoryObj} from '@storybook/react';
-import {useState, type CSSProperties} from 'react';
+import {Fragment, useState, type CSSProperties, type ReactNode} from 'react';
 import {
   IconNext,
   topoiconMonoSet,
@@ -9,9 +10,17 @@ import {
   type IconNextProps,
   type TopoiconGlyph,
 } from '@astryxdesign/lab';
+import {Badge} from '@astryxdesign/core/Badge';
+import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Heading} from '@astryxdesign/core/Heading';
+import {useMediaQuery} from '@astryxdesign/core/hooks';
+import {List, ListItem} from '@astryxdesign/core/List';
+import {SideNavItem} from '@astryxdesign/core/SideNav';
+import {Tab, TabList} from '@astryxdesign/core/TabList';
 import {Text} from '@astryxdesign/core/Text';
+import {Theme, defineTheme} from '@astryxdesign/core/theme';
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -45,6 +54,13 @@ const SHOWCASE = [
   'message-circle',
 ];
 
+const styles = stylex.create({
+  inText: {
+    display: 'inline-block',
+    verticalAlign: 'middle',
+  },
+});
+
 const grid: CSSProperties = {
   display: 'grid',
   gridTemplateColumns: 'repeat(auto-fill, minmax(88px, 1fr))',
@@ -73,7 +89,7 @@ function glyph(name: string): TopoiconGlyph {
 
 /** Every glyph in the gallery model. Change the controls to restyle all of them at once. */
 export const Gallery: Story = {
-  args: {variant: 'outline', weight: 500, size: 'lg', pixelGrid: 0},
+  args: {variant: 'outline', weight: 500, size: 'lg'},
   argTypes: {
     variant: {
       control: 'inline-radio',
@@ -81,7 +97,10 @@ export const Gallery: Story = {
     },
     weight: {control: 'inline-radio', options: WEIGHTS},
     size: {control: 'inline-radio', options: ['xsm', 'sm', 'md', 'lg']},
-    pixelGrid: {control: 'inline-radio', options: [0, 8, 10, 12, 16, 24]},
+    pixelGrid: {
+      control: 'inline-radio',
+      options: [undefined, 8, 10, 12, 16, 24],
+    },
   },
   render: args => (
     <div style={grid}>
@@ -325,6 +344,234 @@ export const ThemeSwitch: Story = {
           ))}
         </div>
       </VStack>
+    );
+  },
+};
+
+// The type scale makes a nested theme declare every text weight itself. Without
+// it, the text keeps the weights of the theme around it.
+const typography = {scale: {base: 14, ratio: 1.2}};
+
+const TEXT_THEMES = {
+  Light: defineTheme({
+    name: 'icon-weight-light',
+    typography,
+    tokens: {
+      '--font-weight-normal': '300',
+      '--font-weight-medium': '300',
+      '--font-weight-semibold': '400',
+      '--font-weight-bold': '500',
+    },
+  }),
+  Regular: defineTheme({name: 'icon-weight-regular', typography}),
+  Bold: defineTheme({
+    name: 'icon-weight-bold',
+    typography,
+    tokens: {
+      '--font-weight-normal': '600',
+      '--font-weight-medium': '700',
+      '--font-weight-semibold': '800',
+      '--font-weight-bold': '900',
+    },
+  }),
+};
+
+type TextThemeName = keyof typeof TEXT_THEMES;
+
+const TEXT_THEME_NAMES = Object.keys(TEXT_THEMES) as TextThemeName[];
+
+/** One row per component. An icon inside the text inherits its weight. An icon beside it names the text type. */
+const WEIGHT_ROWS: ReadonlyArray<{name: string; sample: ReactNode}> = [
+  {
+    name: 'Heading 1',
+    sample: (
+      <Heading level={1}>
+        <IconNext icon={glyph('house')} size="lg" xstyle={styles.inText} /> Home
+      </Heading>
+    ),
+  },
+  {
+    name: 'Heading 3',
+    sample: (
+      <Heading level={3}>
+        <IconNext icon={glyph('settings')} size="md" xstyle={styles.inText} />{' '}
+        Settings
+      </Heading>
+    ),
+  },
+  {
+    name: 'Text, large',
+    sample: (
+      <Text type="large">
+        <IconNext icon={glyph('calendar')} size="md" xstyle={styles.inText} />{' '}
+        Calendar
+      </Text>
+    ),
+  },
+  {
+    name: 'Text, label',
+    sample: (
+      <Text type="label">
+        <IconNext icon={glyph('mail')} size="sm" xstyle={styles.inText} /> Email
+        address
+      </Text>
+    ),
+  },
+  {
+    name: 'Text, body',
+    sample: (
+      <Text>
+        <IconNext
+          icon={glyph('message-circle')}
+          size="sm"
+          xstyle={styles.inText}
+        />{' '}
+        Messages
+      </Text>
+    ),
+  },
+  {
+    name: 'Beside the text, weight="label"',
+    sample: (
+      <HStack gap={2} vAlign="center">
+        <IconNext icon={glyph('mail')} weight="label" size="sm" />
+        <Text type="label">Email address</Text>
+      </HStack>
+    ),
+  },
+  {
+    name: 'Bold part of a sentence',
+    sample: (
+      <Text>
+        Send it{' '}
+        <b>
+          <IconNext icon={glyph('clock')} size="sm" xstyle={styles.inText} />{' '}
+          today
+        </b>
+      </Text>
+    ),
+  },
+  {
+    name: 'Text, supporting',
+    sample: (
+      <Text type="supporting">
+        <IconNext icon={glyph('lock')} size="xsm" xstyle={styles.inText} /> Only
+        you can see this
+      </Text>
+    ),
+  },
+  {
+    name: 'Button',
+    sample: (
+      <Button label="Search" icon={<IconNext icon={glyph('search')} />} />
+    ),
+  },
+  {
+    name: 'Tab (first selected)',
+    sample: (
+      <TabList value="home" onChange={() => {}}>
+        <Tab
+          value="home"
+          label="Home"
+          icon={<IconNext icon={glyph('house')} />}
+        />
+        <Tab
+          value="inbox"
+          label="Inbox"
+          icon={<IconNext icon={glyph('mail')} />}
+        />
+      </TabList>
+    ),
+  },
+  {
+    name: 'SideNavItem (first selected)',
+    sample: (
+      <VStack gap={1}>
+        <SideNavItem
+          label="Calendar"
+          isSelected
+          icon={<IconNext icon={glyph('calendar')} />}
+        />
+        <SideNavItem
+          label="Settings"
+          icon={<IconNext icon={glyph('settings')} />}
+        />
+      </VStack>
+    ),
+  },
+  {
+    name: 'ListItem',
+    sample: (
+      <List>
+        <ListItem
+          label="Notifications"
+          startContent={<IconNext icon={glyph('bell')} />}
+        />
+      </List>
+    ),
+  },
+  {
+    name: 'Badge',
+    sample: (
+      <Badge
+        label="Private"
+        icon={<IconNext icon={glyph('lock')} size="xsm" />}
+      />
+    ),
+  },
+  {
+    name: 'Banner',
+    sample: (
+      <Banner
+        status="info"
+        title="New message"
+        icon={<IconNext icon={glyph('message-circle')} weight="large" />}
+      />
+    ),
+  },
+];
+
+/** The same components in a light, a regular and a bold theme. The theme sets the font weights, and CSS gives them to the icons. */
+export const ThemeFontWeight: Story = {
+  render: function ThemeFontWeightStory() {
+    const isNarrow = useMediaQuery('(max-width: 800px)');
+    return (
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: isNarrow
+            ? '64px minmax(0, 1fr)'
+            : '140px repeat(3, minmax(0, 1fr))',
+          gap: '20px 24px',
+          alignItems: 'center',
+          maxWidth: 1040,
+        }}>
+        {!isNarrow && (
+          <>
+            <span />
+            {TEXT_THEME_NAMES.map(theme => (
+              <Text key={theme} type="label">
+                {theme}
+              </Text>
+            ))}
+          </>
+        )}
+        {WEIGHT_ROWS.map(({name, sample}) => (
+          <Fragment key={name}>
+            <div style={isNarrow ? {gridColumn: '1 / -1'} : undefined}>
+              <Text type={isNarrow ? 'label' : 'supporting'}>{name}</Text>
+            </div>
+            {TEXT_THEME_NAMES.map(theme => (
+              <Fragment key={theme}>
+                {isNarrow && <Text type="supporting">{theme}</Text>}
+                <Theme theme={TEXT_THEMES[theme]}>
+                  <div data-testid={`${name} | ${theme}`}>{sample}</div>
+                </Theme>
+              </Fragment>
+            ))}
+          </Fragment>
+        ))}
+      </div>
     );
   },
 };

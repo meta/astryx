@@ -4,21 +4,21 @@
  * @file renderer.ts
  * @input One icon of a decoded model, plus variant, weight, size,
  *   transform and colours
- * @output Exports renderIcon, resolveMaster and the stage internals
+ * @output Exports renderIcon, its stages and resolveMaster
  * @position Internal to Lab; the single render path of topoicon
  *
- * renderIcon treats weight and size as data transforms, in this order:
- * select the master, offset for weight, drop features that die at
- * the size, apply the matrix, grow the live area, contain, then emit SVG.
+ * renderIcon runs its stages in order. selectGlyph picks the master. drawGlyph
+ * offsets for weight, drops features that die at the size and applies the
+ * matrix. fitGlyph grows the live area and contains. emit.ts writes the SVG.
  */
 
 import {
   DEFAULT_INK,
-  DEFAULT_SECONDARY,
   DEFAULT_WASH,
   DEFAULT_WASH_OPACITY,
   type WashGeometry,
-  emitPaths,
+  emitInk,
+  emitWash,
   normalizeWashGeometry,
   svgOpen,
 } from './emit';
@@ -397,7 +397,7 @@ export interface LiveArea {
 }
 
 function liveAreaMatrix(
-  master: RenderMaster,
+  b: Bounds,
   size: number,
   mode: LiveAreaMode,
   margin: number,
@@ -406,7 +406,6 @@ function liveAreaMatrix(
   if (f <= 1) {
     return {matrix: null, factor: 1};
   }
-  const b = masterBounds(master);
   const room = 24 - 2 * margin;
   const w = Math.max(b[2] - b[0], 1e-9);
   const h = Math.max(b[3] - b[1], 1e-9);
@@ -438,13 +437,12 @@ export interface Containment {
  * when it fits, else scale it about its centre. Below 24px, or with
  * `pixelSnap`, it also aligns the outer edges with the pixel grid.
  */
-export function containMaster(
-  master: RenderMaster,
+export function containBounds(
+  b: Bounds,
   size: number,
   margin: number,
   pixelSnap?: boolean,
 ): Containment {
-  const b = masterBounds(master);
   const px = 24 / size;
   // At 24px the grid is the drawn masters' own grid: snap only on request.
   const snapOn = pixelSnap === undefined ? size < 24 : !!pixelSnap;
@@ -521,8 +519,8 @@ export interface RenderResult {
   /** Set when an exact master rendered its stored paths. */
   exact?: boolean;
   bounds?: Bounds | null;
-  containment?: Containment | null;
   liveArea?: LiveArea | null;
+  containment?: Containment | null;
   /** Every fallback, clamp and death that was not applied. */
   warnings: string[];
   variant: string;
@@ -540,90 +538,35 @@ export interface RenderResult {
   holes: number;
 }
 
-function exactResult(
-  master: SourceMaster & {exact: ExactPath[]},
-  size: number,
-  opts: RenderOptions,
-  warnings: string[],
-  variant: string,
-  requestedVariant: string,
-  weight: number,
-): RenderResult {
-  let paths = exactPaths(master.exact, opts.colors);
-  const m = opts.transform;
-  if (m) {
-    checkMatrix(m);
-    paths = '<g transform="matrix(' + m.join(' ') + ')">' + paths + '</g>';
-  }
-  return {
-    svg:
-      svgOpen(size, opts, (master.axes && master.axes.size) || GRID) +
-      paths +
-      '</svg>',
-    exact: true,
-    warnings,
-    variant,
-    requestedVariant,
-    size,
-    weight,
-    delta: 0,
-    deltaRequested: 0,
-    deltaCapped: false,
-    capReason: null,
-    deadFeatures: [],
-    surfaces: master.surfaces.length,
-    holes: holeCount(master),
-  };
-}
-
-function holeCount(master: Pick<RenderMaster, 'surfaces'>): number {
-  let n = 0;
-  for (const s of master.surfaces) {
-    n += s.holes.length;
-  }
-  return n;
+/** The artwork a variant draws, before any stage. */
+export interface GlyphSource {
+  /** The variant that draws. An unknown variant draws the outline. */
+  variant: string;
+  master: SourceMaster;
+  /** The wash of a duotone variant. */
+  coloring: SourceColoring | null;
+  warnings: string[];
 }
 
 /**
- * Renders one icon to an SVG string.
- *
- * A master without critical values gets no weight or size transform: the
- * full master renders, and the matrix still applies.
- * @throws {TypeError} for an invalid size, weight or icon
- * @throws {RangeError} for a degenerate transform matrix
+ * Picks the master, and for duotone the coloring, that a variant draws.
+ * @throws {TypeError} for an invalid icon
  * @throws {Error} when the icon has no usable master
  */
-export function renderIcon(opts: RenderOptions): RenderResult {
-  const warnings: string[] = [];
-  let variant = opts.variant || 'outline';
-  const size: unknown = opts.size === undefined ? GRID : opts.size;
-  const weight: unknown = opts.weight === undefined ? 0 : opts.weight;
-  if (typeof size !== 'number' || !isFinite(size) || size <= 0) {
-    throw new TypeError('size must be a positive finite number of px');
-  }
-  if (typeof weight !== 'number' || !isFinite(weight)) {
-    throw new TypeError('weight must be a finite number (SVG units)');
-  }
-  const colors = opts.colors || {};
-  const ink = colors.ink || DEFAULT_INK;
-  const wash = colors.wash || DEFAULT_WASH;
-  const washOpacity =
-    colors.washOpacity === undefined
-      ? DEFAULT_WASH_OPACITY
-      : colors.washOpacity;
-
-  const icon: unknown = opts.icon;
+export function selectGlyph(
+  icon: SourceIcon,
+  requestedVariant: string,
+): GlyphSource {
   if (!icon || typeof icon !== 'object') {
     throw new TypeError("icon is required: one icon's data from the model");
   }
-  const variants: unknown = variantsOf(icon as SourceIcon);
+  const variants: unknown = variantsOf(icon);
   if (!variants || typeof variants !== 'object') {
     throw new TypeError('icon has no variants map');
   }
   const variantMap = variants as Readonly<Record<string, SourceVariant>>;
-
-  // (a) Select the master or coloring.
-  const requestedVariant = variant;
+  const warnings: string[] = [];
+  let variant = requestedVariant;
   let coloring: SourceColoring | null = null;
   let source: SourceVariant | undefined = variantMap[variant];
   if (!source) {
@@ -650,31 +593,47 @@ export function renderIcon(opts: RenderOptions): RenderResult {
   if (!isMasterVariant(source)) {
     throw new Error('icon has no usable outline master to render');
   }
+  return {variant, master: source, coloring, warnings};
+}
 
-  // (a') A master stored exactly renders its source paths unchanged at its
-  // own coordinate: no weight change, its own size.
-  if (!coloring && source.exact && source.exact.length) {
-    const exactSource = source as SourceMaster & {exact: ExactPath[]};
-    const ownSize =
-      !source.axes || !source.axes.size || source.axes.size === size;
-    const canGenerate = source.surfaces.length > 0;
-    if ((weight === 0 && ownSize) || !canGenerate) {
-      if (!canGenerate && (weight !== 0 || !ownSize)) {
-        warnings.push(
-          'master has exact data but no topology; rendered unchanged (resolve the request to an anchor master to generate)',
-        );
-      }
-      return exactResult(
-        exactSource,
-        size,
-        opts,
-        warnings,
-        variant,
-        requestedVariant,
-        weight,
-      );
-    }
-  }
+/** How {@link drawGlyph} draws a source. */
+export type DrawOptions = Pick<
+  RenderOptions,
+  | 'weight'
+  | 'size'
+  | 'smallSizeTopology'
+  | 'minFeaturePx'
+  | 'transform'
+  | 'protectDots'
+  | 'filledRule'
+>;
+
+/** A glyph drawn at a weight and size, before it is fitted in the frame. */
+export interface GlyphDrawing {
+  master: RenderMaster;
+  washLoops: Loop[];
+  /** The offset delta that was applied, in units. */
+  delta: number;
+  deltaRequested: number;
+  deltaCapped: boolean;
+  capReason: string | null;
+  deadFeatures: Death[];
+  keptParts: Death[];
+  warnings: string[];
+}
+
+/**
+ * Applies the weight, the small-size topology and the caller's matrix to a
+ * source. A master without critical values keeps its weight and its parts.
+ * @throws {TypeError} for an invalid size or weight
+ * @throws {RangeError} for a degenerate transform matrix
+ */
+export function drawGlyph(
+  {variant, master: source, coloring}: GlyphSource,
+  opts: DrawOptions,
+): GlyphDrawing {
+  const {size, weight} = checkRequest(opts);
+  const warnings: string[] = [];
   // No stage changes a loop in place, so the master can share the glyph's loops.
   let master: RenderMaster = {
     surfaces: source.surfaces,
@@ -863,40 +822,209 @@ export function renderIcon(opts: RenderOptions): RenderResult {
     }
   }
 
-  // (d1) Small-size live area: below 24px drawn small masters remove padding
-  // and grow the drawing. The aspect stays; containment then clamps the long axis.
-  let liveArea: LiveArea | null = null;
-  if (size < GRID && opts.liveArea !== false && master.surfaces.length) {
-    const live = liveAreaMatrix(
-      master,
-      size,
-      opts.liveArea || 'uniform',
-      opts.safeMargin || 0,
-    );
-    liveArea = live;
-    const m = live.matrix;
-    if (m) {
-      master = applyMatrix(master, m);
-      washLoops = washLoops.map(l => applyMatrixToLoop(l, m));
+  return {
+    master,
+    washLoops: coloring ? washLoops : [],
+    delta,
+    deltaRequested,
+    deltaCapped,
+    capReason,
+    deadFeatures,
+    keptParts,
+    warnings,
+  };
+}
+
+function checkRequest(opts: Pick<RenderOptions, 'size' | 'weight'>): {
+  size: number;
+  weight: number;
+} {
+  const {size = GRID, weight = 0} = opts;
+  if (typeof size !== 'number' || !isFinite(size) || size <= 0) {
+    throw new TypeError('size must be a positive finite number of px');
+  }
+  if (typeof weight !== 'number' || !isFinite(weight)) {
+    throw new TypeError('weight must be a finite number (SVG units)');
+  }
+  return {size, weight};
+}
+
+/**
+ * Where a drawing goes in the frame: the live area applies first. The two
+ * matrices stay apart, because one product rounds some points differently.
+ */
+export interface GlyphFit {
+  liveArea: LiveArea | null;
+  containment: Containment | null;
+}
+
+/**
+ * Fits drawn ink in the frame: below 24px it grows into the padding, and it
+ * then moves or shrinks to stay inside.
+ */
+export function fitGlyph(
+  bounds: Bounds,
+  size: number,
+  opts: Pick<
+    RenderOptions,
+    'liveArea' | 'containment' | 'safeMargin' | 'pixelSnap'
+  > = {},
+): GlyphFit {
+  const margin = opts.safeMargin || 0;
+  const liveArea =
+    size < GRID && opts.liveArea !== false
+      ? liveAreaMatrix(bounds, size, opts.liveArea || 'uniform', margin)
+      : null;
+  const grown = liveArea?.matrix ?? null;
+  const containment =
+    opts.containment === false
+      ? null
+      : containBounds(
+          grown ? moveBounds(bounds, grown) : bounds,
+          size,
+          margin,
+          opts.pixelSnap,
+        );
+  return {liveArea, containment};
+}
+
+/** The bounds after a matrix that only scales and moves. */
+function moveBounds(b: Bounds, m: readonly number[]): Bounds {
+  return [
+    m[0] * b[0] + m[4],
+    m[3] * b[1] + m[5],
+    m[0] * b[2] + m[4],
+    m[3] * b[3] + m[5],
+  ];
+}
+
+/** The whole move of a fit as one matrix, or null when nothing moves. */
+export function fitMatrix({liveArea, containment}: GlyphFit): number[] | null {
+  const grow = liveArea?.matrix ?? null;
+  const contain = containment?.matrix ?? null;
+  return grow && contain ? composeMatrix(contain, grow) : (contain ?? grow);
+}
+
+/** The matrix that applies `b`, then `a`; both only scale and move. */
+function composeMatrix(a: readonly number[], b: readonly number[]): number[] {
+  return [
+    a[0] * b[0],
+    0,
+    0,
+    a[3] * b[3],
+    a[0] * b[4] + a[4],
+    a[3] * b[5] + a[5],
+  ];
+}
+
+function exactResult(
+  master: SourceMaster & {exact: ExactPath[]},
+  size: number,
+  opts: RenderOptions,
+  warnings: string[],
+  variant: string,
+  requestedVariant: string,
+  weight: number,
+): RenderResult {
+  let paths = exactPaths(master.exact, opts.colors);
+  const m = opts.transform;
+  if (m) {
+    checkMatrix(m);
+    paths = '<g transform="matrix(' + m.join(' ') + ')">' + paths + '</g>';
+  }
+  return {
+    svg:
+      svgOpen(size, opts, (master.axes && master.axes.size) || GRID) +
+      paths +
+      '</svg>',
+    exact: true,
+    warnings,
+    variant,
+    requestedVariant,
+    size,
+    weight,
+    delta: 0,
+    deltaRequested: 0,
+    deltaCapped: false,
+    capReason: null,
+    deadFeatures: [],
+    surfaces: master.surfaces.length,
+    holes: holeCount(master),
+  };
+}
+
+function holeCount(master: Pick<RenderMaster, 'surfaces'>): number {
+  let n = 0;
+  for (const s of master.surfaces) {
+    n += s.holes.length;
+  }
+  return n;
+}
+
+/**
+ * Renders one icon to an SVG string.
+ *
+ * A master without critical values gets no weight or size transform: the
+ * full master renders, and the matrix still applies.
+ * @throws {TypeError} for an invalid size, weight or icon
+ * @throws {RangeError} for a degenerate transform matrix
+ * @throws {Error} when the icon has no usable master
+ */
+export function renderIcon(opts: RenderOptions): RenderResult {
+  const {size, weight} = checkRequest(opts);
+  const requestedVariant = opts.variant || 'outline';
+  const glyph = selectGlyph(opts.icon, requestedVariant);
+  const {variant, master: source, coloring} = glyph;
+  const warnings = [...glyph.warnings];
+
+  // A master stored exactly renders its source paths unchanged at its
+  // own coordinate: no weight change, its own size.
+  if (!coloring && source.exact && source.exact.length) {
+    const exactSource = source as SourceMaster & {exact: ExactPath[]};
+    const ownSize =
+      !source.axes || !source.axes.size || source.axes.size === size;
+    const canGenerate = source.surfaces.length > 0;
+    if ((weight === 0 && ownSize) || !canGenerate) {
+      if (!canGenerate && (weight !== 0 || !ownSize)) {
+        warnings.push(
+          'master has exact data but no topology; rendered unchanged (resolve the request to an anchor master to generate)',
+        );
+      }
+      return exactResult(
+        exactSource,
+        size,
+        opts,
+        warnings,
+        variant,
+        requestedVariant,
+        weight,
+      );
     }
   }
 
-  // (d2) Containment and pixel precision: always the last geometric stage.
-  let contained: Containment | null = null;
-  if (opts.containment !== false && master.surfaces.length) {
-    const c = containMaster(master, size, opts.safeMargin || 0, opts.pixelSnap);
-    contained = c;
-    const m = c.matrix;
-    if (m) {
-      master = applyMatrix(master, m);
-      washLoops = washLoops.map(l => applyMatrixToLoop(l, m));
-    }
-    if (c.flag) {
-      warnings.push(c.flag);
+  const {
+    master: drawn,
+    washLoops: drawnWash,
+    warnings: drawWarnings,
+    ...drawing
+  } = drawGlyph(glyph, opts);
+  warnings.push(...drawWarnings);
+
+  let master = drawn;
+  let washLoops = drawnWash;
+  const fit = drawn.surfaces.length
+    ? fitGlyph(masterBounds(drawn), size, opts)
+    : {liveArea: null, containment: null};
+  for (const stage of [fit.liveArea, fit.containment]) {
+    const matrix = stage?.matrix;
+    if (matrix) {
+      master = applyMatrix(master, matrix);
+      washLoops = washLoops.map(l => applyMatrixToLoop(l, matrix));
     }
   }
-
-  // (e) Emit.
+  if (fit.containment?.flag) {
+    warnings.push(fit.containment.flag);
+  }
   if (!master.surfaces.length) {
     warnings.push(
       'no surfaces left after opsz at size ' +
@@ -904,33 +1032,21 @@ export function renderIcon(opts: RenderOptions): RenderResult {
         'px; emitting an empty icon',
     );
   }
-  const secondary = colors.secondary || DEFAULT_SECONDARY;
-  const inner = emitPaths(
-    master,
-    ink,
-    wash,
-    washOpacity,
-    variant === 'duotone' ? washLoops : [],
-    secondary,
-  );
-  const svg = svgOpen(size, opts) + inner + '</svg>';
 
   return {
-    svg,
+    svg:
+      svgOpen(size, opts) +
+      emitWash(washLoops, opts.colors) +
+      emitInk(master.surfaces, opts.colors) +
+      '</svg>',
     bounds: master.surfaces.length ? masterBounds(master) : null,
-    containment: contained,
-    liveArea,
+    ...fit,
     warnings,
     variant,
     requestedVariant,
     size,
     weight,
-    delta,
-    deltaRequested,
-    deltaCapped,
-    capReason,
-    deadFeatures,
-    keptParts,
+    ...drawing,
     surfaces: master.surfaces.length,
     holes: holeCount(master),
   };

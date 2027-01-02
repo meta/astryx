@@ -9,7 +9,7 @@
 
 import {describe, expect, it} from 'vitest';
 
-import {applyMatrix, containMaster, masterBounds, renderIcon} from './renderer';
+import {applyMatrix, containBounds, masterBounds, renderIcon} from './renderer';
 import {V3, fixtureBytes, masterOf} from '../__tests__/harness';
 
 const M = V3.decodeModel(V3.parse(fixtureBytes('lucide-tests.bin')), {
@@ -97,9 +97,9 @@ describe('containment', () => {
 
   it('leaves a glyph inside the frame unchanged at 24px, moves or scales one that overflows, and flags a large shrink', () => {
     const bell = masterOf(M.icons.bell);
-    expect(containMaster(bell, 24, 0).matrix).toBeNull();
+    expect(containBounds(masterBounds(bell), 24, 0).matrix).toBeNull();
     const big = applyMatrix(bell, [1.4, 0, 0, 1.4, -4.8, -4.8]);
-    const c = containMaster(big, 24, 0);
+    const c = containBounds(masterBounds(big), 24, 0);
     expect(c.matrix && c.scale < 1).toBeTruthy();
     const placed = applyMatrix(big, c.matrix || []);
     for (const v of masterBounds(placed)) {
