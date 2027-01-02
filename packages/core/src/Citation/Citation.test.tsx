@@ -129,36 +129,77 @@ describe('Citation', () => {
       'data-owner': 'citation-consumer',
       'data-testid': 'citation',
     } as const;
-    const {rerender} = render(
-      <Citation source={source} number={1} {...rootProps} />,
-    );
+    for (const variant of ['label', 'number'] as const) {
+      const {rerender, unmount} = render(
+        <Citation
+          source={source}
+          number={1}
+          variant={variant}
+          {...rootProps}
+        />,
+      );
 
+      let el = screen.getByTestId('citation');
+      expect(el.tagName).toBe('A');
+      expect(ref.current).toBe(el);
+      expect(el).toHaveAttribute('role', 'button');
+      expect(el).toHaveAccessibleName('Caller label');
+      expect(el).toHaveClass('consumer-class');
+      expect(el).toHaveStyle({opacity: 0.5});
+      expect(el).toHaveAttribute('data-owner', 'citation-consumer');
+      for (const cls of atomicClasses(probe.consumerOverride)) {
+        expect(el.classList.contains(cls)).toBe(true);
+      }
+
+      rerender(
+        <Citation
+          source={{title: 'No link'}}
+          number={1}
+          variant={variant}
+          {...rootProps}
+        />,
+      );
+      el = screen.getByTestId('citation');
+      expect(el.tagName).toBe('SPAN');
+      expect(ref.current).toBe(el);
+      expect(el).toHaveAttribute('role', 'button');
+      expect(el).toHaveAccessibleName('Caller label');
+      expect(el).toHaveClass('consumer-class');
+      expect(el).toHaveStyle({opacity: 0.5});
+      expect(el).toHaveAttribute('data-owner', 'citation-consumer');
+      for (const cls of atomicClasses(probe.consumerOverride)) {
+        expect(el.classList.contains(cls)).toBe(true);
+      }
+      unmount();
+    }
+  });
+
+  it('keeps the default role and translated name for an empty role or aria-label', () => {
+    const {rerender} = render(
+      <Citation
+        source={source}
+        number={1}
+        role=""
+        aria-label=""
+        data-testid="citation"
+      />,
+    );
     let el = screen.getByTestId('citation');
-    expect(el.tagName).toBe('A');
-    expect(ref.current).toBe(el);
     expect(el).toHaveAttribute('role', 'doc-noteref');
     expect(el).toHaveAccessibleName('Citation 1: Example Source');
-    expect(el).toHaveClass('consumer-class');
-    expect(el).toHaveStyle({opacity: 0.5});
-    expect(el).toHaveAttribute('data-owner', 'citation-consumer');
-    for (const cls of atomicClasses(probe.consumerOverride)) {
-      expect(el.classList.contains(cls)).toBe(true);
-    }
 
     rerender(
-      <Citation source={{title: 'No link'}} number={1} {...rootProps} />,
+      <Citation
+        source={{title: 'No link'}}
+        number={1}
+        role=""
+        aria-label=""
+        data-testid="citation"
+      />,
     );
     el = screen.getByTestId('citation');
-    expect(el.tagName).toBe('SPAN');
-    expect(ref.current).toBe(el);
     expect(el).toHaveAttribute('role', 'group');
     expect(el).toHaveAccessibleName('Citation 1: No link');
-    expect(el).toHaveClass('consumer-class');
-    expect(el).toHaveStyle({opacity: 0.5});
-    expect(el).toHaveAttribute('data-owner', 'citation-consumer');
-    for (const cls of atomicClasses(probe.consumerOverride)) {
-      expect(el.classList.contains(cls)).toBe(true);
-    }
   });
 
   it('renders astryx-* class names for theme targeting', () => {
