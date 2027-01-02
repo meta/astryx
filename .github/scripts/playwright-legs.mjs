@@ -604,30 +604,32 @@ function option(args, name) {
 function list({config, project}, out, extra) {
   // The report goes to a file: a spec's own logging can share stdout.
   const reportFile = `${out}.list.json`;
-  execFileSync(
-    'pnpm',
-    [
-      'exec',
-      'playwright',
-      'test',
-      '--config',
-      config,
-      ...(project ? ['--project', project] : []),
-      '--list',
-      '--reporter=json',
-      // Playwright exits 1 when nothing matches; `plan` explains that case.
-      '--pass-with-no-tests',
-      ...extra,
-    ],
-    {
-      cwd: ROOT,
-      env: {
-        ...process.env,
-        PLAYWRIGHT_JSON_OUTPUT_FILE: path.resolve(reportFile),
-      },
-      stdio: ['ignore', 'ignore', 'inherit'],
+  const args = [
+    'exec',
+    'playwright',
+    'test',
+    '--config',
+    config,
+    ...(project ? ['--project', project] : []),
+    '--list',
+    '--reporter=json',
+    // Playwright exits 1 when nothing matches; `plan` explains that case.
+    '--pass-with-no-tests',
+    ...extra,
+  ];
+  // On Windows, pnpm is a `pnpm.cmd` batch file, which needs cmd.exe to start.
+  const [file, fileArgs] =
+    process.platform === 'win32'
+      ? ['cmd.exe', ['/d', '/s', '/c', 'pnpm', ...args]]
+      : ['pnpm', args];
+  execFileSync(file, fileArgs, {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      PLAYWRIGHT_JSON_OUTPUT_FILE: path.resolve(reportFile),
     },
-  );
+    stdio: ['ignore', 'ignore', 'inherit'],
+  });
   const report = JSON.parse(fs.readFileSync(reportFile, 'utf8'));
   fs.rmSync(reportFile, {force: true});
   return listedFiles(report);
