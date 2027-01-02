@@ -1,7 +1,7 @@
 // Copyright (c) Meta Platforms, Inc. and affiliates.
 
 import type {CalendarSystem, Locale} from '@astryxdesign/core/i18n';
-import {describe, expect, expectTypeOf, it} from 'vitest';
+import {afterEach, describe, expect, expectTypeOf, it, vi} from 'vitest';
 import {
   compactNumber,
   currency,
@@ -141,6 +141,108 @@ describe('chart formatters', () => {
     expect(shortDate('not-a-date', 'en-US')).toBe('not-a-date');
     expect(monthYear('not-a-date', 'en-US')).toBe('not-a-date');
   });
+});
+
+describe('chart date formatters across process timezones', () => {
+  const ORIGINAL_TZ = process.env.TZ;
+
+  afterEach(() => {
+    if (ORIGINAL_TZ === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = ORIGINAL_TZ;
+    }
+    vi.resetModules();
+  });
+
+  /**
+   * A fresh load of the formatters with the process in `zone`, checked by an
+   * offset. Each cached `Intl` formatter keeps the timezone of its load, so a
+   * copy loaded in another zone hides a date that the parse moved.
+   */
+  async function formattersIn(
+    zone: string,
+    januaryOffsetMinutes: number,
+  ): Promise<{monthYear: typeof monthYear; shortDate: typeof shortDate}> {
+    process.env.TZ = zone;
+    // Node resets its timezone cache when TZ changes. Check it took effect.
+    expect(new Date('2024-01-15T12:00:00Z').getTimezoneOffset()).toBe(
+      januaryOffsetMinutes,
+    );
+    vi.resetModules();
+    return import('./formatters');
+  }
+
+  const zones = [
+    ['America/Los_Angeles', 480],
+    ['UTC', 0],
+    ['Asia/Tokyo', -540],
+    ['Pacific/Kiritimati', -840],
+  ] as const;
+
+  const monthNames = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  it.each(zones)(
+    'reads a YYYY-MM string as the first of that month in %s',
+    async (zone, offset) => {
+      const {monthYear, shortDate} = await formattersIn(zone, offset);
+      for (const [index, name] of monthNames.entries()) {
+        const value = `2024-${String(index + 1).padStart(2, '0')}`;
+        expect(monthYear(value, 'en-US')).toBe(`${name} 2024`);
+        expect(shortDate(value, 'en-US')).toBe(`${name} 1`);
+      }
+    },
+  );
+
+  it.each(zones)(
+    'reads a YYYY-MM-DD string as that calendar day in %s',
+    async (zone, offset) => {
+      const {monthYear, shortDate} = await formattersIn(zone, offset);
+      expect(monthYear('2024-01-05', 'en-US')).toBe('Jan 2024');
+      expect(shortDate('2024-01-05', 'en-US')).toBe('Jan 5');
+    },
+  );
+
+  it.each(zones)(
+    'keeps a number, a numeric string and a datetime on the same instant in %s',
+    async (zone, offset) => {
+      const {monthYear, shortDate} = await formattersIn(zone, offset);
+      const instant = Date.UTC(2024, 2, 1);
+      for (const format of [monthYear, shortDate]) {
+        expect(format('2024', 'en-US')).toBe(format(2024, 'en-US'));
+        expect(format(instant, 'en-US')).toBe(
+          format(new Date(instant), 'en-US'),
+        );
+        expect(format('2024-03-01T00:00:00Z', 'en-US')).toBe(
+          format(new Date(instant), 'en-US'),
+        );
+      }
+    },
+  );
+
+  it.each(zones)(
+    'passes a month or a day outside the calendar through in %s',
+    async (zone, offset) => {
+      const {monthYear, shortDate} = await formattersIn(zone, offset);
+      for (const value of ['2024-00', '2024-13', '2024-02-30']) {
+        expect(monthYear(value, 'en-US')).toBe(value);
+        expect(shortDate(value, 'en-US')).toBe(value);
+      }
+    },
+  );
 });
 
 describe('chart formatters as chart value formats', () => {
