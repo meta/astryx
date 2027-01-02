@@ -13,8 +13,10 @@
  */
 
 import {readFileSync} from 'node:fs';
+import {useState, type ChangeEvent} from 'react';
+import {flushSync} from 'react-dom';
 import {describe, it, expect, vi, beforeEach, afterEach} from 'vitest';
-import {render, screen, fireEvent, waitFor} from '@testing-library/react';
+import {act, render, screen, fireEvent, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
   hasPressedArm,
@@ -436,6 +438,119 @@ describe('CheckboxInput', () => {
       expect(checkbox.indeterminate).toBe(true);
     }
     expect(checkbox).not.toHaveAttribute('aria-checked');
+  });
+
+  it('keeps native indeterminate state when activated with no handler', async () => {
+    const user = userEvent.setup();
+    render(<CheckboxInput label="Select all" value="indeterminate" />);
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+    expect(checkbox.indeterminate).toBe(true);
+
+    await user.click(checkbox);
+    expect(checkbox.indeterminate).toBe(true);
+    expect(checkbox).not.toBeChecked();
+
+    await user.keyboard(' ');
+    expect(checkbox.indeterminate).toBe(true);
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it('keeps native indeterminate state when onChange keeps value mixed', async () => {
+    const user = userEvent.setup();
+    const observedDuringChange: boolean[] = [];
+    const onChange = vi.fn(
+      (_checked: boolean, e: ChangeEvent<HTMLInputElement>) => {
+        observedDuringChange.push(e.target.indeterminate);
+      },
+    );
+    render(
+      <CheckboxInput
+        label="Select all"
+        value="indeterminate"
+        onChange={onChange}
+      />,
+    );
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+
+    await user.click(checkbox);
+    expect(onChange).toHaveBeenCalledWith(true, expect.any(Object));
+    expect(observedDuringChange).toEqual([false]);
+    expect(checkbox.indeterminate).toBe(true);
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it('clears native indeterminate state when onChange transitions to checked', async () => {
+    const user = userEvent.setup();
+    function Controlled() {
+      const [val, setVal] = useState<boolean | 'indeterminate'>(
+        'indeterminate',
+      );
+      return <CheckboxInput label="Select all" value={val} onChange={setVal} />;
+    }
+    render(<Controlled />);
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+    expect(checkbox.indeterminate).toBe(true);
+
+    await user.click(checkbox);
+    expect(checkbox.indeterminate).toBe(false);
+    expect(checkbox).toBeChecked();
+  });
+
+  it('clears native indeterminate state when onChange updates value inside flushSync', async () => {
+    const user = userEvent.setup();
+    function ControlledFlushSync() {
+      const [val, setVal] = useState<boolean | 'indeterminate'>(
+        'indeterminate',
+      );
+      return (
+        <CheckboxInput
+          label="Select all"
+          value={val}
+          onChange={next => {
+            // eslint-disable-next-line @eslint-react/dom-no-flush-sync -- Exercises synchronous commit inside onChange.
+            flushSync(() => setVal(next));
+          }}
+        />
+      );
+    }
+    render(<ControlledFlushSync />);
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+    expect(checkbox.indeterminate).toBe(true);
+
+    await user.click(checkbox);
+    expect(checkbox.indeterminate).toBe(false);
+    expect(checkbox).toBeChecked();
+  });
+
+  it('keeps native indeterminate state when a pending changeAction settles without changing value', async () => {
+    const user = userEvent.setup();
+    let resolveAction: () => void = () => {};
+    const changeAction = vi.fn(
+      async () =>
+        new Promise<void>(resolve => {
+          resolveAction = resolve;
+        }),
+    );
+    render(
+      <CheckboxInput
+        label="Select all"
+        value="indeterminate"
+        changeAction={changeAction}
+      />,
+    );
+    const checkbox = screen.getByRole<HTMLInputElement>('checkbox');
+    expect(checkbox.indeterminate).toBe(true);
+
+    await user.click(checkbox);
+    expect(changeAction).toHaveBeenCalledWith(true, expect.any(Object));
+    expect(checkbox.indeterminate).toBe(false);
+    expect(checkbox).toBeChecked();
+
+    await act(async () => {
+      resolveAction();
+    });
+    expect(checkbox.indeterminate).toBe(true);
+    expect(checkbox).not.toBeChecked();
   });
 
   it('renders semantic labelIcon names as icons', () => {
