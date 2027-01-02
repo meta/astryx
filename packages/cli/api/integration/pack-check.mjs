@@ -320,18 +320,21 @@ function runNpmPack(packageDir, destDir) {
 /**
  * Extract a tarball into `extractDir`, stripping the leading `package/`
  * directory that npm tarballs wrap files in. Uses spawnSync with an args
- * array — no shell.
+ * array — no shell. The archive goes in on stdin and the target is the working
+ * directory, so tar gets no path: GNU tar (the one Git Bash puts first on
+ * Windows) reads the `C:` of `C:\\...` as a remote host.
  *
  * @param {string} tgzPath
  * @param {string} extractDir
  */
 function extractTarball(tgzPath, extractDir) {
   fs.mkdirSync(extractDir, {recursive: true});
-  const result = spawnSync(
-    'tar',
-    ['xzf', tgzPath, '-C', extractDir, '--strip-components=1'],
-    {encoding: 'utf-8', timeout: 30_000},
-  );
+  const result = spawnSync('tar', ['xzf', '-', '--strip-components=1'], {
+    cwd: extractDir,
+    input: fs.readFileSync(tgzPath),
+    encoding: 'utf-8',
+    timeout: 30_000,
+  });
   if (result.error) {
     throw new Error(`Could not start tar extraction: ${result.error.message}`);
   }
@@ -1058,7 +1061,12 @@ async function validatePackedThemeExports(
     if (!packedTheme) continue;
     const source = path.join(localTheme.sourceDir, localTheme.entry);
     const packedSource = path.join(packedTheme.sourceDir, packedTheme.entry);
-    const sourceRelative = path.relative(localIntegration.__packageDir, source);
+    // Forward slashes: the messages put this path in a command to run, and
+    // Git Bash drops a backslash.
+    const sourceRelative = path
+      .relative(localIntegration.__packageDir, source)
+      .split(path.sep)
+      .join('/');
 
     if (!fs.readFileSync(source).equals(fs.readFileSync(packedSource))) {
       issues.push(
