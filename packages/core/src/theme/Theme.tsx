@@ -46,6 +46,7 @@ import React, {
   useId,
   useInsertionEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {useIsomorphicLayoutEffect} from '../hooks/useIsomorphicLayoutEffect';
@@ -354,10 +355,30 @@ function useThemeStyleInjection(theme: DefinedTheme | null): void {
 
 // Independent React roots (even in separate bundles) write to the same <html>.
 // When a root leaves, restore the last theme applied by a remaining root.
-const rootThemes = sharedWeakMap<HTMLElement, (() => void)[]>(
+const rootThemes = sharedWeakMap<HTMLElement, RootThemeEntry[]>(
   'theme/theme/root-themes',
   1,
 );
+
+/**
+ * A root Theme's entry: the function that applies it, with its place in the
+ * order the roots were applied. An entry from an older copy of Core has no
+ * order.
+ */
+type RootThemeEntry = (() => void) & {order?: number};
+
+/**
+ * Gives each entry from an older copy of Core an order just above the entry
+ * before it, so the list keeps its order, and returns the highest order.
+ */
+function orderRootThemes(roots: RootThemeEntry[]): number {
+  let order = 0;
+  for (const entry of roots) {
+    entry.order ??= order + 0.5;
+    order = entry.order;
+  }
+  return order;
+}
 
 /**
  * Hook to sync theme attributes to document.documentElement for the root provider.
@@ -388,6 +409,7 @@ function useRootThemeSync(
   reducesMotion: boolean,
   scheme: 'light' | 'dark' | null,
 ): void {
+  const placeRef = useRef<{key: string; order: number} | null>(null);
   // Syncs the theme attributes on the root `<html>` element.
   useIsomorphicLayoutEffect(() => {
     if (isNested) {
@@ -398,7 +420,7 @@ function useRootThemeSync(
     }
 
     const html = document.documentElement;
-    const apply = () => {
+    const apply: RootThemeEntry = () => {
       if (mode === 'light' || mode === 'dark') {
         html.setAttribute('data-theme', mode);
       } else {
@@ -425,10 +447,26 @@ function useRootThemeSync(
       roots = [];
       rootThemes.set(html, roots);
     }
-    roots.push(apply);
-    apply();
+    // The root applied last owns the page. Mounting, or a change of mode,
+    // theme or reduced motion, applies this root last. A change of the page's
+    // scheme alone, which another root's write can cause, keeps its place.
+    const key = `${mode} ${themeName} ${reducesMotion}`;
+    const highest = orderRootThemes(roots);
+    if (placeRef.current?.key !== key) {
+      placeRef.current = {key, order: highest + 1};
+    }
+    const {order} = placeRef.current;
+    apply.order = order;
+    const before = roots.findIndex(entry => (entry.order ?? 0) > order);
+    if (before === -1) {
+      roots.push(apply);
+      apply();
+    } else {
+      roots.splice(before, 0, apply);
+    }
 
     return () => {
+      orderRootThemes(roots);
       const index = roots.indexOf(apply);
       roots.splice(index, 1);
       if (index < roots.length) {

@@ -13,6 +13,7 @@ import {defineTheme} from './defineTheme';
 import type * as GenerateThemeRulesModule from './generateThemeRules';
 import {dynamicTypeScaleRule} from './dynamicType';
 import {__resetDevWarnings} from '../utils/devWarning';
+import {sharedWeakMap} from '../utils/sharedRealm';
 
 const {generateThemeCSSSpy} = vi.hoisted(() => ({
   generateThemeCSSSpy: vi.fn(),
@@ -562,6 +563,279 @@ describe('Theme', () => {
       expect(html.hasAttribute('data-theme')).toBe(false);
     },
   );
+
+  describe('several root Themes', () => {
+    // Reads the page scheme off `<html>` as a browser does with reset.css:
+    // `data-theme` forces it; without it the root draws in `light dark`, or,
+    // with `followsReader`, in the reader's preference.
+    function stubPageScheme({followsReader = false} = {}) {
+      const real = window.getComputedStyle.bind(window);
+      let prefersDark = false;
+      const query = Object.assign(new EventTarget(), {
+        media: '(prefers-color-scheme: dark)',
+        get matches() {
+          return prefersDark;
+        },
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+      });
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn(() => query),
+      );
+      vi.spyOn(window, 'getComputedStyle').mockImplementation(
+        (element, pseudo) => {
+          const style = real(element, pseudo);
+          if (element === document.documentElement) {
+            Object.defineProperty(style, 'colorScheme', {
+              configurable: true,
+              get: () =>
+                document.documentElement.getAttribute('data-theme') ??
+                (followsReader
+                  ? prefersDark
+                    ? 'dark'
+                    : 'light'
+                  : 'light dark'),
+            });
+          }
+          return style;
+        },
+      );
+      return {
+        setPrefersDark(next: boolean) {
+          act(() => {
+            prefersDark = next;
+            query.dispatchEvent(new Event('change'));
+          });
+        },
+      };
+    }
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    });
+
+    // Lets the root-scheme observer see each `<html>` write, as a browser does
+    // after the task that made it.
+    const settle = async () => {
+      await act(async () => {});
+    };
+
+    it('lets a dark root that mounts after a system root set the page', async () => {
+      stubPageScheme();
+      const html = document.documentElement;
+      render(
+        <Theme theme={testTheme} mode="system">
+          A
+        </Theme>,
+      );
+      await settle();
+      render(
+        <Theme theme={altTheme} mode="dark">
+          B
+        </Theme>,
+      );
+      await settle();
+      expect(html.getAttribute('data-theme')).toBe('dark');
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+    });
+
+    it('lets a dark root that mounts after a system root set the page under StrictMode', async () => {
+      stubPageScheme();
+      const html = document.documentElement;
+      render(
+        <Theme theme={testTheme} mode="system">
+          A
+        </Theme>,
+        {wrapper: React.StrictMode},
+      );
+      await settle();
+      render(
+        <Theme theme={altTheme} mode="dark">
+          B
+        </Theme>,
+        {wrapper: React.StrictMode},
+      );
+      await settle();
+      expect(html.getAttribute('data-theme')).toBe('dark');
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+    });
+
+    it('keeps the page on the root applied last when it changes from dark to system', async () => {
+      stubPageScheme();
+      const html = document.documentElement;
+      render(
+        <Theme theme={testTheme} mode="system">
+          A
+        </Theme>,
+      );
+      await settle();
+      const second = render(
+        <Theme theme={altTheme} mode="dark">
+          B
+        </Theme>,
+      );
+      await settle();
+      expect(html.getAttribute('data-theme')).toBe('dark');
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+      second.rerender(
+        <Theme theme={altTheme} mode="system">
+          B
+        </Theme>,
+      );
+      await settle();
+      expect(html.hasAttribute('data-theme')).toBe(false);
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+    });
+
+    it('keeps the order of two system roots when the reader changes their preference', async () => {
+      const page = stubPageScheme({followsReader: true});
+      const html = document.documentElement;
+      const {rerender} = render(
+        <Theme key="a" theme={testTheme} mode="system">
+          A
+        </Theme>,
+      );
+      await settle();
+      // B mounts last, so it owns the page, but it comes first in the tree,
+      // so its effect runs first.
+      rerender(
+        <>
+          <Theme key="b" theme={altTheme} mode="system">
+            B
+          </Theme>
+          <Theme key="a" theme={testTheme} mode="system">
+            A
+          </Theme>
+        </>,
+      );
+      await settle();
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+      page.setPrefersDark(true);
+      await settle();
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+      expect(html.getAttribute('data-astryx-scheme')).toBe('dark');
+      page.setPrefersDark(false);
+      await settle();
+      expect(html.getAttribute('data-astryx-theme')).toBe('alt');
+      expect(html.getAttribute('data-astryx-scheme')).toBe('light');
+    });
+
+    // A root Theme from another copy of Core, as 0.7.37 writes it: it shares
+    // the list of roots, pushes a plain function and restores the previous
+    // root when it leaves.
+    function mountOlderCopyRoot(mode: 'light' | 'dark') {
+      const html = document.documentElement;
+      const shared = sharedWeakMap<HTMLElement, (() => void)[]>(
+        'theme/theme/root-themes',
+        1,
+      );
+      let roots = shared.get(html);
+      if (roots == null) {
+        roots = [];
+        shared.set(html, roots);
+      }
+      const apply = () => {
+        html.setAttribute('data-theme', mode);
+        html.setAttribute('data-astryx-theme', 'older');
+      };
+      roots.push(apply);
+      act(() => apply());
+      const list = roots;
+      return () => {
+        act(() => {
+          const index = list.indexOf(apply);
+          list.splice(index, 1);
+          if (index < list.length) {
+            return;
+          }
+          const previous = list.at(-1);
+          if (previous != null) {
+            previous();
+            return;
+          }
+          shared.delete(html);
+          html.removeAttribute('data-theme');
+          html.removeAttribute('data-astryx-theme');
+        });
+      };
+    }
+
+    it.each(['first', 'second'])(
+      'keeps the order with a root from an older copy of Core that mounts %s',
+      async olderMounts => {
+        stubPageScheme();
+        const html = document.documentElement;
+        const olderFirst = olderMounts === 'first';
+        let unmountOlder = olderFirst ? mountOlderCopyRoot('dark') : null;
+        await settle();
+        const current = render(
+          <Theme theme={testTheme} mode="system">
+            A
+          </Theme>,
+        );
+        await settle();
+        if (!olderFirst) {
+          unmountOlder = mountOlderCopyRoot('dark');
+          await settle();
+        }
+        // The root mounted last owns the page.
+        expect(html.getAttribute('data-astryx-theme')).toBe(
+          olderFirst ? 'test' : 'older',
+        );
+        expect(html.getAttribute('data-theme')).toBe(
+          olderFirst ? null : 'dark',
+        );
+
+        unmountOlder?.();
+        await settle();
+        expect(html.getAttribute('data-astryx-theme')).toBe('test');
+        expect(html.hasAttribute('data-theme')).toBe(false);
+
+        current.unmount();
+        await settle();
+        expect(html.hasAttribute('data-astryx-theme')).toBe(false);
+      },
+    );
+
+    it.each(['system', 'dark'])(
+      'restores the remaining root when the %s root of a system and a dark root unmounts',
+      async removed => {
+        stubPageScheme();
+        const html = document.documentElement;
+        const system = render(
+          <Theme theme={testTheme} mode="system">
+            A
+          </Theme>,
+        );
+        await settle();
+        const dark = render(
+          <Theme theme={altTheme} mode="dark">
+            B
+          </Theme>,
+        );
+        await settle();
+        expect(html.getAttribute('data-theme')).toBe('dark');
+        const removeSystem = removed === 'system';
+
+        (removeSystem ? system : dark).unmount();
+        await settle();
+        expect(html.getAttribute('data-theme')).toBe(
+          removeSystem ? 'dark' : null,
+        );
+        expect(html.getAttribute('data-astryx-theme')).toBe(
+          removeSystem ? 'alt' : 'test',
+        );
+
+        (removeSystem ? dark : system).unmount();
+        await settle();
+        expect(html.hasAttribute('data-theme')).toBe(false);
+        expect(html.hasAttribute('data-astryx-theme')).toBe(false);
+      },
+    );
+  });
 
   it('removes data-astryx-theme from <html> when root provider unmounts', () => {
     const {unmount} = render(
