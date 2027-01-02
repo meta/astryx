@@ -17,6 +17,7 @@ applies_to:
     packages/core/src/hooks/useFocusReturnVisibility.ts,
     packages/core/src/hooks/useIndicatorFocusRing.tsx,
     packages/core/src/Layer/useTouchTrigger.ts,
+    packages/core/src/utils/cancelHeldEnter.ts,
     packages/core/src/,
   ]
 verified_by:
@@ -297,7 +298,7 @@ work.
   first keydown acts, and the keydowns the keyboard repeats while it stays down
   do not act again. Arrow keys and typing still repeat. `family:buttons` FR13
   is the buttons family's form of this rule, and a pointer menu's rows and its
-  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in controls that draw their own native button outside Button and ToggleButton, such as Collapsible's trigger, List's reorder handle, Table's row-expansion, grouped-row and tree toggles, SideNavItem's collapse toggle, and Item's and ClickableCard's actions; and in these keydown handlers: Chat's tool-call rows and composer drawer toggle, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
+  bottom sheet's rows follow it. INV15 gap: a held Enter, or Space where it activates on keydown, still acts on every repeat in controls that draw their own native button outside Button and ToggleButton, such as List's reorder handle and Table's grouped-row and tree toggles; and in these keydown handlers: Chat's tool-call rows and composer drawer toggle, Popover's trigger, TopNavItem's Enter, ResizeHandle's Enter, and a reorder handle that is not a button.
 
 ## Allowed variation
 
@@ -380,6 +381,10 @@ review (`architecture:knowledge-contracts` change coupling step 6).
 - The action-group tracker (INV13) — the one press tracker for action groups
   outside menus and Selector's and MultiSelector's options, with its one-axis
   tracking (INV14); not exported.
+- `utils/cancelHeldEnter.ts` — cancels a repeated Enter keydown on a control's
+  own native button or link, so a held Enter acts once (INV15); shared by
+  Button, DropdownMenu, ClickableCard, Collapsible, Item, SideNav, Table and
+  Tokenizer; not exported.
 - `useTapStop` in `Layer/useTouchTrigger.ts` — swallows the click or mousedown
   that follows a touch press on a control that must not act on taps; not
   exported. Tokenizer runs it on every press and passes it a token's remove
@@ -413,6 +418,7 @@ reachability, newer-intent precedence, and the evidence/scope guard were approve
 | INV13      | Source boundary check over Core and each family member's pointer-stream tests                                                                                                                                                                                                                                                              | A member outside menus and Selector's and MultiSelector's options that tracks a held pointer across its actions with its own code, or a public export of the tracker, fails                                                                                                                                 |
 | INV14      | `actionGroupTracker.test.ts` one-axis cases and SegmentedControl's drift, past-the-end, cancel and Escape browser cases                                                                                                                                                                                                                    | A one-axis group that cancels a press on a drift off it, loses its end action past an end, or keeps its highlight after a cancel or Escape, fails                                                                                                                                                           |
 | INV15      | `Button.test.tsx` "cancels the auto-repeated keydowns and leaves the first one alone"; `MenuBottomSheetActionList.test.tsx` "a held Enter is one press"; `SelectableCard.test.tsx` "toggles once for a held Enter, whose auto-repeat changes nothing"; `CodeBlock.test.tsx`, `Lightbox.test.tsx` and `TreeList.test.tsx` held-key cases    | A repeated keydown of a held activation key that acts again fails                                                                                                                                                                                                                                           |
+| INV15      | Held-key cases in `Collapsible.test.tsx`, `SideNavItem.test.tsx`, `Item.test.tsx`, `ClickableCard.test.tsx`, `TokenizerBottomSheet.test.tsx` and `useTableRowExpansion.test.tsx`                                                                                                                                                           | A repeated keydown of a held activation key that acts again fails                                                                                                                                                                                                                                           |
 
 Real-browser evidence is required when the behavior depends on
 `:focus-visible`, pointer capability, touch or pen synthesis, rendered focus

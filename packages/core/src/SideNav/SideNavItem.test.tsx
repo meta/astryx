@@ -395,3 +395,71 @@ describe('SideNavItem collapsed flyout', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
   });
 });
+
+describe('SideNavItem — a held Enter', () => {
+  // fireEvent returns false when the keydown's default was prevented, which is
+  // what stops the browser from clicking a native button again.
+  it.each([
+    [
+      'an action item',
+      false,
+      'Settings',
+      () => <SideNavItem label="Settings" onClick={() => {}} />,
+    ],
+    [
+      'the separate expand toggle',
+      false,
+      'Collapse Settings',
+      () => (
+        <SideNavItem label="Settings" href="/settings" collapsible>
+          {children}
+        </SideNavItem>
+      ),
+    ],
+    [
+      'the collapsed rail’s group trigger',
+      true,
+      'Settings',
+      () => (
+        <SideNavItem label="Settings" icon={Outline}>
+          {children}
+        </SideNavItem>
+      ),
+    ],
+  ])(
+    'cancels the repeated keydowns on %s and leaves the first one alone',
+    (_, isCollapsed, name, renderItem) => {
+      render(<Rail isCollapsed={isCollapsed}>{renderItem()}</Rail>);
+      const button = screen.getByRole('button', {name});
+      expect(fireEvent.keyDown(button, {key: 'Enter'})).toBe(true);
+      expect(fireEvent.keyDown(button, {key: 'Enter', repeat: true})).toBe(
+        false,
+      );
+    },
+  );
+
+  it.each([
+    ['an action item', false, undefined],
+    ['the collapsed rail’s group trigger', true, children],
+  ])(
+    'still lets a caller onKeyDown see the repeats on %s',
+    (_, isCollapsed, nested) => {
+      const onKeyDown = vi.fn();
+      render(
+        <Rail isCollapsed={isCollapsed}>
+          <SideNavItem
+            label="Settings"
+            icon={Outline}
+            onClick={() => {}}
+            onKeyDown={onKeyDown}>
+            {nested}
+          </SideNavItem>
+        </Rail>,
+      );
+      const button = screen.getByRole('button', {name: 'Settings'});
+      fireEvent.keyDown(button, {key: 'Enter'});
+      fireEvent.keyDown(button, {key: 'Enter', repeat: true});
+      expect(onKeyDown).toHaveBeenCalledTimes(2);
+    },
+  );
+});

@@ -3827,6 +3827,18 @@ describe('Tokenizer sheet opening query (FR31)', () => {
   });
 });
 
+describe('Tokenizer bottom sheet — a held Enter', () => {
+  // fireEvent returns false when the keydown's default was prevented, which is
+  // what stops the browser from clicking a native button again.
+  it('cancels the repeated keydowns on a row and leaves the first one alone', async () => {
+    render(<Harness />);
+    fireEvent.click(openTrigger());
+    const row = await screen.findByRole('checkbox', {name: 'Energizer'});
+    expect(fireEvent.keyDown(row, {key: 'Enter'})).toBe(true);
+    expect(fireEvent.keyDown(row, {key: 'Enter', repeat: true})).toBe(false);
+  });
+});
+
 describe('Tokenizer sheet and handleRef: setQuery, open and close', () => {
   function makeSource() {
     const search = vi.fn((query: string) =>

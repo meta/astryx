@@ -21,6 +21,7 @@ import {elementAtMenuPoint, useMenuPressInternal} from '../hooks/useMenuPress';
 import {useMergedRefs} from '../hooks/useMergedRefs';
 import {colorVars, spacingVars} from '../theme/tokens.stylex';
 import {menuDirectionMirror} from './menuDirectionMirror.stylex';
+import {cancelHeldEnter} from '../utils/cancelHeldEnter';
 import {useInteractionModalityTracking} from '../utils/interactionModality';
 import type {DropdownMenuItemData, DropdownMenuOption} from './DropdownMenu';
 import {isModifiedClick} from './menuItemRoles';
@@ -118,21 +119,19 @@ const styles = stylex.create({
 });
 
 /**
- * ListItem renders its action as a native button, which clicks on each
- * auto-repeated Enter keydown. The key that opened the sheet, held down,
- * auto-repeats into the first row once focus has moved there, so a repeat on a
- * row's own action is cancelled and a held Enter is one press, as in the menu
- * presentation. A control in the row's content keeps its own keys.
+ * A browser activates a row's own link or button on each auto-repeated Enter
+ * keydown. ListItem cancels the repeats on its button, but not on its link.
+ * The key that opened the sheet, held down, auto-repeats into the first row
+ * once focus has moved there. So a repeat on a row's own action is cancelled
+ * here, and a held Enter is one press, as in the menu presentation. A control
+ * in the row's content keeps its own keys.
  */
 function cancelEnterRepeat(event: React.KeyboardEvent): void {
-  if (event.key !== 'Enter' || !event.repeat) {
-    return;
-  }
   // The row's own action is a direct child of its `li`; a control in the
   // row's content sits beside it, so it is not that action.
   const action = (event.target as Element).closest(SHEET_ROW_SELECTOR);
   if (action != null && action.parentElement === action.closest('li')) {
-    event.preventDefault();
+    cancelHeldEnter(event);
   }
 }
 
