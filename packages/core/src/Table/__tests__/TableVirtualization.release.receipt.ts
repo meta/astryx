@@ -39,11 +39,12 @@ export function readPackageVersion(name: string): string {
 }
 /**
  * Timing budgets for the release runner (4-core-ubuntu), with this proof alone
- * in its leg. They are the module record's PR5 targets: five isolated runs
- * there stay inside them, and worst-run-plus-25% is never looser.
+ * in its leg. They are the module records' targets (the row record's PR5 and
+ * the column record's PR3).
  */
 export const TIMING_BUDGETS = {
   rangeCommitP95Ms: 4,
+  rowRangeCommitP95Ms: 5,
   noopP95Ms: 2,
   frameWorkP95Ms: 16.7,
   missedFraction: 0.01,
