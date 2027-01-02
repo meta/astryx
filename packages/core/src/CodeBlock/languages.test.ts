@@ -354,6 +354,20 @@ describe('language values (FR13)', () => {
     expect(painted(code, dockerfile).get('comment')).toEqual(new Set(['# c']));
   });
 
+  it('escapes a PowerShell quote with a backtick or a second quote, not a backslash', () => {
+    const strings = (code: string) => painted(code, powershell).get('string');
+    expect(strings('Copy-Item "C:\\src\\" "D:\\dst\\" # copy')).toEqual(
+      new Set(['"C:\\src\\"', '"D:\\dst\\"']),
+    );
+    expect(strings("$dir = 'C:\\temp\\'")).toEqual(new Set(["'C:\\temp\\'"]));
+    expect(strings('Write-Host "say `"hi`" now"')).toEqual(
+      new Set(['"say `"hi`" now"']),
+    );
+    expect(strings('\'it\'\'s\' + "a ""b"""')).toEqual(
+      new Set(["'it''s'", '"a ""b"""']),
+    );
+  });
+
   it('makes a custom language from a tokenize function', () => {
     const seen: string[] = [];
     const zig = createCodeLanguage({

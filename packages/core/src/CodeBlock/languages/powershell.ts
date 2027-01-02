@@ -22,6 +22,10 @@ export const powershell = /* @__PURE__ */ defineCodeLanguage(
       'begin break catch class continue data do dynamicparam else elseif end exit filter finally for foreach function if in param process return switch throw trap try until using while',
       [
         {type: 'comment', regex: /<#[\s\S]*?#>/},
+        // A backtick or a doubled quote escapes a quote. A backslash is text,
+        // as at the end of "C:\temp\".
+        {type: 'string', regex: /"(?:[^"`\n]|`.|"")*"/},
+        {type: 'string', regex: /'(?:[^'\n]|'')*'/},
         {type: 'variable', regex: /\$[\w:]+/},
         {type: 'function', regex: /\b[A-Z][a-z]+-[A-Z]\w*/},
         {type: 'operator', regex: /-[a-z]+\b/},
