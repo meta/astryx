@@ -4724,16 +4724,19 @@ function trimUnsettledStructural(text: string): string {
     // Is there a separator above that would make this part of an established
     // table? Walk up to find header+separator pair. The header test mirrors
     // the block parser's own `includes('|')`, which accepts an escaped-only
-    // header line once its separator arrives. A table ends at its first line
-    // without a `|`, as the block parser reads it, and in a quote at another
-    // quote depth.
+    // header line once its separator arrives. In a quote, the table ends at
+    // its first line without a `|` or at another quote depth, as the block
+    // parser reads it.
     for (let i = index - 1; i >= 1; i--) {
-      const above = quoted(lines[i]);
-      if (!above.row.includes('|') || (depth > 0 && above.depth !== depth)) {
-        return true;
-      }
-      const separator = depth > 0 ? above.row : lines[i];
-      if (isTableSeparator(separator) && lines[i - 1].includes('|')) {
+      if (depth > 0) {
+        const above = quoted(lines[i]);
+        if (above.depth !== depth || !above.row.includes('|')) {
+          return true;
+        }
+        if (isTableSeparator(above.row) && lines[i - 1].includes('|')) {
+          return false;
+        }
+      } else if (isTableSeparator(lines[i]) && lines[i - 1].includes('|')) {
         return false;
       }
     }

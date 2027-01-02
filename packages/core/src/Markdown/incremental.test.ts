@@ -679,10 +679,11 @@ describe('streaming structural suppression', () => {
       }
     });
 
-    // In a quote, a table ends at its first line without a `|` or at the
-    // quote's end, as it does outside one. Each document streams in a quote the
-    // way it streams on its own, at every prefix whose last line has text after
-    // its `>` markers. A last line of markers only is left as it was.
+    // In a quote, a table ends at a line without content or at the quote's end,
+    // as it does outside one after a blank line. Each document streams in a
+    // quote the way it streams on its own, at every prefix whose last line has
+    // text after its `>` markers. A last line of markers only is left as it
+    // was.
     it.each([
       ['a quote', '> '],
       ['a nested quote', '> > '],
@@ -690,8 +691,6 @@ describe('streaming structural suppression', () => {
       const sources = [
         '| a | b |\n|---|---|\n| 1 | 2 |\n\n| Col1 | Col2 |\n|---|---|\n| 3 | 4 |\n',
         '| a | b |\n|---|---|\n| 1 | 2 |\n\nSome text.\n\n| Col1 | Col2 |\n|---|---|\n',
-        '| Q1 | Q2 |\n|---|---|\n| 1 | 2 |\nSecond half:\n| Q3 | Q4 |\n|---|---|\n',
-        '| Q1 | Q2 |\n|---|---|\n| 1 | 2 |\n## Notes\n| Q3 | Q4 |\n|---|---|\n',
       ];
       for (const source of sources) {
         for (const text of [source, crlf(source)]) {
@@ -717,6 +716,21 @@ describe('streaming structural suppression', () => {
           }
         }
       }
+    });
+
+    // In a quote, a table also ends at its first line without a `|`, as the
+    // block parser reads it, so a later header waits for its own separator.
+    it.each([
+      ['a line of text', '> Second half:\n'],
+      ['a heading', '> ## Notes\n'],
+    ])('holds back a quoted header after a table and %s', (_, between) => {
+      const settled = `> | Q1 | Q2 |\n> |---|---|\n> | 1 | 2 |\n${between}`;
+      expect(
+        parseMarkdownIncremental(
+          `${settled}> | Q3 | Q4 |`,
+          createIncrementalState(),
+        ),
+      ).toEqual(parseMarkdown(settled));
     });
 
     it('holds back a header below a fence that holds quoted table rows', () => {
