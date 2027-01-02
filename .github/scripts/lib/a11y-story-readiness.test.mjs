@@ -22,7 +22,7 @@ const waiting = {
   renderPhase: 'rendering',
 };
 
-const ready = {...waiting, hasContent: true};
+const ready = {...waiting, hasContent: true, renderPhase: 'finished'};
 
 describe('waitForStoryReadiness', () => {
   it('waits for delayed story content instead of sampling the root once', async () => {
@@ -47,6 +47,35 @@ describe('waitForStoryReadiness', () => {
       }),
     ).resolves.toBeUndefined();
     expect(time).toBe(30000);
+  });
+
+  it('keeps waiting while the story play function is running, even with content in the root', async () => {
+    const playing = {...ready, renderPhase: 'playing'};
+    const states = [playing, playing, ready];
+    let reads = 0;
+    await expect(
+      waitForStoryReadiness(
+        async () => states[Math.min(reads++, states.length - 1)],
+        {pollMs: 0, sleep: async () => {}},
+      ),
+    ).resolves.toBeUndefined();
+    expect(reads).toBe(3);
+  });
+
+  it('fails a story whose play function never settles at the 60 s backstop, naming it', async () => {
+    let time = 0;
+    const playing = {...ready, renderPhase: 'playing'};
+    await expect(
+      waitForStoryReadiness(async () => playing, {
+        storyId: 'core-button--default',
+        pollMs: 1000,
+        now: () => time,
+        sleep: async ms => {
+          time += ms;
+        },
+      }),
+    ).rejects.toThrow('story core-button--default never rendered within 60 s');
+    expect(time).toBe(60000);
   });
 
   it('fails a story that never renders at the 60 s backstop, naming it', async () => {
