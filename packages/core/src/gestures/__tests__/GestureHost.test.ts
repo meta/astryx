@@ -7599,22 +7599,9 @@ describe('nothing left after the last detach (spec:AST-094 FR21, FR24)', () => {
     'selectingContacts',
     'dragHolds',
     'retargeted',
-    'touchIds',
-    'cancelledFingers',
-    'touchTargets',
-    'watched',
-    'blockingFingers',
-    'claimingFingers',
-    'pointerIds',
     'layoutWatched',
     'judgedUncancelable',
-    'fingerPointers',
-    'pendingPointers',
     'claimedLifts',
-    'unpairedTouches',
-    'lastFed',
-    'pointerFed',
-    'liftStamps',
     'ownedScrolls',
     'touchGates',
     'fingerListeners',
@@ -7623,6 +7610,22 @@ describe('nothing left after the last detach (spec:AST-094 FR21, FR24)', () => {
     'unsubscribers',
     'claimingUnsubscribers',
     'ownScrollFrames',
+  ];
+  /** The host's contact tracker's (contactTracker.ts), read from `contacts`. */
+  const CONTACT_COLLECTIONS = [
+    'touchIds',
+    'cancelledFingers',
+    'touchTargets',
+    'watched',
+    'blockingFingers',
+    'claimingFingers',
+    'pointerIds',
+    'fingerPointers',
+    'pendingPointers',
+    'unpairedTouches',
+    'lastFed',
+    'pointerFed',
+    'liftStamps',
     'cancelledPointers',
     'pointerKinds',
   ];
@@ -7652,6 +7655,14 @@ describe('nothing left after the last detach (spec:AST-094 FR21, FR24)', () => {
       const size = value.size ?? value.length;
       if (size !== 0) {
         left[name] = size;
+      }
+    }
+    const contacts = state.contacts as Record<string, unknown>;
+    for (const name of CONTACT_COLLECTIONS) {
+      const value = contacts[name] as {size?: number; length?: number};
+      const size = value.size ?? value.length;
+      if (size !== 0) {
+        left[`contacts.${name}`] = size;
       }
     }
     for (const name of EMPTY_FIELDS) {
